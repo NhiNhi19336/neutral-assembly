@@ -1,0 +1,18 @@
+# Số Fibonacci thứ n, cách lặp. Có thể viết nhiều lệnh trên một dòng.
+# Chạy: node lenh.js chay vi-du/fibonacci.lenh fib 10
+@0:1 fib 127 : 127
+@0:2 127 127 127                 # biến 1 = a, 2 = b, 3 = tạm
+@65 0 @33 1
+@65 1 @33 2
+@2 64
+  @3 64
+    @32 0 @69 @13 1              # n = 0 thì thoát
+    @32 1 @32 2 @106 @33 3       # tạm = a + b
+    @32 2 @33 1                  # a = b
+    @32 3 @33 2                  # b = tạm
+    @32 0 @65 1 @107 @33 0       # n = n - 1
+    @12 0
+  @11
+@11
+@32 1
+@11

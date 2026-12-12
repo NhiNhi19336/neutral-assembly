@@ -1,0 +1,18 @@
+# Mảng số i32 trong bộ nhớ: ghi từng phần tử bằng @54 (i32.store), cộng lại bằng @40 (i32.load).
+# Chạy (trong bài thử): ghi(0,5) ghi(1,7) ghi(2,30) rồi tong(3) = 42
+@0:5 1
+@0:1 ghi 127 127                 # ghi(chỉ số, giá trị); không trả gì
+@32 0 @65 4 @108                 # địa chỉ = chỉ số * 4
+@32 1
+@54 2 0                          # i32.store, căn lề 2 (4 byte), độ lệch 0
+@11
+@0:1 tong 127 : 127              # tổng n phần tử đầu
+@0:2 127 127                     # biến 1 = i, biến 2 = tổng
+@2 64 @3 64
+  @32 1 @32 0 @78 @13 1          # i >= n thì thoát (@78 = i32.ge_s)
+  @32 2 @32 1 @65 4 @108 @40 2 0 @106 @33 2
+  @32 1 @65 1 @106 @33 1
+  @12 0
+@11 @11
+@32 2
+@11

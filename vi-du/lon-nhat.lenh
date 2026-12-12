@@ -1,0 +1,12 @@
+# Số lớn hơn trong hai số. Dạng cũ "@0:1 tên 2" = 2 tham số i32, trả 1 i32.
+# Chạy: node lenh.js chay vi-du/lon-nhat.lenh lon_nhat 7 12
+@0:1 lon_nhat 2
+@32 0
+@32 1
+@74          # i32.gt_s: so sánh lớn hơn (có dấu)
+@4.127       # nhánh có kết quả i32 (viết dính, như repo cũ)
+  @32 0
+@5
+  @32 1
+@11
+@11

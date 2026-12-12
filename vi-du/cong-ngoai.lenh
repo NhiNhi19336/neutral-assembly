@@ -1,0 +1,10 @@
+# Cổng gọi ra ngoài: hàm nhập (@0:3) do môi trường chạy cung cấp. Đây là chỗ nối
+# với hệ điều hành hoặc phần cứng mà lõi vẫn kín (xem docs/NGHIEN-CUU-CHIP.md).
+@0:3 in moi in_so 127            # tên trong tệp: in; lấy từ mô-đun "moi", trường "in_so"
+@0:6 127 1 0 dem                 # biến toàn cục i32, đổi được, giá trị đầu 0, tên dem
+@0:7 3 dem dem                   # xuất biến toàn cục
+@0:1 dem_len : 127
+@35 dem @65 1 @106 @36 dem       # dem = dem + 1
+@35 dem @16 in                   # gọi hàm nhập
+@35 dem
+@11

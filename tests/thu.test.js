@@ -1,0 +1,228 @@
+// @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+// SPDX-License-Identifier: Apache-2.0
+//
+// Bài thử. Chạy: npm test   (cần Node 18 trở lên, không cần cài thêm gì)
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("fs");
+const path = require("path");
+const BM = require("../src/bang-ma.js");
+const LEB = require("../src/leb.js");
+const { assemble } = require("../src/ghep.js");
+const { disassemble } = require("../src/tach.js");
+const G = require("../src/goi.js");
+
+const ROOT = path.join(__dirname, "..");
+const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+const run = (src, imports) => new WebAssembly.Instance(new WebAssembly.Module(assemble(src).bytes), imports || {}).exports;
+const same = (a, b) => assert.equal(Buffer.compare(Buffer.from(a), Buffer.from(b)), 0);
+const roundTrip = src => { const a = assemble(src).bytes; const b = assemble(disassemble(a)).bytes; same(a, b); return a; };
+
+// ---------- 1. Bảng mã ----------
+test("bảng mã: 172 lệnh MVP, mỗi byte một lệnh, khớp danh sách trích từ đặc tả 1.0", () => {
+  assert.equal(BM.OPS.length, 172);
+  assert.equal(new Set(BM.OPS.map(o => o.code)).size, 172);
+  const spec = read("tests/dac-ta-mvp.txt").split("\n").filter(l => l && !l.startsWith("#")).map(l => l.split(" "));
+  assert.equal(spec.length, 172);
+  for (const [b, n] of spec) assert.equal(BM.BY_CODE.get(+b).ref, n, "@" + b);
+});
+
+test("bảng mã: @N đúng bằng byte opcode (vài mốc quen thuộc)", () => {
+  const at = n => BM.BY_CODE.get(n).ref;
+  assert.equal(at(32), "local.get"); assert.equal(at(33), "local.set"); assert.equal(at(65), "i32.const");
+  assert.equal(at(106), "i32.add"); assert.equal(at(11), "end"); assert.equal(at(15), "return");
+  assert.equal(at(96), "f32.ge");   // @96 là lệnh thật, không dùng làm khai báo hàm
+});
+
+// ---------- 2. Mỗi mã lệnh đều ghép ra mô-đun hợp lệ ----------
+const SIG = { i32: 127, i64: 126, f32: 125, f64: 124 };
+function moduleFor(op) {
+  const head = "@0:5 1\n@0:4 1\n@0:6 127 1 0 g\n@0:1 -dich : \n@11\n@0:9 0 dich\n";
+  const fn = (params, results, body, locals) =>
+    head + `@0:1 f ${params.map(t => SIG[t]).join(" ")} : ${results.map(t => SIG[t]).join(" ")}\n` + (locals ? `@0:2 ${locals}\n` : "") + body + "\n@11\n";
+  const c = op.code;
+  switch (op.ref) {
+    case "unreachable": case "nop": return fn([], [], `@${c}`);
+    case "block": case "loop": return fn([], ["i32"], `@${c} 127 @65 1 @11`);
+    case "if": return fn(["i32"], ["i32"], `@32 0 @${c} 127 @65 1 @5 @65 2 @11`);
+    case "else": return fn(["i32"], [], `@32 0 @4 64 @1 @${c} @1 @11`);
+    case "end": return fn([], [], `@2 64 @${c}`);
+    case "br": return fn([], [], `@2 64 @${c} 0 @11`);
+    case "br_if": return fn(["i32"], [], `@2 64 @32 0 @${c} 0 @11`);
+    case "br_table": return fn(["i32"], [], `@2 64 @2 64 @32 0 @${c} 0 1 @11 @11`);
+    case "return": return fn([], ["i32"], `@65 7 @${c}`);
+    case "call": return fn([], [], `@${c} dich`);
+    case "call_indirect": return fn([], [], `@65 0 @${c} :`);
+    case "drop": return fn(["i32"], [], `@32 0 @${c}`);
+    case "select": return fn(["i64", "i64", "i32"], ["i64"], `@32 0 @32 1 @32 2 @${c}`);
+    case "local.get": return fn(["f64"], ["f64"], `@${c} 0`);
+    case "local.set": return fn(["f64"], [], `@32 0 @${c} 1`, "124");
+    case "local.tee": return fn(["f64"], ["f64"], `@32 0 @${c} 1`, "124");
+    case "global.get": return fn([], ["i32"], `@${c} g`);
+    case "global.set": return fn(["i32"], [], `@32 0 @${c} g`);
+  }
+  if (op.imm === "i32" || op.imm === "i64" || op.imm === "f32" || op.imm === "f64") return fn([], op.push, `@${c} 0`);
+  const loads = op.pop.map((_, i) => `@32 ${i}`).join(" ");
+  return fn(op.pop, op.push, `${loads} @${c}`);
+}
+test("mọi mã lệnh: ghép ra .wasm mà WebAssembly của Node xác nhận hợp lệ", () => {
+  for (const op of BM.OPS) {
+    const src = moduleFor(op);
+    const r = assemble(src);
+    assert.ok(WebAssembly.validate(r.bytes), `@${op.code} (${op.ref}) không hợp lệ:\n${src}`);
+    assert.ok(r.listing.some(l => l.bytes[0] === op.code), `@${op.code} không có trong thân hàm`);
+  }
+});
+test("mọi mã lệnh: ghép -> tách -> ghép lại ra đúng từng byte", () => {
+  for (const op of BM.OPS) roundTrip(moduleFor(op));
+});
+
+// ---------- 3. Bài mẫu chạy đúng ----------
+test("bài mẫu: cộng (dạng cũ) ra đúng 44 byte như tang4.js viết tay của repo cũ", () => {
+  const bytes = assemble(read("vi-du/cong.lenh")).bytes;
+  same(bytes, [0x00,0x61,0x73,0x6D,1,0,0,0, 1,7,1,0x60,2,0x7F,0x7F,1,0x7F, 3,2,1,0,
+    7,0x0A,1,6,0x63,0xE1,0xBB,0x99,0x6E,0x67,0,0, 0x0A,9,1,7,0,0x20,0,0x20,1,0x6A,0x0B]);
+  assert.equal(run(read("vi-du/cong.lenh"))["cộng"](2, 3), 5);
+});
+test("bài mẫu: lớn nhất", () => { const e = run(read("vi-du/lon-nhat.lenh")); assert.equal(e.lon_nhat(7, 12), 12); assert.equal(e.lon_nhat(-1, -9), -1); });
+test("bài mẫu: giai thừa i64", () => { const e = run(read("vi-du/giai-thua.lenh")); assert.equal(e.giai_thua(0n), 1n); assert.equal(e.giai_thua(20n), 2432902008176640000n); });
+test("bài mẫu: fibonacci", () => { const e = run(read("vi-du/fibonacci.lenh")); assert.deepEqual([0, 1, 2, 10, 30].map(e.fib), [0, 1, 1, 55, 832040]); });
+test("bài mẫu: độ dài chuỗi UTF-8 trong bộ nhớ", () => {
+  const e = run(read("vi-du/do-dai-chuoi.lenh"));
+  assert.equal(e.do_dai(16), 13);
+  assert.equal(new TextDecoder().decode(new Uint8Array(e.bo_nho.buffer, 16, 13)), "Xin chào @_x");
+});
+test("bài mẫu: mảng trong bộ nhớ (load/store)", () => {
+  const e = run(read("vi-du/tong-mang.lenh")); e.ghi(0, 5); e.ghi(1, 7); e.ghi(2, 30); assert.equal(e.tong(3), 42); assert.equal(e.tong(0), 0);
+});
+test("bài mẫu: số thực f64 và f32", () => { const e = run(read("vi-du/so-thuc.lenh")); assert.equal(e.canh_huyen(3, 4), 5); assert.equal(e.nhan_doi(1.25), 2.5); });
+test("bài mẫu: nhảy theo bảng", () => { const e = run(read("vi-du/bang-nhay.lenh")); assert.deepEqual([0, 1, 2, 3, -5].map(e.chon), [100, 200, 300, -1, -1]); });
+test("bài mẫu: gọi gián tiếp, hàm không xuất thì không lộ ra ngoài", () => {
+  const e = run(read("vi-du/goi-gian-tiep.lenh"));
+  assert.equal(e.ap_dung(0, 5), 10); assert.equal(e.ap_dung(1, 5), 25);
+  assert.deepEqual(Object.keys(e), ["ap_dung"]);
+  assert.throws(() => e.ap_dung(2, 5));             // ô bảng ngoài khoảng -> bẫy
+});
+test("bài mẫu: cổng gọi ra ngoài (hàm nhập) và biến toàn cục", () => {
+  const seen = [];
+  const e = run(read("vi-du/cong-ngoai.lenh"), { moi: { in_so: x => seen.push(x) } });
+  assert.equal(e.dem_len(), 1); assert.equal(e.dem_len(), 2);
+  assert.deepEqual(seen, [1, 2]); assert.equal(e.dem.value, 2);
+});
+test("bài mẫu: mọi tệp vi-du/*.lenh ghép -> tách -> ghép lại ra đúng từng byte", () => {
+  for (const f of fs.readdirSync(path.join(ROOT, "vi-du")).filter(f => f.endsWith(".lenh"))) roundTrip(read("vi-du/" + f));
+});
+
+// ---------- 4. Hằng số và LEB128 ----------
+test("LEB128: các mốc biên", () => {
+  assert.deepEqual(LEB.uleb(0), [0]); assert.deepEqual(LEB.uleb(127), [127]); assert.deepEqual(LEB.uleb(128), [0x80, 1]);
+  assert.deepEqual(LEB.uleb(624485), [0xE5, 0x8E, 0x26]);
+  assert.deepEqual(LEB.sleb(-1), [0x7F]); assert.deepEqual(LEB.sleb(63), [0x3F]); assert.deepEqual(LEB.sleb(64), [0xC0, 0]);
+  assert.deepEqual(LEB.sleb(-123456), [0xC0, 0xBB, 0x78]);
+  for (const v of [0n, 1n, -1n, 2n ** 31n - 1n, -(2n ** 31n), 2n ** 63n - 1n, -(2n ** 63n)]) assert.equal(LEB.readSleb(LEB.sleb(v), 0, 64)[0], v);
+});
+test("hằng số i32/i64 ở biên, kể cả viết dạng không dấu", () => {
+  const e = run(`@0:1 a : 127\n@65 -2147483648\n@11\n@0:1 b : 127\n@65 4294967295\n@11\n@0:1 c : 126\n@66 -9223372036854775808\n@11\n@0:1 d : 126\n@66 0xFFFFFFFFFFFFFFFF\n@11\n`);
+  assert.equal(e.a(), -2147483648); assert.equal(e.b(), -1); assert.equal(e.c(), -(2n ** 63n)); assert.equal(e.d(), -1n);
+});
+test("hằng số thực: thập phân, -0, vô cực và NaN bằng mẫu bit", () => {
+  const e = run(`@0:1 a : 124\n@68 -0.0\n@11\n@0:1 b : 125\n@67 0x7F800000\n@11\n@0:1 c : 124\n@68 0x7FF8000000000001\n@11\n@0:1 d : 125\n@67 0.1\n@11\n`);
+  assert.ok(Object.is(e.a(), -0)); assert.equal(e.b(), Infinity); assert.ok(Number.isNaN(e.c())); assert.equal(e.d(), Math.fround(0.1));
+  roundTrip(`@0:1 c : 124\n@68 0x7FF8000000000001\n@11\n@0:1 a : 124\n@68 -0.0\n@11\n`);
+});
+
+// ---------- 5. Báo lỗi rõ ràng, có số dòng ----------
+test("báo lỗi: mã không thuộc MVP, sai toán hạng, sai cấu trúc", () => {
+  const bad = (src, re) => assert.throws(() => assemble(src), re);
+  bad("@0:1 f\n@200\n@11", /Dòng 2: @200 không phải mã lệnh/);
+  bad("@0:1 f\n@6\n@11", /@6 không phải mã lệnh WebAssembly MVP/);
+  bad("@65 1", /ngoài hàm/);
+  bad("@0:1 f : 127\n@65\n@11", /cần một hằng số/);
+  bad("@0:1 f : 127\n@65 1 2\n@11", /tối đa 1 toán hạng/);
+  bad("@0:1 f : 127\n@65 4294967296\n@11", /ngoài khoảng/);
+  bad("@0:1 f\n@2 64\n@11", /chưa đóng/);
+  bad("@0:1 f 128\n@11", /kiểu 128 không có/);
+  bad("@0:5 1\n@0:1 f\n@65 0 @40 3 0 @26\n@11", /căn lề 3 vượt/);
+  bad("@0:1 f\n@11\n@0:1 f\n@11", /đã dùng/);
+  bad("@0:1 f\n@16 khong_co\n@11", /không có hàm tên "khong_co"/);
+  bad('@0:5 1\n@0:11 0 "chưa đóng\n', /chuỗi chưa đóng/);
+  bad("@0:1 f\n@11\n@0:3 x m n", /phải đứng trước mọi @0:1/);
+  bad("@0:12 1", /không có chỉ thị @0:12/);
+  bad("@2:1", /tầng trên/);
+});
+
+// ---------- 6. Gói tên: lớp hiển thị không đổi một bit nào ----------
+test("gói tên: khung gói có đủ 172 lệnh + 10 chỉ thị", () => {
+  assert.equal(Object.keys(G.packSkeleton().ma).length, 182);
+});
+test("gói tên: đổi sang gói tham chiếu rồi đổi về, .wasm giống hệt", () => {
+  const pack = G.loadPack(read("goi/tham-chieu.json"));
+  for (const f of ["lon-nhat.lenh", "giai-thua.lenh", "do-dai-chuoi.lenh", "goi-gian-tiep.lenh", "cong-ngoai.lenh", "bang-nhay.lenh"]) {
+    const src = read("vi-du/" + f);
+    // dạng có gói cần mỗi dòng một lệnh: dùng bản tách chuẩn
+    const neutral = disassemble(assemble(src).bytes);
+    const named = G.fromNeutral(neutral, pack);
+    assert.ok(!/^\s*@\d/m.test(named), "gói tham chiếu phải đặt tên cho mọi mã");
+    same(assemble(G.toNeutral(named, pack)).bytes, assemble(src).bytes);
+  }
+});
+test("gói tên: gói nhỏ tự viết, mã chưa có tên vẫn hiện @N", () => {
+  const pack = G.loadPack({ ten: "thử", ma: { "@0:1": "hàm", "@32": "lấy", "@106": "cộng", "@11": "" } });
+  const named = G.fromNeutral("@0:1 cộng 2\n@32 0\n@32 1\n@106\n@11", pack);
+  assert.equal(named, "hàm cộng 2\nlấy 0\nlấy 1\ncộng\n@11");
+  same(assemble(G.toNeutral(named, pack)).bytes, assemble(read("vi-du/cong.lenh")).bytes);
+});
+test("gói tên: từ chối gói sai", () => {
+  assert.throws(() => G.loadPack({ ma: { "@6": "x" } }), /không phải mã lệnh/);
+  assert.throws(() => G.loadPack({ ma: { "@106": "cộng", "@107": "cộng" } }), /bị dùng cho cả/);
+  assert.throws(() => G.loadPack({ ma: { "@106": "có cách" } }), /không hợp lệ/);
+  assert.throws(() => G.loadPack({ ma: { "@106": "@1" } }), /không hợp lệ/);
+});
+
+// ---------- 7. Gói nhiều tầng nghĩa, gói kiểu cũ, chuẩn Unicode, chạy trong trình duyệt ----------
+test("gói tên: khóa ghép @4.127 / @4.64 cho hai từ khác nhau trên cùng một lệnh", () => {
+  const pack = G.loadPack({ ten: "thử", ma: { "@0:1": "hàm", "@32": "lấy", "@74": "lớn_hơn", "@4.127": "nếu", "@4.64": "nếu_làm", "@5": "không_thì", "@11": "hết" } });
+  const src = read("vi-du/lon-nhat.lenh");
+  const named = G.fromNeutral(disassemble(assemble(src).bytes, { comments: false }), pack);
+  assert.match(named, /^nếu$/m);
+  assert.doesNotMatch(named, /nếu 127/);
+  same(assemble(G.toNeutral(named, pack)).bytes, assemble(src).bytes);
+  assert.equal(G.fromNeutral("@4 64", pack), "nếu_làm");
+  assert.equal(G.fromNeutral("@4.127", pack), "nếu");
+  assert.equal(G.fromNeutral("@4 126", pack), "@4 126");          // không có từ cho @4.126: giữ nguyên
+  assert.throws(() => G.loadPack({ ma: { "@106.1": "x" } }), /không có toán hạng/);
+});
+test("gói tên: nhập gói kiểu cũ của repo neutral-language, bỏ qua từ tầng câu", () => {
+  const old = { "hàm": [0, 1, 0], "biến": [0, 2, 0], "lấy": [1, 32, 1], "cộng": [1, 106, 0], "nếu": [1, [4, 127], 0], "hết": [1, 11, 0], "khi": [2, 1, 0] };
+  const { pack, skipped } = G.fromOldPack(old, "vi");
+  assert.deepEqual(skipped, ["khi"]);
+  assert.deepEqual(pack.ma, { "@0:1": "hàm", "@0:2": "biến", "@32": "lấy", "@106": "cộng", "@4.127": "nếu", "@11": "hết" });
+  const p = G.loadPack(pack);
+  same(assemble(G.toNeutral("hàm cộng 2\nlấy 0\nlấy 1\ncộng\nhết", p)).bytes, assemble(read("vi-du/cong.lenh")).bytes);
+});
+test("gói tên: gói mẫu tiếng Việt nạp được và đổi qua lại không mất byte", () => {
+  const p = G.loadPack(read("goi/vi-mau.json"));
+  for (const f of ["cong.lenh", "lon-nhat.lenh", "fibonacci.lenh"]) {
+    const bytes = assemble(read("vi-du/" + f)).bytes;
+    same(assemble(G.toNeutral(G.fromNeutral(disassemble(bytes), p), p)).bytes, bytes);
+  }
+});
+test("chuẩn Unicode: chữ Việt gõ kiểu tổ hợp hay dựng sẵn đều ra cùng byte", () => {
+  const composed = "@0:1 cộng 2\n@32 0\n@32 1\n@106\n@11", decomposed = composed.normalize("NFD");
+  assert.notEqual(composed, decomposed);
+  same(assemble(decomposed).bytes, assemble(composed).bytes);
+  const p = G.loadPack({ ma: { "@106": "cộng".normalize("NFD"), "@0:1": "hàm", "@32": "lấy", "@11": "hết" } });
+  same(assemble(G.toNeutral("hàm cộng 2\nlấy 0\nlấy 1\ncộng\nhết".normalize("NFD"), p)).bytes, assemble(composed).bytes);
+});
+test("trình duyệt: các tệp src chạy được khi không có require/module (như trang demo)", () => {
+  const vm = require("node:vm");
+  const ctx = vm.createContext({ TextEncoder, TextDecoder, WebAssembly });
+  for (const f of ["bang-ma.js", "leb.js", "ghep.js", "tach.js", "goi.js"]) vm.runInContext(read("src/" + f), ctx, { filename: f });
+  vm.runInContext(read("demo/du-lieu.js"), ctx);
+  const r = vm.runInContext(`AtxGhep.assemble(AtxDuLieu.samples["fibonacci.lenh"]).bytes`, ctx);
+  same(r, assemble(read("vi-du/fibonacci.lenh")).bytes);
+  const fresh = vm.runInContext(`JSON.stringify(Object.keys(AtxDuLieu.samples))`, ctx);
+  assert.deepEqual(JSON.parse(fresh), fs.readdirSync(path.join(ROOT, "vi-du")).filter(f => f.endsWith(".lenh")).sort(), "demo/du-lieu.js cũ: chạy npm run demo");
+  for (const [f, src] of Object.entries(vm.runInContext("AtxDuLieu.samples", ctx))) assert.equal(src, read("vi-du/" + f), "demo/du-lieu.js cũ: chạy npm run demo");
+});

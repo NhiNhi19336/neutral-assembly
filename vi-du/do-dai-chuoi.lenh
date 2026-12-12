@@ -1,0 +1,19 @@
+# Đếm số byte của chuỗi kết thúc bằng 0 trong bộ nhớ. Chuỗi lưu bằng UTF-8,
+# nên "à" chiếm 2 byte: "Xin chào @_x" dài 13 byte.
+# Chạy: node lenh.js chay vi-du/do-dai-chuoi.lenh do_dai 16
+@0:5 1                           # 1 trang bộ nhớ (64 KiB)
+@0:11 16 "Xin chào @_x" 0        # ghi chuỗi và byte 0 tại địa chỉ 16
+@0:7 2 0 bo_nho                  # xuất bộ nhớ ra ngoài với tên bo_nho
+@0:1 do_dai 127 : 127            # tham số: địa chỉ chuỗi
+@0:2 127                         # biến 1: số byte đã đếm
+@2 64
+  @3 64
+    @32 0 @32 1 @106             # địa chỉ + số đếm
+    @45 0 0                      # i32.load8_u: đọc 1 byte (căn lề 0, độ lệch 0)
+    @69 @13 1                    # gặp byte 0 thì thoát
+    @32 1 @65 1 @106 @33 1
+    @12 0
+  @11
+@11
+@32 1
+@11

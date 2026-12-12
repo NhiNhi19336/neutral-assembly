@@ -1,0 +1,24 @@
+# n! với số nguyên 64-bit (126 = i64). 20! vẫn đúng, 21! sẽ tràn.
+# Chạy: node lenh.js chay vi-du/giai-thua.lenh giai_thua 20
+@0:1 giai_thua 126 : 126
+@0:2 126              # biến 1: kết quả
+@66 1                 # i64.const 1
+@33 1
+@2 64                 # khối: nhảy tới đây = thoát
+  @3 64               # vòng: nhảy tới đây = lặp lại
+    @32 0
+    @80               # i64.eqz
+    @13 1             # n = 0 thì thoát khối
+    @32 1
+    @32 0
+    @126              # i64.mul
+    @33 1
+    @32 0
+    @66 1
+    @125              # i64.sub
+    @33 0
+    @12 0             # quay lại đầu vòng
+  @11
+@11
+@32 1
+@11

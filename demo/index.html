@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<!-- @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi · SPDX-License-Identifier: Apache-2.0 -->
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@_x · tầng thấp trung lập</title>
+<style>
+  :root { --bg:#fbfaf7; --fg:#1d1d1f; --muted:#6b6b70; --line:#dedbd3; --panel:#ffffff; --accent:#2f5d50; --bad:#a3352c; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151617; --fg:#e8e6e1; --muted:#9a9890; --line:#2e2f31; --panel:#1d1e20; --accent:#86b8a6; --bad:#e08a80; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:14px 18px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:baseline; flex-wrap:wrap; }
+  header b { font-size:18px; } header span { color:var(--muted); }
+  main { display:grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap:14px; padding:14px 18px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; min-width:0; }
+  h2 { font-size:14px; margin:0 0 8px; color:var(--muted); font-weight:600; }
+  textarea, pre, input, select, button { font:13px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+  textarea { width:100%; height:420px; resize:vertical; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:10px; tab-size:2; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  input, select { background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
+  button { background:var(--accent); color:var(--bg); border:0; border-radius:6px; padding:6px 12px; cursor:pointer; }
+  button.soft { background:transparent; color:var(--accent); border:1px solid var(--line); }
+  pre { margin:0; white-space:pre-wrap; word-break:break-word; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:10px; max-height:300px; overflow:auto; }
+  #status.bad { color:var(--bad); } #status { min-height:1.5em; }
+  table { border-collapse:collapse; width:100%; font:12.5px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+  td, th { text-align:left; padding:3px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; }
+  .scroll { max-height:300px; overflow:auto; }
+  .tabs button { margin-right:4px; }
+</style>
+</head>
+<body>
+<header><b>@_x</b><span>tầng thấp trung lập: mỗi @N là đúng một byte lệnh WebAssembly</span></header>
+<main>
+  <section>
+    <h2>Mã .lenh</h2>
+    <div class="bar">
+      <select id="sample"></select>
+      <select id="view"><option value="">Dạng @ (trung lập)</option></select>
+      <button class="soft" id="fmt" title="Ghép rồi tách lại thành dạng chuẩn, mỗi dòng một lệnh">Chuẩn hóa</button>
+    </div>
+    <textarea id="src" spellcheck="false"></textarea>
+    <div class="bar">
+      <label>Hàm <select id="fn"></select></label>
+      <label>Tham số <input id="args" value="" size="14" placeholder="ví dụ: 7, 12"></label>
+      <button id="run">Ghép và chạy</button>
+    </div>
+    <div id="status"></div>
+  </section>
+  <section>
+    <div class="tabs bar">
+      <button class="soft" data-tab="bytes">Từng dòng ra byte</button>
+      <button class="soft" data-tab="hex">Toàn bộ .wasm</button>
+      <button class="soft" data-tab="out">Kết quả</button>
+      <button class="soft" data-tab="ref">Tra bảng mã</button>
+    </div>
+    <div id="tab-bytes" class="scroll"></div>
+    <pre id="tab-hex" hidden></pre>
+    <pre id="tab-out" hidden></pre>
+    <div id="tab-ref" hidden>
+      <input id="q" placeholder="tìm: 106, 0x6A, add, cộng…" style="width:100%;margin-bottom:8px">
+      <div class="scroll"><table id="reftable"></table></div>
+    </div>
+  </section>
+</main>
+<script src="../src/bang-ma.js"></script>
+<script src="../src/leb.js"></script>
+<script src="../src/ghep.js"></script>
+<script src="../src/tach.js"></script>
+<script src="../src/goi.js"></script>
+<script src="du-lieu.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const D = globalThis.AtxDuLieu, BM = AtxBangMa, G = AtxGoi;
+const packs = Object.fromEntries(Object.entries(D.packs).map(([f, p]) => [f, G.loadPack(p)]));
+let currentPack = null, last = null;
+const log = [];
+
+for (const f of Object.keys(D.samples)) $("sample").add(new Option(f, f));
+for (const [f, p] of Object.entries(packs)) $("view").add(new Option("Gói: " + p.name, f));
+const hex = a => Array.from(a, x => x.toString(16).padStart(2, "0")).join(" ");
+const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+
+function neutralSource() { const s = $("src").value; return currentPack ? G.toNeutral(s, currentPack) : s; }
+function setStatus(msg, bad) { $("status").textContent = msg; $("status").className = bad ? "bad" : ""; }
+function show(tab) { for (const t of ["bytes", "hex", "out", "ref"]) $("tab-" + t).hidden = t !== tab; }
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => show(b.dataset.tab));
+
+function build() {
+  try {
+    const r = AtxGhep.assemble(neutralSource());
+    const ok = WebAssembly.validate(r.bytes);
+    last = r;
+    const fns = r.exports.filter(e => e.kind === 0).map(e => e.name);
+    const keep = $("fn").value;
+    $("fn").innerHTML = ""; fns.forEach(n => $("fn").add(new Option(n, n)));
+    if (fns.includes(keep)) $("fn").value = keep;
+    $("tab-bytes").innerHTML = "<table><tr><th>dòng</th><th>byte</th><th>lệnh</th></tr>" +
+      r.listing.map(l => `<tr><td>${l.line}</td><td>${hex(l.bytes)}</td><td>${esc(l.text)}</td></tr>`).join("") + "</table>";
+    $("tab-hex").textContent = hex(r.bytes);
+    setStatus(ok ? `${r.bytes.length} byte, WebAssembly xác nhận hợp lệ` : `${r.bytes.length} byte, nhưng WebAssembly báo không hợp lệ (sai kiểu trên ngăn xếp?)`, !ok);
+    return ok ? r : null;
+  } catch (e) { setStatus(e.message, true); last = null; return null; }
+}
+
+function run() {
+  const r = build(); if (!r) return;
+  log.length = 0;
+  const imports = {};
+  for (const im of r.imports) (imports[im.module] ||= {})[im.field] = (...a) => { log.push(`[${im.module}.${im.field}] ${a.join(", ")}`); };
+  try {
+    const inst = new WebAssembly.Instance(new WebAssembly.Module(r.bytes), imports);
+    const name = $("fn").value;
+    const meta = r.functions.find(f => f.index === (r.exports.find(e => e.name === name && e.kind === 0) || {}).index);
+    const raw = $("args").value.split(",").map(s => s.trim()).filter(Boolean);
+    const args = raw.map((s, i) => meta && meta.params[i] === "i64" ? BigInt(s) : Number(s));
+    const res = inst.exports[name](...args);
+    log.push(`${name}(${raw.join(", ")}) = ${res === undefined ? "(không trả gì)" : String(res)}`);
+  } catch (e) { log.push("Bẫy hoặc lỗi khi chạy: " + e.message); }
+  $("tab-out").textContent = log.join("\n"); show("out");
+}
+
+function loadSample() {
+  const f = $("sample").value;
+  let s = D.samples[f];
+  if (currentPack) s = G.fromNeutral(AtxTach.disassemble(AtxGhep.assemble(s).bytes, { comments: false }), currentPack);
+  $("src").value = s;
+  const m = D.samples[f].match(/chay [^\s]+ (\S+)((?: [-\d.]+)*)/);
+  build();
+  if (m) { $("fn").value = m[1]; $("args").value = m[2].trim().split(/\s+/).filter(Boolean).join(", "); } else $("args").value = "";
+}
+
+$("view").onchange = () => {
+  try {
+    const neutral = neutralSource();
+    currentPack = $("view").value ? packs[$("view").value] : null;
+    const canon = AtxTach.disassemble(AtxGhep.assemble(neutral).bytes, { comments: !currentPack });
+    $("src").value = currentPack ? G.fromNeutral(canon, currentPack) : canon;
+    build();
+  } catch (e) { setStatus(e.message, true); }
+};
+$("fmt").onclick = () => { try { const c = AtxTach.disassemble(AtxGhep.assemble(neutralSource()).bytes, { comments: !currentPack }); $("src").value = currentPack ? G.fromNeutral(c, currentPack) : c; build(); } catch (e) { setStatus(e.message, true); } };
+$("sample").onchange = loadSample;
+$("run").onclick = run;
+$("src").addEventListener("input", () => { clearTimeout(build.t); build.t = setTimeout(build, 250); });
+
+function refTable() {
+  const q = $("q").value.trim().toLowerCase();
+  const rows = BM.OPS.filter(o => !q || [o.at, String(o.code), o.hex.toLowerCase(), o.ref, o.vi || ""].some(s => s.toLowerCase().includes(q)));
+  $("reftable").innerHTML = "<tr><th>@</th><th>hex</th><th>tên tham chiếu</th><th>ngăn xếp</th><th>nghĩa</th></tr>" +
+    rows.map(o => `<tr><td>${o.at}</td><td>${o.hex}</td><td>${o.ref}</td><td>${o.pop ? `[${o.pop.join(" ")}]→[${o.push.join(" ")}]` : ""}</td><td>${esc(o.vi || "")}</td></tr>`).join("");
+}
+$("q").oninput = refTable; refTable();
+$("sample").value = "giai-thua.lenh"; loadSample(); show("bytes");
+</script>
+</body>
+</html>

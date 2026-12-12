@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<!-- @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi · SPDX-License-Identifier: Apache-2.0 -->
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@_x · tầng thấp trung lập</title>
+<style>
+  :root { --bg:#fbfaf7; --fg:#1d1d1f; --muted:#6b6b70; --line:#dedbd3; --panel:#ffffff; --accent:#2f5d50; --bad:#a3352c; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151617; --fg:#e8e6e1; --muted:#9a9890; --line:#2e2f31; --panel:#1d1e20; --accent:#86b8a6; --bad:#e08a80; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:14px 18px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:baseline; flex-wrap:wrap; }
+  header b { font-size:18px; } header span { color:var(--muted); }
+  main { display:grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap:14px; padding:14px 18px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; min-width:0; }
+  h2 { font-size:14px; margin:0 0 8px; color:var(--muted); font-weight:600; }
+  textarea, pre, input, select, button { font:13px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+  textarea { width:100%; height:420px; resize:vertical; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:10px; tab-size:2; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  input, select { background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
+  button { background:var(--accent); color:var(--bg); border:0; border-radius:6px; padding:6px 12px; cursor:pointer; }
+  button.soft { background:transparent; color:var(--accent); border:1px solid var(--line); }
+  pre { margin:0; white-space:pre-wrap; word-break:break-word; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:10px; max-height:300px; overflow:auto; }
+  #status.bad { color:var(--bad); } #status { min-height:1.5em; }
+  table { border-collapse:collapse; width:100%; font:12.5px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+  td, th { text-align:left; padding:3px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; }
+  .scroll { max-height:300px; overflow:auto; }
+  .tabs button { margin-right:4px; }
+</style>
+</head>
+<body>
+<header><b>@_x</b><span>tầng thấp trung lập: mỗi @N là đúng một byte lệnh WebAssembly</span></header>
+<main>
+  <section>
+    <h2>Mã .lenh</h2>
+    <div class="bar">
+      <select id="sample"></select>
+      <select id="view"><option value="">Dạng @ (trung lập)</option></select>
+      <button class="soft" id="fmt" title="Ghép rồi tách lại thành dạng chuẩn, mỗi dòng một lệnh">Chuẩn hóa</button>
+    </div>
+    <textarea id="src" spellcheck="false"></textarea>
+    <div class="bar">
+      <label>Hàm <select id="fn"></select></label>
+      <label>Tham số <input id="args" value="" size="14" placeholder="ví dụ: 7, 12"></label>
+      <button id="run">Ghép và chạy</button>
+    </div>
+    <div id="status"></div>
+  </section>
+  <section>
+    <div class="tabs bar">
+      <button class="soft" data-tab="bytes">Từng dòng ra byte</button>
+      <button class="soft" data-tab="hex">Toàn bộ .wasm</button>
+      <button class="soft" data-tab="out">Kết quả</button>
+      <button class="soft" data-tab="ref">Tra bảng mã</button>
+    </div>
+    <div id="tab-bytes" class="scroll"></div>
+    <pre id="tab-hex" hidden></pre>
+    <pre id="tab-out" hidden></pre>
+    <div id="tab-ref" hidden>
+      <input id="q" placeholder="tìm: 106, 0x6A, add, cộng…" style="width:100%;margin-bottom:8px">
+      <div class="scroll"><table id="reftable"></table></div>
+    </div>
+  </section>
+</main>
+<script>
+// @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+// SPDX-License-Identifier: Apache-2.0
+//
+// Bảng mã lệnh @: nguồn sự thật duy nhất của tầng thấp.
+// Mỗi @N là đúng một byte opcode của WebAssembly MVP (N viết ở hệ thập phân).
+// Cột "tên tham chiếu" là tên trong đặc tả WebAssembly, chỉ để đối chiếu, không phải lớp gốc.
+//
+// Loại toán hạng (imm):
+//   bt  = kiểu khối (64 rỗng, 127 i32, 126 i64, 125 f32, 124 f64)
+//   lbl = chỉ số nhãn          brt = danh sách nhãn + nhãn mặc định
+//   fn  = chỉ số/tên hàm       ci  = chữ ký hàm gọi gián tiếp (+ byte bảng 0)
+//   loc = chỉ số biến cục bộ   glb = chỉ số/tên biến toàn cục
+//   mem = memarg (căn lề, độ lệch)   z = byte dành riêng 0x00
+//   i32/i64/f32/f64 = hằng số
+(function (root) {
+  "use strict";
+
+  const T = { 127: "i32", 126: "i64", 125: "f32", 124: "f64" };
+  const TYPE_CODE = { i32: 127, i64: 126, f32: 125, f64: 124 };
+
+  // [byte, tên tham chiếu, loại toán hạng]
+  const RAW = [
+    // --- Điều khiển ---
+    [0x00, "unreachable"], [0x01, "nop"],
+    [0x02, "block", "bt"], [0x03, "loop", "bt"], [0x04, "if", "bt"], [0x05, "else"],
+    [0x0B, "end"], [0x0C, "br", "lbl"], [0x0D, "br_if", "lbl"], [0x0E, "br_table", "brt"],
+    [0x0F, "return"], [0x10, "call", "fn"], [0x11, "call_indirect", "ci"],
+    // --- Tham số ---
+    [0x1A, "drop"], [0x1B, "select"],
+    // --- Biến ---
+    [0x20, "local.get", "loc"], [0x21, "local.set", "loc"], [0x22, "local.tee", "loc"],
+    [0x23, "global.get", "glb"], [0x24, "global.set", "glb"],
+    // --- Bộ nhớ ---
+    [0x28, "i32.load", "mem"], [0x29, "i64.load", "mem"], [0x2A, "f32.load", "mem"], [0x2B, "f64.load", "mem"],
+    [0x2C, "i32.load8_s", "mem"], [0x2D, "i32.load8_u", "mem"], [0x2E, "i32.load16_s", "mem"], [0x2F, "i32.load16_u", "mem"],
+    [0x30, "i64.load8_s", "mem"], [0x31, "i64.load8_u", "mem"], [0x32, "i64.load16_s", "mem"], [0x33, "i64.load16_u", "mem"],
+    [0x34, "i64.load32_s", "mem"], [0x35, "i64.load32_u", "mem"],
+    [0x36, "i32.store", "mem"], [0x37, "i64.store", "mem"], [0x38, "f32.store", "mem"], [0x39, "f64.store", "mem"],
+    [0x3A, "i32.store8", "mem"], [0x3B, "i32.store16", "mem"],
+    [0x3C, "i64.store8", "mem"], [0x3D, "i64.store16", "mem"], [0x3E, "i64.store32", "mem"],
+    [0x3F, "memory.size", "z"], [0x40, "memory.grow", "z"],
+    // --- Hằng số ---
+    [0x41, "i32.const", "i32"], [0x42, "i64.const", "i64"], [0x43, "f32.const", "f32"], [0x44, "f64.const", "f64"],
+    // --- So sánh i32 ---
+    [0x45, "i32.eqz"], [0x46, "i32.eq"], [0x47, "i32.ne"], [0x48, "i32.lt_s"], [0x49, "i32.lt_u"],
+    [0x4A, "i32.gt_s"], [0x4B, "i32.gt_u"], [0x4C, "i32.le_s"], [0x4D, "i32.le_u"], [0x4E, "i32.ge_s"], [0x4F, "i32.ge_u"],
+    // --- So sánh i64 ---
+    [0x50, "i64.eqz"], [0x51, "i64.eq"], [0x52, "i64.ne"], [0x53, "i64.lt_s"], [0x54, "i64.lt_u"],
+    [0x55, "i64.gt_s"], [0x56, "i64.gt_u"], [0x57, "i64.le_s"], [0x58, "i64.le_u"], [0x59, "i64.ge_s"], [0x5A, "i64.ge_u"],
+    // --- So sánh f32, f64 ---
+    [0x5B, "f32.eq"], [0x5C, "f32.ne"], [0x5D, "f32.lt"], [0x5E, "f32.gt"], [0x5F, "f32.le"], [0x60, "f32.ge"],
+    [0x61, "f64.eq"], [0x62, "f64.ne"], [0x63, "f64.lt"], [0x64, "f64.gt"], [0x65, "f64.le"], [0x66, "f64.ge"],
+    // --- Số học i32 ---
+    [0x67, "i32.clz"], [0x68, "i32.ctz"], [0x69, "i32.popcnt"], [0x6A, "i32.add"], [0x6B, "i32.sub"], [0x6C, "i32.mul"],
+    [0x6D, "i32.div_s"], [0x6E, "i32.div_u"], [0x6F, "i32.rem_s"], [0x70, "i32.rem_u"],
+    [0x71, "i32.and"], [0x72, "i32.or"], [0x73, "i32.xor"], [0x74, "i32.shl"], [0x75, "i32.shr_s"], [0x76, "i32.shr_u"],
+    [0x77, "i32.rotl"], [0x78, "i32.rotr"],
+    // --- Số học i64 ---
+    [0x79, "i64.clz"], [0x7A, "i64.ctz"], [0x7B, "i64.popcnt"], [0x7C, "i64.add"], [0x7D, "i64.sub"], [0x7E, "i64.mul"],
+    [0x7F, "i64.div_s"], [0x80, "i64.div_u"], [0x81, "i64.rem_s"], [0x82, "i64.rem_u"],
+    [0x83, "i64.and"], [0x84, "i64.or"], [0x85, "i64.xor"], [0x86, "i64.shl"], [0x87, "i64.shr_s"], [0x88, "i64.shr_u"],
+    [0x89, "i64.rotl"], [0x8A, "i64.rotr"],
+    // --- Số học f32 ---
+    [0x8B, "f32.abs"], [0x8C, "f32.neg"], [0x8D, "f32.ceil"], [0x8E, "f32.floor"], [0x8F, "f32.trunc"], [0x90, "f32.nearest"],
+    [0x91, "f32.sqrt"], [0x92, "f32.add"], [0x93, "f32.sub"], [0x94, "f32.mul"], [0x95, "f32.div"],
+    [0x96, "f32.min"], [0x97, "f32.max"], [0x98, "f32.copysign"],
+    // --- Số học f64 ---
+    [0x99, "f64.abs"], [0x9A, "f64.neg"], [0x9B, "f64.ceil"], [0x9C, "f64.floor"], [0x9D, "f64.trunc"], [0x9E, "f64.nearest"],
+    [0x9F, "f64.sqrt"], [0xA0, "f64.add"], [0xA1, "f64.sub"], [0xA2, "f64.mul"], [0xA3, "f64.div"],
+    [0xA4, "f64.min"], [0xA5, "f64.max"], [0xA6, "f64.copysign"],
+    // --- Chuyển kiểu ---
+    [0xA7, "i32.wrap_i64"], [0xA8, "i32.trunc_f32_s"], [0xA9, "i32.trunc_f32_u"], [0xAA, "i32.trunc_f64_s"], [0xAB, "i32.trunc_f64_u"],
+    [0xAC, "i64.extend_i32_s"], [0xAD, "i64.extend_i32_u"],
+    [0xAE, "i64.trunc_f32_s"], [0xAF, "i64.trunc_f32_u"], [0xB0, "i64.trunc_f64_s"], [0xB1, "i64.trunc_f64_u"],
+    [0xB2, "f32.convert_i32_s"], [0xB3, "f32.convert_i32_u"], [0xB4, "f32.convert_i64_s"], [0xB5, "f32.convert_i64_u"],
+    [0xB6, "f32.demote_f64"],
+    [0xB7, "f64.convert_i32_s"], [0xB8, "f64.convert_i32_u"], [0xB9, "f64.convert_i64_s"], [0xBA, "f64.convert_i64_u"],
+    [0xBB, "f64.promote_f32"],
+    [0xBC, "i32.reinterpret_f32"], [0xBD, "i64.reinterpret_f64"], [0xBE, "f32.reinterpret_i32"], [0xBF, "f64.reinterpret_i64"],
+  ];
+
+  // ---- Nghĩa tiếng Việt (mô tả, không phải từ khóa) ----
+  const STEM_VI = {
+    eqz: "bằng 0 thì ra 1, khác thì ra 0", eq: "bằng nhau", ne: "khác nhau",
+    lt_s: "nhỏ hơn (có dấu)", lt_u: "nhỏ hơn (không dấu)", gt_s: "lớn hơn (có dấu)", gt_u: "lớn hơn (không dấu)",
+    le_s: "nhỏ hơn hoặc bằng (có dấu)", le_u: "nhỏ hơn hoặc bằng (không dấu)",
+    ge_s: "lớn hơn hoặc bằng (có dấu)", ge_u: "lớn hơn hoặc bằng (không dấu)",
+    lt: "nhỏ hơn", gt: "lớn hơn", le: "nhỏ hơn hoặc bằng", ge: "lớn hơn hoặc bằng",
+    clz: "đếm số bit 0 đầu", ctz: "đếm số bit 0 cuối", popcnt: "đếm số bit 1",
+    add: "cộng", sub: "trừ", mul: "nhân", div_s: "chia (có dấu)", div_u: "chia (không dấu)", div: "chia",
+    rem_s: "lấy dư (có dấu)", rem_u: "lấy dư (không dấu)",
+    and: "VÀ từng bit", or: "HOẶC từng bit", xor: "HOẶC LOẠI TRỪ từng bit",
+    shl: "dịch bit sang trái", shr_s: "dịch bit sang phải (giữ dấu)", shr_u: "dịch bit sang phải (điền 0)",
+    rotl: "xoay bit sang trái", rotr: "xoay bit sang phải",
+    abs: "giá trị tuyệt đối", neg: "đổi dấu", ceil: "làm tròn lên", floor: "làm tròn xuống",
+    trunc: "bỏ phần thập phân", nearest: "làm tròn tới số nguyên gần nhất (hòa về chẵn)", sqrt: "căn bậc hai",
+    min: "số nhỏ hơn", max: "số lớn hơn", copysign: "lấy độ lớn của số thứ nhất, dấu của số thứ hai",
+  };
+  const FIXED_VI = {
+    unreachable: "dừng ngay, báo lỗi (bẫy)", nop: "không làm gì",
+    block: "mở khối; nhảy tới nhãn của khối = ra khỏi khối", loop: "mở vòng lặp; nhảy tới nhãn của vòng = quay lại đầu vòng",
+    if: "lấy số trên đỉnh: khác 0 thì chạy nhánh đầu", else: "bắt đầu nhánh còn lại của @4", end: "đóng khối, vòng, nhánh hoặc thân hàm",
+    br: "nhảy tới nhãn thứ n tính từ khối trong cùng", br_if: "lấy số trên đỉnh: khác 0 thì nhảy tới nhãn n",
+    br_table: "nhảy theo bảng: chỉ số trên đỉnh chọn nhãn, ngoài bảng thì dùng nhãn mặc định",
+    return: "trả về từ hàm", call: "gọi hàm theo chỉ số", call_indirect: "gọi hàm qua bảng, kiểm tra chữ ký lúc chạy",
+    drop: "bỏ giá trị trên đỉnh", select: "lấy điều kiện trên đỉnh: khác 0 chọn giá trị thứ nhất, bằng 0 chọn giá trị thứ hai",
+    "local.get": "đọc biến cục bộ (tham số là các biến đầu tiên)", "local.set": "ghi đỉnh vào biến cục bộ",
+    "local.tee": "ghi đỉnh vào biến cục bộ và giữ lại trên ngăn xếp",
+    "global.get": "đọc biến toàn cục", "global.set": "ghi đỉnh vào biến toàn cục (biến phải cho phép đổi)",
+    "memory.size": "số trang bộ nhớ hiện có (1 trang = 65536 byte)", "memory.grow": "nới bộ nhớ thêm n trang, trả số trang cũ hoặc -1",
+    "i32.wrap_i64": "cắt số 64-bit lấy 32 bit thấp",
+    "i64.extend_i32_s": "nới số 32-bit thành 64-bit (giữ dấu)", "i64.extend_i32_u": "nới số 32-bit thành 64-bit (điền 0)",
+    "f32.demote_f64": "hạ số thực 64-bit xuống 32-bit", "f64.promote_f32": "nâng số thực 32-bit lên 64-bit",
+  };
+
+  const NATURAL_ALIGN = { 8: 0, 16: 1, 32: 2, 64: 3 };
+  const bitsOf = t => (t === "i64" || t === "f64") ? 64 : 32;
+
+  function describe(name, byte) {
+    const [ty, op] = name.split(".");
+    const e = { code: byte, at: "@" + byte, hex: "0x" + byte.toString(16).toUpperCase().padStart(2, "0"), ref: name };
+    if (FIXED_VI[name]) e.vi = FIXED_VI[name];
+    if (!op) return e;
+    let m;
+    if (op === "const") { e.pop = []; e.push = [ty]; e.vi = `nạp hằng số ${ty}`; }
+    else if ((m = op.match(/^load(8|16|32)?(_[su])?$/))) {
+      const size = m[1] ? +m[1] : bitsOf(ty);
+      e.pop = ["i32"]; e.push = [ty]; e.align = NATURAL_ALIGN[size]; e.bytes = size / 8;
+      e.vi = `đọc ${size / 8} byte từ bộ nhớ thành ${ty}` + (m[2] === "_s" ? " (giữ dấu)" : m[2] === "_u" ? " (điền 0)" : "");
+    } else if ((m = op.match(/^store(8|16|32)?$/))) {
+      const size = m[1] ? +m[1] : bitsOf(ty);
+      e.pop = ["i32", ty]; e.push = []; e.align = NATURAL_ALIGN[size]; e.bytes = size / 8;
+      e.vi = `ghi ${size / 8} byte thấp của ${ty} vào bộ nhớ`;
+    } else if (ty === "memory") { e.pop = op === "grow" ? ["i32"] : []; e.push = ["i32"]; }
+    else if (ty === "local" || ty === "global") { /* tuỳ kiểu biến */ }
+    else if ((m = op.match(/_(i32|i64|f32|f64)(_[su])?$/))) {           // chuyển kiểu
+      e.pop = [m[1]]; e.push = [ty];
+      if (!e.vi) {
+        const kind = op.split("_")[0];
+        const sign = m[2] === "_s" ? " (có dấu)" : m[2] === "_u" ? " (không dấu)" : "";
+        e.vi = { trunc: `cắt phần thập phân của ${m[1]} thành ${ty}${sign}`, convert: `đổi ${m[1]}${sign} thành số thực ${ty}`,
+                 reinterpret: `giữ nguyên 32/64 bit, đọc lại ${m[1]} như ${ty}` }[kind];
+      }
+    } else if (op === "eqz") { e.pop = [ty]; e.push = ["i32"]; e.vi = STEM_VI.eqz; }
+    else if (/^(eq|ne|lt|gt|le|ge)(_[su])?$/.test(op)) { e.pop = [ty, ty]; e.push = ["i32"]; e.vi = "so sánh " + STEM_VI[op] + ": đúng ra 1, sai ra 0"; }
+    else if (/^(clz|ctz|popcnt|abs|neg|ceil|floor|trunc|nearest|sqrt)$/.test(op)) { e.pop = [ty]; e.push = [ty]; e.vi = STEM_VI[op]; }
+    else { e.pop = [ty, ty]; e.push = [ty]; e.vi = STEM_VI[op]; }
+    if (!e.vi) throw new Error("Thiếu nghĩa cho " + name);
+    return e;
+  }
+
+  const OPS = RAW.map(([byte, name, imm]) => Object.assign(describe(name, byte), { imm: imm || null }));
+  const BY_CODE = new Map(OPS.map(o => [o.code, o]));
+
+  const api = { OPS, BY_CODE, T, TYPE_CODE, BLOCK_EMPTY: 64 };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.AtxBangMa = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+</script>
+<script>
+// @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+// SPDX-License-Identifier: Apache-2.0
+//
+// LEB128: mỗi byte giữ 7 bit, bit cao = "còn byte nữa". Dùng BigInt để đúng cả số 64-bit.
+(function (root) {
+  "use strict";
+  function uleb(n) {
+    let v = BigInt(n);
+    if (v < 0n) throw new RangeError("LEB128 không dấu không nhận số âm: " + n);
+    const out = [];
+    do { let b = Number(v & 0x7Fn); v >>= 7n; if (v) b |= 0x80; out.push(b); } while (v);
+    return out;
+  }
+  function sleb(n) {
+    let v = BigInt(n);
+    const out = [];
+    for (;;) {
+      const b = Number(v & 0x7Fn); v >>= 7n;          // >> của BigInt là dịch số học (giữ dấu)
+      if ((v === 0n && !(b & 0x40)) || (v === -1n && (b & 0x40))) { out.push(b); return out; }
+      out.push(b | 0x80);
+    }
+  }
+  // Đọc: trả [giá trị BigInt, vị trí kế tiếp]
+  function readUleb(buf, i) {
+    let v = 0n, shift = 0n, b;
+    do { if (i >= buf.length) throw new RangeError("LEB128 bị cụt"); b = buf[i++]; v |= BigInt(b & 0x7F) << shift; shift += 7n; } while (b & 0x80);
+    return [v, i];
+  }
+  function readSleb(buf, i, bits) {
+    let v = 0n, shift = 0n, b;
+    do { if (i >= buf.length) throw new RangeError("LEB128 bị cụt"); b = buf[i++]; v |= BigInt(b & 0x7F) << shift; shift += 7n; } while (b & 0x80);
+    if (b & 0x40) v -= 1n << shift;
+    return [BigInt.asIntN(bits || 64, v), i];
+  }
+  const api = { uleb, sleb, readUleb, readSleb };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.AtxLeb = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+</script>
+<script>
+// @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+// SPDX-License-Identifier: Apache-2.0
+//
+// Ghép: tệp .lenh (chỉ có số @) -> nhị phân .wasm.
+// Quy ước đầy đủ: docs/CU-PHAP.md. Tóm tắt:
+//   @N          = đúng một byte lệnh N của WebAssembly (thập phân), toán hạng viết sau cách nhau dấu cách
+//   @N.a.b      = @N a b (viết dính, như @4.127 của repo cũ)
+//   @0:k ...    = chỉ thị khai báo (không phải lệnh máy): hàm, biến, bộ nhớ, dữ liệu...
+//   #           = chú thích tới hết dòng
+//   kiểu        = số của WebAssembly: 127 i32, 126 i64, 125 f32, 124 f64; khối rỗng 64
+(function (root) {
+  "use strict";
+  const BM = typeof require === "function" ? require("./bang-ma.js") : root.AtxBangMa;
+  const LEB = typeof require === "function" ? require("./leb.js") : root.AtxLeb;
+  const { uleb, sleb } = LEB;
+
+  const VALTYPES = new Set([127, 126, 125, 124]);
+  const BLOCKTYPES = new Set([64, 127, 126, 125, 124]);
+  const TYPE_NAME = { 127: "i32", 126: "i64", 125: "f32", 124: "f64" };
+  const CONST_OP = { 127: 0x41, 126: 0x42, 125: 0x43, 124: 0x44 };
+  const DIRECTIVES = { 1: "hàm", 2: "biến cục bộ", 3: "nhập hàm", 4: "bảng", 5: "bộ nhớ", 6: "biến toàn cục",
+                       7: "xuất", 8: "hàm khởi động", 9: "phần tử bảng", 11: "dữ liệu" };
+
+  class LenhError extends Error {
+    constructor(line, msg) { super(line ? `Dòng ${line}: ${msg}` : msg); this.line = line; this.name = "LenhError"; }
+  }
+
+  const utf8 = s => Array.from(new TextEncoder().encode(s));
+
+  // ---- Tách dòng thành từ ----
+  function tokenize(text, line) {
+    const out = [];
+    let i = 0;
+    while (i < text.length) {
+      const c = text[i];
+      if (c === "#") break;
+      if (/\s/.test(c)) { i++; continue; }
+      if (c === '"') {
+        let s = ""; i++;
+        for (;;) {
+          if (i >= text.length) throw new LenhError(line, "chuỗi chưa đóng dấu \"");
+          const d = text[i++];
+          if (d === '"') break;
+          if (d === "\\") {
+            const e = text[i++];
+            if (e === "n") s += "\n"; else if (e === "t") s += "\t"; else if (e === "0") s += "\0";
+            else if (e === "\\" || e === '"') s += e;
+            else if (e === "x") { const h = text.slice(i, i + 2); if (!/^[0-9a-fA-F]{2}$/.test(h)) throw new LenhError(line, "\\x cần 2 chữ số hex"); s += String.fromCharCode(parseInt(h, 16)); i += 2; }
+            else throw new LenhError(line, "kí tự thoát không hợp lệ: \\" + e);
+          } else s += d;
+        }
+        out.push({ s, str: true });
+      } else {
+        let j = i; while (j < text.length && !/\s/.test(text[j]) && text[j] !== "#") j++;
+        out.push({ s: text.slice(i, j).normalize("NFC"), str: false });
+        i = j;
+      }
+    }
+    return out;
+  }
+
+  // ---- Đọc số ----
+  function bigInt(tok, line, what) {
+    if (!tok || tok.str) throw new LenhError(line, `thiếu ${what}`);
+    const s = tok.s;
+    if (/^[+-]?\d+$/.test(s)) return BigInt(s);
+    if (/^[+-]?0x[0-9a-fA-F]+$/.test(s)) { const neg = s[0] === "-"; const v = BigInt(s.replace(/^[+-]/, "")); return neg ? -v : v; }
+    throw new LenhError(line, `${what} phải là số nguyên, gặp "${s}"`);
+  }
+  function uint(tok, line, what, max) {
+    const v = bigInt(tok, line, what);
+    if (v < 0n || v > BigInt(max === undefined ? 0xFFFFFFFF : max)) throw new LenhError(line, `${what} ngoài khoảng cho phép: ${tok.s}`);
+    return Number(v);
+  }
+  function isNumTok(tok) { return tok && !tok.str && /^[+-]?(\d|0x)/.test(tok.s); }
+
+  function floatBytes(tok, line, bits) {
+    if (!tok || tok.str) throw new LenhError(line, "thiếu hằng số thực");
+    const s = tok.s;
+    const buf = new DataView(new ArrayBuffer(bits / 8));
+    if (/^0x[0-9a-fA-F]+$/.test(s)) {                    // mẫu bit thô (để viết đúng NaN, vô cực)
+      const v = BigInt(s);
+      if (v >= 1n << BigInt(bits)) throw new LenhError(line, `mẫu bit quá ${bits} bit: ${s}`);
+      if (bits === 32) buf.setUint32(0, Number(v), true); else buf.setBigUint64(0, v, true);
+    } else if (/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) {
+      const n = Number(s);
+      if (bits === 32) buf.setFloat32(0, n, true); else buf.setFloat64(0, n, true);
+    } else throw new LenhError(line, `hằng số thực không hợp lệ: "${s}" (viết số thập phân, hoặc 0x + mẫu bit)`);
+    return Array.from(new Uint8Array(buf.buffer));
+  }
+
+  function valtype(tok, line) {
+    const v = uint(tok, line, "kiểu", 255);
+    if (!VALTYPES.has(v)) throw new LenhError(line, `kiểu ${v} không có (dùng 127 i32, 126 i64, 125 f32, 124 f64)`);
+    return v;
+  }
+
+  // Chữ ký: "<tham số...> : <kết quả...>". Dạng cũ: đúng một số < 64, không có ":" = n tham số i32, trả 1 i32.
+  function parseSig(toks, line, legacyAllowed) {
+    if (legacyAllowed && toks.length === 1 && isNumTok(toks[0]) && Number(bigInt(toks[0], line, "số tham số")) < 64) {
+      const n = uint(toks[0], line, "số tham số", 63);
+      return { params: Array(n).fill(127), results: [127], legacy: true };
+    }
+    const colon = toks.findIndex(t => !t.str && t.s === ":");
+    const p = colon < 0 ? toks : toks.slice(0, colon);
+    const r = colon < 0 ? [] : toks.slice(colon + 1);
+    if (r.some(t => !t.str && t.s === ":")) throw new LenhError(line, "chữ ký chỉ có một dấu \":\"");
+    return { params: p.map(t => valtype(t, line)), results: r.map(t => valtype(t, line)) };
+  }
+
+  function isName(tok) { return tok && !isNumTok(tok) && tok.s !== ":" && !tok.s.startsWith("@"); }
+
+  function assemble(source) {
+    const lines = source.replace(/^﻿/, "").split(/\r?\n/);
+    const types = [], typeKey = new Map();
+    const typeIndex = sig => {
+      const k = sig.params.join(",") + "|" + sig.results.join(",");
+      if (!typeKey.has(k)) { typeKey.set(k, types.length); types.push({ params: sig.params, results: sig.results }); }
+      return typeKey.get(k);
+    };
+    const imports = [], funcs = [], globals = [], exports = [], elems = [], datas = [];
+    let table = null, memory = null, start = null;
+    const funcNames = new Map(), globalNames = new Map();
+    let cur = null;                                       // hàm đang viết thân
+
+    const addFuncName = (name, idx, line) => {
+      if (funcNames.has(name) || globalNames.has(name)) throw new LenhError(line, `tên "${name}" đã dùng`);
+      funcNames.set(name, idx);
+    };
+    const constExpr = (type, tok, line) => [CONST_OP[type], ...constImm(type, tok, line), 0x0B];
+    function constImm(type, tok, line) {
+      if (type === 127) { const v = bigInt(tok, line, "hằng số i32"); if (v < -(2n ** 31n) || v > 2n ** 32n - 1n) throw new LenhError(line, "hằng số i32 ngoài khoảng"); return sleb(BigInt.asIntN(32, v)); }
+      if (type === 126) { const v = bigInt(tok, line, "hằng số i64"); if (v < -(2n ** 63n) || v > 2n ** 64n - 1n) throw new LenhError(line, "hằng số i64 ngoài khoảng"); return sleb(BigInt.asIntN(64, v)); }
+      return floatBytes(tok, line, type === 125 ? 32 : 64);
+    }
+    const ref = (kind, tok, line) => {                    // tham chiếu hàm/biến: số hoặc tên (giải sau)
+      if (!tok) throw new LenhError(line, kind === "fn" ? "thiếu chỉ số hoặc tên hàm" : "thiếu chỉ số hoặc tên biến toàn cục");
+      if (isNumTok(tok)) return { idx: uint(tok, line, "chỉ số") };
+      if (tok.str || !isName(tok)) throw new LenhError(line, `tên không hợp lệ: "${tok.s}"`);
+      return { kind, name: tok.s, line };
+    };
+
+    function directive(k, args, line) {
+      if (cur && k !== 2) throw new LenhError(line, `hàm "${cur.label}" chưa đóng (thiếu @11) trước @0:${k}`);
+      switch (k) {
+        case 1: {
+          const nameTok = args[0];
+          if (!isName(nameTok) || nameTok.str) throw new LenhError(line, "@0:1 cần tên hàm ngay sau (dùng - cho hàm không tên, -tên cho hàm không xuất)");
+          const raw = nameTok.s;
+          const exported = !raw.startsWith("-");
+          const name = exported ? raw : raw.slice(1);
+          const sig = parseSig(args.slice(1), line, true);
+          const idx = imports.length + funcs.length;
+          if (name) addFuncName(name, idx, line);
+          cur = { label: name || "#" + idx, name, exported, typeIdx: typeIndex(sig), sig, locals: [], body: [], depth: 1, started: false, line };
+          funcs.push(cur);
+          return;
+        }
+        case 2: {
+          if (!cur) throw new LenhError(line, "@0:2 phải nằm trong hàm, ngay sau @0:1");
+          if (cur.started) throw new LenhError(line, "@0:2 phải đứng trước lệnh đầu tiên của thân hàm");
+          if (args.length === 1 && isNumTok(args[0]) && Number(bigInt(args[0], line, "số biến")) < 64) {
+            const n = uint(args[0], line, "số biến", 63);
+            for (let i = 0; i < n; i++) cur.locals.push(127);
+          } else args.forEach(t => cur.locals.push(valtype(t, line)));
+          return;
+        }
+        case 3: {
+          if (funcs.length) throw new LenhError(line, "@0:3 (nhập hàm) phải đứng trước mọi @0:1, vì hàm nhập chiếm các chỉ số đầu");
+          const [n, mod, field] = args;
+          if (!isName(n) || n.str) throw new LenhError(line, "@0:3 cần: tên mô-đun trường chữ-ký");
+          if (!mod || !field) throw new LenhError(line, "@0:3 cần tên mô-đun và tên trường");
+          const sig = parseSig(args.slice(3), line, false);
+          const idx = imports.length;
+          addFuncName(n.s, idx, line);
+          imports.push({ name: n.s, module: mod.s, field: field.s, typeIdx: typeIndex(sig) });
+          return;
+        }
+        case 4: case 5: {
+          if (k === 4 ? table : memory) throw new LenhError(line, `WebAssembly MVP chỉ cho một ${DIRECTIVES[k]}`);
+          const lim = { min: uint(args[0], line, "số tối thiểu"), max: args[1] ? uint(args[1], line, "số tối đa") : null };
+          if (args.length > 2) throw new LenhError(line, `@0:${k} chỉ nhận: tối-thiểu [tối-đa]`);
+          if (k === 5 && (lim.min > 65536 || (lim.max !== null && lim.max > 65536))) throw new LenhError(line, "bộ nhớ tối đa 65536 trang");
+          if (lim.max !== null && lim.max < lim.min) throw new LenhError(line, "tối đa nhỏ hơn tối thiểu");
+          if (k === 4) table = lim; else memory = lim;
+          return;
+        }
+        case 6: {
+          const t = valtype(args[0], line);
+          const mut = uint(args[1], line, "cờ đổi được (0 hoặc 1)", 1);
+          const init = constExpr(t, args[2], line);
+          const name = args[3];
+          if (args.length > 4) throw new LenhError(line, "@0:6 chỉ nhận: kiểu đổi-được giá-trị-đầu [tên]");
+          if (name) {
+            if (!isName(name) || name.str) throw new LenhError(line, `tên biến toàn cục không hợp lệ`);
+            if (funcNames.has(name.s) || globalNames.has(name.s)) throw new LenhError(line, `tên "${name.s}" đã dùng`);
+            globalNames.set(name.s, globals.length);
+          }
+          globals.push({ type: t, mut, init });
+          return;
+        }
+        case 7: {
+          const kind = uint(args[0], line, "loại xuất (0 hàm, 1 bảng, 2 bộ nhớ, 3 biến toàn cục)", 3);
+          const r = kind === 0 ? ref("fn", args[1], line) : kind === 3 ? ref("glb", args[1], line) : { idx: uint(args[1], line, "chỉ số") };
+          let name = args[2] ? args[2].s : r.name;
+          if (name === undefined) throw new LenhError(line, "@0:7 cần tên xuất");
+          exports.push({ name, kind, ref: r, line });
+          return;
+        }
+        case 8: if (start) throw new LenhError(line, "chỉ có một hàm khởi động"); start = ref("fn", args[0], line); return;
+        case 9: {
+          if (args.length < 1) throw new LenhError(line, "@0:9 cần: độ-lệch hàm...");
+          elems.push({ offset: constExpr(127, args[0], line), refs: args.slice(1).map(t => ref("fn", t, line)) });
+          return;
+        }
+        case 11: {
+          const bytes = [];
+          for (const t of args.slice(1)) {
+            if (t.str) bytes.push(...utf8(t.s));
+            else bytes.push(uint(t, line, "byte dữ liệu", 255));
+          }
+          datas.push({ offset: constExpr(127, args[0], line), bytes });
+          return;
+        }
+        default: throw new LenhError(line, `không có chỉ thị @0:${k}`);
+      }
+    }
+
+    function instruction(code, args, line, text) {
+      const op = BM.BY_CODE.get(code);
+      if (!op) throw new LenhError(line, `@${code} không phải mã lệnh WebAssembly MVP (xem docs/BANG-MA.md)`);
+      if (!cur) throw new LenhError(line, `lệnh @${code} nằm ngoài hàm (thiếu @0:1)`);
+      cur.started = true;
+      const parts = [code];
+      const want = n => { if (args.length > n) throw new LenhError(line, `@${code} (${op.ref}) nhận tối đa ${n} toán hạng, gặp ${args.length}`); };
+      switch (op.imm) {
+        case null: want(0); break;
+        case "bt": {
+          want(1);
+          const bt = args[0] ? uint(args[0], line, "kiểu khối", 255) : 64;
+          if (!BLOCKTYPES.has(bt)) throw new LenhError(line, `kiểu khối ${bt} không có (64 rỗng, 127/126/125/124)`);
+          parts.push(bt); break;
+        }
+        case "lbl": want(1); parts.push(...uleb(uint(args[0], line, "chỉ số nhãn"))); break;
+        case "brt": {
+          if (!args.length) throw new LenhError(line, "@14 cần ít nhất nhãn mặc định");
+          const ls = args.map(t => uint(t, line, "chỉ số nhãn"));
+          parts.push(...uleb(ls.length - 1)); ls.forEach(l => parts.push(...uleb(l))); break;
+        }
+        case "fn": want(1); parts.push(ref("fn", args[0], line)); break;
+        case "ci": parts.push(...uleb(typeIndex(parseSig(args, line, false))), 0x00); break;
+        case "loc": want(1); parts.push(...uleb(uint(args[0], line, "chỉ số biến"))); break;
+        case "glb": want(1); parts.push(ref("glb", args[0], line)); break;
+        case "mem": {
+          want(2);
+          const align = args[0] ? uint(args[0], line, "căn lề") : op.align;
+          if (align > op.align) throw new LenhError(line, `căn lề ${align} vượt mức tự nhiên ${op.align} của @${code}`);
+          parts.push(...uleb(align), ...uleb(args[1] ? uint(args[1], line, "độ lệch") : 0)); break;
+        }
+        case "z": want(0); parts.push(0x00); break;
+        case "i32": case "i64": case "f32": case "f64": {
+          want(1);
+          if (!args[0]) throw new LenhError(line, `@${code} (${op.ref}) cần một hằng số`);
+          parts.push(...constImm(BM.TYPE_CODE[op.imm], args[0], line)); break;
+        }
+      }
+      if (code === 0x02 || code === 0x03 || code === 0x04) cur.depth++;
+      cur.body.push({ line, text, parts });
+      if (code === 0x0B && --cur.depth === 0) cur = null;
+    }
+
+    lines.forEach((text, i) => {
+      const line = i + 1;
+      const toks = tokenize(text, line);
+      let k = 0;
+      while (k < toks.length) {
+        const t = toks[k];
+        let m;
+        if (!t.str && (m = t.s.match(/^@(\d+):(\d+)$/))) {
+          if (m[1] !== "0") throw new LenhError(line, `@${m[1]}:${m[2]} thuộc tầng trên, tầng thấp chỉ có chỉ thị @0:k`);
+          if (k !== 0) throw new LenhError(line, "chỉ thị @0:k phải đứng đầu dòng");
+          directive(+m[2], toks.slice(1), line); return;
+        }
+        if (t.str || !(m = t.s.match(/^@(\d+)((?:\.[+-]?\w+)*)$/))) throw new LenhError(line, `mong đợi lệnh @N, gặp "${t.s}"`);
+        // gom toán hạng tới lệnh @ kế tiếp (cho phép nhiều lệnh trên một dòng)
+        let j = k + 1;
+        while (j < toks.length && (toks[j].str || !toks[j].s.startsWith("@"))) j++;
+        const inline = m[2] ? m[2].slice(1).split(".").map(s => ({ s, str: false })) : [];
+        instruction(Number(m[1]), inline.concat(toks.slice(k + 1, j)), line, text.trim());
+        k = j;
+      }
+    });
+    if (cur) throw new LenhError(cur.line, `hàm "${cur.label}" chưa đóng: thiếu ${cur.depth} lệnh @11`);
+
+    // ---- Giải tên ----
+    const resolve = r => {
+      if (r.idx !== undefined) return r.idx;
+      const map = r.kind === "fn" ? funcNames : globalNames;
+      if (!map.has(r.name)) throw new LenhError(r.line, `không có ${r.kind === "fn" ? "hàm" : "biến toàn cục"} tên "${r.name}"`);
+      return map.get(r.name);
+    };
+
+    // ---- Xuất: hàm có tên tự xuất (như repo cũ), rồi tới @0:7 ----
+    const exportList = [];
+    funcs.forEach((f, i) => { if (f.exported && f.name) exportList.push({ name: f.name, kind: 0, idx: imports.length + i }); });
+    exports.forEach(e => exportList.push({ name: e.name, kind: e.kind, idx: resolve(e.ref), line: e.line }));
+    const seen = new Set();
+    exportList.forEach(e => { if (seen.has(e.name)) throw new LenhError(e.line, `tên xuất "${e.name}" bị trùng`); seen.add(e.name); });
+
+    // ---- Mã hóa ----
+    const vec = items => [...uleb(items.length), ...items.flat()];
+    const nameBytes = s => { const b = utf8(s); return [...uleb(b.length), ...b]; };
+    const limits = l => l.max === null ? [0x00, ...uleb(l.min)] : [0x01, ...uleb(l.min), ...uleb(l.max)];
+    const sections = [];
+    const section = (id, content) => { if (content) sections.push(id, ...uleb(content.length), ...content); };
+
+    section(1, types.length && vec(types.map(t => [0x60, ...vec(t.params), ...vec(t.results)])));
+    section(2, imports.length && vec(imports.map(im => [...nameBytes(im.module), ...nameBytes(im.field), 0x00, ...uleb(im.typeIdx)])));
+    section(3, funcs.length && vec(funcs.map(f => uleb(f.typeIdx))));
+    section(4, table && vec([[0x70, ...limits(table)]]));
+    section(5, memory && vec([limits(memory)]));
+    section(6, globals.length && vec(globals.map(g => [g.type, g.mut, ...g.init])));
+    section(7, exportList.length && vec(exportList.map(e => [...nameBytes(e.name), e.kind, ...uleb(e.idx)])));
+    section(8, start && uleb(resolve(start)));
+    section(9, elems.length && vec(elems.map(e => [0x00, ...e.offset, ...vec(e.refs.map(r => uleb(resolve(r))))])));
+
+    const listing = [];
+    const codeBodies = funcs.map((f, fi) => {
+      const groups = [];
+      for (const t of f.locals) { const g = groups[groups.length - 1]; if (g && g[1] === t) g[0]++; else groups.push([1, t]); }
+      const body = [...vec(groups.map(([n, t]) => [...uleb(n), t]))];
+      for (const ins of f.body) {
+        const bytes = ins.parts.flatMap(p => typeof p === "number" ? [p] : uleb(resolve(p)));
+        listing.push({ func: imports.length + fi, line: ins.line, text: ins.text, bytes });
+        body.push(...bytes);
+      }
+      return [...uleb(body.length), ...body];
+    });
+    section(10, funcs.length && vec(codeBodies));
+    section(11, datas.length && vec(datas.map(d => [0x00, ...d.offset, ...vec(d.bytes)])));
+
+    const bytes = new Uint8Array([0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00, ...sections]);
+    return {
+      bytes, listing,
+      exports: exportList.map(e => ({ name: e.name, kind: e.kind, index: e.idx })),
+      functions: funcs.map((f, i) => ({ index: imports.length + i, name: f.name, params: f.sig.params.map(t => TYPE_NAME[t]), results: f.sig.results.map(t => TYPE_NAME[t]) })),
+      imports: imports.map(im => ({ name: im.name, module: im.module, field: im.field, params: types[im.typeIdx].params.map(t => TYPE_NAME[t]), results: types[im.typeIdx].results.map(t => TYPE_NAME[t]) })),
+    };
+  }
+
+  const api = { assemble, tokenize, LenhError, DIRECTIVES };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.AtxGhep = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+</script>
+<script>
+// @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+// SPDX-License-Identifier: Apache-2.0
+//
+// Tách: nhị phân .wasm -> tệp .lenh (dạng chuẩn, ghi rõ mọi toán hạng).
+// Ghép lại kết quả sẽ ra đúng các byte ban đầu với mô-đun do ghep.js tạo.
+(function (root) {
+  "use strict";
+  const BM = typeof require === "function" ? require("./bang-ma.js") : root.AtxBangMa;
+  const LEB = typeof require === "function" ? require("./leb.js") : root.AtxLeb;
+  const TN = { 127: "i32", 126: "i64", 125: "f32", 124: "f64" };
+
+  function disassemble(input, opts) {
+    const o = Object.assign({ comments: true }, opts);
+    const b = input instanceof Uint8Array ? input : new Uint8Array(input);
+    let p = 0;
+    const fail = msg => { throw new Error(`Byte ${p}: ${msg}`); };
+    const u8 = () => { if (p >= b.length) fail("hết dữ liệu"); return b[p++]; };
+    const u32 = () => { const [v, n] = LEB.readUleb(b, p); p = n; return Number(v); };
+    const s32 = () => { const [v, n] = LEB.readSleb(b, p, 32); p = n; return v; };
+    const s64 = () => { const [v, n] = LEB.readSleb(b, p, 64); p = n; return v; };
+    const name = () => { const n = u32(); const s = new TextDecoder("utf-8", { fatal: true }).decode(b.subarray(p, p + n)); p += n; return s; };
+    const quote = s => '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\t/g, "\\t") + '"';
+    const nameTok = s => /^[^\s#"@:\-0-9+][^\s#"]*$/.test(s) ? s : quote(s);
+    const sig = t => [...t.params, ":", ...t.results].join(" ").trim();
+    const limits = () => { const f = u8(); const min = u32(); return f === 1 ? `${min} ${u32()}` : `${min}`; };
+    const fbits = n => { const dv = new DataView(b.buffer, b.byteOffset + p, n); p += n; return "0x" + (n === 4 ? dv.getUint32(0, true).toString(16) : dv.getBigUint64(0, true).toString(16)).toUpperCase(); };
+    const fnum = n => { const dv = new DataView(b.buffer, b.byteOffset + p, n); const v = n === 4 ? dv.getFloat32(0, true) : dv.getFloat64(0, true); const bits = n === 4 ? dv.getUint32(0, true) : dv.getBigUint64(0, true);
+      // in dạng thập phân nếu đọc lại ra đúng mẫu bit, không thì in mẫu bit thô (NaN, vô cực, -0)
+      const s = Number.isFinite(v) && !Object.is(v, -0) ? String(v) : null;
+      if (s && /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) { const back = new DataView(new ArrayBuffer(n)); n === 4 ? back.setFloat32(0, Number(s), true) : back.setFloat64(0, Number(s), true);
+        if ((n === 4 ? back.getUint32(0, true) : back.getBigUint64(0, true)) === bits) { p += n; return s; } }
+      return fbits(n); };
+    const constExpr = () => {
+      const op = u8(); let v;
+      if (op === 0x41) v = String(s32()); else if (op === 0x42) v = String(s64()); else if (op === 0x43) v = fnum(4); else if (op === 0x44) v = fnum(8);
+      else fail(`biểu thức hằng chỉ hỗ trợ @65..@68 ở MVP, gặp @${op}`);
+      if (u8() !== 0x0B) fail("biểu thức hằng thiếu @11");
+      return { op, v };
+    };
+
+    if (b.length < 8 || b[0] !== 0 || b[1] !== 0x61 || b[2] !== 0x73 || b[3] !== 0x6D) fail("không phải tệp WebAssembly");
+    if (b[4] !== 1 || b[5] || b[6] || b[7]) fail("chỉ hỗ trợ phiên bản 1");
+    p = 8;
+    const types = [], imports = [], funcTypes = [], exportsL = [], globalsL = [], elems = [], datas = [], codes = [];
+    let table = null, memory = null, start = null, lastId = 0;
+
+    while (p < b.length) {
+      const id = u8(); const size = u32(); const end = p + size;
+      if (id !== 0) { if (id <= lastId) fail(`phần ${id} sai thứ tự`); lastId = id; }
+      switch (id) {
+        case 0: p = end; break;                                   // phần tùy biến: bỏ qua
+        case 1: for (let n = u32(); n--;) { if (u8() !== 0x60) fail("kiểu hàm phải mở bằng 0x60");
+          const params = []; for (let k = u32(); k--;) params.push(u8()); const results = []; for (let k = u32(); k--;) results.push(u8()); types.push({ params, results }); } break;
+        case 2: for (let n = u32(); n--;) { const mod = name(), field = name(), kind = u8();
+          if (kind !== 0) fail("mới hỗ trợ nhập hàm (loại 0)"); imports.push({ mod, field, type: u32() }); } break;
+        case 3: for (let n = u32(); n--;) funcTypes.push(u32()); break;
+        case 4: if (u32() !== 1) fail("MVP chỉ có một bảng"); if (u8() !== 0x70) fail("bảng phải là funcref"); table = limits(); break;
+        case 5: if (u32() !== 1) fail("MVP chỉ có một bộ nhớ"); memory = limits(); break;
+        case 6: for (let n = u32(); n--;) { const t = u8(), mut = u8(); globalsL.push({ t, mut, init: constExpr() }); } break;
+        case 7: for (let n = u32(); n--;) { const nm = name(), kind = u8(); exportsL.push({ nm, kind, idx: u32() }); } break;
+        case 8: start = u32(); break;
+        case 9: for (let n = u32(); n--;) { if (u32() !== 0) fail("mới hỗ trợ phần tử dạng MVP"); const off = constExpr(); const fs = []; for (let k = u32(); k--;) fs.push(u32()); elems.push({ off, fs }); } break;
+        case 10: for (let n = u32(); n--;) { const sz = u32(); codes.push({ start: p, end: p + sz }); p += sz; } break;
+        case 11: for (let n = u32(); n--;) { if (u32() !== 0) fail("mới hỗ trợ dữ liệu dạng MVP"); const off = constExpr(); const len = u32(); datas.push({ off, bytes: Array.from(b.subarray(p, p + len)) }); p += len; } break;
+        default: fail(`phần ${id} không thuộc MVP`);
+      }
+      if (p !== end) fail(`phần ${id} dài sai`);
+    }
+    if (codes.length !== funcTypes.length) fail("số thân hàm khác số hàm");
+
+    const out = [];
+    const c = s => o.comments ? "  # " + s : "";
+    imports.forEach(im => out.push(`@0:3 ${"f" + out.length} ${nameTok(im.mod)} ${nameTok(im.field)} ${sig(types[im.type])}`.trim() + c(`hàm nhập: ${im.mod}.${im.field}`)));
+    // tên hàm nhập phải duy nhất: dùng f0, f1... (chỉ là nhãn nội bộ; lời gọi vẫn ghi bằng số)
+    imports.forEach((im, i) => { out[i] = out[i].replace(/^@0:3 f\d+/, "@0:3 f" + i); });
+    if (table) out.push(`@0:4 ${table}` + c("bảng hàm (funcref)"));
+    if (memory) out.push(`@0:5 ${memory}` + c("bộ nhớ, đơn vị trang 64 KiB"));
+    globalsL.forEach((g, i) => out.push(`@0:6 ${g.t} ${g.mut} ${g.init.v}` + c(`biến toàn cục ${i}: ${TN[g.t]}${g.mut ? ", đổi được" : ""}`)));
+    exportsL.forEach(e => out.push(`@0:7 ${e.kind} ${e.idx} ${quote(e.nm)}` + c(["xuất hàm", "xuất bảng", "xuất bộ nhớ", "xuất biến toàn cục"][e.kind])));
+    if (start !== null) out.push(`@0:8 ${start}` + c("hàm khởi động"));
+    elems.forEach(e => out.push(`@0:9 ${e.off.v} ${e.fs.join(" ")}`.trim()));
+    datas.forEach(d => {
+      const printable = d.bytes.length && d.bytes.every(x => x >= 0x20 && x <= 0x7E);
+      out.push(`@0:11 ${d.off.v} ${printable ? quote(String.fromCharCode(...d.bytes)) : d.bytes.join(" ")}`.trim());
+    });
+
+    codes.forEach((code, fi) => {
+      const idx = imports.length + fi, t = types[funcTypes[fi]];
+      p = code.start;
+      out.push("");
+      out.push(`@0:1 - ${sig(t)}`.trimEnd() + c(`hàm ${idx}`));
+      const locals = [];
+      for (let n = u32(); n--;) { const cnt = u32(), ty = u8(); for (let k = 0; k < cnt; k++) locals.push(ty); }
+      if (locals.length) out.push(`@0:2 ${locals.join(" ")}`);
+      let depth = 1;
+      while (p < code.end) {
+        const at = p, code8 = u8();
+        const op = BM.BY_CODE.get(code8);
+        if (!op) fail(`@${code8} không thuộc bảng mã MVP`);
+        let args = [];
+        switch (op.imm) {
+          case "bt": args = [u8()]; break;
+          case "lbl": case "fn": case "loc": case "glb": args = [u32()]; break;
+          case "brt": { const n = u32(); for (let k = 0; k <= n; k++) args.push(u32()); break; }
+          case "ci": { const ti = u32(); if (u8() !== 0) fail("call_indirect cần byte bảng 0"); args = [sig(types[ti])]; break; }
+          case "mem": args = [u32(), u32()]; break;
+          case "z": if (u8() !== 0) fail("byte dành riêng phải là 0"); break;
+          case "i32": args = [s32()]; break;
+          case "i64": args = [s64()]; break;
+          case "f32": args = [fnum(4)]; break;
+          case "f64": args = [fnum(8)]; break;
+        }
+        if (code8 === 0x0B || code8 === 0x05) depth--;
+        const pad = "  ".repeat(Math.max(depth - 1, 0));
+        out.push(`${pad}@${code8}${args.length ? " " + args.join(" ") : ""}`.trimEnd() + c(op.ref));
+        if (code8 === 0x02 || code8 === 0x03 || code8 === 0x04 || code8 === 0x05) depth++;
+        void at;
+      }
+    });
+    return out.join("\n") + "\n";
+  }
+
+  const api = { disassemble };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.AtxTach = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+</script>
+<script>
+// @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+// SPDX-License-Identifier: Apache-2.0
+//
+// Gói tên: lớp hiển thị cho mã @. Lõi không đổi, gói chỉ đặt tên cho từng @N và @0:k.
+// Định dạng gói (JSON):
+//   { "ten": "Tên gói", "ma": { "@106": "từ", "@0:1": "từ", "@4.127": "từ", ... } }
+// Khóa "@N.a" = lệnh N với toán hạng đầu cố định là a (ví dụ @4.127 "nếu có kết quả i32", @4.64 "nếu không kết quả").
+// Mã nào gói chưa đặt tên thì vẫn hiện bằng @N. Đổi gói không đổi một bit nào của .wasm.
+// Trong dạng có gói, mỗi dòng một lệnh: chỉ từ đầu dòng được dịch, phần sau là toán hạng.
+(function (root) {
+  "use strict";
+  const BM = typeof require === "function" ? require("./bang-ma.js") : root.AtxBangMa;
+  const DIRECTIVE_KEYS = ["@0:1", "@0:2", "@0:3", "@0:4", "@0:5", "@0:6", "@0:7", "@0:8", "@0:9", "@0:11"];
+  const ALL_KEYS = new Set([...BM.OPS.map(o => o.at), ...DIRECTIVE_KEYS]);
+
+  function loadPack(obj) {
+    const pack = typeof obj === "string" ? JSON.parse(obj) : obj;
+    if (!pack || typeof pack.ma !== "object") throw new Error("Gói cần trường \"ma\": { \"@N\": \"từ\" }");
+    const toWord = new Map(), toCode = new Map();
+    for (const [code, raw] of Object.entries(pack.ma)) {
+      if (raw === "" || raw === null) continue;                 // ô trống = chưa đặt tên
+      const base = code.split(".")[0];
+      if (!ALL_KEYS.has(base) || (code !== base && !/^@\d+(\.[+-]?\d+)+$/.test(code)))
+        throw new Error(`Gói "${pack.ten}": ${code} không phải mã lệnh hay chỉ thị`);
+      if (code !== base && !(BM.BY_CODE.get(+base.slice(1)) || {}).imm)
+        throw new Error(`Gói "${pack.ten}": ${base} không có toán hạng nên không ghép được thành ${code}`);
+      const w = String(raw).normalize("NFC");
+      if (/\s|#|"/.test(w) || w.startsWith("@") || /^[+-]?(\d|0x)/.test(w) || w === ":" || w.startsWith("-"))
+        throw new Error(`Gói "${pack.ten}": từ "${w}" cho ${code} không hợp lệ (không dấu cách, #, ", không bắt đầu bằng @, số hay -)`);
+      if (toCode.has(w)) throw new Error(`Gói "${pack.ten}": từ "${w}" bị dùng cho cả ${toCode.get(w)} và ${code}`);
+      toWord.set(code, w); toCode.set(w, code);
+    }
+    return { name: pack.ten || "(không tên)", toWord, toCode };
+  }
+
+  // Tách phần lệnh đầu dòng khỏi phần còn lại, giữ nguyên thụt lề và chú thích.
+  function splitHead(line) {
+    const m = line.match(/^(\s*)([^\s#"]+)(.*)$/s);
+    return m ? { indent: m[1], head: m[2], rest: m[3] } : null;
+  }
+
+  // Dạng có gói -> dạng trung lập @
+  function toNeutral(source, pack) {
+    return source.split(/\r?\n/).map((line, i) => {
+      const h = splitHead(line); if (!h) return line;
+      const head = h.head.normalize("NFC");
+      if (head.startsWith("@")) return line;
+      // dạng dính: từ.127 (như @4.127); chọn tiền tố dài nhất có trong gói, vì từ cũng có thể chứa dấu chấm
+      let word = head;
+      while (!pack.toCode.has(word) && word.includes(".")) word = word.slice(0, word.lastIndexOf("."));
+      const code = pack.toCode.get(word);
+      if (!code) throw new Error(`Dòng ${i + 1}: gói "${pack.name}" không có từ "${word}"`);
+      return h.indent + code + head.slice(word.length) + h.rest;
+    }).join("\n");
+  }
+
+  // Dạng trung lập @ -> dạng có gói (mã chưa có tên giữ nguyên @N)
+  function fromNeutral(source, pack) {
+    return source.split(/\r?\n/).map(line => {
+      const h = splitHead(line); if (!h) return line;
+      if (!/^@\d+(:\d+)?(\.[+-]?\d+)*$/.test(h.head)) return line;
+      const code = h.head.replace(/\..*$/, "");
+      const inline = h.head.slice(code.length).split(".").filter(Boolean);
+      const cmt = h.rest.search(/#/);
+      const body = cmt < 0 ? h.rest : h.rest.slice(0, cmt), tail = cmt < 0 ? "" : h.rest.slice(cmt);
+      if (/@\d+/.test(body.replace(/"([^"\\]|\\.)*"/g, "")))
+        throw new Error("Dạng có gói cần mỗi dòng một lệnh; hãy tách các lệnh viết chung dòng");
+      const ops = inline.concat(body.trim() ? body.trim().split(/\s+/) : []);
+      // ưu tiên khóa dài nhất: @4.127 trước @4
+      for (let k = Math.min(ops.length, 3); k >= 0; k--) {
+        if (k && !ops.slice(0, k).every(t => /^[+-]?\d+$/.test(t))) continue;
+        const key = [code, ...ops.slice(0, k).map(t => String(BigInt(t)))].join(".");
+        const w = pack.toWord.get(key);
+        if (w) { const restOps = ops.slice(k).join(" "); return h.indent + w + (restOps ? " " + restOps : "") + (tail ? (restOps ? "  " : "  ") + tail : ""); }
+      }
+      return line;
+    }).join("\n");
+  }
+
+  // Nhập gói kiểu cũ của repo neutral-language: { "từ": [loại, mã, số toán hạng] }
+  //   loại 0 = chỉ thị (@0:k), loại 1 = lệnh máy (mã là số hoặc dãy như [4, 127]), loại 2 = tầng câu (bỏ qua ở tầng thấp)
+  function fromOldPack(old, name) {
+    const ma = {}, skipped = [];
+    for (const [word, entry] of Object.entries(old)) {
+      const [kind, code] = entry;
+      if (kind === 0) ma["@0:" + code] = word;
+      else if (kind === 1) ma["@" + [].concat(code).join(".")] = word;
+      else skipped.push(word);
+    }
+    return { pack: { ten: name || "", ma }, skipped };
+  }
+
+  // Khung gói trống: mọi mã, chưa có từ. Người dùng (hoặc công cụ tự động) điền vào.
+  function packSkeleton(name) {
+    const ma = {};
+    for (const k of DIRECTIVE_KEYS) ma[k] = "";
+    for (const o of BM.OPS) ma[o.at] = "";
+    return { ten: name || "", ma };
+  }
+
+  const api = { loadPack, toNeutral, fromNeutral, fromOldPack, packSkeleton, DIRECTIVE_KEYS };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.AtxGoi = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+</script>
+<script>
+// Sinh tự động bởi tools/tao-demo.js. Đừng sửa tay.
+globalThis.AtxDuLieu = {
+ "samples": {
+  "bang-nhay.lenh": "# Nhảy theo bảng (@14 = br_table): 0 -> 100, 1 -> 200, 2 -> 300, số khác -> -1.\n# Toán hạng của @14: các nhãn trong bảng, số cuối là nhãn mặc định.\n@0:1 chon 127 : 127\n@2 64                            # nhãn 3 (ngoài cùng)\n  @2 64                          # nhãn 2\n    @2 64                        # nhãn 1\n      @2 64                      # nhãn 0\n        @32 0\n        @14 0 1 2 3\n      @11\n      @65 100 @15\n    @11\n    @65 200 @15\n  @11\n  @65 300 @15\n@11\n@65 -1\n@11\n",
+  "cong-ngoai.lenh": "# Cổng gọi ra ngoài: hàm nhập (@0:3) do môi trường chạy cung cấp. Đây là chỗ nối\n# với hệ điều hành hoặc phần cứng mà lõi vẫn kín (xem docs/NGHIEN-CUU-CHIP.md).\n@0:3 in moi in_so 127            # tên trong tệp: in; lấy từ mô-đun \"moi\", trường \"in_so\"\n@0:6 127 1 0 dem                 # biến toàn cục i32, đổi được, giá trị đầu 0, tên dem\n@0:7 3 dem dem                   # xuất biến toàn cục\n@0:1 dem_len : 127\n@35 dem @65 1 @106 @36 dem       # dem = dem + 1\n@35 dem @16 in                   # gọi hàm nhập\n@35 dem\n@11\n",
+  "cong.lenh": "# Bài cộng viết bằng tên trung lập: chỉ có số lệnh, không thuộc tiếng nào\n@0:1 cộng 2\n@32 0\n@32 1\n@106\n@11\n",
+  "do-dai-chuoi.lenh": "# Đếm số byte của chuỗi kết thúc bằng 0 trong bộ nhớ. Chuỗi lưu bằng UTF-8,\n# nên \"à\" chiếm 2 byte: \"Xin chào @_x\" dài 13 byte.\n# Chạy: node lenh.js chay vi-du/do-dai-chuoi.lenh do_dai 16\n@0:5 1                           # 1 trang bộ nhớ (64 KiB)\n@0:11 16 \"Xin chào @_x\" 0        # ghi chuỗi và byte 0 tại địa chỉ 16\n@0:7 2 0 bo_nho                  # xuất bộ nhớ ra ngoài với tên bo_nho\n@0:1 do_dai 127 : 127            # tham số: địa chỉ chuỗi\n@0:2 127                         # biến 1: số byte đã đếm\n@2 64\n  @3 64\n    @32 0 @32 1 @106             # địa chỉ + số đếm\n    @45 0 0                      # i32.load8_u: đọc 1 byte (căn lề 0, độ lệch 0)\n    @69 @13 1                    # gặp byte 0 thì thoát\n    @32 1 @65 1 @106 @33 1\n    @12 0\n  @11\n@11\n@32 1\n@11\n",
+  "fibonacci.lenh": "# Số Fibonacci thứ n, cách lặp. Có thể viết nhiều lệnh trên một dòng.\n# Chạy: node lenh.js chay vi-du/fibonacci.lenh fib 10\n@0:1 fib 127 : 127\n@0:2 127 127 127                 # biến 1 = a, 2 = b, 3 = tạm\n@65 0 @33 1\n@65 1 @33 2\n@2 64\n  @3 64\n    @32 0 @69 @13 1              # n = 0 thì thoát\n    @32 1 @32 2 @106 @33 3       # tạm = a + b\n    @32 2 @33 1                  # a = b\n    @32 3 @33 2                  # b = tạm\n    @32 0 @65 1 @107 @33 0       # n = n - 1\n    @12 0\n  @11\n@11\n@32 1\n@11\n",
+  "giai-thua.lenh": "# n! với số nguyên 64-bit (126 = i64). 20! vẫn đúng, 21! sẽ tràn.\n# Chạy: node lenh.js chay vi-du/giai-thua.lenh giai_thua 20\n@0:1 giai_thua 126 : 126\n@0:2 126              # biến 1: kết quả\n@66 1                 # i64.const 1\n@33 1\n@2 64                 # khối: nhảy tới đây = thoát\n  @3 64               # vòng: nhảy tới đây = lặp lại\n    @32 0\n    @80               # i64.eqz\n    @13 1             # n = 0 thì thoát khối\n    @32 1\n    @32 0\n    @126              # i64.mul\n    @33 1\n    @32 0\n    @66 1\n    @125              # i64.sub\n    @33 0\n    @12 0             # quay lại đầu vòng\n  @11\n@11\n@32 1\n@11\n",
+  "goi-gian-tiep.lenh": "# Gọi gián tiếp qua bảng hàm (@17 = call_indirect). Chữ ký viết thẳng sau @17.\n# Tên bắt đầu bằng \"-\" = hàm không xuất ra ngoài.\n@0:4 2                           # bảng 2 ô\n@0:1 -nhan_doi 127 : 127\n@32 0 @65 2 @108\n@11\n@0:1 -binh_phuong 127 : 127\n@32 0 @32 0 @108\n@11\n@0:9 0 nhan_doi binh_phuong      # đặt hai hàm vào ô 0 và 1\n@0:1 ap_dung 127 127 : 127       # ap_dung(ô, x)\n@32 1\n@32 0\n@17 127 : 127\n@11\n",
+  "lon-nhat.lenh": "# Số lớn hơn trong hai số. Dạng cũ \"@0:1 tên 2\" = 2 tham số i32, trả 1 i32.\n# Chạy: node lenh.js chay vi-du/lon-nhat.lenh lon_nhat 7 12\n@0:1 lon_nhat 2\n@32 0\n@32 1\n@74          # i32.gt_s: so sánh lớn hơn (có dấu)\n@4.127       # nhánh có kết quả i32 (viết dính, như repo cũ)\n  @32 0\n@5\n  @32 1\n@11\n@11\n",
+  "so-thuc.lenh": "# Số thực: cạnh huyền tam giác vuông (124 = f64) và nhân đôi số f32 (125).\n# Chạy: node lenh.js chay vi-du/so-thuc.lenh canh_huyen 3 4\n@0:1 canh_huyen 124 124 : 124\n@32 0 @32 0 @162                 # a*a   (@162 = f64.mul)\n@32 1 @32 1 @162                 # b*b\n@160                             # cộng  (@160 = f64.add)\n@159                             # căn bậc hai (@159 = f64.sqrt)\n@11\n@0:1 nhan_doi 125 : 125\n@32 0 @67 2.0 @148               # @67 = f32.const, @148 = f32.mul\n@11\n",
+  "tong-mang.lenh": "# Mảng số i32 trong bộ nhớ: ghi từng phần tử bằng @54 (i32.store), cộng lại bằng @40 (i32.load).\n# Chạy (trong bài thử): ghi(0,5) ghi(1,7) ghi(2,30) rồi tong(3) = 42\n@0:5 1\n@0:1 ghi 127 127                 # ghi(chỉ số, giá trị); không trả gì\n@32 0 @65 4 @108                 # địa chỉ = chỉ số * 4\n@32 1\n@54 2 0                          # i32.store, căn lề 2 (4 byte), độ lệch 0\n@11\n@0:1 tong 127 : 127              # tổng n phần tử đầu\n@0:2 127 127                     # biến 1 = i, biến 2 = tổng\n@2 64 @3 64\n  @32 1 @32 0 @78 @13 1          # i >= n thì thoát (@78 = i32.ge_s)\n  @32 2 @32 1 @65 4 @108 @40 2 0 @106 @33 2\n  @32 1 @65 1 @106 @33 1\n  @12 0\n@11 @11\n@32 2\n@11\n"
+ },
+ "packs": {
+  "tham-chieu.json": {
+   "ten": "Tên tham chiếu trong đặc tả WebAssembly",
+   "ma": {
+    "@0:1": "func",
+    "@0:2": "local",
+    "@0:3": "import",
+    "@0:4": "table",
+    "@0:5": "memory",
+    "@0:6": "global",
+    "@0:7": "export",
+    "@0:8": "start",
+    "@0:9": "elem",
+    "@0:11": "data",
+    "@0": "unreachable",
+    "@1": "nop",
+    "@2": "block",
+    "@3": "loop",
+    "@4": "if",
+    "@5": "else",
+    "@11": "end",
+    "@12": "br",
+    "@13": "br_if",
+    "@14": "br_table",
+    "@15": "return",
+    "@16": "call",
+    "@17": "call_indirect",
+    "@26": "drop",
+    "@27": "select",
+    "@32": "local.get",
+    "@33": "local.set",
+    "@34": "local.tee",
+    "@35": "global.get",
+    "@36": "global.set",
+    "@40": "i32.load",
+    "@41": "i64.load",
+    "@42": "f32.load",
+    "@43": "f64.load",
+    "@44": "i32.load8_s",
+    "@45": "i32.load8_u",
+    "@46": "i32.load16_s",
+    "@47": "i32.load16_u",
+    "@48": "i64.load8_s",
+    "@49": "i64.load8_u",
+    "@50": "i64.load16_s",
+    "@51": "i64.load16_u",
+    "@52": "i64.load32_s",
+    "@53": "i64.load32_u",
+    "@54": "i32.store",
+    "@55": "i64.store",
+    "@56": "f32.store",
+    "@57": "f64.store",
+    "@58": "i32.store8",
+    "@59": "i32.store16",
+    "@60": "i64.store8",
+    "@61": "i64.store16",
+    "@62": "i64.store32",
+    "@63": "memory.size",
+    "@64": "memory.grow",
+    "@65": "i32.const",
+    "@66": "i64.const",
+    "@67": "f32.const",
+    "@68": "f64.const",
+    "@69": "i32.eqz",
+    "@70": "i32.eq",
+    "@71": "i32.ne",
+    "@72": "i32.lt_s",
+    "@73": "i32.lt_u",
+    "@74": "i32.gt_s",
+    "@75": "i32.gt_u",
+    "@76": "i32.le_s",
+    "@77": "i32.le_u",
+    "@78": "i32.ge_s",
+    "@79": "i32.ge_u",
+    "@80": "i64.eqz",
+    "@81": "i64.eq",
+    "@82": "i64.ne",
+    "@83": "i64.lt_s",
+    "@84": "i64.lt_u",
+    "@85": "i64.gt_s",
+    "@86": "i64.gt_u",
+    "@87": "i64.le_s",
+    "@88": "i64.le_u",
+    "@89": "i64.ge_s",
+    "@90": "i64.ge_u",
+    "@91": "f32.eq",
+    "@92": "f32.ne",
+    "@93": "f32.lt",
+    "@94": "f32.gt",
+    "@95": "f32.le",
+    "@96": "f32.ge",
+    "@97": "f64.eq",
+    "@98": "f64.ne",
+    "@99": "f64.lt",
+    "@100": "f64.gt",
+    "@101": "f64.le",
+    "@102": "f64.ge",
+    "@103": "i32.clz",
+    "@104": "i32.ctz",
+    "@105": "i32.popcnt",
+    "@106": "i32.add",
+    "@107": "i32.sub",
+    "@108": "i32.mul",
+    "@109": "i32.div_s",
+    "@110": "i32.div_u",
+    "@111": "i32.rem_s",
+    "@112": "i32.rem_u",
+    "@113": "i32.and",
+    "@114": "i32.or",
+    "@115": "i32.xor",
+    "@116": "i32.shl",
+    "@117": "i32.shr_s",
+    "@118": "i32.shr_u",
+    "@119": "i32.rotl",
+    "@120": "i32.rotr",
+    "@121": "i64.clz",
+    "@122": "i64.ctz",
+    "@123": "i64.popcnt",
+    "@124": "i64.add",
+    "@125": "i64.sub",
+    "@126": "i64.mul",
+    "@127": "i64.div_s",
+    "@128": "i64.div_u",
+    "@129": "i64.rem_s",
+    "@130": "i64.rem_u",
+    "@131": "i64.and",
+    "@132": "i64.or",
+    "@133": "i64.xor",
+    "@134": "i64.shl",
+    "@135": "i64.shr_s",
+    "@136": "i64.shr_u",
+    "@137": "i64.rotl",
+    "@138": "i64.rotr",
+    "@139": "f32.abs",
+    "@140": "f32.neg",
+    "@141": "f32.ceil",
+    "@142": "f32.floor",
+    "@143": "f32.trunc",
+    "@144": "f32.nearest",
+    "@145": "f32.sqrt",
+    "@146": "f32.add",
+    "@147": "f32.sub",
+    "@148": "f32.mul",
+    "@149": "f32.div",
+    "@150": "f32.min",
+    "@151": "f32.max",
+    "@152": "f32.copysign",
+    "@153": "f64.abs",
+    "@154": "f64.neg",
+    "@155": "f64.ceil",
+    "@156": "f64.floor",
+    "@157": "f64.trunc",
+    "@158": "f64.nearest",
+    "@159": "f64.sqrt",
+    "@160": "f64.add",
+    "@161": "f64.sub",
+    "@162": "f64.mul",
+    "@163": "f64.div",
+    "@164": "f64.min",
+    "@165": "f64.max",
+    "@166": "f64.copysign",
+    "@167": "i32.wrap_i64",
+    "@168": "i32.trunc_f32_s",
+    "@169": "i32.trunc_f32_u",
+    "@170": "i32.trunc_f64_s",
+    "@171": "i32.trunc_f64_u",
+    "@172": "i64.extend_i32_s",
+    "@173": "i64.extend_i32_u",
+    "@174": "i64.trunc_f32_s",
+    "@175": "i64.trunc_f32_u",
+    "@176": "i64.trunc_f64_s",
+    "@177": "i64.trunc_f64_u",
+    "@178": "f32.convert_i32_s",
+    "@179": "f32.convert_i32_u",
+    "@180": "f32.convert_i64_s",
+    "@181": "f32.convert_i64_u",
+    "@182": "f32.demote_f64",
+    "@183": "f64.convert_i32_s",
+    "@184": "f64.convert_i32_u",
+    "@185": "f64.convert_i64_s",
+    "@186": "f64.convert_i64_u",
+    "@187": "f64.promote_f32",
+    "@188": "i32.reinterpret_f32",
+    "@189": "i64.reinterpret_f64",
+    "@190": "f32.reinterpret_i32",
+    "@191": "f64.reinterpret_i64"
+   }
+  },
+  "vi-mau.json": {
+   "ten": "Tiếng Việt (mẫu giải thích, lấy từ repo neutral-language)",
+   "ma": {
+    "@0:1": "hàm",
+    "@0:2": "biến",
+    "@32": "lấy",
+    "@33": "gán",
+    "@34": "gán_giữ",
+    "@65": "nạp",
+    "@106": "cộng",
+    "@107": "trừ",
+    "@108": "nhân",
+    "@109": "chia",
+    "@111": "dư",
+    "@74": "lớn_hơn",
+    "@72": "nhỏ_hơn",
+    "@70": "bằng",
+    "@71": "khác",
+    "@78": "lớn_hơn_bằng",
+    "@76": "nhỏ_hơn_bằng",
+    "@69": "bằng_không",
+    "@4.127": "nếu",
+    "@4.64": "nếu_làm",
+    "@5": "không_thì",
+    "@2.64": "khối",
+    "@3.64": "lặp",
+    "@12": "thoát",
+    "@13": "thoát_nếu",
+    "@15": "trả_về",
+    "@16": "gọi",
+    "@26": "bỏ",
+    "@11": "hết"
+   }
+  }
+ }
+};
+
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const D = globalThis.AtxDuLieu, BM = AtxBangMa, G = AtxGoi;
+const packs = Object.fromEntries(Object.entries(D.packs).map(([f, p]) => [f, G.loadPack(p)]));
+let currentPack = null, last = null;
+const log = [];
+
+for (const f of Object.keys(D.samples)) $("sample").add(new Option(f, f));
+for (const [f, p] of Object.entries(packs)) $("view").add(new Option("Gói: " + p.name, f));
+const hex = a => Array.from(a, x => x.toString(16).padStart(2, "0")).join(" ");
+const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+
+function neutralSource() { const s = $("src").value; return currentPack ? G.toNeutral(s, currentPack) : s; }
+function setStatus(msg, bad) { $("status").textContent = msg; $("status").className = bad ? "bad" : ""; }
+function show(tab) { for (const t of ["bytes", "hex", "out", "ref"]) $("tab-" + t).hidden = t !== tab; }
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => show(b.dataset.tab));
+
+function build() {
+  try {
+    const r = AtxGhep.assemble(neutralSource());
+    const ok = WebAssembly.validate(r.bytes);
+    last = r;
+    const fns = r.exports.filter(e => e.kind === 0).map(e => e.name);
+    const keep = $("fn").value;
+    $("fn").innerHTML = ""; fns.forEach(n => $("fn").add(new Option(n, n)));
+    if (fns.includes(keep)) $("fn").value = keep;
+    $("tab-bytes").innerHTML = "<table><tr><th>dòng</th><th>byte</th><th>lệnh</th></tr>" +
+      r.listing.map(l => `<tr><td>${l.line}</td><td>${hex(l.bytes)}</td><td>${esc(l.text)}</td></tr>`).join("") + "</table>";
+    $("tab-hex").textContent = hex(r.bytes);
+    setStatus(ok ? `${r.bytes.length} byte, WebAssembly xác nhận hợp lệ` : `${r.bytes.length} byte, nhưng WebAssembly báo không hợp lệ (sai kiểu trên ngăn xếp?)`, !ok);
+    return ok ? r : null;
+  } catch (e) { setStatus(e.message, true); last = null; return null; }
+}
+
+function run() {
+  const r = build(); if (!r) return;
+  log.length = 0;
+  const imports = {};
+  for (const im of r.imports) (imports[im.module] ||= {})[im.field] = (...a) => { log.push(`[${im.module}.${im.field}] ${a.join(", ")}`); };
+  try {
+    const inst = new WebAssembly.Instance(new WebAssembly.Module(r.bytes), imports);
+    const name = $("fn").value;
+    const meta = r.functions.find(f => f.index === (r.exports.find(e => e.name === name && e.kind === 0) || {}).index);
+    const raw = $("args").value.split(",").map(s => s.trim()).filter(Boolean);
+    const args = raw.map((s, i) => meta && meta.params[i] === "i64" ? BigInt(s) : Number(s));
+    const res = inst.exports[name](...args);
+    log.push(`${name}(${raw.join(", ")}) = ${res === undefined ? "(không trả gì)" : String(res)}`);
+  } catch (e) { log.push("Bẫy hoặc lỗi khi chạy: " + e.message); }
+  $("tab-out").textContent = log.join("\n"); show("out");
+}
+
+function loadSample() {
+  const f = $("sample").value;
+  let s = D.samples[f];
+  if (currentPack) s = G.fromNeutral(AtxTach.disassemble(AtxGhep.assemble(s).bytes, { comments: false }), currentPack);
+  $("src").value = s;
+  const m = D.samples[f].match(/chay [^\s]+ (\S+)((?: [-\d.]+)*)/);
+  build();
+  if (m) { $("fn").value = m[1]; $("args").value = m[2].trim().split(/\s+/).filter(Boolean).join(", "); } else $("args").value = "";
+}
+
+$("view").onchange = () => {
+  try {
+    const neutral = neutralSource();
+    currentPack = $("view").value ? packs[$("view").value] : null;
+    const canon = AtxTach.disassemble(AtxGhep.assemble(neutral).bytes, { comments: !currentPack });
+    $("src").value = currentPack ? G.fromNeutral(canon, currentPack) : canon;
+    build();
+  } catch (e) { setStatus(e.message, true); }
+};
+$("fmt").onclick = () => { try { const c = AtxTach.disassemble(AtxGhep.assemble(neutralSource()).bytes, { comments: !currentPack }); $("src").value = currentPack ? G.fromNeutral(c, currentPack) : c; build(); } catch (e) { setStatus(e.message, true); } };
+$("sample").onchange = loadSample;
+$("run").onclick = run;
+$("src").addEventListener("input", () => { clearTimeout(build.t); build.t = setTimeout(build, 250); });
+
+function refTable() {
+  const q = $("q").value.trim().toLowerCase();
+  const rows = BM.OPS.filter(o => !q || [o.at, String(o.code), o.hex.toLowerCase(), o.ref, o.vi || ""].some(s => s.toLowerCase().includes(q)));
+  $("reftable").innerHTML = "<tr><th>@</th><th>hex</th><th>tên tham chiếu</th><th>ngăn xếp</th><th>nghĩa</th></tr>" +
+    rows.map(o => `<tr><td>${o.at}</td><td>${o.hex}</td><td>${o.ref}</td><td>${o.pop ? `[${o.pop.join(" ")}]→[${o.push.join(" ")}]` : ""}</td><td>${esc(o.vi || "")}</td></tr>`).join("");
+}
+$("q").oninput = refTable; refTable();
+$("sample").value = "giai-thua.lenh"; loadSample(); show("bytes");
+</script>
+</body>
+</html>

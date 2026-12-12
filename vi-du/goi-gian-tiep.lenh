@@ -1,0 +1,15 @@
+# Gọi gián tiếp qua bảng hàm (@17 = call_indirect). Chữ ký viết thẳng sau @17.
+# Tên bắt đầu bằng "-" = hàm không xuất ra ngoài.
+@0:4 2                           # bảng 2 ô
+@0:1 -nhan_doi 127 : 127
+@32 0 @65 2 @108
+@11
+@0:1 -binh_phuong 127 : 127
+@32 0 @32 0 @108
+@11
+@0:9 0 nhan_doi binh_phuong      # đặt hai hàm vào ô 0 và 1
+@0:1 ap_dung 127 127 : 127       # ap_dung(ô, x)
+@32 1
+@32 0
+@17 127 : 127
+@11
