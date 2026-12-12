@@ -1,0 +1,38 @@
+# Bảng tham chiếu (WebAssembly 2.0): giữ giá trị của môi trường (externref) trong bảng.
+# Kiểu 111 = externref (tham chiếu tới giá trị bên ngoài, mô-đun không đọc được bên trong).
+@0:4 4 - 111                  # bảng 0: 4 ô externref, không giới hạn tối đa
+
+# dat(ô, giá-trị)
+@0:1 dat 127 111 :
+@32 0 @32 1 @38 0
+@11
+
+# lay(ô) -> giá trị
+@0:1 lay 127 : 111
+@32 0 @37 0
+@11
+
+# rong(ô) -> 1 nếu ô rỗng
+@0:1 rong 127 : 127
+@32 0 @37 0 @209
+@11
+
+# xoa(ô): đặt ô về rỗng
+@0:1 xoa 127 :
+@32 0 @208 111 @38 0
+@11
+
+# noi(giá-trị-điền, số-ô-thêm) -> số ô cũ, hoặc -1
+@0:1 noi 111 127 : 127
+@32 0 @32 1 @252:15 0
+@11
+
+# so_o() -> số ô hiện có
+@0:1 so_o : 127
+@252:16 0
+@11
+
+# dien(ô-đầu, giá-trị, số-ô)
+@0:1 dien 127 111 127 :
+@32 0 @32 1 @32 2 @252:17 0
+@11

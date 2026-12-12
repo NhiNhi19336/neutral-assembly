@@ -52,7 +52,7 @@ try {
     const meta = r.functions.find(x => x.index === r.exports.find(e => e.name === fn && e.kind === 0).index) || r.imports.find(() => false);
     const args = nums.map((s, i) => (meta && meta.params[i] === "i64") ? BigInt(s) : Number(s));
     const res = f(...args);
-    if (res !== undefined) console.log(String(res));
+    if (res !== undefined) console.log(Array.isArray(res) ? res.map(String).join(" ") : String(res));  // nhiều kết quả: cách nhau bằng dấu cách
   } else if (cmd === "tach") {
     const g = opt("--goi"), gon = has("--gon");
     let t = disassemble(fs.readFileSync(argv[0]), { comments: !gon });

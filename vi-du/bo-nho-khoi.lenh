@@ -1,0 +1,26 @@
+# Bộ nhớ khối (WebAssembly 2.0): điền, chép, nạp từ đoạn dữ liệu bị động.
+# Chạy: node lenh.js chay vi-du/bo-nho-khoi.lenh nap 0
+@0:5 1
+@0:7 2 0 bo_nho
+@0:11:1 "Xin chào"            # đoạn dữ liệu 0, bị động: chỉ vào bộ nhớ khi gọi @252:8 (9 byte UTF-8)
+
+# dien(đích, byte, số lượng)
+@0:1 dien 127 127 127 :
+@32 0 @32 1 @32 2 @252:11
+@11
+
+# chep(đích, nguồn, số lượng), cho phép vùng nguồn và đích chồng lên nhau
+@0:1 chep 127 127 127 :
+@32 0 @32 1 @32 2 @252:10
+@11
+
+# nap(đích): chép cả đoạn 0 vào bộ nhớ, trả số byte đã chép
+@0:1 nap 127 : 127
+@32 0 @65 0 @65 9 @252:8 0
+@65 9
+@11
+
+# bo(): bỏ đoạn 0; sau đó nạp lại sẽ bẫy
+@0:1 bo :
+@252:9 0
+@11

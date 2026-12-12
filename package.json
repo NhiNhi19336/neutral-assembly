@@ -1,13 +1,13 @@
 {
   "name": "neutral-assembly",
-  "version": "0.1.0",
-  "description": "@_x: tầng thấp trung lập, mỗi @N là đúng một byte lệnh WebAssembly MVP; ghép .lenh ra .wasm",
+  "version": "0.2.0",
+  "description": "@_x: tầng thấp trung lập, mỗi @N là đúng một byte lệnh WebAssembly (2.0 trừ SIMD); ghép .lenh ra .wasm",
   "license": "Apache-2.0",
   "author": "Lê Nguyễn Tuệ Nhi",
   "private": true,
   "bin": { "lenh": "lenh.js" },
   "scripts": {
-    "test": "node --test tests/thu.test.js tests/nghia.test.js",
+    "test": "node --test tests/thu.test.js tests/nghia.test.js tests/chay-2.test.js",
     "doi-chieu": "node tools/doi-chieu-dac-ta.js",
     "bang-ma": "node tools/tao-bang-ma.js > docs/BANG-MA.md",
     "demo": "node tools/tao-demo.js",

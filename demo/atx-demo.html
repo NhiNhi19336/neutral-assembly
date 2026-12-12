@@ -70,21 +70,29 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Bảng mã lệnh @: nguồn sự thật duy nhất của tầng thấp.
-// Mỗi @N là đúng một byte opcode của WebAssembly MVP (N viết ở hệ thập phân).
+// Mỗi @N là đúng một byte opcode của WebAssembly (N viết ở hệ thập phân).
+// Lệnh có tiền tố viết @P:k = byte tiền tố P rồi số k (LEB128 không dấu). Hiện có P = 252 (0xFC).
+// Phạm vi: WebAssembly 1.0 (MVP) và các lệnh thêm ở 2.0, trừ SIMD (tiền tố 253).
 // Cột "tên tham chiếu" là tên trong đặc tả WebAssembly, chỉ để đối chiếu, không phải lớp gốc.
 //
 // Loại toán hạng (imm):
-//   bt  = kiểu khối (64 rỗng, 127 i32, 126 i64, 125 f32, 124 f64)
+//   bt  = kiểu khối: một byte (64 rỗng, 127..124, 112, 111) hoặc chữ ký "tham số : kết quả" (chỉ số kiểu, s33)
 //   lbl = chỉ số nhãn          brt = danh sách nhãn + nhãn mặc định
-//   fn  = chỉ số/tên hàm       ci  = chữ ký hàm gọi gián tiếp (+ byte bảng 0)
+//   fn  = chỉ số/tên hàm       ci  = chữ ký hàm gọi gián tiếp, rồi chỉ số bảng (mặc định 0)
 //   loc = chỉ số biến cục bộ   glb = chỉ số/tên biến toàn cục
 //   mem = memarg (căn lề, độ lệch)   z = byte dành riêng 0x00
 //   i32/i64/f32/f64 = hằng số
+//   rt  = kiểu tham chiếu (112 funcref, 111 externref)   vt = danh sách kiểu (select có kiểu)
+//   tbl = chỉ số bảng          tt = bảng đích, bảng nguồn
+//   dat = chỉ số dữ liệu       dz = chỉ số dữ liệu + byte 0x00
+//   elm = chỉ số phần tử       et = chỉ số phần tử, chỉ số bảng
+//   zz  = hai byte dành riêng 0x00
 (function (root) {
   "use strict";
 
-  const T = { 127: "i32", 126: "i64", 125: "f32", 124: "f64" };
-  const TYPE_CODE = { i32: 127, i64: 126, f32: 125, f64: 124 };
+  const T = { 127: "i32", 126: "i64", 125: "f32", 124: "f64", 112: "funcref", 111: "externref" };
+  const TYPE_CODE = { i32: 127, i64: 126, f32: 125, f64: 124, funcref: 112, externref: 111 };
+  const PREFIXES = new Set([0xFC]);
 
   // [byte, tên tham chiếu, loại toán hạng]
   const RAW = [
@@ -145,6 +153,20 @@
     [0xB7, "f64.convert_i32_s"], [0xB8, "f64.convert_i32_u"], [0xB9, "f64.convert_i64_s"], [0xBA, "f64.convert_i64_u"],
     [0xBB, "f64.promote_f32"],
     [0xBC, "i32.reinterpret_f32"], [0xBD, "i64.reinterpret_f64"], [0xBE, "f32.reinterpret_i32"], [0xBF, "f64.reinterpret_i64"],
+    // ===== Thêm ở WebAssembly 2.0 (trừ SIMD) =====
+    // --- Nới dấu (sign extension) ---
+    [0xC0, "i32.extend8_s"], [0xC1, "i32.extend16_s"], [0xC2, "i64.extend8_s"], [0xC3, "i64.extend16_s"], [0xC4, "i64.extend32_s"],
+    // --- Tham chiếu ---
+    [0xD0, "ref.null", "rt"], [0xD1, "ref.is_null"], [0xD2, "ref.func", "fn"],
+    // --- select có kiểu, bảng ---
+    [0x1C, "select", "vt"], [0x25, "table.get", "tbl"], [0x26, "table.set", "tbl"],
+    // --- Tiền tố 252 (0xFC): đổi kiểu bão hòa ---
+    [0xFC, 0, "i32.trunc_sat_f32_s"], [0xFC, 1, "i32.trunc_sat_f32_u"], [0xFC, 2, "i32.trunc_sat_f64_s"], [0xFC, 3, "i32.trunc_sat_f64_u"],
+    [0xFC, 4, "i64.trunc_sat_f32_s"], [0xFC, 5, "i64.trunc_sat_f32_u"], [0xFC, 6, "i64.trunc_sat_f64_s"], [0xFC, 7, "i64.trunc_sat_f64_u"],
+    // --- Tiền tố 252: bộ nhớ khối, bảng ---
+    [0xFC, 8, "memory.init", "dz"], [0xFC, 9, "data.drop", "dat"], [0xFC, 10, "memory.copy", "zz"], [0xFC, 11, "memory.fill", "z"],
+    [0xFC, 12, "table.init", "et"], [0xFC, 13, "elem.drop", "elm"], [0xFC, 14, "table.copy", "tt"],
+    [0xFC, 15, "table.grow", "tbl"], [0xFC, 16, "table.size", "tbl"], [0xFC, 17, "table.fill", "tbl"],
   ];
 
   // ---- Nghĩa tiếng Việt (mô tả, không phải từ khóa) ----
@@ -179,18 +201,45 @@
     "i32.wrap_i64": "cắt số 64-bit lấy 32 bit thấp",
     "i64.extend_i32_s": "nới số 32-bit thành 64-bit (giữ dấu)", "i64.extend_i32_u": "nới số 32-bit thành 64-bit (điền 0)",
     "f32.demote_f64": "hạ số thực 64-bit xuống 32-bit", "f64.promote_f32": "nâng số thực 32-bit lên 64-bit",
+    "ref.null": "nạp tham chiếu rỗng của kiểu đã cho", "ref.is_null": "tham chiếu rỗng thì ra 1, không thì ra 0",
+    "ref.func": "nạp tham chiếu tới hàm (hàm phải được khai báo ngoài thân hàm, ví dụ trong @0:9 hay được xuất)",
+    "table.get": "đọc ô của bảng", "table.set": "ghi tham chiếu vào ô của bảng",
+    "table.size": "số ô hiện có của bảng", "table.grow": "nới bảng thêm n ô điền sẵn một tham chiếu, trả số ô cũ hoặc -1",
+    "table.fill": "điền một tham chiếu vào n ô liên tiếp của bảng",
+    "table.init": "chép n tham chiếu từ một đoạn phần tử vào bảng", "elem.drop": "bỏ một đoạn phần tử, không dùng được nữa",
+    "table.copy": "chép n ô từ bảng nguồn sang bảng đích (cho phép chồng lấn)",
+    "memory.init": "chép n byte từ một đoạn dữ liệu vào bộ nhớ", "data.drop": "bỏ một đoạn dữ liệu, không dùng được nữa",
+    "memory.copy": "chép n byte trong bộ nhớ (cho phép chồng lấn)", "memory.fill": "điền một byte vào n byte liên tiếp của bộ nhớ",
+  };
+  // Ngăn xếp cố định của các lệnh mới (lệnh phụ thuộc kiểu bảng thì để trống, như local.get)
+  const FIXED_STACK = {
+    "ref.is_null": null, "ref.null": null, "ref.func": [[], ["funcref"]],
+    "memory.init": [["i32", "i32", "i32"], []], "memory.copy": [["i32", "i32", "i32"], []], "memory.fill": [["i32", "i32", "i32"], []],
+    "data.drop": [[], []], "elem.drop": [[], []], "table.init": [["i32", "i32", "i32"], []], "table.copy": [["i32", "i32", "i32"], []],
+    "table.size": [[], ["i32"]],
   };
 
   const NATURAL_ALIGN = { 8: 0, 16: 1, 32: 2, 64: 3 };
   const bitsOf = t => (t === "i64" || t === "f64") ? 64 : 32;
 
-  function describe(name, byte) {
+  const hex2 = n => n.toString(16).toUpperCase().padStart(2, "0");
+  function describe(name, byte, sub) {
     const [ty, op] = name.split(".");
-    const e = { code: byte, at: "@" + byte, hex: "0x" + byte.toString(16).toUpperCase().padStart(2, "0"), ref: name };
+    const pre = sub !== undefined;
+    const e = { code: byte, at: "@" + byte + (pre ? ":" + sub : ""), key: String(byte) + (pre ? ":" + sub : ""),
+                hex: "0x" + hex2(byte) + (pre ? " " + hex2(sub) : ""), ref: name };
+    if (pre) e.sub = sub;
     if (FIXED_VI[name]) e.vi = FIXED_VI[name];
-    if (!op) return e;
+    if (byte === 0x1C) e.vi = FIXED_VI.select + " (ghi rõ kiểu, bắt buộc với kiểu tham chiếu)";
+    if (name in FIXED_STACK) { const st = FIXED_STACK[name]; if (st) { e.pop = st[0]; e.push = st[1]; } return e; }
+    if (!op || ty === "table" || ty === "ref") return e;
     let m;
-    if (op === "const") { e.pop = []; e.push = [ty]; e.vi = `nạp hằng số ${ty}`; }
+    if ((m = op.match(/^extend(8|16|32)_s$/))) { e.pop = [ty]; e.push = [ty]; e.vi = `lấy ${m[1]} bit thấp, nới dấu ra đủ ${bitsOf(ty)} bit`; }
+    else if ((m = op.match(/^trunc_sat_(f32|f64)_([su])$/))) {
+      e.pop = [m[1]]; e.push = [ty];
+      e.vi = `cắt phần thập phân của ${m[1]} thành ${ty} ${m[2] === "s" ? "(có dấu)" : "(không dấu)"}; vượt khoảng thì lấy giá trị biên, NaN ra 0, không bẫy`;
+    }
+    else if (op === "const") { e.pop = []; e.push = [ty]; e.vi = `nạp hằng số ${ty}`; }
     else if ((m = op.match(/^load(8|16|32)?(_[su])?$/))) {
       const size = m[1] ? +m[1] : bitsOf(ty);
       e.pop = ["i32"]; e.push = [ty]; e.align = NATURAL_ALIGN[size]; e.bytes = size / 8;
@@ -217,10 +266,18 @@
     return e;
   }
 
-  const OPS = RAW.map(([byte, name, imm]) => Object.assign(describe(name, byte), { imm: imm || null }));
-  const BY_CODE = new Map(OPS.map(o => [o.code, o]));
+  const OPS = RAW.map(r => {
+    const pre = PREFIXES.has(r[0]);
+    const [byte, sub, name, imm] = pre ? r : [r[0], undefined, r[1], r[2]];
+    return Object.assign(describe(name, byte, sub), { imm: imm || null });
+  });
+  // BY_CODE: lệnh một byte, khóa là số. BY_KEY: mọi lệnh, khóa "106" hay "252:8".
+  const BY_CODE = new Map(OPS.filter(o => o.sub === undefined).map(o => [o.code, o]));
+  const BY_KEY = new Map(OPS.map(o => [o.key, o]));
+  if (BY_KEY.size !== OPS.length) throw new Error("Bảng mã có khóa trùng");
+  for (const p of PREFIXES) if (BY_CODE.has(p)) throw new Error("Byte tiền tố trùng với lệnh một byte");
 
-  const api = { OPS, BY_CODE, T, TYPE_CODE, BLOCK_EMPTY: 64 };
+  const api = { OPS, BY_CODE, BY_KEY, PREFIXES, T, TYPE_CODE, BLOCK_EMPTY: 64 };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.AtxBangMa = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
 
@@ -272,22 +329,26 @@
 // Ghép: tệp .lenh (chỉ có số @) -> nhị phân .wasm.
 // Quy ước đầy đủ: docs/CU-PHAP.md. Tóm tắt:
 //   @N          = đúng một byte lệnh N của WebAssembly (thập phân), toán hạng viết sau cách nhau dấu cách
+//   @252:k      = lệnh có tiền tố: byte 252 (0xFC) rồi số k
 //   @N.a.b      = @N a b (viết dính, như @4.127 của repo cũ)
 //   @0:k ...    = chỉ thị khai báo (không phải lệnh máy): hàm, biến, bộ nhớ, dữ liệu...
+//   @0:9:f, @0:11:f = đoạn phần tử / dữ liệu dạng f (đúng số cờ trong tệp nhị phân)
 //   #           = chú thích tới hết dòng
-//   kiểu        = số của WebAssembly: 127 i32, 126 i64, 125 f32, 124 f64; khối rỗng 64
+//   kiểu        = số của WebAssembly: 127 i32, 126 i64, 125 f32, 124 f64, 112 funcref, 111 externref; khối rỗng 64
 (function (root) {
   "use strict";
   const BM = typeof require === "function" ? require("./bang-ma.js") : root.AtxBangMa;
   const LEB = typeof require === "function" ? require("./leb.js") : root.AtxLeb;
   const { uleb, sleb } = LEB;
 
-  const VALTYPES = new Set([127, 126, 125, 124]);
-  const BLOCKTYPES = new Set([64, 127, 126, 125, 124]);
-  const TYPE_NAME = { 127: "i32", 126: "i64", 125: "f32", 124: "f64" };
+  const VALTYPES = new Set([127, 126, 125, 124, 112, 111]);
+  const REFTYPES = new Set([112, 111]);
+  const BLOCKTYPES = new Set([64, 127, 126, 125, 124, 112, 111]);
+  const TYPE_NAME = { 127: "i32", 126: "i64", 125: "f32", 124: "f64", 112: "funcref", 111: "externref" };
   const CONST_OP = { 127: 0x41, 126: 0x42, 125: 0x43, 124: 0x44 };
   const DIRECTIVES = { 1: "hàm", 2: "biến cục bộ", 3: "nhập hàm", 4: "bảng", 5: "bộ nhớ", 6: "biến toàn cục",
-                       7: "xuất", 8: "hàm khởi động", 9: "phần tử bảng", 11: "dữ liệu" };
+                       7: "xuất", 8: "hàm khởi động", 9: "phần tử bảng", 11: "dữ liệu", 12: "đếm dữ liệu" };
+  const ELEM_FORMS = 8, DATA_FORMS = 3;
 
   class LenhError extends Error {
     constructor(line, msg) { super(line ? `Dòng ${line}: ${msg}` : msg); this.line = line; this.name = "LenhError"; }
@@ -359,7 +420,12 @@
 
   function valtype(tok, line) {
     const v = uint(tok, line, "kiểu", 255);
-    if (!VALTYPES.has(v)) throw new LenhError(line, `kiểu ${v} không có (dùng 127 i32, 126 i64, 125 f32, 124 f64)`);
+    if (!VALTYPES.has(v)) throw new LenhError(line, `kiểu ${v} không có (dùng 127 i32, 126 i64, 125 f32, 124 f64, 112 funcref, 111 externref)`);
+    return v;
+  }
+  function reftype(tok, line) {
+    const v = uint(tok, line, "kiểu tham chiếu", 255);
+    if (!REFTYPES.has(v)) throw new LenhError(line, `kiểu tham chiếu ${v} không có (112 funcref, 111 externref)`);
     return v;
   }
 
@@ -386,8 +452,10 @@
       if (!typeKey.has(k)) { typeKey.set(k, types.length); types.push({ params: sig.params, results: sig.results }); }
       return typeKey.get(k);
     };
-    const imports = [], funcs = [], globals = [], exports = [], elems = [], datas = [];
-    let table = null, memory = null, start = null;
+    const imports = [], funcs = [], globals = [], exports = [], elems = [], datas = [], tables = [];
+    let memory = null, start = null, dataCount = false, needDataCount = false;
+    const refFuncUses = [], declared = [];                // ref.func trong thân hàm phải trỏ tới hàm đã khai báo ngoài thân
+    const segUses = [];                                   // chỉ số đoạn phần tử/dữ liệu dùng trong thân hàm (kiểm sau)
     const funcNames = new Map(), globalNames = new Map();
     let cur = null;                                       // hàm đang viết thân
 
@@ -395,7 +463,25 @@
       if (funcNames.has(name) || globalNames.has(name)) throw new LenhError(line, `tên "${name}" đã dùng`);
       funcNames.set(name, idx);
     };
-    const constExpr = (type, tok, line) => [CONST_OP[type], ...constImm(type, tok, line), 0x0B];
+    // Biểu thức hằng: số (theo kiểu), hoặc một tham chiếu viết dính @208.kiểu (ref.null) / @210.hàm (ref.func)
+    const constExpr = (type, tok, line) => {
+      if (tok && !tok.str && tok.s.startsWith("@")) return refExpr(tok, line, type);
+      if (REFTYPES.has(type)) throw new LenhError(line, `giá trị đầu kiểu ${TYPE_NAME[type]} viết @208.${type} (rỗng) hoặc @210.tên-hàm`);
+      return [CONST_OP[type], ...constImm(type, tok, line), 0x0B];
+    };
+    function refExpr(tok, line, want) {
+      const m = !tok.str && tok.s.match(/^@(208|210)\.(.+)$/);
+      if (!m) throw new LenhError(line, `biểu thức tham chiếu viết @208.kiểu hoặc @210.hàm, gặp "${tok.s}"`);
+      if (m[1] === "208") {
+        const t = reftype({ s: m[2], str: false }, line);
+        if (want !== undefined && want !== t) throw new LenhError(line, `cần tham chiếu ${TYPE_NAME[want]}, gặp @208.${t}`);
+        return [0xD0, t, 0x0B];
+      }
+      if (want !== undefined && want !== 112) throw new LenhError(line, `@210 cho ra funcref, chỗ này cần ${TYPE_NAME[want]}`);
+      const r = ref("fn", { s: m[2], str: false }, line);
+      declared.push(r);
+      return [0xD2, r, 0x0B];
+    }
     function constImm(type, tok, line) {
       if (type === 127) { const v = bigInt(tok, line, "hằng số i32"); if (v < -(2n ** 31n) || v > 2n ** 32n - 1n) throw new LenhError(line, "hằng số i32 ngoài khoảng"); return sleb(BigInt.asIntN(32, v)); }
       if (type === 126) { const v = bigInt(tok, line, "hằng số i64"); if (v < -(2n ** 63n) || v > 2n ** 64n - 1n) throw new LenhError(line, "hằng số i64 ngoài khoảng"); return sleb(BigInt.asIntN(64, v)); }
@@ -408,8 +494,9 @@
       return { kind, name: tok.s, line };
     };
 
-    function directive(k, args, line) {
+    function directive(k, form, args, line) {
       if (cur && k !== 2) throw new LenhError(line, `hàm "${cur.label}" chưa đóng (thiếu @11) trước @0:${k}`);
+      if (form !== null && k !== 9 && k !== 11) throw new LenhError(line, `@0:${k} không có dạng phụ (chỉ @0:9:f và @0:11:f)`);
       switch (k) {
         case 1: {
           const nameTok = args[0];
@@ -445,17 +532,20 @@
           return;
         }
         case 4: case 5: {
-          if (k === 4 ? table : memory) throw new LenhError(line, `WebAssembly MVP chỉ cho một ${DIRECTIVES[k]}`);
-          const lim = { min: uint(args[0], line, "số tối thiểu"), max: args[1] ? uint(args[1], line, "số tối đa") : null };
-          if (args.length > 2) throw new LenhError(line, `@0:${k} chỉ nhận: tối-thiểu [tối-đa]`);
+          // @0:4 tối-thiểu [tối-đa|-] [kiểu-tham-chiếu]   @0:5 tối-thiểu [tối-đa]
+          if (k === 5 && memory) throw new LenhError(line, "WebAssembly 2.0 chỉ cho một bộ nhớ");
+          if (args.length > (k === 4 ? 3 : 2)) throw new LenhError(line, k === 4 ? "@0:4 chỉ nhận: tối-thiểu [tối-đa|-] [kiểu]" : "@0:5 chỉ nhận: tối-thiểu [tối-đa]");
+          const noMax = !args[1] || (k === 4 && !args[1].str && args[1].s === "-");
+          const lim = { min: uint(args[0], line, "số tối thiểu"), max: noMax ? null : uint(args[1], line, "số tối đa") };
           if (k === 5 && (lim.min > 65536 || (lim.max !== null && lim.max > 65536))) throw new LenhError(line, "bộ nhớ tối đa 65536 trang");
           if (lim.max !== null && lim.max < lim.min) throw new LenhError(line, "tối đa nhỏ hơn tối thiểu");
-          if (k === 4) table = lim; else memory = lim;
+          if (k === 4) { lim.type = args[2] ? reftype(args[2], line) : 112; tables.push(lim); } else memory = lim;
           return;
         }
         case 6: {
           const t = valtype(args[0], line);
           const mut = uint(args[1], line, "cờ đổi được (0 hoặc 1)", 1);
+          if (!args[2]) throw new LenhError(line, "@0:6 cần giá trị đầu");
           const init = constExpr(t, args[2], line);
           const name = args[3];
           if (args.length > 4) throw new LenhError(line, "@0:6 chỉ nhận: kiểu đổi-được giá-trị-đầu [tên]");
@@ -470,6 +560,7 @@
         case 7: {
           const kind = uint(args[0], line, "loại xuất (0 hàm, 1 bảng, 2 bộ nhớ, 3 biến toàn cục)", 3);
           const r = kind === 0 ? ref("fn", args[1], line) : kind === 3 ? ref("glb", args[1], line) : { idx: uint(args[1], line, "chỉ số") };
+          if (kind === 0) declared.push(r);
           let name = args[2] ? args[2].s : r.name;
           if (name === undefined) throw new LenhError(line, "@0:7 cần tên xuất");
           exports.push({ name, kind, ref: r, line });
@@ -477,36 +568,68 @@
         }
         case 8: if (start) throw new LenhError(line, "chỉ có một hàm khởi động"); start = ref("fn", args[0], line); return;
         case 9: {
-          if (args.length < 1) throw new LenhError(line, "@0:9 cần: độ-lệch hàm...");
-          elems.push({ offset: constExpr(127, args[0], line), refs: args.slice(1).map(t => ref("fn", t, line)) });
+          // Dạng f = số cờ của đoạn phần tử trong tệp nhị phân (0..7):
+          //   bit 0: bị động/khai báo (không đặt vào bảng lúc nạp)   bit 1: ghi rõ bảng (khi chủ động) / khai báo (khi bị động)
+          //   bit 2: phần tử là biểu thức (@210.hàm, @208.kiểu) thay vì chỉ số hàm
+          const f = form === null ? 0 : form;
+          if (f >= ELEM_FORMS) throw new LenhError(line, `@0:9:${f} không có (dạng 0 tới 7)`);
+          const active = !(f & 1), explicit = !!(f & 2), exprs = !!(f & 4);
+          let a = 0;
+          const need = what => { if (!args[a]) throw new LenhError(line, `@0:9:${f} thiếu ${what}`); return args[a++]; };
+          const seg = { flag: f };
+          if (active && explicit) seg.table = uint(need("chỉ số bảng"), line, "chỉ số bảng");
+          if (active) seg.offset = constExpr(127, need("độ lệch"), line);
+          if (exprs && (!active || explicit)) seg.type = reftype(need("kiểu tham chiếu"), line);
+          const rest = args.slice(a);
+          if (exprs) seg.items = rest.map(t => refExpr(t, line, seg.type === undefined ? 112 : seg.type));
+          else seg.items = rest.map(t => { const r = ref("fn", t, line); declared.push(r); return r; });
+          elems.push(seg);
           return;
         }
         case 11: {
-          const bytes = [];
-          for (const t of args.slice(1)) {
-            if (t.str) bytes.push(...utf8(t.s));
-            else bytes.push(uint(t, line, "byte dữ liệu", 255));
+          // Dạng 0: chủ động, bộ nhớ 0, độ lệch.  Dạng 1: bị động (dùng với @252:8).  Dạng 2: chủ động, ghi rõ bộ nhớ.
+          const f = form === null ? 0 : form;
+          if (f >= DATA_FORMS) throw new LenhError(line, `@0:11:${f} không có (dạng 0 tới 2)`);
+          let a = 0;
+          const seg = { flag: f };
+          if (f === 2) seg.mem = uint(args[a++], line, "chỉ số bộ nhớ");
+          if (f !== 1) { if (!args[a]) throw new LenhError(line, `@0:11${form === null ? "" : ":" + f} thiếu độ lệch`); seg.offset = constExpr(127, args[a++], line); }
+          seg.bytes = [];
+          for (const t of args.slice(a)) {
+            if (t.str) seg.bytes.push(...utf8(t.s));
+            else seg.bytes.push(uint(t, line, "byte dữ liệu", 255));
           }
-          datas.push({ offset: constExpr(127, args[0], line), bytes });
+          datas.push(seg);
           return;
         }
+        case 12:
+          if (args.length) throw new LenhError(line, "@0:12 không nhận toán hạng");
+          if (dataCount) throw new LenhError(line, "@0:12 chỉ viết một lần");
+          dataCount = true; return;
         default: throw new LenhError(line, `không có chỉ thị @0:${k}`);
       }
     }
 
-    function instruction(code, args, line, text) {
-      const op = BM.BY_CODE.get(code);
-      if (!op) throw new LenhError(line, `@${code} không phải mã lệnh WebAssembly MVP (xem docs/BANG-MA.md)`);
-      if (!cur) throw new LenhError(line, `lệnh @${code} nằm ngoài hàm (thiếu @0:1)`);
+    // Tách toán hạng theo dấu ":" thành các nhóm
+    const groups = args => { const g = [[]]; for (const t of args) { if (!t.str && t.s === ":") g.push([]); else g[g.length - 1].push(t); } return g; };
+
+    function instruction(key, args, line, text) {
+      const op = BM.BY_KEY.get(key);
+      if (!op) throw new LenhError(line, `@${key} không phải mã lệnh WebAssembly 2.0 (ngoài SIMD) (xem docs/BANG-MA.md)`);
+      const code = op.code, at = op.at.slice(1);
+      if (!cur) throw new LenhError(line, `lệnh @${at} nằm ngoài hàm (thiếu @0:1)`);
       cur.started = true;
-      const parts = [code];
-      const want = n => { if (args.length > n) throw new LenhError(line, `@${code} (${op.ref}) nhận tối đa ${n} toán hạng, gặp ${args.length}`); };
+      const parts = op.sub === undefined ? [code] : [code, ...uleb(op.sub)];
+      const want = n => { if (args.length > n) throw new LenhError(line, `@${at} (${op.ref}) nhận tối đa ${n} toán hạng, gặp ${args.length}`); };
+      const idx = (tok, what) => { if (!tok) throw new LenhError(line, `@${at} (${op.ref}) thiếu ${what}`); return uleb(uint(tok, line, what)); };
       switch (op.imm) {
         case null: want(0); break;
         case "bt": {
+          // Một số: kiểu khối một byte (64 rỗng, hoặc một kiểu kết quả). Có dấu ":": chữ ký nhiều giá trị -> chỉ số kiểu (s33).
+          if (args.some(t => !t.str && t.s === ":")) { parts.push(...sleb(typeIndex(parseSig(args, line, false)))); break; }
           want(1);
           const bt = args[0] ? uint(args[0], line, "kiểu khối", 255) : 64;
-          if (!BLOCKTYPES.has(bt)) throw new LenhError(line, `kiểu khối ${bt} không có (64 rỗng, 127/126/125/124)`);
+          if (!BLOCKTYPES.has(bt)) throw new LenhError(line, `kiểu khối ${bt} không có (64 rỗng, 127/126/125/124/112/111, hoặc chữ ký có dấu ":")`);
           parts.push(bt); break;
         }
         case "lbl": want(1); parts.push(...uleb(uint(args[0], line, "chỉ số nhãn"))); break;
@@ -515,8 +638,16 @@
           const ls = args.map(t => uint(t, line, "chỉ số nhãn"));
           parts.push(...uleb(ls.length - 1)); ls.forEach(l => parts.push(...uleb(l))); break;
         }
-        case "fn": want(1); parts.push(ref("fn", args[0], line)); break;
-        case "ci": parts.push(...uleb(typeIndex(parseSig(args, line, false))), 0x00); break;
+        case "fn": { want(1); const r = ref("fn", args[0], line); if (code === 0xD2) refFuncUses.push(r); parts.push(r); break; }
+        case "ci": {
+          // tham-số… : kết-quả… [: bảng]   (không ghi bảng = bảng 0, ra đúng byte 0x00 như MVP)
+          const g = groups(args);
+          if (g.length > 3) throw new LenhError(line, "@17 viết: tham-số… : kết-quả… [: bảng]");
+          const sigToks = g.length === 3 ? args.slice(0, args.lastIndexOf(args.filter(t => !t.str && t.s === ":")[1])) : args;
+          if (g.length === 3 && g[2].length !== 1) throw new LenhError(line, "@17: sau dấu \":\" thứ hai là đúng một chỉ số bảng");
+          parts.push(...uleb(typeIndex(parseSig(sigToks, line, false))), ...(g.length === 3 ? idx(g[2][0], "chỉ số bảng") : [0x00]));
+          break;
+        }
         case "loc": want(1); parts.push(...uleb(uint(args[0], line, "chỉ số biến"))); break;
         case "glb": want(1); parts.push(ref("glb", args[0], line)); break;
         case "mem": {
@@ -526,11 +657,25 @@
           parts.push(...uleb(align), ...uleb(args[1] ? uint(args[1], line, "độ lệch") : 0)); break;
         }
         case "z": want(0); parts.push(0x00); break;
+        case "zz": want(0); parts.push(0x00, 0x00); break;
+        case "rt": want(1); if (!args[0]) throw new LenhError(line, `@${at} (ref.null) cần kiểu: 112 funcref, 111 externref`); parts.push(reftype(args[0], line)); break;
+        case "vt": parts.push(...uleb(args.length), ...args.map(t => valtype(t, line))); break;
+        case "tbl": want(1); parts.push(...idx(args[0], "chỉ số bảng")); break;
+        case "tt": want(2); parts.push(...idx(args[0], "chỉ số bảng đích"), ...idx(args[1], "chỉ số bảng nguồn")); break;
+        case "dat": case "dz": {
+          want(1); const d = uint(args[0], line, "chỉ số dữ liệu"); segUses.push({ kind: "dat", i: d, line });
+          parts.push(...uleb(d)); if (op.imm === "dz") parts.push(0x00); needDataCount = true; break;
+        }
+        case "elm": case "et": {
+          want(op.imm === "et" ? 2 : 1); const e = uint(args[0], line, "chỉ số phần tử"); segUses.push({ kind: "elm", i: e, line });
+          parts.push(...uleb(e)); if (op.imm === "et") parts.push(...idx(args[1], "chỉ số bảng")); break;
+        }
         case "i32": case "i64": case "f32": case "f64": {
           want(1);
           if (!args[0]) throw new LenhError(line, `@${code} (${op.ref}) cần một hằng số`);
           parts.push(...constImm(BM.TYPE_CODE[op.imm], args[0], line)); break;
         }
+        default: throw new Error("Thiếu cách mã hóa toán hạng " + op.imm);
       }
       if (code === 0x02 || code === 0x03 || code === 0x04) cur.depth++;
       cur.body.push({ line, text, parts });
@@ -544,17 +689,21 @@
       while (k < toks.length) {
         const t = toks[k];
         let m;
-        if (!t.str && (m = t.s.match(/^@(\d+):(\d+)$/))) {
-          if (m[1] !== "0") throw new LenhError(line, `@${m[1]}:${m[2]} thuộc tầng trên, tầng thấp chỉ có chỉ thị @0:k`);
+        if (!t.str && (m = t.s.match(/^@(\d+):(\d+)(?::(\d+))?$/)) && m[1] === "0") {   // chỉ thị @0:k hoặc @0:k:f
           if (k !== 0) throw new LenhError(line, "chỉ thị @0:k phải đứng đầu dòng");
-          directive(+m[2], toks.slice(1), line); return;
+          directive(+m[2], m[3] === undefined ? null : +m[3], toks.slice(1), line); return;
         }
-        if (t.str || !(m = t.s.match(/^@(\d+)((?:\.[+-]?\w+)*)$/))) throw new LenhError(line, `mong đợi lệnh @N, gặp "${t.s}"`);
+        if (t.str || !(m = t.s.match(/^@(\d+)(?::(\d+))?((?:\.[+-]?\w+)*)$/))) throw new LenhError(line, `mong đợi lệnh @N, gặp "${t.s}"`);
+        const n = Number(m[1]);
+        if (m[2] !== undefined && n === 0) throw new LenhError(line, `chỉ thị không viết dính: dùng "@0:${m[2]}${m[3].replace(/\./g, " ")}" (dạng đoạn thì "@0:${m[2]}:f")`);
+        if (m[2] !== undefined && (n === 1 || n === 2)) throw new LenhError(line, `@${n}:${m[2]} thuộc tầng trên, tầng thấp chỉ có chỉ thị @0:k`);
+        if (m[2] !== undefined && !BM.PREFIXES.has(n)) throw new LenhError(line, `@${n} không phải byte tiền tố, không viết được @${n}:${m[2]} (tiền tố hiện có: @252)`);
+        if (m[2] === undefined && BM.PREFIXES.has(n)) throw new LenhError(line, `@${n} là byte tiền tố, phải viết kèm số lệnh: @${n}:k`);
         // gom toán hạng tới lệnh @ kế tiếp (cho phép nhiều lệnh trên một dòng)
         let j = k + 1;
         while (j < toks.length && (toks[j].str || !toks[j].s.startsWith("@"))) j++;
-        const inline = m[2] ? m[2].slice(1).split(".").map(s => ({ s, str: false })) : [];
-        instruction(Number(m[1]), inline.concat(toks.slice(k + 1, j)), line, text.trim());
+        const inline = m[3] ? m[3].slice(1).split(".").map(s => ({ s, str: false })) : [];
+        instruction(m[2] === undefined ? String(n) : `${n}:${Number(m[2])}`, inline.concat(toks.slice(k + 1, j)), line, text.trim());
         k = j;
       }
     });
@@ -567,6 +716,19 @@
       if (!map.has(r.name)) throw new LenhError(r.line, `không có ${r.kind === "fn" ? "hàm" : "biến toàn cục"} tên "${r.name}"`);
       return map.get(r.name);
     };
+
+    // ---- ref.func trong thân hàm: hàm phải được khai báo ngoài thân (đoạn phần tử, xuất, giá trị đầu biến toàn cục) ----
+    const autoExported = new Set();
+    funcs.forEach((f, i) => { if (f.exported && f.name) autoExported.add(imports.length + i); });
+    const declaredSet = new Set([...autoExported, ...declared.map(resolve)]);
+    for (const r of refFuncUses) {
+      const i = resolve(r);
+      if (!declaredSet.has(i)) throw new LenhError(r.line, `@210 trỏ tới hàm ${r.name ? `"${r.name}"` : i} chưa được khai báo ngoài thân hàm: thêm "@0:9:3 ${r.name || i}" (hoặc xuất hàm đó)`);
+    }
+    for (const u of segUses) {
+      const n = u.kind === "dat" ? datas.length : elems.length;
+      if (u.i >= n) throw new LenhError(u.line, `không có đoạn ${u.kind === "dat" ? "dữ liệu" : "phần tử"} số ${u.i} (có ${n} đoạn)`);
+    }
 
     // ---- Xuất: hàm có tên tự xuất (như repo cũ), rồi tới @0:7 ----
     const exportList = [];
@@ -585,12 +747,21 @@
     section(1, types.length && vec(types.map(t => [0x60, ...vec(t.params), ...vec(t.results)])));
     section(2, imports.length && vec(imports.map(im => [...nameBytes(im.module), ...nameBytes(im.field), 0x00, ...uleb(im.typeIdx)])));
     section(3, funcs.length && vec(funcs.map(f => uleb(f.typeIdx))));
-    section(4, table && vec([[0x70, ...limits(table)]]));
+    section(4, tables.length && vec(tables.map(t => [t.type, ...limits(t)])));
     section(5, memory && vec([limits(memory)]));
-    section(6, globals.length && vec(globals.map(g => [g.type, g.mut, ...g.init])));
+    const flat = a => a.flatMap(p => typeof p === "number" ? [p] : uleb(resolve(p)));
+    section(6, globals.length && vec(globals.map(g => [g.type, g.mut, ...flat(g.init)])));
     section(7, exportList.length && vec(exportList.map(e => [...nameBytes(e.name), e.kind, ...uleb(e.idx)])));
     section(8, start && uleb(resolve(start)));
-    section(9, elems.length && vec(elems.map(e => [0x00, ...e.offset, ...vec(e.refs.map(r => uleb(resolve(r))))])));
+    section(9, elems.length && vec(elems.map(e => {
+      const out = [...uleb(e.flag)];
+      if (e.table !== undefined) out.push(...uleb(e.table));
+      if (e.offset) out.push(...e.offset);
+      if (e.flag & 4) { if (e.type !== undefined) out.push(e.type); out.push(...vec(e.items.map(flat))); }
+      else { if (e.flag & 3) out.push(0x00); out.push(...vec(e.items.map(r => uleb(resolve(r))))); }   // 0x00 = loại phần tử funcref
+      return out;
+    })));
+    section(12, (dataCount || needDataCount) && uleb(datas.length));
 
     const listing = [];
     const codeBodies = funcs.map((f, fi) => {
@@ -605,7 +776,7 @@
       return [...uleb(body.length), ...body];
     });
     section(10, funcs.length && vec(codeBodies));
-    section(11, datas.length && vec(datas.map(d => [0x00, ...d.offset, ...vec(d.bytes)])));
+    section(11, datas.length && vec(datas.map(d => [...uleb(d.flag), ...(d.mem !== undefined ? uleb(d.mem) : []), ...(d.offset || []), ...vec(d.bytes)])));
 
     const bytes = new Uint8Array([0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00, ...sections]);
     return {
@@ -631,7 +802,8 @@
   "use strict";
   const BM = typeof require === "function" ? require("./bang-ma.js") : root.AtxBangMa;
   const LEB = typeof require === "function" ? require("./leb.js") : root.AtxLeb;
-  const TN = { 127: "i32", 126: "i64", 125: "f32", 124: "f64" };
+  const TN = { 127: "i32", 126: "i64", 125: "f32", 124: "f64", 112: "funcref", 111: "externref" };
+  const BLOCK_BYTES = new Set([0x40, 127, 126, 125, 124, 112, 111]);
 
   function disassemble(input, opts) {
     const o = Object.assign({ comments: true }, opts);
@@ -646,7 +818,7 @@
     const quote = s => '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\t/g, "\\t") + '"';
     const nameTok = s => /^[^\s#"@:\-0-9+][^\s#"]*$/.test(s) ? s : quote(s);
     const sig = t => [...t.params, ":", ...t.results].join(" ").trim();
-    const limits = () => { const f = u8(); const min = u32(); return f === 1 ? `${min} ${u32()}` : `${min}`; };
+    const limits = () => { const f = u8(); if (f > 1) fail(`cờ giới hạn ${f} không thuộc 2.0`); const min = u32(); return f === 1 ? { min, max: u32() } : { min, max: null }; };
     const fbits = n => { const dv = new DataView(b.buffer, b.byteOffset + p, n); p += n; return "0x" + (n === 4 ? dv.getUint32(0, true).toString(16) : dv.getBigUint64(0, true).toString(16)).toUpperCase(); };
     const fnum = n => { const dv = new DataView(b.buffer, b.byteOffset + p, n); const v = n === 4 ? dv.getFloat32(0, true) : dv.getFloat64(0, true); const bits = n === 4 ? dv.getUint32(0, true) : dv.getBigUint64(0, true);
       // in dạng thập phân nếu đọc lại ra đúng mẫu bit, không thì in mẫu bit thô (NaN, vô cực, -0)
@@ -657,20 +829,25 @@
     const constExpr = () => {
       const op = u8(); let v;
       if (op === 0x41) v = String(s32()); else if (op === 0x42) v = String(s64()); else if (op === 0x43) v = fnum(4); else if (op === 0x44) v = fnum(8);
-      else fail(`biểu thức hằng chỉ hỗ trợ @65..@68 ở MVP, gặp @${op}`);
+      else if (op === 0xD0) v = "@208." + u8();
+      else if (op === 0xD2) v = "@210." + u32();
+      else fail(`biểu thức hằng mới hỗ trợ @65..@68, @208, @210; gặp @${op}`);
       if (u8() !== 0x0B) fail("biểu thức hằng thiếu @11");
       return { op, v };
     };
+    const i32Expr = () => { const e = constExpr(); if (e.op !== 0x41) fail("độ lệch đoạn mới hỗ trợ hằng i32 (@65)"); return e.v; };
 
     if (b.length < 8 || b[0] !== 0 || b[1] !== 0x61 || b[2] !== 0x73 || b[3] !== 0x6D) fail("không phải tệp WebAssembly");
     if (b[4] !== 1 || b[5] || b[6] || b[7]) fail("chỉ hỗ trợ phiên bản 1");
     p = 8;
-    const types = [], imports = [], funcTypes = [], exportsL = [], globalsL = [], elems = [], datas = [], codes = [];
-    let table = null, memory = null, start = null, lastId = 0;
+    const types = [], imports = [], funcTypes = [], exportsL = [], globalsL = [], elems = [], datas = [], codes = [], tables = [];
+    let memory = null, start = null, dataCount = null, lastRank = 0;
+    // thứ tự phần theo đặc tả 2.0: phần 12 (đếm dữ liệu) đứng giữa 9 và 10
+    const RANK = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 12: 10, 10: 11, 11: 12 };
 
     while (p < b.length) {
       const id = u8(); const size = u32(); const end = p + size;
-      if (id !== 0) { if (id <= lastId) fail(`phần ${id} sai thứ tự`); lastId = id; }
+      if (id !== 0) { const r = RANK[id]; if (!r) fail(`phần ${id} không thuộc WebAssembly 2.0`); if (r <= lastRank) fail(`phần ${id} sai thứ tự`); lastRank = r; }
       switch (id) {
         case 0: p = end; break;                                   // phần tùy biến: bỏ qua
         case 1: for (let n = u32(); n--;) { if (u8() !== 0x60) fail("kiểu hàm phải mở bằng 0x60");
@@ -678,34 +855,50 @@
         case 2: for (let n = u32(); n--;) { const mod = name(), field = name(), kind = u8();
           if (kind !== 0) fail("mới hỗ trợ nhập hàm (loại 0)"); imports.push({ mod, field, type: u32() }); } break;
         case 3: for (let n = u32(); n--;) funcTypes.push(u32()); break;
-        case 4: if (u32() !== 1) fail("MVP chỉ có một bảng"); if (u8() !== 0x70) fail("bảng phải là funcref"); table = limits(); break;
-        case 5: if (u32() !== 1) fail("MVP chỉ có một bộ nhớ"); memory = limits(); break;
+        case 4: for (let n = u32(); n--;) { const t = u8(); if (t !== 112 && t !== 111) fail("bảng phải là funcref (112) hoặc externref (111)"); tables.push(Object.assign({ t }, limits())); } break;
+        case 5: if (u32() !== 1) fail("WebAssembly 2.0 chỉ có một bộ nhớ"); memory = limits(); break;
         case 6: for (let n = u32(); n--;) { const t = u8(), mut = u8(); globalsL.push({ t, mut, init: constExpr() }); } break;
         case 7: for (let n = u32(); n--;) { const nm = name(), kind = u8(); exportsL.push({ nm, kind, idx: u32() }); } break;
         case 8: start = u32(); break;
-        case 9: for (let n = u32(); n--;) { if (u32() !== 0) fail("mới hỗ trợ phần tử dạng MVP"); const off = constExpr(); const fs = []; for (let k = u32(); k--;) fs.push(u32()); elems.push({ off, fs }); } break;
+        case 9: for (let n = u32(); n--;) {
+          const f = u32(); if (f > 7) fail(`đoạn phần tử dạng ${f} không có`);
+          const e = { f, args: [] };
+          if (!(f & 1) && (f & 2)) e.args.push(u32());               // bảng
+          if (!(f & 1)) e.args.push(i32Expr());                      // độ lệch
+          if (f & 4) { if (f & 3) e.args.push(u8()); for (let k = u32(); k--;) { const x = constExpr(); if (x.op !== 0xD0 && x.op !== 0xD2) fail("phần tử biểu thức chỉ nhận @208, @210"); e.args.push(x.v); } }
+          else { if ((f & 3) && u8() !== 0x00) fail("loại phần tử phải là 0 (funcref)"); for (let k = u32(); k--;) e.args.push(u32()); }
+          elems.push(e);
+        } break;
+        case 12: dataCount = u32(); break;
         case 10: for (let n = u32(); n--;) { const sz = u32(); codes.push({ start: p, end: p + sz }); p += sz; } break;
-        case 11: for (let n = u32(); n--;) { if (u32() !== 0) fail("mới hỗ trợ dữ liệu dạng MVP"); const off = constExpr(); const len = u32(); datas.push({ off, bytes: Array.from(b.subarray(p, p + len)) }); p += len; } break;
-        default: fail(`phần ${id} không thuộc MVP`);
+        case 11: for (let n = u32(); n--;) {
+          const f = u32(); if (f > 2) fail(`đoạn dữ liệu dạng ${f} không có`);
+          const head = [];
+          if (f === 2) head.push(u32());
+          if (f !== 1) head.push(i32Expr());
+          const len = u32(); datas.push({ f, head, bytes: Array.from(b.subarray(p, p + len)) }); p += len;
+        } break;
       }
       if (p !== end) fail(`phần ${id} dài sai`);
     }
     if (codes.length !== funcTypes.length) fail("số thân hàm khác số hàm");
+    if (dataCount !== null && dataCount !== datas.length) fail("phần đếm dữ liệu khác số đoạn dữ liệu");
 
     const out = [];
     const c = s => o.comments ? "  # " + s : "";
     imports.forEach(im => out.push(`@0:3 ${"f" + out.length} ${nameTok(im.mod)} ${nameTok(im.field)} ${sig(types[im.type])}`.trim() + c(`hàm nhập: ${im.mod}.${im.field}`)));
     // tên hàm nhập phải duy nhất: dùng f0, f1... (chỉ là nhãn nội bộ; lời gọi vẫn ghi bằng số)
     imports.forEach((im, i) => { out[i] = out[i].replace(/^@0:3 f\d+/, "@0:3 f" + i); });
-    if (table) out.push(`@0:4 ${table}` + c("bảng hàm (funcref)"));
-    if (memory) out.push(`@0:5 ${memory}` + c("bộ nhớ, đơn vị trang 64 KiB"));
+    tables.forEach((t, i) => out.push((t.t === 112 ? `@0:4 ${t.min}${t.max !== null ? " " + t.max : ""}` : `@0:4 ${t.min} ${t.max !== null ? t.max : "-"} ${t.t}`) + c(`bảng ${i} (${TN[t.t]})`)));
+    if (memory) out.push(`@0:5 ${memory.min}${memory.max !== null ? " " + memory.max : ""}` + c("bộ nhớ, đơn vị trang 64 KiB"));
     globalsL.forEach((g, i) => out.push(`@0:6 ${g.t} ${g.mut} ${g.init.v}` + c(`biến toàn cục ${i}: ${TN[g.t]}${g.mut ? ", đổi được" : ""}`)));
     exportsL.forEach(e => out.push(`@0:7 ${e.kind} ${e.idx} ${quote(e.nm)}` + c(["xuất hàm", "xuất bảng", "xuất bộ nhớ", "xuất biến toàn cục"][e.kind])));
     if (start !== null) out.push(`@0:8 ${start}` + c("hàm khởi động"));
-    elems.forEach(e => out.push(`@0:9 ${e.off.v} ${e.fs.join(" ")}`.trim()));
+    if (dataCount !== null) out.push("@0:12" + c("phần đếm dữ liệu"));
+    elems.forEach(e => out.push(`@0:9${e.f ? ":" + e.f : ""} ${e.args.join(" ")}`.trim()));
     datas.forEach(d => {
       const printable = d.bytes.length && d.bytes.every(x => x >= 0x20 && x <= 0x7E);
-      out.push(`@0:11 ${d.off.v} ${printable ? quote(String.fromCharCode(...d.bytes)) : d.bytes.join(" ")}`.trim());
+      out.push(`@0:11${d.f ? ":" + d.f : ""} ${[...d.head, printable ? quote(String.fromCharCode(...d.bytes)) : d.bytes.join(" ")].join(" ")}`.trim());
     });
 
     codes.forEach((code, fi) => {
@@ -719,25 +912,43 @@
       let depth = 1;
       while (p < code.end) {
         const at = p, code8 = u8();
-        const op = BM.BY_CODE.get(code8);
-        if (!op) fail(`@${code8} không thuộc bảng mã MVP`);
+        let key = String(code8);
+        if (BM.PREFIXES.has(code8)) {
+          const s0 = p, sub = u32();
+          // @252:k chỉ ứng với dạng LEB ngắn nhất của k; dạng dài hơn (vd FC 80 00) máy vẫn nhận nhưng ghép lại sẽ khác byte
+          if (p - s0 !== LEB.uleb(sub).length) fail(`mã con sau @${code8} viết LEB dài hơn cần (${Array.from(b.subarray(at, p), x => x.toString(16).padStart(2, "0")).join(" ")}); @_x chỉ biểu diễn dạng ngắn nhất`);
+          key = `${code8}:${sub}`;
+        }
+        const op = BM.BY_KEY.get(key);
+        if (!op) fail(`@${key} không thuộc bảng mã`);
         let args = [];
+        const zero = () => { if (u8() !== 0) fail("byte dành riêng phải là 0"); };
         switch (op.imm) {
-          case "bt": args = [u8()]; break;
+          case "bt": {
+            if (BLOCK_BYTES.has(b[p])) { args = [u8()]; break; }
+            const ti = Number(s64()); if (ti < 0 || ti >= types.length) fail(`kiểu khối ${ti} không có`);
+            args = [sig(types[ti]).includes(":") ? sig(types[ti]) : sig(types[ti]) + " :"]; break;
+          }
           case "lbl": case "fn": case "loc": case "glb": args = [u32()]; break;
           case "brt": { const n = u32(); for (let k = 0; k <= n; k++) args.push(u32()); break; }
-          case "ci": { const ti = u32(); if (u8() !== 0) fail("call_indirect cần byte bảng 0"); args = [sig(types[ti])]; break; }
+          case "ci": { const ti = u32(); const tb = u32(); args = [sig(types[ti]) + (tb ? (sig(types[ti]).includes(":") ? "" : " :") + " : " + tb : "")]; break; }
           case "mem": args = [u32(), u32()]; break;
-          case "z": if (u8() !== 0) fail("byte dành riêng phải là 0"); break;
+          case "z": zero(); break;
+          case "zz": zero(); zero(); break;
+          case "rt": args = [u8()]; break;
+          case "vt": { for (let n = u32(); n--;) args.push(u8()); break; }
+          case "tbl": case "dat": case "elm": args = [u32()]; break;
+          case "dz": args = [u32()]; zero(); break;
+          case "et": case "tt": args = [u32(), u32()]; break;
           case "i32": args = [s32()]; break;
           case "i64": args = [s64()]; break;
           case "f32": args = [fnum(4)]; break;
           case "f64": args = [fnum(8)]; break;
         }
-        if (code8 === 0x0B || code8 === 0x05) depth--;
+        if (key === "11" || key === "5") depth--;
         const pad = "  ".repeat(Math.max(depth - 1, 0));
-        out.push(`${pad}@${code8}${args.length ? " " + args.join(" ") : ""}`.trimEnd() + c(op.ref));
-        if (code8 === 0x02 || code8 === 0x03 || code8 === 0x04 || code8 === 0x05) depth++;
+        out.push(`${pad}${op.at}${args.length ? " " + args.join(" ") : ""}`.trimEnd() + c(op.ref));
+        if (key === "2" || key === "3" || key === "4" || key === "5") depth++;
         void at;
       }
     });
@@ -755,14 +966,15 @@
 //
 // Gói tên: lớp hiển thị cho mã @. Lõi không đổi, gói chỉ đặt tên cho từng @N và @0:k.
 // Định dạng gói (JSON):
-//   { "ten": "Tên gói", "ma": { "@106": "từ", "@0:1": "từ", "@4.127": "từ", ... } }
+//   { "ten": "Tên gói", "ma": { "@106": "từ", "@252:10": "từ", "@0:1": "từ", "@0:9:3": "từ", "@4.127": "từ", ... } }
 // Khóa "@N.a" = lệnh N với toán hạng đầu cố định là a (ví dụ @4.127 "nếu có kết quả i32", @4.64 "nếu không kết quả").
 // Mã nào gói chưa đặt tên thì vẫn hiện bằng @N. Đổi gói không đổi một bit nào của .wasm.
 // Trong dạng có gói, mỗi dòng một lệnh: chỉ từ đầu dòng được dịch, phần sau là toán hạng.
 (function (root) {
   "use strict";
   const BM = typeof require === "function" ? require("./bang-ma.js") : root.AtxBangMa;
-  const DIRECTIVE_KEYS = ["@0:1", "@0:2", "@0:3", "@0:4", "@0:5", "@0:6", "@0:7", "@0:8", "@0:9", "@0:11"];
+  const DIRECTIVE_KEYS = ["@0:1", "@0:2", "@0:3", "@0:4", "@0:5", "@0:6", "@0:7", "@0:8",
+    "@0:9", "@0:9:1", "@0:9:2", "@0:9:3", "@0:9:4", "@0:9:5", "@0:9:6", "@0:9:7", "@0:11", "@0:11:1", "@0:11:2", "@0:12"];
   const ALL_KEYS = new Set([...BM.OPS.map(o => o.at), ...DIRECTIVE_KEYS]);
 
   function loadPack(obj) {
@@ -772,9 +984,9 @@
     for (const [code, raw] of Object.entries(pack.ma)) {
       if (raw === "" || raw === null) continue;                 // ô trống = chưa đặt tên
       const base = code.split(".")[0];
-      if (!ALL_KEYS.has(base) || (code !== base && !/^@\d+(\.[+-]?\d+)+$/.test(code)))
+      if (!ALL_KEYS.has(base) || (code !== base && !/^@\d+(:\d+)?(\.[+-]?\d+)+$/.test(code)))
         throw new Error(`Gói "${pack.ten}": ${code} không phải mã lệnh hay chỉ thị`);
-      if (code !== base && !(BM.BY_CODE.get(+base.slice(1)) || {}).imm)
+      if (code !== base && !(BM.BY_KEY.get(base.slice(1)) || {}).imm)
         throw new Error(`Gói "${pack.ten}": ${base} không có toán hạng nên không ghép được thành ${code}`);
       const w = String(raw).normalize("NFC");
       if (/\s|#|"/.test(w) || w.startsWith("@") || /^[+-]?(\d|0x)/.test(w) || w === ":" || w.startsWith("-"))
@@ -810,7 +1022,7 @@
   function fromNeutral(source, pack) {
     return source.split(/\r?\n/).map(line => {
       const h = splitHead(line); if (!h) return line;
-      if (!/^@\d+(:\d+)?(\.[+-]?\d+)*$/.test(h.head)) return line;
+      if (!/^@\d+(:\d+){0,2}(\.[+-]?\d+)*$/.test(h.head)) return line;
       const code = h.head.replace(/\..*$/, "");
       const inline = h.head.slice(code.length).split(".").filter(Boolean);
       const cmt = h.rest.search(/#/);
@@ -859,7 +1071,10 @@
 // Sinh tự động bởi tools/tao-demo.js. Đừng sửa tay.
 globalThis.AtxDuLieu = {
  "samples": {
+  "bang-ham.lenh": "# Bảng hàm nạp lúc chạy (WebAssembly 2.0): đoạn phần tử bị động, chép bảng, gọi qua bảng thứ hai.\n# Chạy: node lenh.js chay vi-du/bang-ham.lenh   (xem các hàm đã xuất)\n@0:4 1                        # bảng 0 (funcref), không dùng tới\n@0:4 4                        # bảng 1 (funcref), 4 ô\n\n@0:1 -nhan_doi 127 : 127\n@32 0 @32 0 @106\n@11\n\n@0:1 -binh_phuong 127 : 127\n@32 0 @32 0 @108\n@11\n\n@0:9:1 nhan_doi binh_phuong   # đoạn phần tử 0, bị động\n\n# nap(ô): chép 2 hàm của đoạn 0 vào bảng 1, bắt đầu từ ô đó\n@0:1 nap 127 :\n@32 0 @65 0 @65 2 @252:12 0 1\n@11\n\n# bo(): bỏ đoạn 0\n@0:1 bo :\n@252:13 0\n@11\n\n# chep(đích, nguồn, n): chép ô trong bảng 1\n@0:1 chep 127 127 127 :\n@32 0 @32 1 @32 2 @252:14 1 1\n@11\n\n# dat(ô): đặt nhan_doi vào ô bằng @210 (được vì nhan_doi đã có trong đoạn 0)\n@0:1 dat 127 :\n@32 0 @210 nhan_doi @38 1\n@11\n\n# goi(ô, x): gọi hàm ở ô của bảng 1, chữ ký i32 -> i32\n@0:1 goi 127 127 : 127\n@32 1 @32 0 @17 127 : 127 : 1\n@11\n",
   "bang-nhay.lenh": "# Nhảy theo bảng (@14 = br_table): 0 -> 100, 1 -> 200, 2 -> 300, số khác -> -1.\n# Toán hạng của @14: các nhãn trong bảng, số cuối là nhãn mặc định.\n@0:1 chon 127 : 127\n@2 64                            # nhãn 3 (ngoài cùng)\n  @2 64                          # nhãn 2\n    @2 64                        # nhãn 1\n      @2 64                      # nhãn 0\n        @32 0\n        @14 0 1 2 3\n      @11\n      @65 100 @15\n    @11\n    @65 200 @15\n  @11\n  @65 300 @15\n@11\n@65 -1\n@11\n",
+  "bang-tham-chieu.lenh": "# Bảng tham chiếu (WebAssembly 2.0): giữ giá trị của môi trường (externref) trong bảng.\n# Kiểu 111 = externref (tham chiếu tới giá trị bên ngoài, mô-đun không đọc được bên trong).\n@0:4 4 - 111                  # bảng 0: 4 ô externref, không giới hạn tối đa\n\n# dat(ô, giá-trị)\n@0:1 dat 127 111 :\n@32 0 @32 1 @38 0\n@11\n\n# lay(ô) -> giá trị\n@0:1 lay 127 : 111\n@32 0 @37 0\n@11\n\n# rong(ô) -> 1 nếu ô rỗng\n@0:1 rong 127 : 127\n@32 0 @37 0 @209\n@11\n\n# xoa(ô): đặt ô về rỗng\n@0:1 xoa 127 :\n@32 0 @208 111 @38 0\n@11\n\n# noi(giá-trị-điền, số-ô-thêm) -> số ô cũ, hoặc -1\n@0:1 noi 111 127 : 127\n@32 0 @32 1 @252:15 0\n@11\n\n# so_o() -> số ô hiện có\n@0:1 so_o : 127\n@252:16 0\n@11\n\n# dien(ô-đầu, giá-trị, số-ô)\n@0:1 dien 127 111 127 :\n@32 0 @32 1 @32 2 @252:17 0\n@11\n",
+  "bo-nho-khoi.lenh": "# Bộ nhớ khối (WebAssembly 2.0): điền, chép, nạp từ đoạn dữ liệu bị động.\n# Chạy: node lenh.js chay vi-du/bo-nho-khoi.lenh nap 0\n@0:5 1\n@0:7 2 0 bo_nho\n@0:11:1 \"Xin chào\"            # đoạn dữ liệu 0, bị động: chỉ vào bộ nhớ khi gọi @252:8 (9 byte UTF-8)\n\n# dien(đích, byte, số lượng)\n@0:1 dien 127 127 127 :\n@32 0 @32 1 @32 2 @252:11\n@11\n\n# chep(đích, nguồn, số lượng), cho phép vùng nguồn và đích chồng lên nhau\n@0:1 chep 127 127 127 :\n@32 0 @32 1 @32 2 @252:10\n@11\n\n# nap(đích): chép cả đoạn 0 vào bộ nhớ, trả số byte đã chép\n@0:1 nap 127 : 127\n@32 0 @65 0 @65 9 @252:8 0\n@65 9\n@11\n\n# bo(): bỏ đoạn 0; sau đó nạp lại sẽ bẫy\n@0:1 bo :\n@252:9 0\n@11\n",
   "cong-ngoai.lenh": "# Cổng gọi ra ngoài: hàm nhập (@0:3) do môi trường chạy cung cấp. Đây là chỗ nối\n# với hệ điều hành hoặc phần cứng mà lõi vẫn kín (xem docs/NGHIEN-CUU-CHIP.md).\n@0:3 in moi in_so 127            # tên trong tệp: in; lấy từ mô-đun \"moi\", trường \"in_so\"\n@0:6 127 1 0 dem                 # biến toàn cục i32, đổi được, giá trị đầu 0, tên dem\n@0:7 3 dem dem                   # xuất biến toàn cục\n@0:1 dem_len : 127\n@35 dem @65 1 @106 @36 dem       # dem = dem + 1\n@35 dem @16 in                   # gọi hàm nhập\n@35 dem\n@11\n",
   "cong.lenh": "# Bài cộng viết bằng tên trung lập: chỉ có số lệnh, không thuộc tiếng nào\n@0:1 cộng 2\n@32 0\n@32 1\n@106\n@11\n",
   "do-dai-chuoi.lenh": "# Đếm số byte của chuỗi kết thúc bằng 0 trong bộ nhớ. Chuỗi lưu bằng UTF-8,\n# nên \"à\" chiếm 2 byte: \"Xin chào @_x\" dài 13 byte.\n# Chạy: node lenh.js chay vi-du/do-dai-chuoi.lenh do_dai 16\n@0:5 1                           # 1 trang bộ nhớ (64 KiB)\n@0:11 16 \"Xin chào @_x\" 0        # ghi chuỗi và byte 0 tại địa chỉ 16\n@0:7 2 0 bo_nho                  # xuất bộ nhớ ra ngoài với tên bo_nho\n@0:1 do_dai 127 : 127            # tham số: địa chỉ chuỗi\n@0:2 127                         # biến 1: số byte đã đếm\n@2 64\n  @3 64\n    @32 0 @32 1 @106             # địa chỉ + số đếm\n    @45 0 0                      # i32.load8_u: đọc 1 byte (căn lề 0, độ lệch 0)\n    @69 @13 1                    # gặp byte 0 thì thoát\n    @32 1 @65 1 @106 @33 1\n    @12 0\n  @11\n@11\n@32 1\n@11\n",
@@ -867,6 +1082,7 @@ globalThis.AtxDuLieu = {
   "giai-thua.lenh": "# n! với số nguyên 64-bit (126 = i64). 20! vẫn đúng, 21! sẽ tràn.\n# Chạy: node lenh.js chay vi-du/giai-thua.lenh giai_thua 20\n@0:1 giai_thua 126 : 126\n@0:2 126              # biến 1: kết quả\n@66 1                 # i64.const 1\n@33 1\n@2 64                 # khối: nhảy tới đây = thoát\n  @3 64               # vòng: nhảy tới đây = lặp lại\n    @32 0\n    @80               # i64.eqz\n    @13 1             # n = 0 thì thoát khối\n    @32 1\n    @32 0\n    @126              # i64.mul\n    @33 1\n    @32 0\n    @66 1\n    @125              # i64.sub\n    @33 0\n    @12 0             # quay lại đầu vòng\n  @11\n@11\n@32 1\n@11\n",
   "goi-gian-tiep.lenh": "# Gọi gián tiếp qua bảng hàm (@17 = call_indirect). Chữ ký viết thẳng sau @17.\n# Tên bắt đầu bằng \"-\" = hàm không xuất ra ngoài.\n@0:4 2                           # bảng 2 ô\n@0:1 -nhan_doi 127 : 127\n@32 0 @65 2 @108\n@11\n@0:1 -binh_phuong 127 : 127\n@32 0 @32 0 @108\n@11\n@0:9 0 nhan_doi binh_phuong      # đặt hai hàm vào ô 0 và 1\n@0:1 ap_dung 127 127 : 127       # ap_dung(ô, x)\n@32 1\n@32 0\n@17 127 : 127\n@11\n",
   "lon-nhat.lenh": "# Số lớn hơn trong hai số. Dạng cũ \"@0:1 tên 2\" = 2 tham số i32, trả 1 i32.\n# Chạy: node lenh.js chay vi-du/lon-nhat.lenh lon_nhat 7 12\n@0:1 lon_nhat 2\n@32 0\n@32 1\n@74          # i32.gt_s: so sánh lớn hơn (có dấu)\n@4.127       # nhánh có kết quả i32 (viết dính, như repo cũ)\n  @32 0\n@5\n  @32 1\n@11\n@11\n",
+  "nhieu-ket-qua.lenh": "# Nhiều kết quả (WebAssembly 2.0): hàm và khối trả về hơn một giá trị.\n# Chạy: node lenh.js chay vi-du/nhieu-ket-qua.lenh chia_du 17 5\n\n# chia_du(a, b) -> thương, dư\n@0:1 chia_du 127 127 : 127 127\n@32 0 @32 1 @109\n@32 0 @32 1 @111\n@11\n\n# doi_cho(a, b) -> b, a. Khối @2 nhận 2 giá trị và trả 2 giá trị (chữ ký viết sau @2).\n@0:1 doi_cho 127 127 : 127 127\n@0:2 127 127\n@32 0 @32 1\n@2 127 127 : 127 127\n  @33 2 @33 3 @32 2 @32 3\n@11\n@11\n\n# chon(a, b, c) -> a nếu c khác 0, không thì b; @28 ghi rõ kiểu i64\n@0:1 chon 126 126 127 : 126\n@32 0 @32 1 @32 2 @28 126\n@11\n",
   "so-thuc.lenh": "# Số thực: cạnh huyền tam giác vuông (124 = f64) và nhân đôi số f32 (125).\n# Chạy: node lenh.js chay vi-du/so-thuc.lenh canh_huyen 3 4\n@0:1 canh_huyen 124 124 : 124\n@32 0 @32 0 @162                 # a*a   (@162 = f64.mul)\n@32 1 @32 1 @162                 # b*b\n@160                             # cộng  (@160 = f64.add)\n@159                             # căn bậc hai (@159 = f64.sqrt)\n@11\n@0:1 nhan_doi 125 : 125\n@32 0 @67 2.0 @148               # @67 = f32.const, @148 = f32.mul\n@11\n",
   "tong-mang.lenh": "# Mảng số i32 trong bộ nhớ: ghi từng phần tử bằng @54 (i32.store), cộng lại bằng @40 (i32.load).\n# Chạy (trong bài thử): ghi(0,5) ghi(1,7) ghi(2,30) rồi tong(3) = 42\n@0:5 1\n@0:1 ghi 127 127                 # ghi(chỉ số, giá trị); không trả gì\n@32 0 @65 4 @108                 # địa chỉ = chỉ số * 4\n@32 1\n@54 2 0                          # i32.store, căn lề 2 (4 byte), độ lệch 0\n@11\n@0:1 tong 127 : 127              # tổng n phần tử đầu\n@0:2 127 127                     # biến 1 = i, biến 2 = tổng\n@2 64 @3 64\n  @32 1 @32 0 @78 @13 1          # i >= n thì thoát (@78 = i32.ge_s)\n  @32 2 @32 1 @65 4 @108 @40 2 0 @106 @33 2\n  @32 1 @65 1 @106 @33 1\n  @12 0\n@11 @11\n@32 2\n@11\n"
  },
@@ -883,7 +1099,17 @@ globalThis.AtxDuLieu = {
     "@0:7": "export",
     "@0:8": "start",
     "@0:9": "elem",
+    "@0:9:1": "elem.passive",
+    "@0:9:2": "elem.table",
+    "@0:9:3": "elem.declare",
+    "@0:9:4": "elem.expr",
+    "@0:9:5": "elem.passive_expr",
+    "@0:9:6": "elem.table_expr",
+    "@0:9:7": "elem.declare_expr",
     "@0:11": "data",
+    "@0:11:1": "data.passive",
+    "@0:11:2": "data.memory",
+    "@0:12": "datacount",
     "@0": "unreachable",
     "@1": "nop",
     "@2": "block",
@@ -1055,7 +1281,36 @@ globalThis.AtxDuLieu = {
     "@188": "i32.reinterpret_f32",
     "@189": "i64.reinterpret_f64",
     "@190": "f32.reinterpret_i32",
-    "@191": "f64.reinterpret_i64"
+    "@191": "f64.reinterpret_i64",
+    "@192": "i32.extend8_s",
+    "@193": "i32.extend16_s",
+    "@194": "i64.extend8_s",
+    "@195": "i64.extend16_s",
+    "@196": "i64.extend32_s",
+    "@208": "ref.null",
+    "@209": "ref.is_null",
+    "@210": "ref.func",
+    "@28": "select_t",
+    "@37": "table.get",
+    "@38": "table.set",
+    "@252:0": "i32.trunc_sat_f32_s",
+    "@252:1": "i32.trunc_sat_f32_u",
+    "@252:2": "i32.trunc_sat_f64_s",
+    "@252:3": "i32.trunc_sat_f64_u",
+    "@252:4": "i64.trunc_sat_f32_s",
+    "@252:5": "i64.trunc_sat_f32_u",
+    "@252:6": "i64.trunc_sat_f64_s",
+    "@252:7": "i64.trunc_sat_f64_u",
+    "@252:8": "memory.init",
+    "@252:9": "data.drop",
+    "@252:10": "memory.copy",
+    "@252:11": "memory.fill",
+    "@252:12": "table.init",
+    "@252:13": "elem.drop",
+    "@252:14": "table.copy",
+    "@252:15": "table.grow",
+    "@252:16": "table.size",
+    "@252:17": "table.fill"
    }
   },
   "vi-mau.json": {
@@ -1143,7 +1398,7 @@ function run() {
     const raw = $("args").value.split(",").map(s => s.trim()).filter(Boolean);
     const args = raw.map((s, i) => meta && meta.params[i] === "i64" ? BigInt(s) : Number(s));
     const res = inst.exports[name](...args);
-    log.push(`${name}(${raw.join(", ")}) = ${res === undefined ? "(không trả gì)" : String(res)}`);
+    log.push(`${name}(${raw.join(", ")}) = ${res === undefined ? "(không trả gì)" : Array.isArray(res) ? "(" + res.join(", ") + ")" : String(res)}`);
   } catch (e) { log.push("Bẫy hoặc lỗi khi chạy: " + e.message); }
   $("tab-out").textContent = log.join("\n"); show("out");
 }

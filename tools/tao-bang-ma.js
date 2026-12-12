@@ -3,37 +3,62 @@
 // Sinh docs/BANG-MA.md từ src/bang-ma.js (một nguồn duy nhất). Chạy: npm run bang-ma
 "use strict";
 const BM = require("../src/bang-ma.js");
-const IMM = { bt: "kiểu khối (64, 127, 126, 125, 124)", lbl: "nhãn", brt: "nhãn… nhãn-mặc-định", fn: "hàm (số hoặc tên)",
-  ci: "chữ ký: tham số… : kết quả…", loc: "biến cục bộ", glb: "biến toàn cục (số hoặc tên)", mem: "căn lề, độ lệch (có thể bỏ)",
-  z: "(byte 0 tự thêm)", i32: "số nguyên 32-bit", i64: "số nguyên 64-bit", f32: "số thực hoặc 0x mẫu bit", f64: "số thực hoặc 0x mẫu bit" };
-const GROUPS = [["Điều khiển", 0x00, 0x11], ["Tham số", 0x1A, 0x1B], ["Biến", 0x20, 0x24], ["Bộ nhớ", 0x28, 0x40], ["Hằng số", 0x41, 0x44],
-  ["So sánh", 0x45, 0x66], ["Số học số nguyên", 0x67, 0x8A], ["Số học số thực", 0x8B, 0xA6], ["Chuyển kiểu", 0xA7, 0xBF]];
+const IMM = { bt: "kiểu khối: một số (64, 127, 126, 125, 124, 112, 111) hoặc chữ ký tham số… : kết quả…", lbl: "nhãn", brt: "nhãn… nhãn-mặc-định", fn: "hàm (số hoặc tên)",
+  ci: "chữ ký: tham số… : kết quả… [: bảng]", loc: "biến cục bộ", glb: "biến toàn cục (số hoặc tên)", mem: "căn lề, độ lệch (có thể bỏ)",
+  z: "(byte 0 tự thêm)", i32: "số nguyên 32-bit", i64: "số nguyên 64-bit", f32: "số thực hoặc 0x mẫu bit", f64: "số thực hoặc 0x mẫu bit",
+  rt: "kiểu tham chiếu (112, 111)", vt: "kiểu (đúng một)", tbl: "bảng", tt: "bảng đích, bảng nguồn", dat: "đoạn dữ liệu",
+  dz: "đoạn dữ liệu (byte 0 tự thêm)", elm: "đoạn phần tử", et: "đoạn phần tử, bảng", zz: "(hai byte 0 tự thêm)" };
+// [tiêu đề, byte đầu, byte cuối, sub đầu, sub cuối] — sub chỉ dùng cho lệnh có tiền tố 252
+const GROUPS = [["Điều khiển", 0x00, 0x11], ["Tham số", 0x1A, 0x1C], ["Biến", 0x20, 0x24], ["Bảng", 0x25, 0x26], ["Bộ nhớ", 0x28, 0x40], ["Hằng số", 0x41, 0x44],
+  ["So sánh", 0x45, 0x66], ["Số học số nguyên", 0x67, 0x8A], ["Số học số thực", 0x8B, 0xA6], ["Chuyển kiểu", 0xA7, 0xBF],
+  ["Mở rộng dấu (2.0)", 0xC0, 0xC4], ["Tham chiếu (2.0)", 0xD0, 0xD2],
+  ["Tiền tố 252: đổi kiểu bão hòa (2.0)", 0xFC, 0xFC, 0, 7], ["Tiền tố 252: bộ nhớ khối (2.0)", 0xFC, 0xFC, 8, 11],
+  ["Tiền tố 252: bảng (2.0)", 0xFC, 0xFC, 12, 17]];
 const stack = o => o.pop ? `[${o.pop.join(" ")}] → [${o.push.join(" ")}]` : "";
 const out = [];
 out.push("# Bảng mã @", "",
   "Sinh tự động từ `src/bang-ma.js` bằng `npm run bang-ma`. Đừng sửa tay tệp này.", "",
-  `Có ${BM.OPS.length} mã lệnh, đúng bằng tập lệnh của WebAssembly 1.0 (MVP). Mỗi \`@N\` là byte opcode N viết ở hệ thập phân.`,
+  `Có ${BM.OPS.length} mã lệnh: tập lệnh của WebAssembly 2.0 trừ SIMD (172 lệnh của 1.0 và 29 lệnh thêm ở 2.0). Mỗi \`@N\` là byte opcode N viết ở hệ thập phân.`,
+  "Lệnh có tiền tố viết `@252:k`: byte 252 (0xFC) rồi số k mã hóa LEB128 không dấu. Với k từ 0 tới 17, đó là đúng hai byte `FC k`.",
   "Cột *tên tham chiếu* là tên trong đặc tả WebAssembly, để đối chiếu; nó cũng chỉ là một gói hiển thị như mọi gói khác.", "",
-  "Kiểu viết bằng số: `127` i32, `126` i64, `125` f32, `124` f64, `64` khối rỗng.", "",
+  "Kiểu viết bằng số: `127` i32, `126` i64, `125` f32, `124` f64, `112` funcref, `111` externref, `64` khối rỗng.", "",
   "## Chỉ thị khai báo `@0:k` (không sinh ra lệnh máy)", "",
   "| Chỉ thị | Viết | Ý nghĩa |", "|---|---|---|",
   "| `@0:1` | `@0:1 tên tham-số… : kết-quả…` | Khai báo hàm. Tên có `-` đứng đầu thì không xuất ra ngoài. Dạng cũ `@0:1 tên n` = n tham số i32, trả 1 i32 |",
   "| `@0:2` | `@0:2 kiểu…` | Biến cục bộ, ngay sau `@0:1`. Dạng cũ `@0:2 n` = n biến i32 |",
   "| `@0:3` | `@0:3 tên mô-đun trường tham-số… : kết-quả…` | Nhập hàm từ môi trường (cổng gọi ra ngoài) |",
-  "| `@0:4` | `@0:4 tối-thiểu [tối-đa]` | Bảng hàm |",
+  "| `@0:4` | `@0:4 tối-thiểu [tối-đa\\|-] [kiểu]` | Bảng; kiểu 112 (mặc định) hoặc 111; khai nhiều lần = nhiều bảng |",
   "| `@0:5` | `@0:5 tối-thiểu [tối-đa]` | Bộ nhớ tuyến tính, đơn vị trang 64 KiB |",
   "| `@0:6` | `@0:6 kiểu đổi-được giá-trị-đầu [tên]` | Biến toàn cục |",
   "| `@0:7` | `@0:7 loại chỉ-số-hoặc-tên [tên-xuất]` | Xuất thêm: loại 0 hàm, 1 bảng, 2 bộ nhớ, 3 biến toàn cục |",
   "| `@0:8` | `@0:8 hàm` | Hàm tự chạy khi nạp mô-đun |",
-  "| `@0:9` | `@0:9 độ-lệch hàm…` | Đặt hàm vào bảng |",
-  "| `@0:11` | `@0:11 độ-lệch byte-hoặc-\"chuỗi\"…` | Ghi dữ liệu ban đầu vào bộ nhớ |", "");
-for (const [title, lo, hi] of GROUPS) {
+  "| `@0:9` | `@0:9 độ-lệch hàm…` | Đoạn phần tử dạng 0: đặt hàm vào bảng 0 khi nạp |",
+  "| `@0:9:1` | `@0:9:1 hàm…` | Đoạn phần tử bị động (dùng với `@252:12`) |",
+  "| `@0:9:2` | `@0:9:2 bảng độ-lệch hàm…` | Đặt hàm vào bảng chỉ định |",
+  "| `@0:9:3` | `@0:9:3 hàm…` | Khai báo hàm cho `@210` (ref.func), không đặt vào bảng |",
+  "| `@0:9:4` | `@0:9:4 độ-lệch biểu-thức…` | Như dạng 0, mỗi phần tử là `@210.hàm` hoặc `@208.112` |",
+  "| `@0:9:5` | `@0:9:5 kiểu biểu-thức…` | Bị động, phần tử là biểu thức |",
+  "| `@0:9:6` | `@0:9:6 bảng độ-lệch kiểu biểu-thức…` | Bảng chỉ định, phần tử là biểu thức |",
+  "| `@0:9:7` | `@0:9:7 kiểu biểu-thức…` | Khai báo, phần tử là biểu thức |",
+  "| `@0:11` | `@0:11 độ-lệch byte-hoặc-\"chuỗi\"…` | Đoạn dữ liệu dạng 0: ghi vào bộ nhớ khi nạp |",
+  "| `@0:11:1` | `@0:11:1 byte-hoặc-\"chuỗi\"…` | Đoạn dữ liệu bị động (dùng với `@252:8`) |",
+  "| `@0:11:2` | `@0:11:2 bộ-nhớ độ-lệch byte…` | Ghi vào bộ nhớ chỉ định (hiện chỉ có bộ nhớ 0) |",
+  "| `@0:12` | `@0:12` | Buộc ghi phần đếm dữ liệu (tự thêm khi dùng `@252:8` hoặc `@252:9`) |", "",
+  "Số sau dấu hai chấm thứ hai của `@0:9:f` và `@0:11:f` chính là cờ dạng đoạn trong mã nhị phân.", "");
+let shown = 0;
+for (const [title, lo, hi, slo, shi] of GROUPS) {
   out.push(`## ${title}`, "", "| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |", "|---|---|---|---|---|---|");
-  for (const o of BM.OPS.filter(o => o.code >= lo && o.code <= hi))
+  const rows = BM.OPS.filter(o => o.code >= lo && o.code <= hi && (slo === undefined ? o.sub === undefined : o.sub >= slo && o.sub <= shi));
+  shown += rows.length;
+  for (const o of rows)
     out.push(`| \`${o.at}\` | ${o.hex} | \`${o.ref}\` | ${o.imm ? IMM[o.imm] : ""} | ${stack(o)} | ${o.vi || ""}${o.align !== undefined ? ` (căn lề tự nhiên ${o.align})` : ""} |`);
   out.push("");
 }
+if (shown !== BM.OPS.length) throw new Error(`các nhóm chỉ in ${shown}/${BM.OPS.length} lệnh`);
+const free = [];
+for (let b = 0; b < 256; b++) if (!BM.BY_CODE.has(b) && !BM.PREFIXES.has(b)) free.push(b);
+const ranges = []; for (const b of free) { const r = ranges[ranges.length - 1]; if (r && r[1] === b - 1) r[1] = b; else ranges.push([b, b]); }
 out.push("## Byte không thuộc bảng", "",
-  "Các byte 6 tới 10, 18 tới 25, 28 tới 31, 37 tới 39 và từ 192 trở lên không phải lệnh trong WebAssembly 1.0. Trình ghép báo lỗi nếu gặp.",
-  "Một số byte đó đã được các bản mở rộng sau này dùng (ví dụ 192 tới 196 cho lệnh nới dấu, 252 cho tiền tố lệnh mở rộng); khi thêm, bảng sẽ ghi rõ nguồn.", "");
+  `Các byte ${ranges.map(([a, b]) => a === b ? a : a + "–" + b).join(", ")} không phải lệnh trong bảng này. Trình ghép báo lỗi nếu gặp; \`@252\` đứng một mình cũng là lỗi.`,
+  "Byte 253 (0xFD) là tiền tố của SIMD, sẽ thêm ở bước sau. Các byte khác được những đề xuất mới hơn 2.0 dùng (ví dụ 6–10 cho ngoại lệ, 20–21 cho gọi qua tham chiếu); khi thêm, bảng sẽ ghi rõ nguồn.", "");
 process.stdout.write(out.join("\n"));

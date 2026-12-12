@@ -118,7 +118,7 @@ function run() {
     const raw = $("args").value.split(",").map(s => s.trim()).filter(Boolean);
     const args = raw.map((s, i) => meta && meta.params[i] === "i64" ? BigInt(s) : Number(s));
     const res = inst.exports[name](...args);
-    log.push(`${name}(${raw.join(", ")}) = ${res === undefined ? "(không trả gì)" : String(res)}`);
+    log.push(`${name}(${raw.join(", ")}) = ${res === undefined ? "(không trả gì)" : Array.isArray(res) ? "(" + res.join(", ") + ")" : String(res)}`);
   } catch (e) { log.push("Bẫy hoặc lỗi khi chạy: " + e.message); }
   $("tab-out").textContent = log.join("\n"); show("out");
 }

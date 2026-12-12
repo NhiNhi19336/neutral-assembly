@@ -137,3 +137,40 @@ test("nghĩa: lệnh bộ nhớ đọc/ghi đúng số byte, đúng dấu", () =
     }
   }
 });
+
+// ---------- Lệnh thêm ở 2.0: nới dấu (@192..@196) và đổi kiểu bão hòa (@252:0..@252:7) ----------
+// Bản tính độc lập. Đổi bão hòa: NaN ra 0, ngoài khoảng lấy giá trị biên, không bẫy.
+const satI = (x, lo, hi) => { if (Number.isNaN(x)) return 0n; if (x === Infinity) return hi; if (x === -Infinity) return lo;
+  const t = BigInt(Math.trunc(x)); return t < lo ? lo : t > hi ? hi : t; };
+const R2 = {
+  "i32.extend8_s": a => (a << 24) >> 24, "i32.extend16_s": a => (a << 16) >> 16,
+  "i64.extend8_s": a => BigInt.asIntN(8, a), "i64.extend16_s": a => BigInt.asIntN(16, a), "i64.extend32_s": a => BigInt.asIntN(32, a),
+  "i32.trunc_sat_f32_s": a => Number(satI(a, -(2n ** 31n), 2n ** 31n - 1n)), "i32.trunc_sat_f64_s": a => Number(satI(a, -(2n ** 31n), 2n ** 31n - 1n)),
+  "i32.trunc_sat_f32_u": a => I32(Number(satI(a, 0n, 2n ** 32n - 1n))), "i32.trunc_sat_f64_u": a => I32(Number(satI(a, 0n, 2n ** 32n - 1n))),
+  "i64.trunc_sat_f32_s": a => satI(a, -(2n ** 63n), 2n ** 63n - 1n), "i64.trunc_sat_f64_s": a => satI(a, -(2n ** 63n), 2n ** 63n - 1n),
+  "i64.trunc_sat_f32_u": a => I64(satI(a, 0n, 2n ** 64n - 1n)), "i64.trunc_sat_f64_u": a => I64(satI(a, 0n, 2n ** 64n - 1n)),
+};
+const IN2 = {
+  i32: [0, 1, -1, 127, 128, 255, 256, 0x7FFF, 0x8000, 0xFFFF, 0x12345678, -129, -32769, -2147483648, 2147483647, 0x7F80],
+  i64: [0n, 1n, -1n, 127n, 128n, 255n, 0x8000n, 0xFFFFn, 0x7FFFFFFFn, 0x80000000n, 0xFFFFFFFFn, 0x1234567890ABCDEFn, -(2n ** 63n), 2n ** 63n - 1n, -129n],
+  f64: [0, -0, 0.5, -0.5, 1.9, -1.9, 2147483647, 2147483647.9, 2147483648, -2147483648, -2147483648.9, -2147483649, 4294967295, 4294967295.5,
+        4294967296, 9223372036854774784, 9223372036854775808, -9223372036854775808, -9223372036854777856, 18446744073709549568, 18446744073709551616,
+        1e300, -1e300, Infinity, -Infinity, NaN],
+};
+IN2.f32 = [...new Set([...IN2.f64, 2147483520, -2147483904, 4294967040, 9223371487098961920, 18446742974197923840].map(fr))];
+
+test("nghĩa: lệnh nới dấu và đổi kiểu bão hòa của 2.0 chạy đúng, kể cả ở biên, NaN và vô cực", (t) => {
+  let checked = 0;
+  const ops = BM.OPS.filter(o => R2[o.ref]);
+  assert.equal(ops.length, 13);
+  for (const op of ops) {
+    const src = `@0:1 f ${SIG[op.pop[0]]} : ${SIG[op.push[0]]}\n@32 0 ${op.at}\n@11\n`;
+    const fn = new WebAssembly.Instance(new WebAssembly.Module(assemble(src).bytes)).exports.f;
+    for (const a of IN2[op.pop[0]]) {
+      const got = fn(a), want = R2[op.ref](a);
+      assert.ok(Object.is(got, want), `${op.at} ${op.ref}(${a}) = ${got}, mong đợi ${want}`);
+      checked++;
+    }
+  }
+  t.diagnostic(`13 lệnh, ${checked} phép tính đối chiếu`);
+});

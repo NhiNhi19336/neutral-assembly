@@ -20,12 +20,22 @@ const same = (a, b) => assert.equal(Buffer.compare(Buffer.from(a), Buffer.from(b
 const roundTrip = src => { const a = assemble(src).bytes; const b = assemble(disassemble(a)).bytes; same(a, b); return a; };
 
 // ---------- 1. Bảng mã ----------
-test("bảng mã: 172 lệnh MVP, mỗi byte một lệnh, khớp danh sách trích từ đặc tả 1.0", () => {
-  assert.equal(BM.OPS.length, 172);
-  assert.equal(new Set(BM.OPS.map(o => o.code)).size, 172);
-  const spec = read("tests/dac-ta-mvp.txt").split("\n").filter(l => l && !l.startsWith("#")).map(l => l.split(" "));
+const specList = f => read(f).split("\n").filter(l => l && !l.startsWith("#")).map(l => l.split(" "));
+test("bảng mã: phần 1.0 vẫn đủ 172 lệnh, khớp danh sách trích từ đặc tả 1.0", () => {
+  const spec = specList("tests/dac-ta-mvp.txt");
   assert.equal(spec.length, 172);
   for (const [b, n] of spec) assert.equal(BM.BY_CODE.get(+b).ref, n, "@" + b);
+});
+test("bảng mã: 201 lệnh của 2.0 (trừ SIMD), khớp từng khóa và tên trích từ đặc tả 2.0", () => {
+  assert.equal(BM.OPS.length, 201);
+  assert.equal(new Set(BM.OPS.map(o => o.key)).size, 201);
+  const spec = specList("tests/dac-ta-2.0.txt");
+  assert.equal(spec.length, 201);
+  assert.deepEqual(spec.map(r => r[0]).sort(), BM.OPS.map(o => o.key).sort());
+  for (const [k, n] of spec) assert.equal(BM.BY_KEY.get(k).ref, n, "@" + k);
+  // lệnh có tiền tố chỉ dùng byte 252, và byte 252 không phải lệnh một byte
+  assert.ok(BM.OPS.filter(o => o.sub !== undefined).every(o => o.code === 252));
+  assert.equal(BM.BY_CODE.get(252), undefined);
 });
 
 test("bảng mã: @N đúng bằng byte opcode (vài mốc quen thuộc)", () => {
@@ -33,16 +43,33 @@ test("bảng mã: @N đúng bằng byte opcode (vài mốc quen thuộc)", () =>
   assert.equal(at(32), "local.get"); assert.equal(at(33), "local.set"); assert.equal(at(65), "i32.const");
   assert.equal(at(106), "i32.add"); assert.equal(at(11), "end"); assert.equal(at(15), "return");
   assert.equal(at(96), "f32.ge");   // @96 là lệnh thật, không dùng làm khai báo hàm
+  assert.equal(at(192), "i32.extend8_s"); assert.equal(at(208), "ref.null");
+  assert.equal(BM.BY_KEY.get("252:10").ref, "memory.copy"); assert.equal(BM.BY_KEY.get("252:0").ref, "i32.trunc_sat_f32_s");
 });
 
 // ---------- 2. Mỗi mã lệnh đều ghép ra mô-đun hợp lệ ----------
-const SIG = { i32: 127, i64: 126, f32: 125, f64: 124 };
+const SIG = { i32: 127, i64: 126, f32: 125, f64: 124, funcref: 112, externref: 111 };
 function moduleFor(op) {
-  const head = "@0:5 1\n@0:4 1\n@0:6 127 1 0 g\n@0:1 -dich : \n@11\n@0:9 0 dich\n";
+  // bảng 0 funcref, bảng 1 externref; đoạn phần tử 0 chủ động, 1 bị động; đoạn dữ liệu 0 bị động
+  const head = "@0:5 1\n@0:4 1\n@0:4 1 - 111\n@0:6 127 1 0 g\n@0:1 -dich : \n@11\n@0:9 0 dich\n@0:9:1 dich\n@0:11:1 \"ab\"\n";
   const fn = (params, results, body, locals) =>
     head + `@0:1 f ${params.map(t => SIG[t]).join(" ")} : ${results.map(t => SIG[t]).join(" ")}\n` + (locals ? `@0:2 ${locals}\n` : "") + body + "\n@11\n";
-  const c = op.code;
+  const c = op.at.slice(1);
+  if (op.code === 0x1C) return fn(["i64", "i64", "i32"], ["i64"], `@32 0 @32 1 @32 2 @${c} 126`);
   switch (op.ref) {
+    case "ref.null": return fn([], ["externref"], `@${c} 111`);
+    case "ref.is_null": return fn(["externref"], ["i32"], `@32 0 @${c}`);
+    case "ref.func": return fn([], ["funcref"], `@${c} dich`);
+    case "table.get": return fn([], ["externref"], `@65 0 @${c} 1`);
+    case "table.set": return fn(["externref"], [], `@65 0 @32 0 @${c} 1`);
+    case "table.grow": return fn([], ["i32"], `@208 111 @65 1 @${c} 1`);
+    case "table.fill": return fn([], [], `@65 0 @208 111 @65 1 @${c} 1`);
+    case "table.size": return fn([], ["i32"], `@${c} 1`);
+    case "table.init": return fn([], [], `@65 0 @65 0 @65 1 @${c} 1 0`);
+    case "table.copy": return fn([], [], `@65 0 @65 0 @65 1 @${c} 0 0`);
+    case "elem.drop": return fn([], [], `@${c} 1`);
+    case "memory.init": return fn([], [], `@65 0 @65 0 @65 2 @${c} 0`);
+    case "data.drop": return fn([], [], `@${c} 0`);
     case "unreachable": case "nop": return fn([], [], `@${c}`);
     case "block": case "loop": return fn([], ["i32"], `@${c} 127 @65 1 @11`);
     case "if": return fn(["i32"], ["i32"], `@32 0 @${c} 127 @65 1 @5 @65 2 @11`);
@@ -70,8 +97,9 @@ test("mọi mã lệnh: ghép ra .wasm mà WebAssembly của Node xác nhận h�
   for (const op of BM.OPS) {
     const src = moduleFor(op);
     const r = assemble(src);
-    assert.ok(WebAssembly.validate(r.bytes), `@${op.code} (${op.ref}) không hợp lệ:\n${src}`);
-    assert.ok(r.listing.some(l => l.bytes[0] === op.code), `@${op.code} không có trong thân hàm`);
+    assert.ok(WebAssembly.validate(r.bytes), `${op.at} (${op.ref}) không hợp lệ:\n${src}`);
+    const want = op.sub === undefined ? [op.code] : [op.code, ...LEB.uleb(op.sub)];
+    assert.ok(r.listing.some(l => want.every((x, i) => l.bytes[i] === x)), `${op.at} không có trong thân hàm`);
   }
 });
 test("mọi mã lệnh: ghép -> tách -> ghép lại ra đúng từng byte", () => {
@@ -136,7 +164,20 @@ test("hằng số thực: thập phân, -0, vô cực và NaN bằng mẫu bit",
 test("báo lỗi: mã không thuộc MVP, sai toán hạng, sai cấu trúc", () => {
   const bad = (src, re) => assert.throws(() => assemble(src), re);
   bad("@0:1 f\n@200\n@11", /Dòng 2: @200 không phải mã lệnh/);
-  bad("@0:1 f\n@6\n@11", /@6 không phải mã lệnh WebAssembly MVP/);
+  bad("@0:1 f\n@6\n@11", /@6 không phải mã lệnh WebAssembly 2.0/);
+  bad("@0:1 f\n@253:0\n@11", /@253 không phải byte tiền tố/);           // SIMD chưa có
+  bad("@0:1 f\n@252\n@11", /@252 là byte tiền tố, phải viết kèm số lệnh/);
+  bad("@0:1 f\n@252:18\n@11", /@252:18 không phải mã lệnh/);
+  bad("@0:1 f\n@106:1\n@11", /@106 không phải byte tiền tố/);
+  bad("@0:1 f : 112\n@210 f\n@11\n@0:1 -g : 112\n@210 g\n@11", /chưa được khai báo ngoài thân hàm: thêm "@0:9:3 g"/);
+  bad("@0:5 1\n@0:1 f\n@252:9 0\n@11", /không có đoạn dữ liệu số 0/);
+  bad("@0:9:8 0", /@0:9:8 không có/);
+  bad("@0:11:3 0", /@0:11:3 không có/);
+  bad("@0:5:1 1", /không có dạng phụ/);
+  bad("@0:5 1\n@0:5 1", /chỉ cho một bộ nhớ/);
+  bad("@0:4 1 - 127", /kiểu tham chiếu 127 không có/);
+  bad("@0:6 111 0 0", /viết @208.111/);
+  bad("@0:9:4 0 @208.111", /cần tham chiếu funcref/);
   bad("@65 1", /ngoài hàm/);
   bad("@0:1 f : 127\n@65\n@11", /cần một hằng số/);
   bad("@0:1 f : 127\n@65 1 2\n@11", /tối đa 1 toán hạng/);
@@ -148,13 +189,14 @@ test("báo lỗi: mã không thuộc MVP, sai toán hạng, sai cấu trúc", ()
   bad("@0:1 f\n@16 khong_co\n@11", /không có hàm tên "khong_co"/);
   bad('@0:5 1\n@0:11 0 "chưa đóng\n', /chuỗi chưa đóng/);
   bad("@0:1 f\n@11\n@0:3 x m n", /phải đứng trước mọi @0:1/);
-  bad("@0:12 1", /không có chỉ thị @0:12/);
+  bad("@0:13 1", /không có chỉ thị @0:13/);
+  bad("@0:12 1", /@0:12 không nhận toán hạng/);
   bad("@2:1", /tầng trên/);
 });
 
 // ---------- 6. Gói tên: lớp hiển thị không đổi một bit nào ----------
-test("gói tên: khung gói có đủ 172 lệnh + 10 chỉ thị", () => {
-  assert.equal(Object.keys(G.packSkeleton().ma).length, 182);
+test("gói tên: khung gói có đủ 201 lệnh + 20 chỉ thị", () => {
+  assert.equal(Object.keys(G.packSkeleton().ma).length, 221);
 });
 test("gói tên: đổi sang gói tham chiếu rồi đổi về, .wasm giống hệt", () => {
   const pack = G.loadPack(read("goi/tham-chieu.json"));

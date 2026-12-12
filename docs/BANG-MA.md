@@ -2,10 +2,11 @@
 
 Sinh tự động từ `src/bang-ma.js` bằng `npm run bang-ma`. Đừng sửa tay tệp này.
 
-Có 172 mã lệnh, đúng bằng tập lệnh của WebAssembly 1.0 (MVP). Mỗi `@N` là byte opcode N viết ở hệ thập phân.
+Có 201 mã lệnh: tập lệnh của WebAssembly 2.0 trừ SIMD (172 lệnh của 1.0 và 29 lệnh thêm ở 2.0). Mỗi `@N` là byte opcode N viết ở hệ thập phân.
+Lệnh có tiền tố viết `@252:k`: byte 252 (0xFC) rồi số k mã hóa LEB128 không dấu. Với k từ 0 tới 17, đó là đúng hai byte `FC k`.
 Cột *tên tham chiếu* là tên trong đặc tả WebAssembly, để đối chiếu; nó cũng chỉ là một gói hiển thị như mọi gói khác.
 
-Kiểu viết bằng số: `127` i32, `126` i64, `125` f32, `124` f64, `64` khối rỗng.
+Kiểu viết bằng số: `127` i32, `126` i64, `125` f32, `124` f64, `112` funcref, `111` externref, `64` khối rỗng.
 
 ## Chỉ thị khai báo `@0:k` (không sinh ra lệnh máy)
 
@@ -14,13 +15,25 @@ Kiểu viết bằng số: `127` i32, `126` i64, `125` f32, `124` f64, `64` kh�
 | `@0:1` | `@0:1 tên tham-số… : kết-quả…` | Khai báo hàm. Tên có `-` đứng đầu thì không xuất ra ngoài. Dạng cũ `@0:1 tên n` = n tham số i32, trả 1 i32 |
 | `@0:2` | `@0:2 kiểu…` | Biến cục bộ, ngay sau `@0:1`. Dạng cũ `@0:2 n` = n biến i32 |
 | `@0:3` | `@0:3 tên mô-đun trường tham-số… : kết-quả…` | Nhập hàm từ môi trường (cổng gọi ra ngoài) |
-| `@0:4` | `@0:4 tối-thiểu [tối-đa]` | Bảng hàm |
+| `@0:4` | `@0:4 tối-thiểu [tối-đa\|-] [kiểu]` | Bảng; kiểu 112 (mặc định) hoặc 111; khai nhiều lần = nhiều bảng |
 | `@0:5` | `@0:5 tối-thiểu [tối-đa]` | Bộ nhớ tuyến tính, đơn vị trang 64 KiB |
 | `@0:6` | `@0:6 kiểu đổi-được giá-trị-đầu [tên]` | Biến toàn cục |
 | `@0:7` | `@0:7 loại chỉ-số-hoặc-tên [tên-xuất]` | Xuất thêm: loại 0 hàm, 1 bảng, 2 bộ nhớ, 3 biến toàn cục |
 | `@0:8` | `@0:8 hàm` | Hàm tự chạy khi nạp mô-đun |
-| `@0:9` | `@0:9 độ-lệch hàm…` | Đặt hàm vào bảng |
-| `@0:11` | `@0:11 độ-lệch byte-hoặc-"chuỗi"…` | Ghi dữ liệu ban đầu vào bộ nhớ |
+| `@0:9` | `@0:9 độ-lệch hàm…` | Đoạn phần tử dạng 0: đặt hàm vào bảng 0 khi nạp |
+| `@0:9:1` | `@0:9:1 hàm…` | Đoạn phần tử bị động (dùng với `@252:12`) |
+| `@0:9:2` | `@0:9:2 bảng độ-lệch hàm…` | Đặt hàm vào bảng chỉ định |
+| `@0:9:3` | `@0:9:3 hàm…` | Khai báo hàm cho `@210` (ref.func), không đặt vào bảng |
+| `@0:9:4` | `@0:9:4 độ-lệch biểu-thức…` | Như dạng 0, mỗi phần tử là `@210.hàm` hoặc `@208.112` |
+| `@0:9:5` | `@0:9:5 kiểu biểu-thức…` | Bị động, phần tử là biểu thức |
+| `@0:9:6` | `@0:9:6 bảng độ-lệch kiểu biểu-thức…` | Bảng chỉ định, phần tử là biểu thức |
+| `@0:9:7` | `@0:9:7 kiểu biểu-thức…` | Khai báo, phần tử là biểu thức |
+| `@0:11` | `@0:11 độ-lệch byte-hoặc-"chuỗi"…` | Đoạn dữ liệu dạng 0: ghi vào bộ nhớ khi nạp |
+| `@0:11:1` | `@0:11:1 byte-hoặc-"chuỗi"…` | Đoạn dữ liệu bị động (dùng với `@252:8`) |
+| `@0:11:2` | `@0:11:2 bộ-nhớ độ-lệch byte…` | Ghi vào bộ nhớ chỉ định (hiện chỉ có bộ nhớ 0) |
+| `@0:12` | `@0:12` | Buộc ghi phần đếm dữ liệu (tự thêm khi dùng `@252:8` hoặc `@252:9`) |
+
+Số sau dấu hai chấm thứ hai của `@0:9:f` và `@0:11:f` chính là cờ dạng đoạn trong mã nhị phân.
 
 ## Điều khiển
 
@@ -28,9 +41,9 @@ Kiểu viết bằng số: `127` i32, `126` i64, `125` f32, `124` f64, `64` kh�
 |---|---|---|---|---|---|
 | `@0` | 0x00 | `unreachable` |  |  | dừng ngay, báo lỗi (bẫy) |
 | `@1` | 0x01 | `nop` |  |  | không làm gì |
-| `@2` | 0x02 | `block` | kiểu khối (64, 127, 126, 125, 124) |  | mở khối; nhảy tới nhãn của khối = ra khỏi khối |
-| `@3` | 0x03 | `loop` | kiểu khối (64, 127, 126, 125, 124) |  | mở vòng lặp; nhảy tới nhãn của vòng = quay lại đầu vòng |
-| `@4` | 0x04 | `if` | kiểu khối (64, 127, 126, 125, 124) |  | lấy số trên đỉnh: khác 0 thì chạy nhánh đầu |
+| `@2` | 0x02 | `block` | kiểu khối: một số (64, 127, 126, 125, 124, 112, 111) hoặc chữ ký tham số… : kết quả… |  | mở khối; nhảy tới nhãn của khối = ra khỏi khối |
+| `@3` | 0x03 | `loop` | kiểu khối: một số (64, 127, 126, 125, 124, 112, 111) hoặc chữ ký tham số… : kết quả… |  | mở vòng lặp; nhảy tới nhãn của vòng = quay lại đầu vòng |
+| `@4` | 0x04 | `if` | kiểu khối: một số (64, 127, 126, 125, 124, 112, 111) hoặc chữ ký tham số… : kết quả… |  | lấy số trên đỉnh: khác 0 thì chạy nhánh đầu |
 | `@5` | 0x05 | `else` |  |  | bắt đầu nhánh còn lại của @4 |
 | `@11` | 0x0B | `end` |  |  | đóng khối, vòng, nhánh hoặc thân hàm |
 | `@12` | 0x0C | `br` | nhãn |  | nhảy tới nhãn thứ n tính từ khối trong cùng |
@@ -38,7 +51,7 @@ Kiểu viết bằng số: `127` i32, `126` i64, `125` f32, `124` f64, `64` kh�
 | `@14` | 0x0E | `br_table` | nhãn… nhãn-mặc-định |  | nhảy theo bảng: chỉ số trên đỉnh chọn nhãn, ngoài bảng thì dùng nhãn mặc định |
 | `@15` | 0x0F | `return` |  |  | trả về từ hàm |
 | `@16` | 0x10 | `call` | hàm (số hoặc tên) |  | gọi hàm theo chỉ số |
-| `@17` | 0x11 | `call_indirect` | chữ ký: tham số… : kết quả… |  | gọi hàm qua bảng, kiểm tra chữ ký lúc chạy |
+| `@17` | 0x11 | `call_indirect` | chữ ký: tham số… : kết quả… [: bảng] |  | gọi hàm qua bảng, kiểm tra chữ ký lúc chạy |
 
 ## Tham số
 
@@ -46,6 +59,7 @@ Kiểu viết bằng số: `127` i32, `126` i64, `125` f32, `124` f64, `64` kh�
 |---|---|---|---|---|---|
 | `@26` | 0x1A | `drop` |  |  | bỏ giá trị trên đỉnh |
 | `@27` | 0x1B | `select` |  |  | lấy điều kiện trên đỉnh: khác 0 chọn giá trị thứ nhất, bằng 0 chọn giá trị thứ hai |
+| `@28` | 0x1C | `select` | kiểu (đúng một) |  | lấy điều kiện trên đỉnh: khác 0 chọn giá trị thứ nhất, bằng 0 chọn giá trị thứ hai (ghi rõ kiểu, bắt buộc với kiểu tham chiếu) |
 
 ## Biến
 
@@ -56,6 +70,13 @@ Kiểu viết bằng số: `127` i32, `126` i64, `125` f32, `124` f64, `64` kh�
 | `@34` | 0x22 | `local.tee` | biến cục bộ |  | ghi đỉnh vào biến cục bộ và giữ lại trên ngăn xếp |
 | `@35` | 0x23 | `global.get` | biến toàn cục (số hoặc tên) |  | đọc biến toàn cục |
 | `@36` | 0x24 | `global.set` | biến toàn cục (số hoặc tên) |  | ghi đỉnh vào biến toàn cục (biến phải cho phép đổi) |
+
+## Bảng
+
+| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |
+|---|---|---|---|---|---|
+| `@37` | 0x25 | `table.get` | bảng |  | đọc ô của bảng |
+| `@38` | 0x26 | `table.set` | bảng |  | ghi tham chiếu vào ô của bảng |
 
 ## Bộ nhớ
 
@@ -239,7 +260,58 @@ Kiểu viết bằng số: `127` i32, `126` i64, `125` f32, `124` f64, `64` kh�
 | `@190` | 0xBE | `f32.reinterpret_i32` |  | [i32] → [f32] | giữ nguyên 32/64 bit, đọc lại i32 như f32 |
 | `@191` | 0xBF | `f64.reinterpret_i64` |  | [i64] → [f64] | giữ nguyên 32/64 bit, đọc lại i64 như f64 |
 
+## Mở rộng dấu (2.0)
+
+| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |
+|---|---|---|---|---|---|
+| `@192` | 0xC0 | `i32.extend8_s` |  | [i32] → [i32] | lấy 8 bit thấp, nới dấu ra đủ 32 bit |
+| `@193` | 0xC1 | `i32.extend16_s` |  | [i32] → [i32] | lấy 16 bit thấp, nới dấu ra đủ 32 bit |
+| `@194` | 0xC2 | `i64.extend8_s` |  | [i64] → [i64] | lấy 8 bit thấp, nới dấu ra đủ 64 bit |
+| `@195` | 0xC3 | `i64.extend16_s` |  | [i64] → [i64] | lấy 16 bit thấp, nới dấu ra đủ 64 bit |
+| `@196` | 0xC4 | `i64.extend32_s` |  | [i64] → [i64] | lấy 32 bit thấp, nới dấu ra đủ 64 bit |
+
+## Tham chiếu (2.0)
+
+| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |
+|---|---|---|---|---|---|
+| `@208` | 0xD0 | `ref.null` | kiểu tham chiếu (112, 111) |  | nạp tham chiếu rỗng của kiểu đã cho |
+| `@209` | 0xD1 | `ref.is_null` |  |  | tham chiếu rỗng thì ra 1, không thì ra 0 |
+| `@210` | 0xD2 | `ref.func` | hàm (số hoặc tên) | [] → [funcref] | nạp tham chiếu tới hàm (hàm phải được khai báo ngoài thân hàm, ví dụ trong @0:9 hay được xuất) |
+
+## Tiền tố 252: đổi kiểu bão hòa (2.0)
+
+| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |
+|---|---|---|---|---|---|
+| `@252:0` | 0xFC 00 | `i32.trunc_sat_f32_s` |  | [f32] → [i32] | cắt phần thập phân của f32 thành i32 (có dấu); vượt khoảng thì lấy giá trị biên, NaN ra 0, không bẫy |
+| `@252:1` | 0xFC 01 | `i32.trunc_sat_f32_u` |  | [f32] → [i32] | cắt phần thập phân của f32 thành i32 (không dấu); vượt khoảng thì lấy giá trị biên, NaN ra 0, không bẫy |
+| `@252:2` | 0xFC 02 | `i32.trunc_sat_f64_s` |  | [f64] → [i32] | cắt phần thập phân của f64 thành i32 (có dấu); vượt khoảng thì lấy giá trị biên, NaN ra 0, không bẫy |
+| `@252:3` | 0xFC 03 | `i32.trunc_sat_f64_u` |  | [f64] → [i32] | cắt phần thập phân của f64 thành i32 (không dấu); vượt khoảng thì lấy giá trị biên, NaN ra 0, không bẫy |
+| `@252:4` | 0xFC 04 | `i64.trunc_sat_f32_s` |  | [f32] → [i64] | cắt phần thập phân của f32 thành i64 (có dấu); vượt khoảng thì lấy giá trị biên, NaN ra 0, không bẫy |
+| `@252:5` | 0xFC 05 | `i64.trunc_sat_f32_u` |  | [f32] → [i64] | cắt phần thập phân của f32 thành i64 (không dấu); vượt khoảng thì lấy giá trị biên, NaN ra 0, không bẫy |
+| `@252:6` | 0xFC 06 | `i64.trunc_sat_f64_s` |  | [f64] → [i64] | cắt phần thập phân của f64 thành i64 (có dấu); vượt khoảng thì lấy giá trị biên, NaN ra 0, không bẫy |
+| `@252:7` | 0xFC 07 | `i64.trunc_sat_f64_u` |  | [f64] → [i64] | cắt phần thập phân của f64 thành i64 (không dấu); vượt khoảng thì lấy giá trị biên, NaN ra 0, không bẫy |
+
+## Tiền tố 252: bộ nhớ khối (2.0)
+
+| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |
+|---|---|---|---|---|---|
+| `@252:8` | 0xFC 08 | `memory.init` | đoạn dữ liệu (byte 0 tự thêm) | [i32 i32 i32] → [] | chép n byte từ một đoạn dữ liệu vào bộ nhớ |
+| `@252:9` | 0xFC 09 | `data.drop` | đoạn dữ liệu | [] → [] | bỏ một đoạn dữ liệu, không dùng được nữa |
+| `@252:10` | 0xFC 0A | `memory.copy` | (hai byte 0 tự thêm) | [i32 i32 i32] → [] | chép n byte trong bộ nhớ (cho phép chồng lấn) |
+| `@252:11` | 0xFC 0B | `memory.fill` | (byte 0 tự thêm) | [i32 i32 i32] → [] | điền một byte vào n byte liên tiếp của bộ nhớ |
+
+## Tiền tố 252: bảng (2.0)
+
+| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |
+|---|---|---|---|---|---|
+| `@252:12` | 0xFC 0C | `table.init` | đoạn phần tử, bảng | [i32 i32 i32] → [] | chép n tham chiếu từ một đoạn phần tử vào bảng |
+| `@252:13` | 0xFC 0D | `elem.drop` | đoạn phần tử | [] → [] | bỏ một đoạn phần tử, không dùng được nữa |
+| `@252:14` | 0xFC 0E | `table.copy` | bảng đích, bảng nguồn | [i32 i32 i32] → [] | chép n ô từ bảng nguồn sang bảng đích (cho phép chồng lấn) |
+| `@252:15` | 0xFC 0F | `table.grow` | bảng |  | nới bảng thêm n ô điền sẵn một tham chiếu, trả số ô cũ hoặc -1 |
+| `@252:16` | 0xFC 10 | `table.size` | bảng | [] → [i32] | số ô hiện có của bảng |
+| `@252:17` | 0xFC 11 | `table.fill` | bảng |  | điền một tham chiếu vào n ô liên tiếp của bảng |
+
 ## Byte không thuộc bảng
 
-Các byte 6 tới 10, 18 tới 25, 28 tới 31, 37 tới 39 và từ 192 trở lên không phải lệnh trong WebAssembly 1.0. Trình ghép báo lỗi nếu gặp.
-Một số byte đó đã được các bản mở rộng sau này dùng (ví dụ 192 tới 196 cho lệnh nới dấu, 252 cho tiền tố lệnh mở rộng); khi thêm, bảng sẽ ghi rõ nguồn.
+Các byte 6–10, 18–25, 29–31, 39, 197–207, 211–251, 253–255 không phải lệnh trong bảng này. Trình ghép báo lỗi nếu gặp; `@252` đứng một mình cũng là lỗi.
+Byte 253 (0xFD) là tiền tố của SIMD, sẽ thêm ở bước sau. Các byte khác được những đề xuất mới hơn 2.0 dùng (ví dụ 6–10 cho ngoại lệ, 20–21 cho gọi qua tham chiếu); khi thêm, bảng sẽ ghi rõ nguồn.

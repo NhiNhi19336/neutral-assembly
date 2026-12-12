@@ -2,21 +2,29 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Bảng mã lệnh @: nguồn sự thật duy nhất của tầng thấp.
-// Mỗi @N là đúng một byte opcode của WebAssembly MVP (N viết ở hệ thập phân).
+// Mỗi @N là đúng một byte opcode của WebAssembly (N viết ở hệ thập phân).
+// Lệnh có tiền tố viết @P:k = byte tiền tố P rồi số k (LEB128 không dấu). Hiện có P = 252 (0xFC).
+// Phạm vi: WebAssembly 1.0 (MVP) và các lệnh thêm ở 2.0, trừ SIMD (tiền tố 253).
 // Cột "tên tham chiếu" là tên trong đặc tả WebAssembly, chỉ để đối chiếu, không phải lớp gốc.
 //
 // Loại toán hạng (imm):
-//   bt  = kiểu khối (64 rỗng, 127 i32, 126 i64, 125 f32, 124 f64)
+//   bt  = kiểu khối: một byte (64 rỗng, 127..124, 112, 111) hoặc chữ ký "tham số : kết quả" (chỉ số kiểu, s33)
 //   lbl = chỉ số nhãn          brt = danh sách nhãn + nhãn mặc định
-//   fn  = chỉ số/tên hàm       ci  = chữ ký hàm gọi gián tiếp (+ byte bảng 0)
+//   fn  = chỉ số/tên hàm       ci  = chữ ký hàm gọi gián tiếp, rồi chỉ số bảng (mặc định 0)
 //   loc = chỉ số biến cục bộ   glb = chỉ số/tên biến toàn cục
 //   mem = memarg (căn lề, độ lệch)   z = byte dành riêng 0x00
 //   i32/i64/f32/f64 = hằng số
+//   rt  = kiểu tham chiếu (112 funcref, 111 externref)   vt = danh sách kiểu (select có kiểu)
+//   tbl = chỉ số bảng          tt = bảng đích, bảng nguồn
+//   dat = chỉ số dữ liệu       dz = chỉ số dữ liệu + byte 0x00
+//   elm = chỉ số phần tử       et = chỉ số phần tử, chỉ số bảng
+//   zz  = hai byte dành riêng 0x00
 (function (root) {
   "use strict";
 
-  const T = { 127: "i32", 126: "i64", 125: "f32", 124: "f64" };
-  const TYPE_CODE = { i32: 127, i64: 126, f32: 125, f64: 124 };
+  const T = { 127: "i32", 126: "i64", 125: "f32", 124: "f64", 112: "funcref", 111: "externref" };
+  const TYPE_CODE = { i32: 127, i64: 126, f32: 125, f64: 124, funcref: 112, externref: 111 };
+  const PREFIXES = new Set([0xFC]);
 
   // [byte, tên tham chiếu, loại toán hạng]
   const RAW = [
@@ -77,6 +85,20 @@
     [0xB7, "f64.convert_i32_s"], [0xB8, "f64.convert_i32_u"], [0xB9, "f64.convert_i64_s"], [0xBA, "f64.convert_i64_u"],
     [0xBB, "f64.promote_f32"],
     [0xBC, "i32.reinterpret_f32"], [0xBD, "i64.reinterpret_f64"], [0xBE, "f32.reinterpret_i32"], [0xBF, "f64.reinterpret_i64"],
+    // ===== Thêm ở WebAssembly 2.0 (trừ SIMD) =====
+    // --- Nới dấu (sign extension) ---
+    [0xC0, "i32.extend8_s"], [0xC1, "i32.extend16_s"], [0xC2, "i64.extend8_s"], [0xC3, "i64.extend16_s"], [0xC4, "i64.extend32_s"],
+    // --- Tham chiếu ---
+    [0xD0, "ref.null", "rt"], [0xD1, "ref.is_null"], [0xD2, "ref.func", "fn"],
+    // --- select có kiểu, bảng ---
+    [0x1C, "select", "vt"], [0x25, "table.get", "tbl"], [0x26, "table.set", "tbl"],
+    // --- Tiền tố 252 (0xFC): đổi kiểu bão hòa ---
+    [0xFC, 0, "i32.trunc_sat_f32_s"], [0xFC, 1, "i32.trunc_sat_f32_u"], [0xFC, 2, "i32.trunc_sat_f64_s"], [0xFC, 3, "i32.trunc_sat_f64_u"],
+    [0xFC, 4, "i64.trunc_sat_f32_s"], [0xFC, 5, "i64.trunc_sat_f32_u"], [0xFC, 6, "i64.trunc_sat_f64_s"], [0xFC, 7, "i64.trunc_sat_f64_u"],
+    // --- Tiền tố 252: bộ nhớ khối, bảng ---
+    [0xFC, 8, "memory.init", "dz"], [0xFC, 9, "data.drop", "dat"], [0xFC, 10, "memory.copy", "zz"], [0xFC, 11, "memory.fill", "z"],
+    [0xFC, 12, "table.init", "et"], [0xFC, 13, "elem.drop", "elm"], [0xFC, 14, "table.copy", "tt"],
+    [0xFC, 15, "table.grow", "tbl"], [0xFC, 16, "table.size", "tbl"], [0xFC, 17, "table.fill", "tbl"],
   ];
 
   // ---- Nghĩa tiếng Việt (mô tả, không phải từ khóa) ----
@@ -111,18 +133,45 @@
     "i32.wrap_i64": "cắt số 64-bit lấy 32 bit thấp",
     "i64.extend_i32_s": "nới số 32-bit thành 64-bit (giữ dấu)", "i64.extend_i32_u": "nới số 32-bit thành 64-bit (điền 0)",
     "f32.demote_f64": "hạ số thực 64-bit xuống 32-bit", "f64.promote_f32": "nâng số thực 32-bit lên 64-bit",
+    "ref.null": "nạp tham chiếu rỗng của kiểu đã cho", "ref.is_null": "tham chiếu rỗng thì ra 1, không thì ra 0",
+    "ref.func": "nạp tham chiếu tới hàm (hàm phải được khai báo ngoài thân hàm, ví dụ trong @0:9 hay được xuất)",
+    "table.get": "đọc ô của bảng", "table.set": "ghi tham chiếu vào ô của bảng",
+    "table.size": "số ô hiện có của bảng", "table.grow": "nới bảng thêm n ô điền sẵn một tham chiếu, trả số ô cũ hoặc -1",
+    "table.fill": "điền một tham chiếu vào n ô liên tiếp của bảng",
+    "table.init": "chép n tham chiếu từ một đoạn phần tử vào bảng", "elem.drop": "bỏ một đoạn phần tử, không dùng được nữa",
+    "table.copy": "chép n ô từ bảng nguồn sang bảng đích (cho phép chồng lấn)",
+    "memory.init": "chép n byte từ một đoạn dữ liệu vào bộ nhớ", "data.drop": "bỏ một đoạn dữ liệu, không dùng được nữa",
+    "memory.copy": "chép n byte trong bộ nhớ (cho phép chồng lấn)", "memory.fill": "điền một byte vào n byte liên tiếp của bộ nhớ",
+  };
+  // Ngăn xếp cố định của các lệnh mới (lệnh phụ thuộc kiểu bảng thì để trống, như local.get)
+  const FIXED_STACK = {
+    "ref.is_null": null, "ref.null": null, "ref.func": [[], ["funcref"]],
+    "memory.init": [["i32", "i32", "i32"], []], "memory.copy": [["i32", "i32", "i32"], []], "memory.fill": [["i32", "i32", "i32"], []],
+    "data.drop": [[], []], "elem.drop": [[], []], "table.init": [["i32", "i32", "i32"], []], "table.copy": [["i32", "i32", "i32"], []],
+    "table.size": [[], ["i32"]],
   };
 
   const NATURAL_ALIGN = { 8: 0, 16: 1, 32: 2, 64: 3 };
   const bitsOf = t => (t === "i64" || t === "f64") ? 64 : 32;
 
-  function describe(name, byte) {
+  const hex2 = n => n.toString(16).toUpperCase().padStart(2, "0");
+  function describe(name, byte, sub) {
     const [ty, op] = name.split(".");
-    const e = { code: byte, at: "@" + byte, hex: "0x" + byte.toString(16).toUpperCase().padStart(2, "0"), ref: name };
+    const pre = sub !== undefined;
+    const e = { code: byte, at: "@" + byte + (pre ? ":" + sub : ""), key: String(byte) + (pre ? ":" + sub : ""),
+                hex: "0x" + hex2(byte) + (pre ? " " + hex2(sub) : ""), ref: name };
+    if (pre) e.sub = sub;
     if (FIXED_VI[name]) e.vi = FIXED_VI[name];
-    if (!op) return e;
+    if (byte === 0x1C) e.vi = FIXED_VI.select + " (ghi rõ kiểu, bắt buộc với kiểu tham chiếu)";
+    if (name in FIXED_STACK) { const st = FIXED_STACK[name]; if (st) { e.pop = st[0]; e.push = st[1]; } return e; }
+    if (!op || ty === "table" || ty === "ref") return e;
     let m;
-    if (op === "const") { e.pop = []; e.push = [ty]; e.vi = `nạp hằng số ${ty}`; }
+    if ((m = op.match(/^extend(8|16|32)_s$/))) { e.pop = [ty]; e.push = [ty]; e.vi = `lấy ${m[1]} bit thấp, nới dấu ra đủ ${bitsOf(ty)} bit`; }
+    else if ((m = op.match(/^trunc_sat_(f32|f64)_([su])$/))) {
+      e.pop = [m[1]]; e.push = [ty];
+      e.vi = `cắt phần thập phân của ${m[1]} thành ${ty} ${m[2] === "s" ? "(có dấu)" : "(không dấu)"}; vượt khoảng thì lấy giá trị biên, NaN ra 0, không bẫy`;
+    }
+    else if (op === "const") { e.pop = []; e.push = [ty]; e.vi = `nạp hằng số ${ty}`; }
     else if ((m = op.match(/^load(8|16|32)?(_[su])?$/))) {
       const size = m[1] ? +m[1] : bitsOf(ty);
       e.pop = ["i32"]; e.push = [ty]; e.align = NATURAL_ALIGN[size]; e.bytes = size / 8;
@@ -149,9 +198,17 @@
     return e;
   }
 
-  const OPS = RAW.map(([byte, name, imm]) => Object.assign(describe(name, byte), { imm: imm || null }));
-  const BY_CODE = new Map(OPS.map(o => [o.code, o]));
+  const OPS = RAW.map(r => {
+    const pre = PREFIXES.has(r[0]);
+    const [byte, sub, name, imm] = pre ? r : [r[0], undefined, r[1], r[2]];
+    return Object.assign(describe(name, byte, sub), { imm: imm || null });
+  });
+  // BY_CODE: lệnh một byte, khóa là số. BY_KEY: mọi lệnh, khóa "106" hay "252:8".
+  const BY_CODE = new Map(OPS.filter(o => o.sub === undefined).map(o => [o.code, o]));
+  const BY_KEY = new Map(OPS.map(o => [o.key, o]));
+  if (BY_KEY.size !== OPS.length) throw new Error("Bảng mã có khóa trùng");
+  for (const p of PREFIXES) if (BY_CODE.has(p)) throw new Error("Byte tiền tố trùng với lệnh một byte");
 
-  const api = { OPS, BY_CODE, T, TYPE_CODE, BLOCK_EMPTY: 64 };
+  const api = { OPS, BY_CODE, BY_KEY, PREFIXES, T, TYPE_CODE, BLOCK_EMPTY: 64 };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.AtxBangMa = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

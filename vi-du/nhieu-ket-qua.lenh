@@ -1,0 +1,22 @@
+# Nhiều kết quả (WebAssembly 2.0): hàm và khối trả về hơn một giá trị.
+# Chạy: node lenh.js chay vi-du/nhieu-ket-qua.lenh chia_du 17 5
+
+# chia_du(a, b) -> thương, dư
+@0:1 chia_du 127 127 : 127 127
+@32 0 @32 1 @109
+@32 0 @32 1 @111
+@11
+
+# doi_cho(a, b) -> b, a. Khối @2 nhận 2 giá trị và trả 2 giá trị (chữ ký viết sau @2).
+@0:1 doi_cho 127 127 : 127 127
+@0:2 127 127
+@32 0 @32 1
+@2 127 127 : 127 127
+  @33 2 @33 3 @32 2 @32 3
+@11
+@11
+
+# chon(a, b, c) -> a nếu c khác 0, không thì b; @28 ghi rõ kiểu i64
+@0:1 chon 126 126 127 : 126
+@32 0 @32 1 @32 2 @28 126
+@11

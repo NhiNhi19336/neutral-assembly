@@ -1,0 +1,39 @@
+# Bảng hàm nạp lúc chạy (WebAssembly 2.0): đoạn phần tử bị động, chép bảng, gọi qua bảng thứ hai.
+# Chạy: node lenh.js chay vi-du/bang-ham.lenh   (xem các hàm đã xuất)
+@0:4 1                        # bảng 0 (funcref), không dùng tới
+@0:4 4                        # bảng 1 (funcref), 4 ô
+
+@0:1 -nhan_doi 127 : 127
+@32 0 @32 0 @106
+@11
+
+@0:1 -binh_phuong 127 : 127
+@32 0 @32 0 @108
+@11
+
+@0:9:1 nhan_doi binh_phuong   # đoạn phần tử 0, bị động
+
+# nap(ô): chép 2 hàm của đoạn 0 vào bảng 1, bắt đầu từ ô đó
+@0:1 nap 127 :
+@32 0 @65 0 @65 2 @252:12 0 1
+@11
+
+# bo(): bỏ đoạn 0
+@0:1 bo :
+@252:13 0
+@11
+
+# chep(đích, nguồn, n): chép ô trong bảng 1
+@0:1 chep 127 127 127 :
+@32 0 @32 1 @32 2 @252:14 1 1
+@11
+
+# dat(ô): đặt nhan_doi vào ô bằng @210 (được vì nhan_doi đã có trong đoạn 0)
+@0:1 dat 127 :
+@32 0 @210 nhan_doi @38 1
+@11
+
+# goi(ô, x): gọi hàm ở ô của bảng 1, chữ ký i32 -> i32
+@0:1 goi 127 127 : 127
+@32 1 @32 0 @17 127 : 127 : 1
+@11

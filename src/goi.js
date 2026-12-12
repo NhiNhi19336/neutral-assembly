@@ -3,14 +3,15 @@
 //
 // Gói tên: lớp hiển thị cho mã @. Lõi không đổi, gói chỉ đặt tên cho từng @N và @0:k.
 // Định dạng gói (JSON):
-//   { "ten": "Tên gói", "ma": { "@106": "từ", "@0:1": "từ", "@4.127": "từ", ... } }
+//   { "ten": "Tên gói", "ma": { "@106": "từ", "@252:10": "từ", "@0:1": "từ", "@0:9:3": "từ", "@4.127": "từ", ... } }
 // Khóa "@N.a" = lệnh N với toán hạng đầu cố định là a (ví dụ @4.127 "nếu có kết quả i32", @4.64 "nếu không kết quả").
 // Mã nào gói chưa đặt tên thì vẫn hiện bằng @N. Đổi gói không đổi một bit nào của .wasm.
 // Trong dạng có gói, mỗi dòng một lệnh: chỉ từ đầu dòng được dịch, phần sau là toán hạng.
 (function (root) {
   "use strict";
   const BM = typeof require === "function" ? require("./bang-ma.js") : root.AtxBangMa;
-  const DIRECTIVE_KEYS = ["@0:1", "@0:2", "@0:3", "@0:4", "@0:5", "@0:6", "@0:7", "@0:8", "@0:9", "@0:11"];
+  const DIRECTIVE_KEYS = ["@0:1", "@0:2", "@0:3", "@0:4", "@0:5", "@0:6", "@0:7", "@0:8",
+    "@0:9", "@0:9:1", "@0:9:2", "@0:9:3", "@0:9:4", "@0:9:5", "@0:9:6", "@0:9:7", "@0:11", "@0:11:1", "@0:11:2", "@0:12"];
   const ALL_KEYS = new Set([...BM.OPS.map(o => o.at), ...DIRECTIVE_KEYS]);
 
   function loadPack(obj) {
@@ -20,9 +21,9 @@
     for (const [code, raw] of Object.entries(pack.ma)) {
       if (raw === "" || raw === null) continue;                 // ô trống = chưa đặt tên
       const base = code.split(".")[0];
-      if (!ALL_KEYS.has(base) || (code !== base && !/^@\d+(\.[+-]?\d+)+$/.test(code)))
+      if (!ALL_KEYS.has(base) || (code !== base && !/^@\d+(:\d+)?(\.[+-]?\d+)+$/.test(code)))
         throw new Error(`Gói "${pack.ten}": ${code} không phải mã lệnh hay chỉ thị`);
-      if (code !== base && !(BM.BY_CODE.get(+base.slice(1)) || {}).imm)
+      if (code !== base && !(BM.BY_KEY.get(base.slice(1)) || {}).imm)
         throw new Error(`Gói "${pack.ten}": ${base} không có toán hạng nên không ghép được thành ${code}`);
       const w = String(raw).normalize("NFC");
       if (/\s|#|"/.test(w) || w.startsWith("@") || /^[+-]?(\d|0x)/.test(w) || w === ":" || w.startsWith("-"))
@@ -58,7 +59,7 @@
   function fromNeutral(source, pack) {
     return source.split(/\r?\n/).map(line => {
       const h = splitHead(line); if (!h) return line;
-      if (!/^@\d+(:\d+)?(\.[+-]?\d+)*$/.test(h.head)) return line;
+      if (!/^@\d+(:\d+){0,2}(\.[+-]?\d+)*$/.test(h.head)) return line;
       const code = h.head.replace(/\..*$/, "");
       const inline = h.head.slice(code.length).split(".").filter(Boolean);
       const cmt = h.rest.search(/#/);
