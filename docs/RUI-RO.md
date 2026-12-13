@@ -90,6 +90,22 @@ Mỗi bước, trước khi coi là xong, ghi ít nhất ba cách nó có thể 
 | Nạp, ghi ở địa chỉ lẻ, có độ lệch, sát cuối bộ nhớ | Chạy thật mọi lệnh nạp, ghi ở địa chỉ ngẫu nhiên có độ lệch 0 và 7 (lệnh một làn: 0 và 9); ghi chỉ được đổi đúng số byte của lệnh. Thiếu 1 byte ở cuối trang thì bẫy, vừa đủ thì không | Qua |
 | Vectơ v128 không qua được ranh giới JS: hàm xuất có tham số v128 sẽ không gọi được từ trang demo | Ghi rõ trong `docs/CU-PHAP.md`; bài mẫu `tong-vecto` và bài thử đọc ghi vectơ qua bộ nhớ | Ghi chú, chưa có cách khác |
 
+## 9. WASI preview1 (46 hàm nhập, mô-đun `wasi_snapshot_preview1`)
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| Lấy nhầm bản đặc tả: WASI có preview1, preview2 và nhiều nhánh cũ; đường dẫn witx cũ trả 404 | Lấy witx từ nhánh `wasi-0.1` (commit fae981b), thư mục `preview1/witx`, đúng tên mô-đun `wasi_snapshot_preview1` mà Node, Wasmtime, wasi-libc dùng; bộ đối chiếu kiểm tên mô-đun trong tệp | Đúng bản preview1 |
+| Hạ chữ ký sai khi chép tay (chuỗi thành hai số, kết quả thành con trỏ ra, cờ quyền 64 bit) | Không chép tay: `tools/doi-chieu-wasi.js` đọc witx và tự hạ, so với `src/wasi.js`. Nguồn độc lập thứ hai: khai báo C trong wasi-libc; thứ ba: danh sách hàm `node:wasi` cung cấp | 46/46 khớp witx; 45/45 khớp wasi-libc; 46/46 tên khớp Node |
+| Một nguồn thiếu hàm làm tưởng bảng thừa: wasi-libc không khai báo `proc_raise` | Ghi rõ trong bộ đối chiếu là chỗ khác đã biết; witx và Node đều có `proc_raise` | Giữ 46 hàm |
+| Máy ảo JS nhận hàm nhập sai chữ ký mà không báo; lỗi chỉ lộ lúc chạy, có khi thành đọc ghi sai bộ nhớ | Bộ ghép kiểm tên và chữ ký mọi dòng nhập từ `wasi_snapshot_preview1`. Cố ý làm sai 3 chữ ký trong bảng (`fd_seek`, `clock_time_get`, `path_open`): lần nào bài thử cũng hỏng | Cả 3 đều bị bắt |
+| Quên xuất bộ nhớ `memory`: chương trình ghép được nhưng không chạy | Thử trên Node và Bun: cả hai từ chối. Bộ ghép báo lỗi ngay ở dòng nhập WASI đầu tiên | Qua |
+| Sai độ lệch trường trong cấu trúc (iovec, filestat, subscription, dirent) thì đọc ghi sai mà không báo | Độ lệch tính từ witx; bài thử đọc kết quả thật theo độ lệch đó: cỡ tệp ở filestat@32, loại tệp ở @16, poll_oneoff chờ đủ 1 ms (timeout đọc sai sẽ là 0), userdata trả về đúng 8 byte, tên trong dirent đúng | Qua |
+| Chỉ gọi hàm mà không kiểm kết quả thì hàm sai vẫn qua | 41 hàm được kiểm với máy chủ: tệp tạo ra, nội dung, cỡ, giờ sửa, liên kết, thư mục, đối số, biến môi trường, giờ thực so với `Date.now`, đồng hồ đơn điệu không giảm, số ngẫu nhiên không ghi tràn | 41 hàm qua |
+| Thoát khỏi thư mục cát (`../`) | Bài thử mở `../tron.txt`: máy trả lỗi, tệp không xuất hiện | Qua |
+| Máy ảo có lỗi riêng làm kết quả lệch | Thử thấy `fd_fdstat_get` của Node 22 trả cờ mở tệp của Linux thay cờ WASI; bài thử kiểm cờ append bằng hành vi. Bài mẫu so giữa Node, Bun và WASI nhỏ tự viết | Ghi lại; ba nơi giống nhau |
+| Chỉ một máy ảo thì không biết lỗi do mình hay do máy | Chạy bài mẫu trên Bun (JavaScriptCore). Cài Wasmtime bị chặn nên dùng Bun làm máy thứ hai. Chạy luôn 45 bài thử cũ trên Bun: qua hết, kể cả 37 060 phép so SIMD, sau khi nới mẫu so câu báo bẫy (mỗi máy viết một kiểu) | Qua trên hai máy |
+| `node:wasi` còn ghi là thử nghiệm; tuỳ chọn khác nhau giữa Node và Bun (Bun bỏ qua `stdout`, `returnOnExit`) | Bài thử đầy đủ chạy trên Node; so chéo chạy mỗi bài trong tiến trình con và đọc stdout, mã thoát thật nên dùng được cho cả hai | Ghi chú |
+
 ## Còn mở
 
 - Giao diện trang demo chưa được bấm thử trong trình duyệt thật: máy dựng không có Chromium, và việc cài thêm trình duyệt được để lại.
@@ -98,10 +114,11 @@ Mỗi bước, trước khi coi là xong, ghi ít nhất ba cách nó có thể 
 - Tệp `.wasm` lạ (không do `ghep.js` sinh) khi tách rồi ghép lại có thể gộp biến cục bộ khác nhóm: đúng nghĩa nhưng không chắc giống từng byte.
 - Phép so `f32.convert_i64` tránh ca làm tròn hai lần trong cách tính tham chiếu; ca đó chưa có phép so riêng.
 - Các đề xuất mới hơn 2.0 (SIMD nới lỏng, ngoại lệ, gọi đuôi, GC, nhiều bộ nhớ) chưa có.
-- SIMD mới chạy thật trên V8 của Node (x86-64). Trên ARM64 (NEON) và trên máy ảo cho vi điều khiển chưa chạy thử; WAMR, wasm3 hỗ trợ SIMD khác nhau theo bản.
+- SIMD mới chạy thật trên V8 của Node và JavaScriptCore của Bun (x86-64). Trên ARM64 (NEON) và trên máy ảo cho vi điều khiển chưa chạy thử; WAMR, wasm3 hỗ trợ SIMD khác nhau theo bản.
 - Phép so SIMD dùng đầu vào ngẫu nhiên có hạt giống cố định cộng biên; không phải thử hết mọi giá trị.
 - Độ lệch của đoạn chỉ nhận hằng `i32.const`; độ lệch bằng `global.get` (hợp lệ trong đặc tả) chưa viết được.
 - Chưa nhập được bảng, bộ nhớ, biến toàn cục từ môi trường; chỉ nhập hàm.
 - Dạng LEB dài hơn cần mới được chặn ở mã con sau 252; với toán hạng (chỉ số biến, hằng số…) trong tệp lạ, tách rồi ghép có thể ngắn lại. Đúng nghĩa nhưng không giống từng byte.
 - Trang demo chưa truyền được giá trị externref từ ô nhập; các bài dùng externref chạy được qua `npm test` hoặc mã JS.
-- Mức hỗ trợ lệnh 2.0 của các máy ảo cho vi điều khiển (WAMR, wasm3…) khác nhau theo bản và cờ dịch; chưa kiểm trên máy nào ngoài V8 của Node.
+- Mức hỗ trợ lệnh 2.0 của các máy ảo cho vi điều khiển (WAMR, wasm3…) khác nhau theo bản và cờ dịch; mới kiểm trên V8 (Node) và JavaScriptCore (Bun).
+- WASI mới chạy trên `node:wasi` và Bun; chưa thử Wasmtime (cài bị chặn), WAMR, wasm3. Bốn hàm ổ cắm và `proc_raise` chưa chạy thật. WASI preview2 chưa có.

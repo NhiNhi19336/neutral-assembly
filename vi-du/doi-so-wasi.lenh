@@ -1,0 +1,30 @@
+# Đọc đối số dòng lệnh qua WASI, in mỗi đối số một dòng, rồi thoát với mã = số đối số.
+# Chạy: node lenh.js wasi vi-du/doi-so-wasi.lenh mot hai ba     (in 4 dòng: tên chương trình rồi 3 đối số, mã thoát 4)
+@0:3 so_doi_so wasi_snapshot_preview1 args_sizes_get 127 127 : 127   # (nơi ghi số đối số, nơi ghi tổng số byte) -> errno
+@0:3 lay_doi_so wasi_snapshot_preview1 args_get 127 127 : 127        # (mảng con trỏ, vùng chuỗi) -> errno
+@0:3 viet wasi_snapshot_preview1 fd_write 127 127 127 127 : 127
+@0:3 thoat wasi_snapshot_preview1 proc_exit 127 :
+@0:5 1
+@0:7 2 0 memory
+# bộ nhớ: 0 số đối số, 4 tổng số byte, 8 hai iovec (16 byte), 24 số byte đã ghi, 32 "\n", 1024 mảng con trỏ, 4096 chuỗi
+@0:11 32 "\n"
+@0:1 _start
+@0:2 127 127 127                     # biến 0 = i, 1 = con trỏ chuỗi, 2 = độ dài
+@65 0 @65 4 @16 so_doi_so @4 64 @65 1 @16 thoat @11
+@65 1024 @65 4096 @16 lay_doi_so @4 64 @65 1 @16 thoat @11
+@2 64 @3 64
+  @32 0 @65 0 @40 2 0 @79 @13 1                  # i >= số đối số thì thoát vòng (@79 = i32.ge_u)
+  @32 0 @65 4 @108 @65 1024 @106 @40 2 0 @33 1   # con trỏ = mảng[i]
+  @65 0 @33 2
+  @2 64 @3 64                                    # đo độ dài tới byte 0 (@45 = i32.load8_u, @69 = i32.eqz)
+    @32 1 @32 2 @106 @45 0 0 @69 @13 1
+    @32 2 @65 1 @106 @33 2 @12 0
+  @11 @11
+  @65 8 @32 1 @54 2 0 @65 12 @32 2 @54 2 0       # iovec 0 = {chuỗi, độ dài}
+  @65 16 @65 32 @54 2 0 @65 20 @65 1 @54 2 0     # iovec 1 = {"\n", 1}
+  @65 1 @65 8 @65 2 @65 24 @16 viet @26          # in, bỏ errno
+  @32 0 @65 1 @106 @33 0
+  @12 0
+@11 @11
+@65 0 @40 2 0 @16 thoat
+@11

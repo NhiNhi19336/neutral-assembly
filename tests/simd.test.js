@@ -342,7 +342,7 @@ test("SIMD: nạp, ghi bộ nhớ (cả độ lệch, địa chỉ không chẵn
 
 test("SIMD: vượt cuối bộ nhớ thì bẫy, kể cả khi chỉ thiếu 1 byte", t => {
   t.diagnostic(`đã so ${compares} lần chạy với cách tính viết riêng, ${fns.length} hàm thử`);
-  const trap = (fn, arg) => assert.throws(() => fn(arg), e => e instanceof WebAssembly.RuntimeError && /out of bounds/.test(e.message));
+  const trap = (fn, arg) => assert.throws(() => fn(arg), e => e instanceof WebAssembly.RuntimeError && /out of bounds/i.test(e.message));
   trap(X.s0_0, 65536 - 15);                          // v128.load cần 16 byte, chỉ còn 15
   X.s0_0(65536 - 16);                                // vừa đủ: không bẫy
   trap(X.s0_7, 65536 - 22);                          // có độ lệch 7

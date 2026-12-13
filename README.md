@@ -15,7 +15,7 @@ Lõi chỉ có số. Tên bằng tiếng nào cũng là một gói tên đặt b
 
 ## Chạy thử
 
-Cần Node 18 trở lên, không cần cài thêm gì.
+Cần Node 18 trở lên, không cần cài thêm gì. Lệnh `wasi` và bài thử WASI đã chạy trên Node 22.
 
 ```
 node lenh.js ghep vi-du/cong.lenh -o cong.wasm     # ghép và kiểm hợp lệ
@@ -24,6 +24,7 @@ node lenh.js chay vi-du/nhieu-ket-qua.lenh chia_du 17 5  # 3 2
 node lenh.js byte vi-du/cong.lenh                   # từng dòng ra byte nào
 node lenh.js tach cong.wasm                         # đọc ngược về @
 node lenh.js doi vi-du/lon-nhat.lenh --sang goi/vi-mau.json
+node lenh.js wasi vi-du/xin-chao-wasi.lenh            # chạy như chương trình WASI: Xin chào, @_x!
 npm test
 ```
 
@@ -34,10 +35,12 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 - `src/bang-ma.js`: bảng 437 mã (172 của 1.0, 29 thêm ở 2.0, 236 lệnh SIMD), nguồn duy nhất cho mọi thứ khác
 - `src/ghep.js`, `src/tach.js`, `src/leb.js`: ghép và tách
 - `src/goi.js`: nạp gói tên, đổi qua lại
+- `src/wasi.js`: bảng 46 hàm WASI preview1 để bộ ghép kiểm chữ ký, và một WASI nhỏ cho trang demo
 - `goi/`: gói tham chiếu (tên trong đặc tả) và gói tiếng Việt mẫu
-- `vi-du/`: 15 bài mẫu, từ cộng hai số đến bảng nhảy, gọi gián tiếp, hàm nhập từ ngoài, bộ nhớ khối, bảng tham chiếu, nhiều kết quả, cộng mảng bằng SIMD
+- `vi-du/`: 17 bài mẫu, từ cộng hai số đến bảng nhảy, gọi gián tiếp, hàm nhập từ ngoài, bộ nhớ khối, bảng tham chiếu, nhiều kết quả, cộng mảng bằng SIMD, in chữ và đọc đối số qua WASI
 - `docs/CU-PHAP.md`: cú pháp, vì sao khai báo là `@0:k` chứ không phải `@96`, vì sao `@252:k`, `@253:k` không lẫn với `@0:k`, cách viết hằng 16 byte và chỉ số làn
 - `docs/BANG-MA.md`: bảng mã đầy đủ (sinh tự động)
+- `docs/WASI.md`: cách gọi WASI, bảng 46 hàm, cấu trúc trong bộ nhớ, mã lỗi, những gì đã chạy thật
 - `docs/THEM-NGON-NGU.md`: cách thêm một ngôn ngữ, nạp 13 gói cũ
 - `docs/NGHIEN-CUU-CHIP.md`: hạ xuống ARM64/x86-64, bộ nhớ, i64/f64, cổng syscall, chạy trên vi điều khiển
 - `docs/RUI-RO.md`: nhật ký rủi ro từng bước và những gì còn chưa kiểm được
@@ -49,14 +52,16 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 - 136 lệnh số được chạy thật và so với cách tính viết riêng: 7944 phép so cho 1.0, 257 phép so cho 13 lệnh mở rộng dấu và đổi kiểu bão hòa của 2.0.
 - Cả 236 lệnh SIMD được chạy thật và so từng làn với cách tính viết riêng: mọi chỉ số làn, nhiều bộ chỉ số xáo trộn, NaN có đuôi khác nhau, 0 và -0, biên tràn và bão hòa, nạp ghi ở địa chỉ lệch và ca vượt cuối bộ nhớ.
 - Bộ nhớ khối, bảng, tham chiếu, nhiều kết quả và cả 8 dạng đoạn phần tử, 3 dạng đoạn dữ liệu được chạy thật với kết quả tính tay, kể cả các ca phải bẫy.
-- 15 bài mẫu chạy ra đúng kết quả. `vi-du/cong.lenh` ra đúng 44 byte giống bản viết tay của repo cũ.
+- Bảng 46 hàm WASI preview1 sinh từ tệp witx của đặc tả, khớp thêm wasi-libc và Node. 41 hàm được chạy thật trên `node:wasi` và so với tệp, giờ, đối số của máy chủ; bài mẫu WASI cho kết quả giống nhau trên Node và Bun.
+- Các bài thử cũ cũng qua trên Bun (JavaScriptCore), máy ảo khác V8.
+- 17 bài mẫu chạy ra đúng kết quả. `vi-du/cong.lenh` ra đúng 44 byte giống bản viết tay của repo cũ.
 - Một phần bản hạ tay sang x86-64 đã chạy thật. Bản ARM64 mới dịch được.
 
 Chi tiết và các điểm còn mở ở `docs/RUI-RO.md`.
 
 ## English
 
-@_x is a neutral low-level notation: each `@N` is exactly one WebAssembly opcode byte in decimal (prefixed ops as `@252:k` / `@253:k` = prefix byte then LEB128 k; full WebAssembly 2.0 including 128-bit SIMD, 437 opcodes), and `.lenh` files assemble straight to `.wasm`. Human-language names live in separate name packs that map 1-1 to the numbers and never change the output bytes. The opcode table is checked mechanically against the spec source, every opcode is validated and round-tripped, and numeric ops are tested against an independent reference.
+@_x is a neutral low-level notation: each `@N` is exactly one WebAssembly opcode byte in decimal (prefixed ops as `@252:k` / `@253:k` = prefix byte then LEB128 k; full WebAssembly 2.0 including 128-bit SIMD, 437 opcodes), and `.lenh` files assemble straight to `.wasm`. Programs can call WASI preview1 (46 imports checked against the witx spec). Human-language names live in separate name packs that map 1-1 to the numbers and never change the output bytes. The opcode table is checked mechanically against the spec source, every opcode is validated and round-tripped, and numeric ops are tested against an independent reference.
 
 ## Ghi công
 

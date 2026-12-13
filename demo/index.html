@@ -67,6 +67,7 @@
 </main>
 <script src="../src/bang-ma.js"></script>
 <script src="../src/leb.js"></script>
+<script src="../src/wasi.js"></script>
 <script src="../src/ghep.js"></script>
 <script src="../src/tach.js"></script>
 <script src="../src/goi.js"></script>
@@ -111,14 +112,25 @@ function run() {
   log.length = 0;
   const imports = {};
   for (const im of r.imports) (imports[im.module] ||= {})[im.field] = (...a) => { log.push(`[${im.module}.${im.field}] ${a.join(", ")}`); };
+  const raw = $("args").value.split(",").map(s => s.trim()).filter(Boolean);
+  // Mô-đun nhập WASI: dùng WASI nhỏ trong src/wasi.js (không có tệp); ô "Số" thành đối số dòng lệnh, chữ in ra hiện ở dưới.
+  const W = window.AtxWasi, isWasi = W && r.imports.some(im => im.module === W.MODULE);
+  let mem, text = "";
+  if (isWasi) imports[W.MODULE] = W.mini({ memory: () => mem, args: ["chuong-trinh", ...raw], write: (fd, b) => { text += new TextDecoder().decode(b); } });
   try {
     const inst = new WebAssembly.Instance(new WebAssembly.Module(r.bytes), imports);
+    mem = inst.exports.memory;
     const name = $("fn").value;
-    const meta = r.functions.find(f => f.index === (r.exports.find(e => e.name === name && e.kind === 0) || {}).index);
-    const raw = $("args").value.split(",").map(s => s.trim()).filter(Boolean);
-    const args = raw.map((s, i) => meta && meta.params[i] === "i64" ? BigInt(s) : Number(s));
-    const res = inst.exports[name](...args);
-    log.push(`${name}(${raw.join(", ")}) = ${res === undefined ? "(không trả gì)" : Array.isArray(res) ? "(" + res.join(", ") + ")" : String(res)}`);
+    if (isWasi) {
+      let code = 0;
+      try { inst.exports[name](); } catch (e) { if (e instanceof W.WasiExit) code = e.code; else throw e; } finally { if (text) log.push(text.replace(/\n$/, "")); }
+      log.push(`(WASI) ${name} kết thúc, mã thoát ${code}`);
+    } else {
+      const meta = r.functions.find(f => f.index === (r.exports.find(e => e.name === name && e.kind === 0) || {}).index);
+      const args = raw.map((s, i) => meta && meta.params[i] === "i64" ? BigInt(s) : Number(s));
+      const res = inst.exports[name](...args);
+      log.push(`${name}(${raw.join(", ")}) = ${res === undefined ? "(không trả gì)" : Array.isArray(res) ? "(" + res.join(", ") + ")" : String(res)}`);
+    }
   } catch (e) { log.push("Bẫy hoặc lỗi khi chạy: " + e.message); }
   $("tab-out").textContent = log.join("\n"); show("out");
 }

@@ -114,7 +114,7 @@ Khi `@2` `@3` `@4` có dấu `:`, trình ghép thêm chữ ký vào phần kiể
 
 | Chỉ thị | Viết | Ghi chú |
 |---|---|---|
-| `@0:3` | `@0:3 tên mô-đun trường tham-số… : kết-quả…` | Nhập hàm. Phải đứng trước mọi `@0:1` |
+| `@0:3` | `@0:3 tên mô-đun trường tham-số… : kết-quả…` | Nhập hàm. Phải đứng trước mọi `@0:1`. Mô-đun `wasi_snapshot_preview1` được kiểm tên và chữ ký theo đặc tả WASI, xem `docs/WASI.md` |
 | `@0:4` | `@0:4 tối-thiểu [tối-đa\|-] [kiểu]` | Bảng; kiểu 112 (mặc định) hoặc 111; `-` = không giới hạn tối đa. Khai nhiều lần thì có nhiều bảng, chỉ số theo thứ tự |
 | `@0:5` | `@0:5 tối-thiểu [tối-đa]` | Bộ nhớ, đơn vị trang 64 KiB (một bộ nhớ) |
 | `@0:6` | `@0:6 kiểu đổi-được giá-trị-đầu [tên]` | Biến toàn cục; đổi-được là 0 hoặc 1. Giá trị đầu là số, `@208.kiểu` (rỗng) hoặc `@210.hàm` |

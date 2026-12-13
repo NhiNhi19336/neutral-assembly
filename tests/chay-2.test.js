@@ -13,6 +13,7 @@ const { disassemble } = require("../src/tach.js");
 const ROOT = path.join(__dirname, "..");
 const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
 const inst = src => new WebAssembly.Instance(new WebAssembly.Module(assemble(src).bytes), {}).exports;
+// Câu báo bẫy khác nhau giữa máy ảo (V8 của Node, JavaScriptCore của Bun) nên mẫu so khớp gồm cả hai cách viết.
 const trap = (fn, re) => assert.throws(fn, e => e instanceof WebAssembly.RuntimeError && (!re || re.test(e.message)));
 const same = (a, b) => assert.equal(Buffer.compare(Buffer.from(a), Buffer.from(b)), 0);
 
@@ -30,10 +31,10 @@ test("bộ nhớ khối: điền, chép chồng lấn, nạp đoạn bị độn
   assert.equal(x.nap(200), 9);
   assert.equal(Buffer.from(m().slice(200, 209)).toString("utf8"), "Xin chào");
   x.chep(300, 200, 0);  // độ dài 0: không làm gì, không bẫy
-  trap(() => x.dien(65530, 1, 7), /out of bounds/);  // vượt cuối trang
+  trap(() => x.dien(65530, 1, 7), /out of bounds/i);  // vượt cuối trang
   assert.equal(m()[65530], 0, "bẫy phải xảy ra trước khi ghi byte nào");
   x.bo();
-  trap(() => x.nap(0), /out of bounds/);
+  trap(() => x.nap(0), /out of bounds/i);
   x.bo();  // bỏ hai lần: hợp lệ theo đặc tả
 });
 
@@ -52,14 +53,14 @@ test("bảng externref: đặt, lấy, kiểm rỗng, nới, điền; vượt ô
   assert.equal(x.lay(6), b);
   x.dien(1, a, 3);
   assert.deepEqual([0, 1, 2, 3, 4].map(i => x.lay(i)), [null, a, a, a, b]);  // ô 4..6 là b từ lần nới
-  trap(() => x.lay(7), /out of bounds/);
-  trap(() => x.dien(5, a, 3), /out of bounds/);
+  trap(() => x.lay(7), /out of bounds/i);
+  trap(() => x.dien(5, a, 3), /out of bounds/i);
   assert.equal(x.lay(5), b, "dien bẫy thì không được ghi dở (ô 5 vẫn là b, không thành a)");
 });
 
 test("bảng hàm: table.init từ đoạn bị động, table.copy, ref.func, call_indirect trên bảng 1", () => {
   const x = inst(read("vi-du/bang-ham.lenh"));
-  trap(() => x.goi(0, 5), /null|uninitialized|undefined/i);
+  trap(() => x.goi(0, 5), /null|uninitialized|undefined|signature that does not match/i);
   x.nap(1);                      // ô 1 = nhan_doi, ô 2 = binh_phuong
   assert.equal(x.goi(1, 7), 14);
   assert.equal(x.goi(2, 7), 49);
@@ -70,7 +71,7 @@ test("bảng hàm: table.init từ đoạn bị động, table.copy, ref.func, c
   assert.equal(x.goi(3, 21), 42);
   trap(() => x.goi(4, 1), /out of bounds|undefined/i);
   x.bo();
-  trap(() => x.nap(0), /out of bounds/);
+  trap(() => x.nap(0), /out of bounds/i);
   x.nap.length;  // hàm vẫn còn
   // độ dài 0 sau khi bỏ đoạn: hợp lệ khi chỉ số đúng 0
   const y = inst("@0:4 2\n@0:1 -f : \n@11\n@0:9:1 f\n@0:1 t :\n@252:13 0 @65 0 @65 0 @65 0 @252:12 0 0\n@11");
@@ -84,7 +85,7 @@ test("nhiều kết quả: hàm trả 2 giá trị, khối nhận và trả 2 gi
   assert.deepEqual(x.doi_cho(1, 2), [2, 1]);
   assert.equal(x.chon(7n, 9n, 1), 7n);
   assert.equal(x.chon(7n, 9n, 0), 9n);
-  trap(() => x.chia_du(1, 0), /divide by zero/);
+  trap(() => x.chia_du(1, 0), /divide by zero|division by zero/i);
   // khối dạng chỉ số kiểu với @3 (loop) và @4 (if) cũng chạy
   const y = inst(`@0:1 tong 127 : 127 127
 @0:2 127 127

@@ -5,6 +5,7 @@
 // Dòng lệnh:
 //   node lenh.js ghep  tep.lenh [-o tep.wasm] [--goi goi/x.json]   ghép ra .wasm (kiểm tra hợp lệ nếu máy có WebAssembly)
 //   node lenh.js chay  tep.lenh <hàm> [số...] [--goi ...]          ghép rồi chạy một hàm đã xuất
+//   node lenh.js wasi  tep.lenh [đối số...] [--goi ...]            ghép rồi chạy như chương trình WASI (gọi _start)
 //   node lenh.js tach  tep.wasm [--goi ...] [--gon]                 đọc ngược .wasm ra .lenh
 //   node lenh.js doi   tep.lenh --tu goi/a.json --sang goi/b.json  đổi gói hiển thị (bỏ một bên = dạng @)
 //   node lenh.js byte  tep.lenh                                    xem từng dòng sinh ra byte nào
@@ -53,6 +54,15 @@ try {
     const args = nums.map((s, i) => (meta && meta.params[i] === "i64") ? BigInt(s) : Number(s));
     const res = f(...args);
     if (res !== undefined) console.log(Array.isArray(res) ? res.map(String).join(" ") : String(res));  // nhiều kết quả: cách nhau bằng dấu cách
+  } else if (cmd === "wasi") {
+    const g = opt("--goi");
+    const [file, ...rest] = argv;
+    const r = assemble(read(file, g));
+    process.emitWarning = () => {};                          // Node ghi WASI là thử nghiệm; tắt dòng cảnh báo
+    const { WASI } = require("node:wasi");
+    const wasi = new WASI({ version: "preview1", args: [file, ...rest], env: {}, returnOnExit: true });
+    const inst = new WebAssembly.Instance(new WebAssembly.Module(r.bytes), wasi.getImportObject());
+    process.exitCode = wasi.start(inst);
   } else if (cmd === "tach") {
     const g = opt("--goi"), gon = has("--gon");
     let t = disassemble(fs.readFileSync(argv[0]), { comments: !gon });

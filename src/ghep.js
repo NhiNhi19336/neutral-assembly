@@ -4,16 +4,17 @@
 // Ghép: tệp .lenh (chỉ có số @) -> nhị phân .wasm.
 // Quy ước đầy đủ: docs/CU-PHAP.md. Tóm tắt:
 //   @N          = đúng một byte lệnh N của WebAssembly (thập phân), toán hạng viết sau cách nhau dấu cách
-//   @252:k      = lệnh có tiền tố: byte 252 (0xFC) rồi số k
+//   @252:k, @253:k = lệnh có tiền tố: byte 252 (0xFC) hoặc 253 (0xFD, SIMD) rồi số k (LEB128)
 //   @N.a.b      = @N a b (viết dính, như @4.127 của repo cũ)
 //   @0:k ...    = chỉ thị khai báo (không phải lệnh máy): hàm, biến, bộ nhớ, dữ liệu...
 //   @0:9:f, @0:11:f = đoạn phần tử / dữ liệu dạng f (đúng số cờ trong tệp nhị phân)
 //   #           = chú thích tới hết dòng
-//   kiểu        = số của WebAssembly: 127 i32, 126 i64, 125 f32, 124 f64, 112 funcref, 111 externref; khối rỗng 64
+//   kiểu        = số của WebAssembly: 127 i32, 126 i64, 125 f32, 124 f64, 123 v128, 112 funcref, 111 externref; khối rỗng 64
 (function (root) {
   "use strict";
   const BM = typeof require === "function" ? require("./bang-ma.js") : root.AtxBangMa;
   const LEB = typeof require === "function" ? require("./leb.js") : root.AtxLeb;
+  const WASI = typeof require === "function" ? require("./wasi.js") : root.AtxWasi;   // có thể vắng trong trang cũ: khi đó bỏ bước kiểm WASI
   const { uleb, sleb } = LEB;
 
   const VALTYPES = new Set([127, 126, 125, 124, 123, 112, 111]);
@@ -126,6 +127,15 @@
     return { params: p.map(t => valtype(t, line)), results: r.map(t => valtype(t, line)) };
   }
 
+  // Nhập từ "wasi_snapshot_preview1": tên trường và chữ ký phải đúng bảng trích từ đặc tả WASI preview1 (src/wasi.js).
+  // Máy ảo JS nhận hàm nhập sai chữ ký mà không báo; lỗi chỉ lộ ra lúc chạy, nên kiểm ở đây.
+  function checkWasi(field, sig, line) {
+    const f = WASI.FUNCS[field];
+    const fmt = (p, r) => `${p.join(" ")} : ${r.join(" ")}`.trim();
+    if (!f) throw new LenhError(line, `"${field}" không phải hàm WASI preview1 (xem docs/WASI.md)`);
+    if (fmt(sig.params, sig.results) !== fmt(f[0], f[1]))
+      throw new LenhError(line, `chữ ký của ${field} theo đặc tả WASI preview1 là "${fmt(f[0], f[1])}", gặp "${fmt(sig.params, sig.results)}"`);
+  }
   function isName(tok) { return tok && !isNumTok(tok) && tok.s !== ":" && !tok.s.startsWith("@"); }
 
   function assemble(source) {
@@ -215,9 +225,10 @@
           if (!isName(n) || n.str) throw new LenhError(line, "@0:3 cần: tên mô-đun trường chữ-ký");
           if (!mod || !field) throw new LenhError(line, "@0:3 cần tên mô-đun và tên trường");
           const sig = parseSig(args.slice(3), line, false);
+          if (WASI && mod.s === WASI.MODULE) checkWasi(field.s, sig, line);
           const idx = imports.length;
           addFuncName(n.s, idx, line);
-          imports.push({ name: n.s, module: mod.s, field: field.s, typeIdx: typeIndex(sig) });
+          imports.push({ name: n.s, module: mod.s, field: field.s, typeIdx: typeIndex(sig), line });
           return;
         }
         case 4: case 5: {
@@ -442,6 +453,10 @@
     exports.forEach(e => exportList.push({ name: e.name, kind: e.kind, idx: resolve(e.ref), line: e.line }));
     const seen = new Set();
     exportList.forEach(e => { if (seen.has(e.name)) throw new LenhError(e.line, `tên xuất "${e.name}" bị trùng`); seen.add(e.name); });
+    // Máy chủ WASI đọc ghi chuỗi, iovec… qua bộ nhớ xuất tên "memory"; Node và Bun từ chối chạy nếu thiếu (đã thử), nên báo ngay lúc ghép.
+    const wi = WASI && imports.find(im => im.module === WASI.MODULE);
+    if (wi && !exportList.some(e => e.name === "memory" && e.kind === 2))
+      throw new LenhError(wi.line, `mô-đun nhập WASI phải xuất bộ nhớ tên "memory": thêm @0:5 1 và @0:7 2 0 memory`);
 
     // ---- Mã hóa ----
     const vec = items => [...uleb(items.length), ...items.flat()];

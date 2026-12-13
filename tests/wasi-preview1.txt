@@ -1,0 +1,48 @@
+# Trích từ preview1/witx/wasi_snapshot_preview1.witx (nhánh wasi-0.1 của WebAssembly/WASI) bằng tools/doi-chieu-wasi.js.
+# Mỗi dòng: tên tham-số… : kết-quả… (127 i32, 126 i64), đã hạ theo quy tắc của witx.
+args_get 127 127 : 127
+args_sizes_get 127 127 : 127
+environ_get 127 127 : 127
+environ_sizes_get 127 127 : 127
+clock_res_get 127 127 : 127
+clock_time_get 127 126 127 : 127
+fd_advise 127 126 126 127 : 127
+fd_allocate 127 126 126 : 127
+fd_close 127 : 127
+fd_datasync 127 : 127
+fd_fdstat_get 127 127 : 127
+fd_fdstat_set_flags 127 127 : 127
+fd_fdstat_set_rights 127 126 126 : 127
+fd_filestat_get 127 127 : 127
+fd_filestat_set_size 127 126 : 127
+fd_filestat_set_times 127 126 126 127 : 127
+fd_pread 127 127 127 126 127 : 127
+fd_prestat_get 127 127 : 127
+fd_prestat_dir_name 127 127 127 : 127
+fd_pwrite 127 127 127 126 127 : 127
+fd_read 127 127 127 127 : 127
+fd_readdir 127 127 127 126 127 : 127
+fd_renumber 127 127 : 127
+fd_seek 127 126 127 127 : 127
+fd_sync 127 : 127
+fd_tell 127 127 : 127
+fd_write 127 127 127 127 : 127
+path_create_directory 127 127 127 : 127
+path_filestat_get 127 127 127 127 127 : 127
+path_filestat_set_times 127 127 127 127 126 126 127 : 127
+path_link 127 127 127 127 127 127 127 : 127
+path_open 127 127 127 127 127 126 126 127 127 : 127
+path_readlink 127 127 127 127 127 127 : 127
+path_remove_directory 127 127 127 : 127
+path_rename 127 127 127 127 127 127 : 127
+path_symlink 127 127 127 127 127 : 127
+path_unlink_file 127 127 127 : 127
+poll_oneoff 127 127 127 127 : 127
+proc_exit 127 : 
+proc_raise 127 : 127
+sched_yield : 127
+random_get 127 127 : 127
+sock_accept 127 127 127 : 127
+sock_recv 127 127 127 127 127 127 : 127
+sock_send 127 127 127 127 127 : 127
+sock_shutdown 127 127 : 127

@@ -1,0 +1,13 @@
+# In chữ ra màn hình qua WASI preview1 (giao diện hệ thống chuẩn của WebAssembly).
+# Chạy: node lenh.js wasi vi-du/xin-chao-wasi.lenh
+# Tệp .wasm ghép ra chạy được trên mọi máy ảo có WASI (Node, Bun, Wasmtime, WAMR…), không cần sửa.
+@0:3 viet wasi_snapshot_preview1 fd_write 127 127 127 127 : 127   # fd_write(fd, iovs, số iovec, nơi ghi số byte) -> errno
+@0:3 thoat wasi_snapshot_preview1 proc_exit 127 :                 # proc_exit(mã thoát), không trở về
+@0:5 1
+@0:7 2 0 memory                      # WASI đọc ghi bộ nhớ có tên "memory"
+@0:11 16 "Xin chào, @_x!\n"          # 16 byte UTF-8 ở địa chỉ 16
+@0:11 0 16 0 0 0 16 0 0 0            # iovec ở địa chỉ 0: {địa chỉ 16, độ dài 16}, hai số u32 byte thấp trước
+@0:1 _start                          # WASI gọi hàm _start khi chạy chương trình
+@65 1 @65 0 @65 1 @65 8 @16 viet     # fd_write(1 = màn hình, iovs 0, 1 iovec, số byte ghi ở địa chỉ 8)
+@4 64 @65 1 @16 thoat @11            # errno khác 0 thì thoát với mã 1
+@11

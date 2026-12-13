@@ -285,7 +285,7 @@ test("chuẩn Unicode: chữ Việt gõ kiểu tổ hợp hay dựng sẵn đề
 test("trình duyệt: các tệp src chạy được khi không có require/module (như trang demo)", () => {
   const vm = require("node:vm");
   const ctx = vm.createContext({ TextEncoder, TextDecoder, WebAssembly });
-  for (const f of ["bang-ma.js", "leb.js", "ghep.js", "tach.js", "goi.js"]) vm.runInContext(read("src/" + f), ctx, { filename: f });
+  for (const f of ["bang-ma.js", "leb.js", "wasi.js", "ghep.js", "tach.js", "goi.js"]) vm.runInContext(read("src/" + f), ctx, { filename: f });
   vm.runInContext(read("demo/du-lieu.js"), ctx);
   const r = vm.runInContext(`AtxGhep.assemble(AtxDuLieu.samples["fibonacci.lenh"]).bytes`, ctx);
   same(r, assemble(read("vi-du/fibonacci.lenh")).bytes);
