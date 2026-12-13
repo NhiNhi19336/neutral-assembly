@@ -61,7 +61,7 @@ Mỗi bước, trước khi coi là xong, ghi ít nhất ba cách nó có thể 
 |---|---|---|
 | Chép sai byte, mã con hay tên của 29 lệnh mới | `tools/doi-chieu-dac-ta.js` đọc `instructions.rst` nhánh wg-2.0, hiểu cả dòng `\hex{FC}~~N{:}\Bu32`; bản trích lưu ở `tests/dac-ta-2.0.txt`. Đếm độc lập số dòng mã trong tệp đặc tả (202 dòng ngoài SIMD, trừ 1 dòng kiểu khối rỗng, 6 lệnh viết trên nhiều dòng) | 201/201 khớp; phần 1.0 vẫn 172/172 với đặc tả 1.0 |
 | Bộ đối chiếu đếm nhầm dòng ngữ pháp kiểu khối `\hex{40} => \epsilon` thành lệnh 64 (trùng `memory.grow`) | Bộ đối chiếu tự báo khóa trùng; đã gặp lỗi này thật và sửa bằng cách bỏ dòng ε | Không còn khóa trùng |
-| `@252:k` lẫn với khai báo `@0:k` | Quy tắc: số trước dấu hai chấm chỉ được là 0 (khai báo) hoặc 252 (tiền tố); 1, 2 để dành; số khác báo lỗi. Byte 0 là `unreachable`, không bao giờ là tiền tố; tự kiểm trong `bang-ma.js` báo lỗi nếu một byte tiền tố cũng là lệnh. Bài thử lỗi: `@252` một mình, `@253:0`, `@106:1`, `@252:18` | Qua |
+| `@252:k` lẫn với khai báo `@0:k` | Quy tắc: số trước dấu hai chấm chỉ được là 0 (khai báo) hoặc 252 (tiền tố); 1, 2 để dành; số khác báo lỗi. Byte 0 là `unreachable`, không bao giờ là tiền tố; tự kiểm trong `bang-ma.js` báo lỗi nếu một byte tiền tố cũng là lệnh. Bài thử lỗi: `@252` một mình, `@253:0` (lúc đó chưa có SIMD; nay thay bằng `@254:0`), `@106:1`, `@252:18` | Qua |
 | Dạng đoạn viết dính `@0:9.1` bị hiểu thành `@0:9 1` (dạng 0, độ lệch 1) | Dạng đoạn dùng dấu hai chấm thứ hai `@0:9:f`, f đúng bằng cờ trong `.wasm`; viết dính sau `@0:` bị báo lỗi kèm cách viết đúng. Đổi qua gói tên rồi đổi về, ghép ra đúng byte | Qua |
 | Hai lệnh cùng tên `select` (0x1B và 0x1C) làm gói tham chiếu có từ trùng | Gói tham chiếu đặt 0x1C là `select_t`; bộ nạp gói từ chối từ trùng | 221 từ, không trùng |
 | Phần đếm dữ liệu (id 12) có hay không làm tách rồi ghép khác byte | Trình ghép tự thêm khi dùng `@252:8`/`@252:9`; trình tách in `@0:12` mỗi khi có phần này, kể cả khi không cần; thứ tự phần đặt 12 giữa 9 và 10 | Tách rồi ghép giống từng byte |
@@ -73,6 +73,23 @@ Mỗi bước, trước khi coi là xong, ghi ít nhất ba cách nó có thể 
 | Tệp lạ viết mã con LEB dài hơn cần (vd `FC 80 00`): máy vẫn nhận, tách ra `@252:0` rồi ghép lại ngắn hơn một byte | Trình tách báo lỗi thay vì lặng lẽ đổi byte; có bài thử | Qua |
 | Kiểu khối dạng chỉ số (nhiều giá trị) lẫn với kiểu một byte | Một số đơn lẻ luôn là byte kiểu; có dấu `:` mới là chữ ký và được ghi thành chỉ số kiểu s33. Trình tách đọc byte đầu: 64 hoặc mã kiểu thì là một byte, còn lại đọc s33 rồi in chữ ký. Chạy thật khối, vòng lặp và rẽ nhánh nhận và trả hai giá trị | Qua |
 
+## 8. SIMD 128-bit (236 lệnh, tiền tố 253, kiểu v128)
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| Chép sai byte, mã con hay tên của 236 lệnh SIMD. Trong tệp đặc tả, tên SIMD là macro (`\VADD`, `\LOAD\K{8x8}`), không phải chữ | Bộ đối chiếu đọc thêm `document/core/util/macros.def` của nhánh wg-2.0 và thay macro trong một lượt (lượt đầu thay `\K` trước đã ra sai `LOAD8`, đã sửa). Đếm độc lập: 236 dòng `\hex{FD}` trong tệp đặc tả; không tên trùng; mọi tên có dạng `kiểu.phép` | 437/437 khớp; phần 1.0 vẫn 172/172 |
+| k từ 128 chiếm hai byte LEB nên `@253:k` không còn "một số là một byte" | Trong `@_x`, k vẫn là một số; trình ghép mã hóa LEB, trình tách giải mã và từ chối dạng dài hơn cần. Cột Hex trong bảng in byte thật (`@253:128` = `FD 80 01`); bài thử kiểm 127, 128, 255. LEB ngắn nhất là duy nhất nên vẫn 1-1 | Qua |
+| Viết vào chỗ trống của dãy k (154, 162, 175…) hay k quá 255 mà không bị chặn | Trình ghép tra bảng theo khóa `253:k`; khóa không có là lỗi. Bài thử: `@253:154`, `@253:256`, `@253` một mình, `@254:0` | Qua |
+| Hằng 16 byte, 16 chỉ số xáo trộn, chỉ số làn: thiếu, thừa, ngoài khoảng | `@253:12` cần đúng 16 số -128..255; `@253:13` cần 16 số 0..31; chỉ số làn phải nhỏ hơn số làn của kiểu. Trình tách cũng kiểm làn và chỉ số xáo trộn. Bài thử lỗi cho 15 số, 256, -129, 32, làn 16 của i8x16, làn 2 của i64x2 | Qua |
+| Nạp hoặc ghi một làn có ba toán hạng, dễ đảo thứ tự | Quy tắc: số cuối luôn là làn, trước đó là căn lề, độ lệch (đúng thứ tự byte của máy). Trình tách in đủ ba số. Chạy thật với độ lệch 9 ở làn lẻ: đảo thứ tự là ra sai byte | Qua |
+| Căn lề tự nhiên của các lệnh nạp SIMD khác nhau (v128.load 4, load8x8 3, load8_lane 0…) | Căn lề lấy theo số byte thật lệnh đọc; trình ghép từ chối căn lề lớn hơn; mỗi lệnh được ghép với đúng căn lề tự nhiên và Node xác nhận hợp lệ (máy cũng từ chối căn lề quá lớn) | Qua |
+| Chữ ký ngăn xếp suy từ tên lệnh có thể sai (vd lệnh dịch nhận thêm i32, bitselect nhận ba vectơ) | Mỗi lệnh được đặt vào mô-đun theo chữ ký đó và Node xác nhận hợp lệ: sai chữ ký là mô-đun bị từ chối | 437/437 hợp lệ |
+| Nghĩa từng lệnh sai ở biên: tràn, bão hòa, dấu, dịch quá độ rộng, làm tròn hòa, -0, NaN | `tests/simd.test.js` chạy thật cả 236 lệnh (394 hàm thử: mọi chỉ số làn, 8 bộ xáo trộn, 4 hằng) và so từng làn với cách tính viết riêng theo đặc tả, BigInt cho số nguyên. Đầu vào: biên của từng kiểu, NaN có đuôi khác nhau, làn của vectơ thứ hai bằng hoặc chỉ khác bit dấu so với vectơ thứ nhất | 37 060 lần so khớp |
+| Cách tính tham chiếu sai mà vẫn qua (bài thử không đủ mạnh) | Cố ý làm sai cách tính ở 9 chỗ (làm tròn hòa, min với -0, q15mulr không làm tròn, swizzle không về 0, dịch không lấy dư, pmin dùng `<=`, pmin chọn sai khi NaN, extend high như low, le_s như lt_s): lần nào bài thử cũng hỏng. Lần đầu, "pmin dùng `<=`" lọt qua vì hiếm gặp cặp 0 và -0; đã thêm đầu vào chỉ khác bit dấu | Cả 9 đều bị bắt |
+| NaN: máy được phép trả NaN tùy ý ở phép tính số thực, nhưng abs, neg, pmin, pmax phải giữ đúng từng bit | Phép số thực: làn tham chiếu là NaN thì chỉ đòi làn thật là NaN. abs, neg, pmin, pmax: so từng bit, kể cả NaN có đuôi | Qua |
+| Nạp, ghi ở địa chỉ lẻ, có độ lệch, sát cuối bộ nhớ | Chạy thật mọi lệnh nạp, ghi ở địa chỉ ngẫu nhiên có độ lệch 0 và 7 (lệnh một làn: 0 và 9); ghi chỉ được đổi đúng số byte của lệnh. Thiếu 1 byte ở cuối trang thì bẫy, vừa đủ thì không | Qua |
+| Vectơ v128 không qua được ranh giới JS: hàm xuất có tham số v128 sẽ không gọi được từ trang demo | Ghi rõ trong `docs/CU-PHAP.md`; bài mẫu `tong-vecto` và bài thử đọc ghi vectơ qua bộ nhớ | Ghi chú, chưa có cách khác |
+
 ## Còn mở
 
 - Giao diện trang demo chưa được bấm thử trong trình duyệt thật: máy dựng không có Chromium, và việc cài thêm trình duyệt được để lại.
@@ -80,7 +97,9 @@ Mỗi bước, trước khi coi là xong, ghi ít nhất ba cách nó có thể 
 - Chưa đối chiếu chéo với WABT (`wat2wasm`, `wasm-validate`): việc cài WABT trên máy dựng bị chặn. Đối chiếu hiện dựa vào đặc tả và bộ kiểm của V8.
 - Tệp `.wasm` lạ (không do `ghep.js` sinh) khi tách rồi ghép lại có thể gộp biến cục bộ khác nhóm: đúng nghĩa nhưng không chắc giống từng byte.
 - Phép so `f32.convert_i64` tránh ca làm tròn hai lần trong cách tính tham chiếu; ca đó chưa có phép so riêng.
-- SIMD (tiền tố 0xFD) chưa có trong bảng; gặp thì báo lỗi. Các đề xuất mới hơn 2.0 (ngoại lệ, gọi đuôi, GC, nhiều bộ nhớ) cũng chưa có.
+- Các đề xuất mới hơn 2.0 (SIMD nới lỏng, ngoại lệ, gọi đuôi, GC, nhiều bộ nhớ) chưa có.
+- SIMD mới chạy thật trên V8 của Node (x86-64). Trên ARM64 (NEON) và trên máy ảo cho vi điều khiển chưa chạy thử; WAMR, wasm3 hỗ trợ SIMD khác nhau theo bản.
+- Phép so SIMD dùng đầu vào ngẫu nhiên có hạt giống cố định cộng biên; không phải thử hết mọi giá trị.
 - Độ lệch của đoạn chỉ nhận hằng `i32.const`; độ lệch bằng `global.get` (hợp lệ trong đặc tả) chưa viết được.
 - Chưa nhập được bảng, bộ nhớ, biến toàn cục từ môi trường; chỉ nhập hàm.
 - Dạng LEB dài hơn cần mới được chặn ở mã con sau 252; với toán hạng (chỉ số biến, hằng số…) trong tệp lạ, tách rồi ghép có thể ngắn lại. Đúng nghĩa nhưng không giống từng byte.

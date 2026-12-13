@@ -22,7 +22,7 @@ Quy tắc cho mỗi từ: không chứa dấu cách, `#` hay `"`; không bắt �
 
 ## Các bước
 
-1. In khung gói đủ 221 ô (201 lệnh + 20 chỉ thị). Khóa của lệnh có tiền tố viết `"@252:10"`, khóa của dạng đoạn viết `"@0:9:3"`:
+1. In khung gói đủ 457 ô (437 lệnh + 20 chỉ thị). Khóa của lệnh có tiền tố viết `"@252:10"`, khóa của dạng đoạn viết `"@0:9:3"`:
    `node lenh.js khung-goi "Tên gói" > goi/xx.json`
 2. Điền từ vào các ô, tay hay bằng công cụ đều được. `tools/tao-goi-tham-chieu.js` là ví dụ điền tự động.
 3. Đổi một bài sang gói mới: `node lenh.js doi vi-du/giai-thua.lenh --sang goi/xx.json`

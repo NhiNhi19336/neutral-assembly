@@ -8,6 +8,7 @@ Tệp `.lenh` là văn bản UTF-8. Chỉ có số và vài dấu, không có t�
 |---|---|---|
 | `@N` | `@106` | Đúng một byte lệnh N của WebAssembly (N thập phân). Toán hạng viết sau, cách nhau dấu cách |
 | `@252:k` | `@252:10` | Lệnh có tiền tố: byte 252 (0xFC) rồi số k (LEB128 không dấu) |
+| `@253:k` | `@253:174` | Lệnh SIMD: byte 253 (0xFD) rồi số k (LEB128 không dấu, k từ 128 chiếm hai byte) |
 | `@0:k` | `@0:1 cong 2` | Chỉ thị khai báo (hàm, bộ nhớ, dữ liệu…). Không sinh lệnh máy |
 | `#` | `# ghi chú` | Chú thích tới hết dòng |
 
@@ -27,15 +28,39 @@ Viết dính `@N.a.b` bằng `@N a b`. Repo cũ dùng `@4.127`; dạng này vẫ
 
 WebAssembly 2.0 hết chỗ một byte nên dùng byte 252 (0xFC) làm tiền tố, theo sau là số thứ tự k. Ví dụ `memory.copy` là hai byte `FC 0A`, viết `@252:10`.
 
-- `@252:k` viết đúng các byte của máy, theo thứ tự: 252 rồi k. Với k từ 0 tới 17 (mọi lệnh hiện có), k chiếm một byte nên vẫn đúng 1-1.
+- `@252:k` viết đúng các byte của máy, theo thứ tự: 252 rồi k. Với k từ 0 tới 17 (mọi lệnh 252 hiện có), k chiếm một byte.
 - `@252` đứng một mình là lỗi, vì 252 không phải lệnh mà là nửa lệnh.
-- Dấu hai chấm đi sau số 0 thì là khai báo, đi sau 252 thì là lệnh có tiền tố. Hai thứ không lẫn được: 0 là `unreachable`, không bao giờ là tiền tố; 252 không bao giờ là khai báo. Mọi số khác đứng trước dấu hai chấm (trừ 1, 2 để dành) đều bị báo lỗi, nên `@106:1` không lặng lẽ thành gì cả.
+- Dấu hai chấm đi sau số 0 thì là khai báo, đi sau 252 hoặc 253 thì là lệnh có tiền tố. Hai thứ không lẫn được: 0 là `unreachable`, không bao giờ là tiền tố; 252, 253 không bao giờ là khai báo. Mọi số khác đứng trước dấu hai chấm (trừ 1, 2 để dành) đều bị báo lỗi, nên `@106:1` không lặng lẽ thành gì cả.
 - Viết dính vẫn được: `@252:8.0` giống `@252:8 0`.
-- Byte 253 (0xFD) là tiền tố của SIMD, chưa có trong bảng; gặp thì báo lỗi.
+- Byte 253 (0xFD) là tiền tố thứ hai, dành cho SIMD (mục dưới).
+
+## SIMD 128-bit `@253:k` (WebAssembly 2.0)
+
+SIMD làm cùng một phép trên nhiều số cùng lúc. Giá trị kiểu `123` (v128) là 16 byte, chia thành làn: 16 làn 8-bit, 8 làn 16-bit, 4 làn 32-bit hoặc 2 làn 64-bit (số nguyên hoặc số thực). Tên như `i32x4` nghĩa là 4 làn i32.
+
+- `@253:k` là byte 253 (0xFD) rồi k mã hóa LEB128 không dấu, đúng như máy. Khác `@252:k`: nhiều k của SIMD lớn hơn 127 nên chiếm hai byte. `@253:127` là `FD 7F`, `@253:128` là `FD 80 01`. Trong `@_x` vẫn viết một số k; trình ghép tự mã hóa, trình tách đọc lại đúng số đó. LEB của một số chỉ có một dạng ngắn nhất, nên vẫn 1-1. Tệp lạ viết dài hơn cần thì trình tách báo lỗi.
+- Dãy k có chỗ trống (154, 162, 165, 166, 175, 176, 178–180, 187, 194, 197, 198, 207, 208, 210–212, 226, 238). Viết vào chỗ trống là lỗi, không lặng lẽ thành lệnh khác.
+- `@253:12` (v128.const) có đúng 16 số theo sau, mỗi số một byte, byte thấp trước như trong bộ nhớ. Nhận -128..255; số âm viết như byte có dấu (-1 là 255). Trình tách luôn in 16 số không dấu. Thiếu hay thừa số là lỗi.
+- `@253:13` (i8x16.shuffle) có 16 chỉ số làn 0..31: 0–15 lấy từ vectơ thứ nhất, 16–31 từ vectơ thứ hai.
+- Lệnh đọc, thay một làn (`@253:21`…`@253:34`) có một số là chỉ số làn, phải nhỏ hơn số làn: `@253:21 15` hợp lệ, `@253:21 16` là lỗi.
+- Nạp hoặc ghi một làn (`@253:84`…`@253:91`) viết `[căn-lề [độ-lệch]] làn`: số cuối luôn là làn. Một số là làn; hai số là căn lề, làn; ba số là căn lề, độ lệch, làn. Trình tách in đủ ba số. Thứ tự này đúng thứ tự byte trong máy (căn lề, độ lệch, làn).
+- Các lệnh nạp, ghi khác của SIMD viết như nạp, ghi thường: căn lề rồi độ lệch, có thể bỏ. Căn lề tự nhiên của `v128.load` là 4 (16 byte); căn lề lớn hơn mức tự nhiên là lỗi.
+- Giá trị đầu của biến toàn cục kiểu v128 viết dính thành một chữ: `@0:6 123 0 @253:12.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1`.
+
+```
+@0:1 cong4 : 127
+@253:12 1 0 0 0  2 0 0 0  3 0 0 0  4 0 0 0      # vectơ i32x4 [1, 2, 3, 4]
+@65 10 @253:17                                  # i32x4.splat 10 -> [10, 10, 10, 10]
+@253:174                                        # i32x4.add -> [11, 12, 13, 14]
+@253:27 3                                       # i32x4.extract_lane, làn 3 -> 14
+@11
+```
+
+Vectơ v128 không đi qua được ranh giới với JavaScript (đặc tả không cho), nên hàm xuất ra ngoài dùng tham số, kết quả là số thường; vectơ đọc ghi qua bộ nhớ. Xem `vi-du/tong-vecto.lenh`.
 
 ## Kiểu viết bằng số
 
-Dùng đúng mã kiểu của WebAssembly: `127` i32, `126` i64, `125` f32, `124` f64, `112` funcref (tham chiếu hàm), `111` externref (tham chiếu tới giá trị bên ngoài). Kiểu khối rỗng là `64`.
+Dùng đúng mã kiểu của WebAssembly: `127` i32, `126` i64, `125` f32, `124` f64, `123` v128, `112` funcref (tham chiếu hàm), `111` externref (tham chiếu tới giá trị bên ngoài). Kiểu khối rỗng là `64`.
 
 ## Hàm
 

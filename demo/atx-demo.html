@@ -90,9 +90,9 @@
 (function (root) {
   "use strict";
 
-  const T = { 127: "i32", 126: "i64", 125: "f32", 124: "f64", 112: "funcref", 111: "externref" };
-  const TYPE_CODE = { i32: 127, i64: 126, f32: 125, f64: 124, funcref: 112, externref: 111 };
-  const PREFIXES = new Set([0xFC]);
+  const T = { 127: "i32", 126: "i64", 125: "f32", 124: "f64", 123: "v128", 112: "funcref", 111: "externref" };
+  const TYPE_CODE = { i32: 127, i64: 126, f32: 125, f64: 124, v128: 123, funcref: 112, externref: 111 };
+  const PREFIXES = new Set([0xFC, 0xFD]);
 
   // [byte, tên tham chiếu, loại toán hạng]
   const RAW = [
@@ -167,6 +167,65 @@
     [0xFC, 8, "memory.init", "dz"], [0xFC, 9, "data.drop", "dat"], [0xFC, 10, "memory.copy", "zz"], [0xFC, 11, "memory.fill", "z"],
     [0xFC, 12, "table.init", "et"], [0xFC, 13, "elem.drop", "elm"], [0xFC, 14, "table.copy", "tt"],
     [0xFC, 15, "table.grow", "tbl"], [0xFC, 16, "table.size", "tbl"], [0xFC, 17, "table.fill", "tbl"],
+    // --- Tiền tố 253 (0xFD): SIMD 128-bit, xếp theo số k (sinh từ bản trích đặc tả, rồi kiểm lại bằng tools/doi-chieu-dac-ta.js) ---
+    [0xFD, 0, "v128.load", "mem"], [0xFD, 1, "v128.load8x8_s", "mem"], [0xFD, 2, "v128.load8x8_u", "mem"], [0xFD, 3, "v128.load16x4_s", "mem"],
+    [0xFD, 4, "v128.load16x4_u", "mem"], [0xFD, 5, "v128.load32x2_s", "mem"], [0xFD, 6, "v128.load32x2_u", "mem"], [0xFD, 7, "v128.load8_splat", "mem"],
+    [0xFD, 8, "v128.load16_splat", "mem"], [0xFD, 9, "v128.load32_splat", "mem"], [0xFD, 10, "v128.load64_splat", "mem"],
+    [0xFD, 11, "v128.store", "mem"], [0xFD, 12, "v128.const", "v16"], [0xFD, 13, "i8x16.shuffle", "shf"], [0xFD, 14, "i8x16.swizzle"],
+    [0xFD, 15, "i8x16.splat"], [0xFD, 16, "i16x8.splat"], [0xFD, 17, "i32x4.splat"], [0xFD, 18, "i64x2.splat"], [0xFD, 19, "f32x4.splat"],
+    [0xFD, 20, "f64x2.splat"], [0xFD, 21, "i8x16.extract_lane_s", "ln"], [0xFD, 22, "i8x16.extract_lane_u", "ln"], [0xFD, 23, "i8x16.replace_lane", "ln"],
+    [0xFD, 24, "i16x8.extract_lane_s", "ln"], [0xFD, 25, "i16x8.extract_lane_u", "ln"], [0xFD, 26, "i16x8.replace_lane", "ln"],
+    [0xFD, 27, "i32x4.extract_lane", "ln"], [0xFD, 28, "i32x4.replace_lane", "ln"], [0xFD, 29, "i64x2.extract_lane", "ln"],
+    [0xFD, 30, "i64x2.replace_lane", "ln"], [0xFD, 31, "f32x4.extract_lane", "ln"], [0xFD, 32, "f32x4.replace_lane", "ln"],
+    [0xFD, 33, "f64x2.extract_lane", "ln"], [0xFD, 34, "f64x2.replace_lane", "ln"], [0xFD, 35, "i8x16.eq"], [0xFD, 36, "i8x16.ne"],
+    [0xFD, 37, "i8x16.lt_s"], [0xFD, 38, "i8x16.lt_u"], [0xFD, 39, "i8x16.gt_s"], [0xFD, 40, "i8x16.gt_u"], [0xFD, 41, "i8x16.le_s"],
+    [0xFD, 42, "i8x16.le_u"], [0xFD, 43, "i8x16.ge_s"], [0xFD, 44, "i8x16.ge_u"], [0xFD, 45, "i16x8.eq"], [0xFD, 46, "i16x8.ne"],
+    [0xFD, 47, "i16x8.lt_s"], [0xFD, 48, "i16x8.lt_u"], [0xFD, 49, "i16x8.gt_s"], [0xFD, 50, "i16x8.gt_u"], [0xFD, 51, "i16x8.le_s"],
+    [0xFD, 52, "i16x8.le_u"], [0xFD, 53, "i16x8.ge_s"], [0xFD, 54, "i16x8.ge_u"], [0xFD, 55, "i32x4.eq"], [0xFD, 56, "i32x4.ne"],
+    [0xFD, 57, "i32x4.lt_s"], [0xFD, 58, "i32x4.lt_u"], [0xFD, 59, "i32x4.gt_s"], [0xFD, 60, "i32x4.gt_u"], [0xFD, 61, "i32x4.le_s"],
+    [0xFD, 62, "i32x4.le_u"], [0xFD, 63, "i32x4.ge_s"], [0xFD, 64, "i32x4.ge_u"], [0xFD, 65, "f32x4.eq"], [0xFD, 66, "f32x4.ne"],
+    [0xFD, 67, "f32x4.lt"], [0xFD, 68, "f32x4.gt"], [0xFD, 69, "f32x4.le"], [0xFD, 70, "f32x4.ge"], [0xFD, 71, "f64x2.eq"],
+    [0xFD, 72, "f64x2.ne"], [0xFD, 73, "f64x2.lt"], [0xFD, 74, "f64x2.gt"], [0xFD, 75, "f64x2.le"], [0xFD, 76, "f64x2.ge"],
+    [0xFD, 77, "v128.not"], [0xFD, 78, "v128.and"], [0xFD, 79, "v128.andnot"], [0xFD, 80, "v128.or"], [0xFD, 81, "v128.xor"],
+    [0xFD, 82, "v128.bitselect"], [0xFD, 83, "v128.any_true"], [0xFD, 84, "v128.load8_lane", "ml"], [0xFD, 85, "v128.load16_lane", "ml"],
+    [0xFD, 86, "v128.load32_lane", "ml"], [0xFD, 87, "v128.load64_lane", "ml"], [0xFD, 88, "v128.store8_lane", "ml"],
+    [0xFD, 89, "v128.store16_lane", "ml"], [0xFD, 90, "v128.store32_lane", "ml"], [0xFD, 91, "v128.store64_lane", "ml"],
+    [0xFD, 92, "v128.load32_zero", "mem"], [0xFD, 93, "v128.load64_zero", "mem"], [0xFD, 94, "f32x4.demote_f64x2_zero"],
+    [0xFD, 95, "f64x2.promote_low_f32x4"], [0xFD, 96, "i8x16.abs"], [0xFD, 97, "i8x16.neg"], [0xFD, 98, "i8x16.popcnt"],
+    [0xFD, 99, "i8x16.all_true"], [0xFD, 100, "i8x16.bitmask"], [0xFD, 101, "i8x16.narrow_i16x8_s"], [0xFD, 102, "i8x16.narrow_i16x8_u"],
+    [0xFD, 103, "f32x4.ceil"], [0xFD, 104, "f32x4.floor"], [0xFD, 105, "f32x4.trunc"], [0xFD, 106, "f32x4.nearest"],
+    [0xFD, 107, "i8x16.shl"], [0xFD, 108, "i8x16.shr_s"], [0xFD, 109, "i8x16.shr_u"], [0xFD, 110, "i8x16.add"], [0xFD, 111, "i8x16.add_sat_s"],
+    [0xFD, 112, "i8x16.add_sat_u"], [0xFD, 113, "i8x16.sub"], [0xFD, 114, "i8x16.sub_sat_s"], [0xFD, 115, "i8x16.sub_sat_u"],
+    [0xFD, 116, "f64x2.ceil"], [0xFD, 117, "f64x2.floor"], [0xFD, 118, "i8x16.min_s"], [0xFD, 119, "i8x16.min_u"], [0xFD, 120, "i8x16.max_s"],
+    [0xFD, 121, "i8x16.max_u"], [0xFD, 122, "f64x2.trunc"], [0xFD, 123, "i8x16.avgr_u"], [0xFD, 124, "i16x8.extadd_pairwise_i8x16_s"],
+    [0xFD, 125, "i16x8.extadd_pairwise_i8x16_u"], [0xFD, 126, "i32x4.extadd_pairwise_i16x8_s"], [0xFD, 127, "i32x4.extadd_pairwise_i16x8_u"],
+    [0xFD, 128, "i16x8.abs"], [0xFD, 129, "i16x8.neg"], [0xFD, 130, "i16x8.q15mulr_sat_s"], [0xFD, 131, "i16x8.all_true"],
+    [0xFD, 132, "i16x8.bitmask"], [0xFD, 133, "i16x8.narrow_i32x4_s"], [0xFD, 134, "i16x8.narrow_i32x4_u"], [0xFD, 135, "i16x8.extend_low_i8x16_s"],
+    [0xFD, 136, "i16x8.extend_high_i8x16_s"], [0xFD, 137, "i16x8.extend_low_i8x16_u"], [0xFD, 138, "i16x8.extend_high_i8x16_u"],
+    [0xFD, 139, "i16x8.shl"], [0xFD, 140, "i16x8.shr_s"], [0xFD, 141, "i16x8.shr_u"], [0xFD, 142, "i16x8.add"], [0xFD, 143, "i16x8.add_sat_s"],
+    [0xFD, 144, "i16x8.add_sat_u"], [0xFD, 145, "i16x8.sub"], [0xFD, 146, "i16x8.sub_sat_s"], [0xFD, 147, "i16x8.sub_sat_u"],
+    [0xFD, 148, "f64x2.nearest"], [0xFD, 149, "i16x8.mul"], [0xFD, 150, "i16x8.min_s"], [0xFD, 151, "i16x8.min_u"], [0xFD, 152, "i16x8.max_s"],
+    [0xFD, 153, "i16x8.max_u"], [0xFD, 155, "i16x8.avgr_u"], [0xFD, 156, "i16x8.extmul_low_i8x16_s"], [0xFD, 157, "i16x8.extmul_high_i8x16_s"],
+    [0xFD, 158, "i16x8.extmul_low_i8x16_u"], [0xFD, 159, "i16x8.extmul_high_i8x16_u"], [0xFD, 160, "i32x4.abs"], [0xFD, 161, "i32x4.neg"],
+    [0xFD, 163, "i32x4.all_true"], [0xFD, 164, "i32x4.bitmask"], [0xFD, 167, "i32x4.extend_low_i16x8_s"], [0xFD, 168, "i32x4.extend_high_i16x8_s"],
+    [0xFD, 169, "i32x4.extend_low_i16x8_u"], [0xFD, 170, "i32x4.extend_high_i16x8_u"], [0xFD, 171, "i32x4.shl"], [0xFD, 172, "i32x4.shr_s"],
+    [0xFD, 173, "i32x4.shr_u"], [0xFD, 174, "i32x4.add"], [0xFD, 177, "i32x4.sub"], [0xFD, 181, "i32x4.mul"], [0xFD, 182, "i32x4.min_s"],
+    [0xFD, 183, "i32x4.min_u"], [0xFD, 184, "i32x4.max_s"], [0xFD, 185, "i32x4.max_u"], [0xFD, 186, "i32x4.dot_i16x8_s"],
+    [0xFD, 188, "i32x4.extmul_low_i16x8_s"], [0xFD, 189, "i32x4.extmul_high_i16x8_s"], [0xFD, 190, "i32x4.extmul_low_i16x8_u"],
+    [0xFD, 191, "i32x4.extmul_high_i16x8_u"], [0xFD, 192, "i64x2.abs"], [0xFD, 193, "i64x2.neg"], [0xFD, 195, "i64x2.all_true"],
+    [0xFD, 196, "i64x2.bitmask"], [0xFD, 199, "i64x2.extend_low_i32x4_s"], [0xFD, 200, "i64x2.extend_high_i32x4_s"],
+    [0xFD, 201, "i64x2.extend_low_i32x4_u"], [0xFD, 202, "i64x2.extend_high_i32x4_u"], [0xFD, 203, "i64x2.shl"], [0xFD, 204, "i64x2.shr_s"],
+    [0xFD, 205, "i64x2.shr_u"], [0xFD, 206, "i64x2.add"], [0xFD, 209, "i64x2.sub"], [0xFD, 213, "i64x2.mul"], [0xFD, 214, "i64x2.eq"],
+    [0xFD, 215, "i64x2.ne"], [0xFD, 216, "i64x2.lt_s"], [0xFD, 217, "i64x2.gt_s"], [0xFD, 218, "i64x2.le_s"], [0xFD, 219, "i64x2.ge_s"],
+    [0xFD, 220, "i64x2.extmul_low_i32x4_s"], [0xFD, 221, "i64x2.extmul_high_i32x4_s"], [0xFD, 222, "i64x2.extmul_low_i32x4_u"],
+    [0xFD, 223, "i64x2.extmul_high_i32x4_u"], [0xFD, 224, "f32x4.abs"], [0xFD, 225, "f32x4.neg"], [0xFD, 227, "f32x4.sqrt"],
+    [0xFD, 228, "f32x4.add"], [0xFD, 229, "f32x4.sub"], [0xFD, 230, "f32x4.mul"], [0xFD, 231, "f32x4.div"], [0xFD, 232, "f32x4.min"],
+    [0xFD, 233, "f32x4.max"], [0xFD, 234, "f32x4.pmin"], [0xFD, 235, "f32x4.pmax"], [0xFD, 236, "f64x2.abs"], [0xFD, 237, "f64x2.neg"],
+    [0xFD, 239, "f64x2.sqrt"], [0xFD, 240, "f64x2.add"], [0xFD, 241, "f64x2.sub"], [0xFD, 242, "f64x2.mul"], [0xFD, 243, "f64x2.div"],
+    [0xFD, 244, "f64x2.min"], [0xFD, 245, "f64x2.max"], [0xFD, 246, "f64x2.pmin"], [0xFD, 247, "f64x2.pmax"], [0xFD, 248, "i32x4.trunc_sat_f32x4_s"],
+    [0xFD, 249, "i32x4.trunc_sat_f32x4_u"], [0xFD, 250, "f32x4.convert_i32x4_s"], [0xFD, 251, "f32x4.convert_i32x4_u"],
+    [0xFD, 252, "i32x4.trunc_sat_f64x2_s_zero"], [0xFD, 253, "i32x4.trunc_sat_f64x2_u_zero"], [0xFD, 254, "f64x2.convert_low_i32x4_s"],
+    [0xFD, 255, "f64x2.convert_low_i32x4_u"],
   ];
 
   // ---- Nghĩa tiếng Việt (mô tả, không phải từ khóa) ----
@@ -223,12 +282,70 @@
   const bitsOf = t => (t === "i64" || t === "f64") ? 64 : 32;
 
   const hex2 = n => n.toString(16).toUpperCase().padStart(2, "0");
+  const ulebHex = n => { const o = []; do { let b = n & 0x7F; n >>>= 7; if (n) b |= 0x80; o.push(hex2(b)); } while (n); return o.join(" "); };
+
+  // ---- SIMD (tiền tố 253): chữ ký và nghĩa suy từ tên, rồi được V8 kiểm từng lệnh trong bài thử ----
+  const SHAPE = { i8x16: [16, "i32", 8], i16x8: [8, "i32", 16], i32x4: [4, "i32", 32], i64x2: [2, "i64", 64], f32x4: [4, "f32", 32], f64x2: [2, "f64", 64] };
+  const SIMD_UNARY = /^(not|abs|neg|popcnt|sqrt|ceil|floor|trunc|nearest|extend_|extadd_pairwise_|convert_|demote_|promote_)/;
+  const SIMD_VI = {
+    and: "VÀ từng bit", or: "HOẶC từng bit", xor: "HOẶC LOẠI TRỪ từng bit", not: "đảo từng bit", andnot: "VÀ với phần đảo của vectơ thứ hai",
+    bitselect: "chọn từng bit: bit của mặt nạ (vectơ thứ ba) là 1 lấy từ vectơ thứ nhất, là 0 lấy từ vectơ thứ hai",
+    any_true: "có ít nhất một bit khác 0 thì ra 1", all_true: "mọi làn khác 0 thì ra 1", bitmask: "gom bit cao nhất của từng làn thành một số i32",
+    swizzle: "chọn byte theo chỉ số ở vectơ thứ hai; chỉ số từ 16 trở lên cho 0", shuffle: "chọn 16 byte từ hai vectơ theo 16 chỉ số cố định (0–31)",
+    splat: "chép một số ra mọi làn", extract_lane: "đọc một làn", extract_lane_s: "đọc một làn (giữ dấu)", extract_lane_u: "đọc một làn (điền 0)",
+    replace_lane: "thay một làn", avgr_u: "trung bình làm tròn lên (không dấu)", q15mulr_sat_s: "nhân Q15 làm tròn, bão hòa",
+    add_sat_s: "cộng bão hòa (có dấu)", add_sat_u: "cộng bão hòa (không dấu)", sub_sat_s: "trừ bão hòa (có dấu)", sub_sat_u: "trừ bão hòa (không dấu)",
+    min_s: "số nhỏ hơn (có dấu)", min_u: "số nhỏ hơn (không dấu)", max_s: "số lớn hơn (có dấu)", max_u: "số lớn hơn (không dấu)",
+    pmin: "nhỏ hơn kiểu b < a ? b : a", pmax: "lớn hơn kiểu a < b ? b : a", dot_i16x8_s: "nhân từng cặp i16 rồi cộng đôi một thành i32",
+  };
+  function describeSimd(e, name) {
+    const [sh, op] = name.split(".");
+    const S = SHAPE[sh];
+    let m;
+    const V = "v128";
+    if (sh === "v128" && (m = op.match(/^load(8x8|16x4|32x2)_([su])$/))) {
+      const [n, k] = m[1].split("x").map(Number); e.pop = ["i32"]; e.push = [V]; e.align = 3; e.bytes = 8;
+      e.vi = `đọc ${k} số ${n}-bit, nới ${m[2] === "s" ? "giữ dấu" : "điền 0"} thành ${k} làn ${2 * n}-bit`;
+    } else if (sh === "v128" && (m = op.match(/^load(8|16|32|64)_(splat|zero)$/))) {
+      const n = +m[1]; e.pop = ["i32"]; e.push = [V]; e.align = NATURAL_ALIGN[n]; e.bytes = n / 8;
+      e.vi = m[2] === "splat" ? `đọc ${n / 8} byte, chép ra mọi làn ${n}-bit` : `đọc ${n / 8} byte vào làn thấp nhất, phần còn lại là 0`;
+    } else if (sh === "v128" && (m = op.match(/^(load|store)(8|16|32|64)_lane$/))) {
+      const n = +m[2]; e.align = NATURAL_ALIGN[n]; e.bytes = n / 8; e.lanes = 128 / n;
+      if (m[1] === "load") { e.pop = ["i32", V]; e.push = [V]; e.vi = `đọc ${n / 8} byte vào một làn ${n}-bit, giữ các làn khác`; }
+      else { e.pop = ["i32", V]; e.push = []; e.vi = `ghi một làn ${n}-bit vào bộ nhớ`; }
+    } else if (name === "v128.load") { e.pop = ["i32"]; e.push = [V]; e.align = 4; e.bytes = 16; e.vi = "đọc 16 byte thành một vectơ"; }
+    else if (name === "v128.store") { e.pop = ["i32", V]; e.push = []; e.align = 4; e.bytes = 16; e.vi = "ghi 16 byte của vectơ vào bộ nhớ"; }
+    else if (name === "v128.const") { e.pop = []; e.push = [V]; e.vi = "nạp hằng vectơ: 16 byte, byte thấp trước"; }
+    else if (name === "i8x16.shuffle" || name === "i8x16.swizzle") { e.pop = [V, V]; e.push = [V]; e.vi = SIMD_VI[op]; }
+    else if (name === "v128.bitselect") { e.pop = [V, V, V]; e.push = [V]; e.vi = SIMD_VI.bitselect; }
+    else if (op === "splat") { e.pop = [S[1]]; e.push = [V]; e.vi = `${SIMD_VI.splat} (${S[0]} làn)`; }
+    else if (/^extract_lane/.test(op)) { e.pop = [V]; e.push = [S[1]]; e.lanes = S[0]; e.vi = `${SIMD_VI[op]} trong ${S[0]} làn`; }
+    else if (op === "replace_lane") { e.pop = [V, S[1]]; e.push = [V]; e.lanes = S[0]; e.vi = `${SIMD_VI[op]} trong ${S[0]} làn`; }
+    else if (/^(any_true|all_true|bitmask)$/.test(op)) { e.pop = [V]; e.push = ["i32"]; e.vi = SIMD_VI[op]; }
+    else if (/^(shl|shr_s|shr_u)$/.test(op)) { e.pop = [V, "i32"]; e.push = [V]; e.vi = `${STEM_VI[op]} từng làn, số bước lấy theo modulo ${S[2]}`; }
+    else if (SIMD_UNARY.test(op)) {
+      e.pop = [V]; e.push = [V];
+      if ((m = op.match(/^(extend|extadd_pairwise|convert|trunc_sat|demote|promote)_(?:(low|high)_)?([if]\d+x\d+)(?:_([su]))?(_zero)?$/)) || (m = op.match(/^(trunc_sat|demote|promote|convert)_(low_)?([if]\d+x\d+)_?([su])?(_zero)?$/))) {
+        e.vi = `đổi từng làn ${m[3]} sang ${sh}` + (m[2] === "low" ? " (nửa thấp)" : m[2] === "high" ? " (nửa cao)" : "")
+          + (m[4] === "s" ? " (có dấu)" : m[4] === "u" ? " (không dấu)" : "") + (op.startsWith("extadd") ? ", cộng từng cặp kề nhau" : "")
+          + (op.startsWith("trunc_sat") ? ", bão hòa, NaN ra 0" : "") + (m[5] ? ", hai làn cao là 0" : "");
+      } else e.vi = (SIMD_VI[op] || STEM_VI[op] || "") + (sh === "v128" ? "" : " từng làn");
+    } else if ((m = op.match(/^extmul_(low|high)_(i\d+x\d+)_([su])$/))) {
+      e.pop = [V, V]; e.push = [V]; e.vi = `nhân nửa ${m[1] === "low" ? "thấp" : "cao"} các làn ${m[2]} ${m[3] === "s" ? "(có dấu)" : "(không dấu)"}, kết quả rộng gấp đôi`;
+    } else if ((m = op.match(/^narrow_(i\d+x\d+)_([su])$/))) {
+      e.pop = [V, V]; e.push = [V]; e.vi = `thu hẹp hai vectơ ${m[1]} thành ${sh}, bão hòa ${m[2] === "s" ? "có dấu" : "không dấu"}`;
+    } else if (/^(eq|ne|lt|gt|le|ge)(_[su])?$/.test(op)) { e.pop = [V, V]; e.push = [V]; e.vi = `so sánh từng làn, ${STEM_VI[op]}: đúng thì làn toàn bit 1, sai thì 0`; }
+    else { e.pop = [V, V]; e.push = [V]; e.vi = (SIMD_VI[op] || STEM_VI[op]) + (sh === "v128" || op.startsWith("dot") ? "" : " từng làn"); }
+    if (!e.vi || /^undefined| undefined/.test(e.vi) || e.vi.startsWith(" ")) throw new Error("Thiếu nghĩa cho " + name);
+    return e;
+  }
   function describe(name, byte, sub) {
     const [ty, op] = name.split(".");
     const pre = sub !== undefined;
     const e = { code: byte, at: "@" + byte + (pre ? ":" + sub : ""), key: String(byte) + (pre ? ":" + sub : ""),
-                hex: "0x" + hex2(byte) + (pre ? " " + hex2(sub) : ""), ref: name };
+                hex: "0x" + hex2(byte) + (pre ? " " + ulebHex(sub) : ""), ref: name };
     if (pre) e.sub = sub;
+    if (byte === 0xFD) return describeSimd(e, name);
     if (FIXED_VI[name]) e.vi = FIXED_VI[name];
     if (byte === 0x1C) e.vi = FIXED_VI.select + " (ghi rõ kiểu, bắt buộc với kiểu tham chiếu)";
     if (name in FIXED_STACK) { const st = FIXED_STACK[name]; if (st) { e.pop = st[0]; e.push = st[1]; } return e; }
@@ -341,10 +458,10 @@
   const LEB = typeof require === "function" ? require("./leb.js") : root.AtxLeb;
   const { uleb, sleb } = LEB;
 
-  const VALTYPES = new Set([127, 126, 125, 124, 112, 111]);
+  const VALTYPES = new Set([127, 126, 125, 124, 123, 112, 111]);
   const REFTYPES = new Set([112, 111]);
-  const BLOCKTYPES = new Set([64, 127, 126, 125, 124, 112, 111]);
-  const TYPE_NAME = { 127: "i32", 126: "i64", 125: "f32", 124: "f64", 112: "funcref", 111: "externref" };
+  const BLOCKTYPES = new Set([64, 127, 126, 125, 124, 123, 112, 111]);
+  const TYPE_NAME = { 127: "i32", 126: "i64", 125: "f32", 124: "f64", 123: "v128", 112: "funcref", 111: "externref" };
   const CONST_OP = { 127: 0x41, 126: 0x42, 125: 0x43, 124: 0x44 };
   const DIRECTIVES = { 1: "hàm", 2: "biến cục bộ", 3: "nhập hàm", 4: "bảng", 5: "bộ nhớ", 6: "biến toàn cục",
                        7: "xuất", 8: "hàm khởi động", 9: "phần tử bảng", 11: "dữ liệu", 12: "đếm dữ liệu" };
@@ -401,6 +518,15 @@
     if (v < 0n || v > BigInt(max === undefined ? 0xFFFFFFFF : max)) throw new LenhError(line, `${what} ngoài khoảng cho phép: ${tok.s}`);
     return Number(v);
   }
+  // 16 byte của v128.const, hay 16 chỉ số của i8x16.shuffle: mỗi số một byte, theo thứ tự trong bộ nhớ (byte thấp trước)
+  function bytes16(toks, line, what, lo, hi) {
+    if (toks.length !== 16) throw new LenhError(line, `${what} cần đúng 16 số, gặp ${toks.length}`);
+    return toks.map(t => {
+      const v = bigInt(t, line, what);
+      if (v < BigInt(lo) || v > BigInt(hi)) throw new LenhError(line, `${what}: ${t.s} ngoài khoảng ${lo}..${hi}`);
+      return Number(v) & 0xFF;
+    });
+  }
   function isNumTok(tok) { return tok && !tok.str && /^[+-]?(\d|0x)/.test(tok.s); }
 
   function floatBytes(tok, line, bits) {
@@ -420,7 +546,7 @@
 
   function valtype(tok, line) {
     const v = uint(tok, line, "kiểu", 255);
-    if (!VALTYPES.has(v)) throw new LenhError(line, `kiểu ${v} không có (dùng 127 i32, 126 i64, 125 f32, 124 f64, 112 funcref, 111 externref)`);
+    if (!VALTYPES.has(v)) throw new LenhError(line, `kiểu ${v} không có (dùng 127 i32, 126 i64, 125 f32, 124 f64, 123 v128, 112 funcref, 111 externref)`);
     return v;
   }
   function reftype(tok, line) {
@@ -465,6 +591,11 @@
     };
     // Biểu thức hằng: số (theo kiểu), hoặc một tham chiếu viết dính @208.kiểu (ref.null) / @210.hàm (ref.func)
     const constExpr = (type, tok, line) => {
+      if (type === 123) {        // v128: viết dính @253:12.b0.b1…b15 (16 byte)
+        const m = tok && !tok.str && tok.s.match(/^@253:12((?:\.[+-]?\w+){16})$/);
+        if (!m) throw new LenhError(line, "giá trị đầu kiểu v128 viết dính 16 byte: @253:12.b0.b1….b15");
+        return [0xFD, 0x0C, ...bytes16(m[1].slice(1).split(".").map(s => ({ s, str: false })), line, "hằng v128", -128, 255), 0x0B];
+      }
       if (tok && !tok.str && tok.s.startsWith("@")) return refExpr(tok, line, type);
       if (REFTYPES.has(type)) throw new LenhError(line, `giá trị đầu kiểu ${TYPE_NAME[type]} viết @208.${type} (rỗng) hoặc @210.tên-hàm`);
       return [CONST_OP[type], ...constImm(type, tok, line), 0x0B];
@@ -615,7 +746,7 @@
 
     function instruction(key, args, line, text) {
       const op = BM.BY_KEY.get(key);
-      if (!op) throw new LenhError(line, `@${key} không phải mã lệnh WebAssembly 2.0 (ngoài SIMD) (xem docs/BANG-MA.md)`);
+      if (!op) throw new LenhError(line, `@${key} không phải mã lệnh WebAssembly 2.0 (xem docs/BANG-MA.md)`);
       const code = op.code, at = op.at.slice(1);
       if (!cur) throw new LenhError(line, `lệnh @${at} nằm ngoài hàm (thiếu @0:1)`);
       cur.started = true;
@@ -653,9 +784,26 @@
         case "mem": {
           want(2);
           const align = args[0] ? uint(args[0], line, "căn lề") : op.align;
-          if (align > op.align) throw new LenhError(line, `căn lề ${align} vượt mức tự nhiên ${op.align} của @${code}`);
+          if (align > op.align) throw new LenhError(line, `căn lề ${align} vượt mức tự nhiên ${op.align} của @${at}`);
           parts.push(...uleb(align), ...uleb(args[1] ? uint(args[1], line, "độ lệch") : 0)); break;
         }
+        case "ml": {
+          // [căn-lề [độ-lệch]] làn — số cuối luôn là chỉ số làn
+          if (!args.length || args.length > 3) throw new LenhError(line, `@${at} (${op.ref}) viết: [căn-lề [độ-lệch]] làn`);
+          const lane = uint(args[args.length - 1], line, "chỉ số làn", 255);
+          if (lane >= op.lanes) throw new LenhError(line, `@${at} (${op.ref}) chỉ có làn 0..${op.lanes - 1}, gặp ${lane}`);
+          const align = args.length > 1 ? uint(args[0], line, "căn lề") : op.align;
+          if (align > op.align) throw new LenhError(line, `căn lề ${align} vượt mức tự nhiên ${op.align} của @${at}`);
+          parts.push(...uleb(align), ...uleb(args.length > 2 ? uint(args[1], line, "độ lệch") : 0), lane); break;
+        }
+        case "ln": {
+          want(1);
+          const lane = uint(args[0], line, "chỉ số làn", 255);
+          if (lane >= op.lanes) throw new LenhError(line, `@${at} (${op.ref}) chỉ có làn 0..${op.lanes - 1}, gặp ${lane}`);
+          parts.push(lane); break;
+        }
+        case "v16": parts.push(...bytes16(args, line, `@${at} (v128.const)`, -128, 255)); break;
+        case "shf": parts.push(...bytes16(args, line, `@${at} (i8x16.shuffle) chỉ số làn`, 0, 31)); break;
         case "z": want(0); parts.push(0x00); break;
         case "zz": want(0); parts.push(0x00, 0x00); break;
         case "rt": want(1); if (!args[0]) throw new LenhError(line, `@${at} (ref.null) cần kiểu: 112 funcref, 111 externref`); parts.push(reftype(args[0], line)); break;
@@ -697,7 +845,7 @@
         const n = Number(m[1]);
         if (m[2] !== undefined && n === 0) throw new LenhError(line, `chỉ thị không viết dính: dùng "@0:${m[2]}${m[3].replace(/\./g, " ")}" (dạng đoạn thì "@0:${m[2]}:f")`);
         if (m[2] !== undefined && (n === 1 || n === 2)) throw new LenhError(line, `@${n}:${m[2]} thuộc tầng trên, tầng thấp chỉ có chỉ thị @0:k`);
-        if (m[2] !== undefined && !BM.PREFIXES.has(n)) throw new LenhError(line, `@${n} không phải byte tiền tố, không viết được @${n}:${m[2]} (tiền tố hiện có: @252)`);
+        if (m[2] !== undefined && !BM.PREFIXES.has(n)) throw new LenhError(line, `@${n} không phải byte tiền tố, không viết được @${n}:${m[2]} (tiền tố hiện có: @252, @253)`);
         if (m[2] === undefined && BM.PREFIXES.has(n)) throw new LenhError(line, `@${n} là byte tiền tố, phải viết kèm số lệnh: @${n}:k`);
         // gom toán hạng tới lệnh @ kế tiếp (cho phép nhiều lệnh trên một dòng)
         let j = k + 1;
@@ -802,8 +950,8 @@
   "use strict";
   const BM = typeof require === "function" ? require("./bang-ma.js") : root.AtxBangMa;
   const LEB = typeof require === "function" ? require("./leb.js") : root.AtxLeb;
-  const TN = { 127: "i32", 126: "i64", 125: "f32", 124: "f64", 112: "funcref", 111: "externref" };
-  const BLOCK_BYTES = new Set([0x40, 127, 126, 125, 124, 112, 111]);
+  const TN = { 127: "i32", 126: "i64", 125: "f32", 124: "f64", 123: "v128", 112: "funcref", 111: "externref" };
+  const BLOCK_BYTES = new Set([0x40, 127, 126, 125, 124, 123, 112, 111]);
 
   function disassemble(input, opts) {
     const o = Object.assign({ comments: true }, opts);
@@ -831,7 +979,8 @@
       if (op === 0x41) v = String(s32()); else if (op === 0x42) v = String(s64()); else if (op === 0x43) v = fnum(4); else if (op === 0x44) v = fnum(8);
       else if (op === 0xD0) v = "@208." + u8();
       else if (op === 0xD2) v = "@210." + u32();
-      else fail(`biểu thức hằng mới hỗ trợ @65..@68, @208, @210; gặp @${op}`);
+      else if (op === 0xFD) { const k = u32(); if (k !== 12) fail(`biểu thức hằng chỉ nhận @253:12, gặp @253:${k}`); v = "@253:12." + Array.from(b.subarray(p, p + 16)).join("."); p += 16; }
+      else fail(`biểu thức hằng mới hỗ trợ @65..@68, @208, @210, @253:12; gặp @${op}`);
       if (u8() !== 0x0B) fail("biểu thức hằng thiếu @11");
       return { op, v };
     };
@@ -944,6 +1093,10 @@
           case "i64": args = [s64()]; break;
           case "f32": args = [fnum(4)]; break;
           case "f64": args = [fnum(8)]; break;
+          case "ml": { args = [u32(), u32(), u8()]; if (args[2] >= op.lanes) fail(`@${key}: làn ${args[2]} vượt số làn ${op.lanes}`); break; }
+          case "ln": { args = [u8()]; if (args[0] >= op.lanes) fail(`@${key}: làn ${args[0]} vượt số làn ${op.lanes}`); break; }
+          case "v16": args = Array.from(b.subarray(p, p + 16)); if (args.length < 16) fail("v128.const bị cụt"); p += 16; break;
+          case "shf": args = Array.from(b.subarray(p, p + 16)); if (args.length < 16) fail("i8x16.shuffle bị cụt"); p += 16; if (args.some(x => x > 31)) fail("chỉ số xáo trộn vượt 31"); break;
         }
         if (key === "11" || key === "5") depth--;
         const pad = "  ".repeat(Math.max(depth - 1, 0));
@@ -1084,7 +1237,8 @@ globalThis.AtxDuLieu = {
   "lon-nhat.lenh": "# Số lớn hơn trong hai số. Dạng cũ \"@0:1 tên 2\" = 2 tham số i32, trả 1 i32.\n# Chạy: node lenh.js chay vi-du/lon-nhat.lenh lon_nhat 7 12\n@0:1 lon_nhat 2\n@32 0\n@32 1\n@74          # i32.gt_s: so sánh lớn hơn (có dấu)\n@4.127       # nhánh có kết quả i32 (viết dính, như repo cũ)\n  @32 0\n@5\n  @32 1\n@11\n@11\n",
   "nhieu-ket-qua.lenh": "# Nhiều kết quả (WebAssembly 2.0): hàm và khối trả về hơn một giá trị.\n# Chạy: node lenh.js chay vi-du/nhieu-ket-qua.lenh chia_du 17 5\n\n# chia_du(a, b) -> thương, dư\n@0:1 chia_du 127 127 : 127 127\n@32 0 @32 1 @109\n@32 0 @32 1 @111\n@11\n\n# doi_cho(a, b) -> b, a. Khối @2 nhận 2 giá trị và trả 2 giá trị (chữ ký viết sau @2).\n@0:1 doi_cho 127 127 : 127 127\n@0:2 127 127\n@32 0 @32 1\n@2 127 127 : 127 127\n  @33 2 @33 3 @32 2 @32 3\n@11\n@11\n\n# chon(a, b, c) -> a nếu c khác 0, không thì b; @28 ghi rõ kiểu i64\n@0:1 chon 126 126 127 : 126\n@32 0 @32 1 @32 2 @28 126\n@11\n",
   "so-thuc.lenh": "# Số thực: cạnh huyền tam giác vuông (124 = f64) và nhân đôi số f32 (125).\n# Chạy: node lenh.js chay vi-du/so-thuc.lenh canh_huyen 3 4\n@0:1 canh_huyen 124 124 : 124\n@32 0 @32 0 @162                 # a*a   (@162 = f64.mul)\n@32 1 @32 1 @162                 # b*b\n@160                             # cộng  (@160 = f64.add)\n@159                             # căn bậc hai (@159 = f64.sqrt)\n@11\n@0:1 nhan_doi 125 : 125\n@32 0 @67 2.0 @148               # @67 = f32.const, @148 = f32.mul\n@11\n",
-  "tong-mang.lenh": "# Mảng số i32 trong bộ nhớ: ghi từng phần tử bằng @54 (i32.store), cộng lại bằng @40 (i32.load).\n# Chạy (trong bài thử): ghi(0,5) ghi(1,7) ghi(2,30) rồi tong(3) = 42\n@0:5 1\n@0:1 ghi 127 127                 # ghi(chỉ số, giá trị); không trả gì\n@32 0 @65 4 @108                 # địa chỉ = chỉ số * 4\n@32 1\n@54 2 0                          # i32.store, căn lề 2 (4 byte), độ lệch 0\n@11\n@0:1 tong 127 : 127              # tổng n phần tử đầu\n@0:2 127 127                     # biến 1 = i, biến 2 = tổng\n@2 64 @3 64\n  @32 1 @32 0 @78 @13 1          # i >= n thì thoát (@78 = i32.ge_s)\n  @32 2 @32 1 @65 4 @108 @40 2 0 @106 @33 2\n  @32 1 @65 1 @106 @33 1\n  @12 0\n@11 @11\n@32 2\n@11\n"
+  "tong-mang.lenh": "# Mảng số i32 trong bộ nhớ: ghi từng phần tử bằng @54 (i32.store), cộng lại bằng @40 (i32.load).\n# Chạy (trong bài thử): ghi(0,5) ghi(1,7) ghi(2,30) rồi tong(3) = 42\n@0:5 1\n@0:1 ghi 127 127                 # ghi(chỉ số, giá trị); không trả gì\n@32 0 @65 4 @108                 # địa chỉ = chỉ số * 4\n@32 1\n@54 2 0                          # i32.store, căn lề 2 (4 byte), độ lệch 0\n@11\n@0:1 tong 127 : 127              # tổng n phần tử đầu\n@0:2 127 127                     # biến 1 = i, biến 2 = tổng\n@2 64 @3 64\n  @32 1 @32 0 @78 @13 1          # i >= n thì thoát (@78 = i32.ge_s)\n  @32 2 @32 1 @65 4 @108 @40 2 0 @106 @33 2\n  @32 1 @65 1 @106 @33 1\n  @12 0\n@11 @11\n@32 2\n@11\n",
+  "tong-vecto.lenh": "# Cộng mảng i32 bằng SIMD: mỗi vòng cộng 4 số một lúc bằng @253:174 (i32x4.add) trên kiểu 123 (v128).\n# Chạy (trong bài thử): ghi 10 số 1..10 rồi tong(10) = 55. Phần lẻ không đủ 4 số cộng từng số như tong-mang.\n@0:5 1\n@0:1 ghi 127 127                 # ghi(chỉ số, giá trị)\n@32 0 @65 4 @108 @32 1 @54 2 0\n@11\n@0:1 tong 127 : 127              # tổng n phần tử đầu\n@0:2 127 123 127                 # biến 1 = địa chỉ byte, biến 2 = tổng vectơ (4 làn), biến 3 = tổng\n@2 64 @3 64\n  @32 1 @65 16 @106 @32 0 @65 4 @108 @74 @13 1    # còn dưới 4 phần tử thì thoát (@74 = i32.gt_s)\n  @32 2 @32 1 @253:0 @253:174 @33 2               # nạp 16 byte (@253:0 = v128.load), cộng vào tổng vectơ\n  @32 1 @65 16 @106 @33 1\n  @12 0\n@11 @11\n# cộng 4 làn lại (@253:27 = i32x4.extract_lane, số theo sau là làn)\n@32 2 @253:27 0 @32 2 @253:27 1 @106 @32 2 @253:27 2 @106 @32 2 @253:27 3 @106 @33 3\n@2 64 @3 64\n  @32 1 @32 0 @65 4 @108 @78 @13 1                # hết mảng thì thoát (@78 = i32.ge_s)\n  @32 3 @32 1 @40 2 0 @106 @33 3\n  @32 1 @65 4 @106 @33 1\n  @12 0\n@11 @11\n@32 3\n@11\n"
  },
  "packs": {
   "tham-chieu.json": {
@@ -1310,7 +1464,243 @@ globalThis.AtxDuLieu = {
     "@252:14": "table.copy",
     "@252:15": "table.grow",
     "@252:16": "table.size",
-    "@252:17": "table.fill"
+    "@252:17": "table.fill",
+    "@253:0": "v128.load",
+    "@253:1": "v128.load8x8_s",
+    "@253:2": "v128.load8x8_u",
+    "@253:3": "v128.load16x4_s",
+    "@253:4": "v128.load16x4_u",
+    "@253:5": "v128.load32x2_s",
+    "@253:6": "v128.load32x2_u",
+    "@253:7": "v128.load8_splat",
+    "@253:8": "v128.load16_splat",
+    "@253:9": "v128.load32_splat",
+    "@253:10": "v128.load64_splat",
+    "@253:11": "v128.store",
+    "@253:12": "v128.const",
+    "@253:13": "i8x16.shuffle",
+    "@253:14": "i8x16.swizzle",
+    "@253:15": "i8x16.splat",
+    "@253:16": "i16x8.splat",
+    "@253:17": "i32x4.splat",
+    "@253:18": "i64x2.splat",
+    "@253:19": "f32x4.splat",
+    "@253:20": "f64x2.splat",
+    "@253:21": "i8x16.extract_lane_s",
+    "@253:22": "i8x16.extract_lane_u",
+    "@253:23": "i8x16.replace_lane",
+    "@253:24": "i16x8.extract_lane_s",
+    "@253:25": "i16x8.extract_lane_u",
+    "@253:26": "i16x8.replace_lane",
+    "@253:27": "i32x4.extract_lane",
+    "@253:28": "i32x4.replace_lane",
+    "@253:29": "i64x2.extract_lane",
+    "@253:30": "i64x2.replace_lane",
+    "@253:31": "f32x4.extract_lane",
+    "@253:32": "f32x4.replace_lane",
+    "@253:33": "f64x2.extract_lane",
+    "@253:34": "f64x2.replace_lane",
+    "@253:35": "i8x16.eq",
+    "@253:36": "i8x16.ne",
+    "@253:37": "i8x16.lt_s",
+    "@253:38": "i8x16.lt_u",
+    "@253:39": "i8x16.gt_s",
+    "@253:40": "i8x16.gt_u",
+    "@253:41": "i8x16.le_s",
+    "@253:42": "i8x16.le_u",
+    "@253:43": "i8x16.ge_s",
+    "@253:44": "i8x16.ge_u",
+    "@253:45": "i16x8.eq",
+    "@253:46": "i16x8.ne",
+    "@253:47": "i16x8.lt_s",
+    "@253:48": "i16x8.lt_u",
+    "@253:49": "i16x8.gt_s",
+    "@253:50": "i16x8.gt_u",
+    "@253:51": "i16x8.le_s",
+    "@253:52": "i16x8.le_u",
+    "@253:53": "i16x8.ge_s",
+    "@253:54": "i16x8.ge_u",
+    "@253:55": "i32x4.eq",
+    "@253:56": "i32x4.ne",
+    "@253:57": "i32x4.lt_s",
+    "@253:58": "i32x4.lt_u",
+    "@253:59": "i32x4.gt_s",
+    "@253:60": "i32x4.gt_u",
+    "@253:61": "i32x4.le_s",
+    "@253:62": "i32x4.le_u",
+    "@253:63": "i32x4.ge_s",
+    "@253:64": "i32x4.ge_u",
+    "@253:65": "f32x4.eq",
+    "@253:66": "f32x4.ne",
+    "@253:67": "f32x4.lt",
+    "@253:68": "f32x4.gt",
+    "@253:69": "f32x4.le",
+    "@253:70": "f32x4.ge",
+    "@253:71": "f64x2.eq",
+    "@253:72": "f64x2.ne",
+    "@253:73": "f64x2.lt",
+    "@253:74": "f64x2.gt",
+    "@253:75": "f64x2.le",
+    "@253:76": "f64x2.ge",
+    "@253:77": "v128.not",
+    "@253:78": "v128.and",
+    "@253:79": "v128.andnot",
+    "@253:80": "v128.or",
+    "@253:81": "v128.xor",
+    "@253:82": "v128.bitselect",
+    "@253:83": "v128.any_true",
+    "@253:84": "v128.load8_lane",
+    "@253:85": "v128.load16_lane",
+    "@253:86": "v128.load32_lane",
+    "@253:87": "v128.load64_lane",
+    "@253:88": "v128.store8_lane",
+    "@253:89": "v128.store16_lane",
+    "@253:90": "v128.store32_lane",
+    "@253:91": "v128.store64_lane",
+    "@253:92": "v128.load32_zero",
+    "@253:93": "v128.load64_zero",
+    "@253:94": "f32x4.demote_f64x2_zero",
+    "@253:95": "f64x2.promote_low_f32x4",
+    "@253:96": "i8x16.abs",
+    "@253:97": "i8x16.neg",
+    "@253:98": "i8x16.popcnt",
+    "@253:99": "i8x16.all_true",
+    "@253:100": "i8x16.bitmask",
+    "@253:101": "i8x16.narrow_i16x8_s",
+    "@253:102": "i8x16.narrow_i16x8_u",
+    "@253:103": "f32x4.ceil",
+    "@253:104": "f32x4.floor",
+    "@253:105": "f32x4.trunc",
+    "@253:106": "f32x4.nearest",
+    "@253:107": "i8x16.shl",
+    "@253:108": "i8x16.shr_s",
+    "@253:109": "i8x16.shr_u",
+    "@253:110": "i8x16.add",
+    "@253:111": "i8x16.add_sat_s",
+    "@253:112": "i8x16.add_sat_u",
+    "@253:113": "i8x16.sub",
+    "@253:114": "i8x16.sub_sat_s",
+    "@253:115": "i8x16.sub_sat_u",
+    "@253:116": "f64x2.ceil",
+    "@253:117": "f64x2.floor",
+    "@253:118": "i8x16.min_s",
+    "@253:119": "i8x16.min_u",
+    "@253:120": "i8x16.max_s",
+    "@253:121": "i8x16.max_u",
+    "@253:122": "f64x2.trunc",
+    "@253:123": "i8x16.avgr_u",
+    "@253:124": "i16x8.extadd_pairwise_i8x16_s",
+    "@253:125": "i16x8.extadd_pairwise_i8x16_u",
+    "@253:126": "i32x4.extadd_pairwise_i16x8_s",
+    "@253:127": "i32x4.extadd_pairwise_i16x8_u",
+    "@253:128": "i16x8.abs",
+    "@253:129": "i16x8.neg",
+    "@253:130": "i16x8.q15mulr_sat_s",
+    "@253:131": "i16x8.all_true",
+    "@253:132": "i16x8.bitmask",
+    "@253:133": "i16x8.narrow_i32x4_s",
+    "@253:134": "i16x8.narrow_i32x4_u",
+    "@253:135": "i16x8.extend_low_i8x16_s",
+    "@253:136": "i16x8.extend_high_i8x16_s",
+    "@253:137": "i16x8.extend_low_i8x16_u",
+    "@253:138": "i16x8.extend_high_i8x16_u",
+    "@253:139": "i16x8.shl",
+    "@253:140": "i16x8.shr_s",
+    "@253:141": "i16x8.shr_u",
+    "@253:142": "i16x8.add",
+    "@253:143": "i16x8.add_sat_s",
+    "@253:144": "i16x8.add_sat_u",
+    "@253:145": "i16x8.sub",
+    "@253:146": "i16x8.sub_sat_s",
+    "@253:147": "i16x8.sub_sat_u",
+    "@253:148": "f64x2.nearest",
+    "@253:149": "i16x8.mul",
+    "@253:150": "i16x8.min_s",
+    "@253:151": "i16x8.min_u",
+    "@253:152": "i16x8.max_s",
+    "@253:153": "i16x8.max_u",
+    "@253:155": "i16x8.avgr_u",
+    "@253:156": "i16x8.extmul_low_i8x16_s",
+    "@253:157": "i16x8.extmul_high_i8x16_s",
+    "@253:158": "i16x8.extmul_low_i8x16_u",
+    "@253:159": "i16x8.extmul_high_i8x16_u",
+    "@253:160": "i32x4.abs",
+    "@253:161": "i32x4.neg",
+    "@253:163": "i32x4.all_true",
+    "@253:164": "i32x4.bitmask",
+    "@253:167": "i32x4.extend_low_i16x8_s",
+    "@253:168": "i32x4.extend_high_i16x8_s",
+    "@253:169": "i32x4.extend_low_i16x8_u",
+    "@253:170": "i32x4.extend_high_i16x8_u",
+    "@253:171": "i32x4.shl",
+    "@253:172": "i32x4.shr_s",
+    "@253:173": "i32x4.shr_u",
+    "@253:174": "i32x4.add",
+    "@253:177": "i32x4.sub",
+    "@253:181": "i32x4.mul",
+    "@253:182": "i32x4.min_s",
+    "@253:183": "i32x4.min_u",
+    "@253:184": "i32x4.max_s",
+    "@253:185": "i32x4.max_u",
+    "@253:186": "i32x4.dot_i16x8_s",
+    "@253:188": "i32x4.extmul_low_i16x8_s",
+    "@253:189": "i32x4.extmul_high_i16x8_s",
+    "@253:190": "i32x4.extmul_low_i16x8_u",
+    "@253:191": "i32x4.extmul_high_i16x8_u",
+    "@253:192": "i64x2.abs",
+    "@253:193": "i64x2.neg",
+    "@253:195": "i64x2.all_true",
+    "@253:196": "i64x2.bitmask",
+    "@253:199": "i64x2.extend_low_i32x4_s",
+    "@253:200": "i64x2.extend_high_i32x4_s",
+    "@253:201": "i64x2.extend_low_i32x4_u",
+    "@253:202": "i64x2.extend_high_i32x4_u",
+    "@253:203": "i64x2.shl",
+    "@253:204": "i64x2.shr_s",
+    "@253:205": "i64x2.shr_u",
+    "@253:206": "i64x2.add",
+    "@253:209": "i64x2.sub",
+    "@253:213": "i64x2.mul",
+    "@253:214": "i64x2.eq",
+    "@253:215": "i64x2.ne",
+    "@253:216": "i64x2.lt_s",
+    "@253:217": "i64x2.gt_s",
+    "@253:218": "i64x2.le_s",
+    "@253:219": "i64x2.ge_s",
+    "@253:220": "i64x2.extmul_low_i32x4_s",
+    "@253:221": "i64x2.extmul_high_i32x4_s",
+    "@253:222": "i64x2.extmul_low_i32x4_u",
+    "@253:223": "i64x2.extmul_high_i32x4_u",
+    "@253:224": "f32x4.abs",
+    "@253:225": "f32x4.neg",
+    "@253:227": "f32x4.sqrt",
+    "@253:228": "f32x4.add",
+    "@253:229": "f32x4.sub",
+    "@253:230": "f32x4.mul",
+    "@253:231": "f32x4.div",
+    "@253:232": "f32x4.min",
+    "@253:233": "f32x4.max",
+    "@253:234": "f32x4.pmin",
+    "@253:235": "f32x4.pmax",
+    "@253:236": "f64x2.abs",
+    "@253:237": "f64x2.neg",
+    "@253:239": "f64x2.sqrt",
+    "@253:240": "f64x2.add",
+    "@253:241": "f64x2.sub",
+    "@253:242": "f64x2.mul",
+    "@253:243": "f64x2.div",
+    "@253:244": "f64x2.min",
+    "@253:245": "f64x2.max",
+    "@253:246": "f64x2.pmin",
+    "@253:247": "f64x2.pmax",
+    "@253:248": "i32x4.trunc_sat_f32x4_s",
+    "@253:249": "i32x4.trunc_sat_f32x4_u",
+    "@253:250": "f32x4.convert_i32x4_s",
+    "@253:251": "f32x4.convert_i32x4_u",
+    "@253:252": "i32x4.trunc_sat_f64x2_s_zero",
+    "@253:253": "i32x4.trunc_sat_f64x2_u_zero",
+    "@253:254": "f64x2.convert_low_i32x4_s",
+    "@253:255": "f64x2.convert_low_i32x4_u"
    }
   },
   "vi-mau.json": {

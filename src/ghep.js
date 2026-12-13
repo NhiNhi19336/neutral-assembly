@@ -16,10 +16,10 @@
   const LEB = typeof require === "function" ? require("./leb.js") : root.AtxLeb;
   const { uleb, sleb } = LEB;
 
-  const VALTYPES = new Set([127, 126, 125, 124, 112, 111]);
+  const VALTYPES = new Set([127, 126, 125, 124, 123, 112, 111]);
   const REFTYPES = new Set([112, 111]);
-  const BLOCKTYPES = new Set([64, 127, 126, 125, 124, 112, 111]);
-  const TYPE_NAME = { 127: "i32", 126: "i64", 125: "f32", 124: "f64", 112: "funcref", 111: "externref" };
+  const BLOCKTYPES = new Set([64, 127, 126, 125, 124, 123, 112, 111]);
+  const TYPE_NAME = { 127: "i32", 126: "i64", 125: "f32", 124: "f64", 123: "v128", 112: "funcref", 111: "externref" };
   const CONST_OP = { 127: 0x41, 126: 0x42, 125: 0x43, 124: 0x44 };
   const DIRECTIVES = { 1: "hàm", 2: "biến cục bộ", 3: "nhập hàm", 4: "bảng", 5: "bộ nhớ", 6: "biến toàn cục",
                        7: "xuất", 8: "hàm khởi động", 9: "phần tử bảng", 11: "dữ liệu", 12: "đếm dữ liệu" };
@@ -76,6 +76,15 @@
     if (v < 0n || v > BigInt(max === undefined ? 0xFFFFFFFF : max)) throw new LenhError(line, `${what} ngoài khoảng cho phép: ${tok.s}`);
     return Number(v);
   }
+  // 16 byte của v128.const, hay 16 chỉ số của i8x16.shuffle: mỗi số một byte, theo thứ tự trong bộ nhớ (byte thấp trước)
+  function bytes16(toks, line, what, lo, hi) {
+    if (toks.length !== 16) throw new LenhError(line, `${what} cần đúng 16 số, gặp ${toks.length}`);
+    return toks.map(t => {
+      const v = bigInt(t, line, what);
+      if (v < BigInt(lo) || v > BigInt(hi)) throw new LenhError(line, `${what}: ${t.s} ngoài khoảng ${lo}..${hi}`);
+      return Number(v) & 0xFF;
+    });
+  }
   function isNumTok(tok) { return tok && !tok.str && /^[+-]?(\d|0x)/.test(tok.s); }
 
   function floatBytes(tok, line, bits) {
@@ -95,7 +104,7 @@
 
   function valtype(tok, line) {
     const v = uint(tok, line, "kiểu", 255);
-    if (!VALTYPES.has(v)) throw new LenhError(line, `kiểu ${v} không có (dùng 127 i32, 126 i64, 125 f32, 124 f64, 112 funcref, 111 externref)`);
+    if (!VALTYPES.has(v)) throw new LenhError(line, `kiểu ${v} không có (dùng 127 i32, 126 i64, 125 f32, 124 f64, 123 v128, 112 funcref, 111 externref)`);
     return v;
   }
   function reftype(tok, line) {
@@ -140,6 +149,11 @@
     };
     // Biểu thức hằng: số (theo kiểu), hoặc một tham chiếu viết dính @208.kiểu (ref.null) / @210.hàm (ref.func)
     const constExpr = (type, tok, line) => {
+      if (type === 123) {        // v128: viết dính @253:12.b0.b1…b15 (16 byte)
+        const m = tok && !tok.str && tok.s.match(/^@253:12((?:\.[+-]?\w+){16})$/);
+        if (!m) throw new LenhError(line, "giá trị đầu kiểu v128 viết dính 16 byte: @253:12.b0.b1….b15");
+        return [0xFD, 0x0C, ...bytes16(m[1].slice(1).split(".").map(s => ({ s, str: false })), line, "hằng v128", -128, 255), 0x0B];
+      }
       if (tok && !tok.str && tok.s.startsWith("@")) return refExpr(tok, line, type);
       if (REFTYPES.has(type)) throw new LenhError(line, `giá trị đầu kiểu ${TYPE_NAME[type]} viết @208.${type} (rỗng) hoặc @210.tên-hàm`);
       return [CONST_OP[type], ...constImm(type, tok, line), 0x0B];
@@ -290,7 +304,7 @@
 
     function instruction(key, args, line, text) {
       const op = BM.BY_KEY.get(key);
-      if (!op) throw new LenhError(line, `@${key} không phải mã lệnh WebAssembly 2.0 (ngoài SIMD) (xem docs/BANG-MA.md)`);
+      if (!op) throw new LenhError(line, `@${key} không phải mã lệnh WebAssembly 2.0 (xem docs/BANG-MA.md)`);
       const code = op.code, at = op.at.slice(1);
       if (!cur) throw new LenhError(line, `lệnh @${at} nằm ngoài hàm (thiếu @0:1)`);
       cur.started = true;
@@ -328,9 +342,26 @@
         case "mem": {
           want(2);
           const align = args[0] ? uint(args[0], line, "căn lề") : op.align;
-          if (align > op.align) throw new LenhError(line, `căn lề ${align} vượt mức tự nhiên ${op.align} của @${code}`);
+          if (align > op.align) throw new LenhError(line, `căn lề ${align} vượt mức tự nhiên ${op.align} của @${at}`);
           parts.push(...uleb(align), ...uleb(args[1] ? uint(args[1], line, "độ lệch") : 0)); break;
         }
+        case "ml": {
+          // [căn-lề [độ-lệch]] làn — số cuối luôn là chỉ số làn
+          if (!args.length || args.length > 3) throw new LenhError(line, `@${at} (${op.ref}) viết: [căn-lề [độ-lệch]] làn`);
+          const lane = uint(args[args.length - 1], line, "chỉ số làn", 255);
+          if (lane >= op.lanes) throw new LenhError(line, `@${at} (${op.ref}) chỉ có làn 0..${op.lanes - 1}, gặp ${lane}`);
+          const align = args.length > 1 ? uint(args[0], line, "căn lề") : op.align;
+          if (align > op.align) throw new LenhError(line, `căn lề ${align} vượt mức tự nhiên ${op.align} của @${at}`);
+          parts.push(...uleb(align), ...uleb(args.length > 2 ? uint(args[1], line, "độ lệch") : 0), lane); break;
+        }
+        case "ln": {
+          want(1);
+          const lane = uint(args[0], line, "chỉ số làn", 255);
+          if (lane >= op.lanes) throw new LenhError(line, `@${at} (${op.ref}) chỉ có làn 0..${op.lanes - 1}, gặp ${lane}`);
+          parts.push(lane); break;
+        }
+        case "v16": parts.push(...bytes16(args, line, `@${at} (v128.const)`, -128, 255)); break;
+        case "shf": parts.push(...bytes16(args, line, `@${at} (i8x16.shuffle) chỉ số làn`, 0, 31)); break;
         case "z": want(0); parts.push(0x00); break;
         case "zz": want(0); parts.push(0x00, 0x00); break;
         case "rt": want(1); if (!args[0]) throw new LenhError(line, `@${at} (ref.null) cần kiểu: 112 funcref, 111 externref`); parts.push(reftype(args[0], line)); break;
@@ -372,7 +403,7 @@
         const n = Number(m[1]);
         if (m[2] !== undefined && n === 0) throw new LenhError(line, `chỉ thị không viết dính: dùng "@0:${m[2]}${m[3].replace(/\./g, " ")}" (dạng đoạn thì "@0:${m[2]}:f")`);
         if (m[2] !== undefined && (n === 1 || n === 2)) throw new LenhError(line, `@${n}:${m[2]} thuộc tầng trên, tầng thấp chỉ có chỉ thị @0:k`);
-        if (m[2] !== undefined && !BM.PREFIXES.has(n)) throw new LenhError(line, `@${n} không phải byte tiền tố, không viết được @${n}:${m[2]} (tiền tố hiện có: @252)`);
+        if (m[2] !== undefined && !BM.PREFIXES.has(n)) throw new LenhError(line, `@${n} không phải byte tiền tố, không viết được @${n}:${m[2]} (tiền tố hiện có: @252, @253)`);
         if (m[2] === undefined && BM.PREFIXES.has(n)) throw new LenhError(line, `@${n} là byte tiền tố, phải viết kèm số lệnh: @${n}:k`);
         // gom toán hạng tới lệnh @ kế tiếp (cho phép nhiều lệnh trên một dòng)
         let j = k + 1;

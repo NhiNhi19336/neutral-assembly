@@ -2,11 +2,11 @@
 
 Sinh tự động từ `src/bang-ma.js` bằng `npm run bang-ma`. Đừng sửa tay tệp này.
 
-Có 201 mã lệnh: tập lệnh của WebAssembly 2.0 trừ SIMD (172 lệnh của 1.0 và 29 lệnh thêm ở 2.0). Mỗi `@N` là byte opcode N viết ở hệ thập phân.
-Lệnh có tiền tố viết `@252:k`: byte 252 (0xFC) rồi số k mã hóa LEB128 không dấu. Với k từ 0 tới 17, đó là đúng hai byte `FC k`.
+Có 437 mã lệnh: trọn tập lệnh của WebAssembly 2.0 (172 lệnh của 1.0, 29 lệnh thêm ở 2.0, 236 lệnh SIMD). Mỗi `@N` là byte opcode N viết ở hệ thập phân.
+Lệnh có tiền tố viết `@252:k` hoặc `@253:k`: byte tiền tố (0xFC hoặc 0xFD) rồi số k mã hóa LEB128 không dấu. Với k dưới 128 đó là một byte; từ 128 trở lên là hai byte, ví dụ `@253:128` là `FD 80 01`. Cột Hex ghi đúng các byte thật.
 Cột *tên tham chiếu* là tên trong đặc tả WebAssembly, để đối chiếu; nó cũng chỉ là một gói hiển thị như mọi gói khác.
 
-Kiểu viết bằng số: `127` i32, `126` i64, `125` f32, `124` f64, `112` funcref, `111` externref, `64` khối rỗng.
+Kiểu viết bằng số: `127` i32, `126` i64, `125` f32, `124` f64, `123` v128, `112` funcref, `111` externref, `64` khối rỗng.
 
 ## Chỉ thị khai báo `@0:k` (không sinh ra lệnh máy)
 
@@ -311,7 +311,298 @@ Số sau dấu hai chấm thứ hai của `@0:9:f` và `@0:11:f` chính là cờ
 | `@252:16` | 0xFC 10 | `table.size` | bảng | [] → [i32] | số ô hiện có của bảng |
 | `@252:17` | 0xFC 11 | `table.fill` | bảng |  | điền một tham chiếu vào n ô liên tiếp của bảng |
 
+## Tiền tố 253: SIMD, nạp và ghi v128
+
+| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |
+|---|---|---|---|---|---|
+| `@253:0` | 0xFD 00 | `v128.load` | căn lề, độ lệch (có thể bỏ) | [i32] → [v128] | đọc 16 byte thành một vectơ (căn lề tự nhiên 4) |
+| `@253:1` | 0xFD 01 | `v128.load8x8_s` | căn lề, độ lệch (có thể bỏ) | [i32] → [v128] | đọc 8 số 8-bit, nới giữ dấu thành 8 làn 16-bit (căn lề tự nhiên 3) |
+| `@253:2` | 0xFD 02 | `v128.load8x8_u` | căn lề, độ lệch (có thể bỏ) | [i32] → [v128] | đọc 8 số 8-bit, nới điền 0 thành 8 làn 16-bit (căn lề tự nhiên 3) |
+| `@253:3` | 0xFD 03 | `v128.load16x4_s` | căn lề, độ lệch (có thể bỏ) | [i32] → [v128] | đọc 4 số 16-bit, nới giữ dấu thành 4 làn 32-bit (căn lề tự nhiên 3) |
+| `@253:4` | 0xFD 04 | `v128.load16x4_u` | căn lề, độ lệch (có thể bỏ) | [i32] → [v128] | đọc 4 số 16-bit, nới điền 0 thành 4 làn 32-bit (căn lề tự nhiên 3) |
+| `@253:5` | 0xFD 05 | `v128.load32x2_s` | căn lề, độ lệch (có thể bỏ) | [i32] → [v128] | đọc 2 số 32-bit, nới giữ dấu thành 2 làn 64-bit (căn lề tự nhiên 3) |
+| `@253:6` | 0xFD 06 | `v128.load32x2_u` | căn lề, độ lệch (có thể bỏ) | [i32] → [v128] | đọc 2 số 32-bit, nới điền 0 thành 2 làn 64-bit (căn lề tự nhiên 3) |
+| `@253:7` | 0xFD 07 | `v128.load8_splat` | căn lề, độ lệch (có thể bỏ) | [i32] → [v128] | đọc 1 byte, chép ra mọi làn 8-bit (căn lề tự nhiên 0) |
+| `@253:8` | 0xFD 08 | `v128.load16_splat` | căn lề, độ lệch (có thể bỏ) | [i32] → [v128] | đọc 2 byte, chép ra mọi làn 16-bit (căn lề tự nhiên 1) |
+| `@253:9` | 0xFD 09 | `v128.load32_splat` | căn lề, độ lệch (có thể bỏ) | [i32] → [v128] | đọc 4 byte, chép ra mọi làn 32-bit (căn lề tự nhiên 2) |
+| `@253:10` | 0xFD 0A | `v128.load64_splat` | căn lề, độ lệch (có thể bỏ) | [i32] → [v128] | đọc 8 byte, chép ra mọi làn 64-bit (căn lề tự nhiên 3) |
+| `@253:11` | 0xFD 0B | `v128.store` | căn lề, độ lệch (có thể bỏ) | [i32 v128] → [] | ghi 16 byte của vectơ vào bộ nhớ (căn lề tự nhiên 4) |
+
+## Tiền tố 253: SIMD, hằng 16 byte và xáo trộn
+
+| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |
+|---|---|---|---|---|---|
+| `@253:12` | 0xFD 0C | `v128.const` | đúng 16 byte (-128..255) | [] → [v128] | nạp hằng vectơ: 16 byte, byte thấp trước |
+| `@253:13` | 0xFD 0D | `i8x16.shuffle` | 16 chỉ số làn (0..31) | [v128 v128] → [v128] | chọn 16 byte từ hai vectơ theo 16 chỉ số cố định (0–31) |
+
+## Tiền tố 253: SIMD, trộn byte và nhân bản
+
+| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |
+|---|---|---|---|---|---|
+| `@253:14` | 0xFD 0E | `i8x16.swizzle` |  | [v128 v128] → [v128] | chọn byte theo chỉ số ở vectơ thứ hai; chỉ số từ 16 trở lên cho 0 |
+| `@253:15` | 0xFD 0F | `i8x16.splat` |  | [i32] → [v128] | chép một số ra mọi làn (16 làn) |
+| `@253:16` | 0xFD 10 | `i16x8.splat` |  | [i32] → [v128] | chép một số ra mọi làn (8 làn) |
+| `@253:17` | 0xFD 11 | `i32x4.splat` |  | [i32] → [v128] | chép một số ra mọi làn (4 làn) |
+| `@253:18` | 0xFD 12 | `i64x2.splat` |  | [i64] → [v128] | chép một số ra mọi làn (2 làn) |
+| `@253:19` | 0xFD 13 | `f32x4.splat` |  | [f32] → [v128] | chép một số ra mọi làn (4 làn) |
+| `@253:20` | 0xFD 14 | `f64x2.splat` |  | [f64] → [v128] | chép một số ra mọi làn (2 làn) |
+
+## Tiền tố 253: SIMD, đọc và thay một làn
+
+| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |
+|---|---|---|---|---|---|
+| `@253:21` | 0xFD 15 | `i8x16.extract_lane_s` | chỉ số làn | [v128] → [i32] | đọc một làn (giữ dấu) trong 16 làn |
+| `@253:22` | 0xFD 16 | `i8x16.extract_lane_u` | chỉ số làn | [v128] → [i32] | đọc một làn (điền 0) trong 16 làn |
+| `@253:23` | 0xFD 17 | `i8x16.replace_lane` | chỉ số làn | [v128 i32] → [v128] | thay một làn trong 16 làn |
+| `@253:24` | 0xFD 18 | `i16x8.extract_lane_s` | chỉ số làn | [v128] → [i32] | đọc một làn (giữ dấu) trong 8 làn |
+| `@253:25` | 0xFD 19 | `i16x8.extract_lane_u` | chỉ số làn | [v128] → [i32] | đọc một làn (điền 0) trong 8 làn |
+| `@253:26` | 0xFD 1A | `i16x8.replace_lane` | chỉ số làn | [v128 i32] → [v128] | thay một làn trong 8 làn |
+| `@253:27` | 0xFD 1B | `i32x4.extract_lane` | chỉ số làn | [v128] → [i32] | đọc một làn trong 4 làn |
+| `@253:28` | 0xFD 1C | `i32x4.replace_lane` | chỉ số làn | [v128 i32] → [v128] | thay một làn trong 4 làn |
+| `@253:29` | 0xFD 1D | `i64x2.extract_lane` | chỉ số làn | [v128] → [i64] | đọc một làn trong 2 làn |
+| `@253:30` | 0xFD 1E | `i64x2.replace_lane` | chỉ số làn | [v128 i64] → [v128] | thay một làn trong 2 làn |
+| `@253:31` | 0xFD 1F | `f32x4.extract_lane` | chỉ số làn | [v128] → [f32] | đọc một làn trong 4 làn |
+| `@253:32` | 0xFD 20 | `f32x4.replace_lane` | chỉ số làn | [v128 f32] → [v128] | thay một làn trong 4 làn |
+| `@253:33` | 0xFD 21 | `f64x2.extract_lane` | chỉ số làn | [v128] → [f64] | đọc một làn trong 2 làn |
+| `@253:34` | 0xFD 22 | `f64x2.replace_lane` | chỉ số làn | [v128 f64] → [v128] | thay một làn trong 2 làn |
+
+## Tiền tố 253: SIMD, so sánh từng làn
+
+| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |
+|---|---|---|---|---|---|
+| `@253:35` | 0xFD 23 | `i8x16.eq` |  | [v128 v128] → [v128] | so sánh từng làn, bằng nhau: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:36` | 0xFD 24 | `i8x16.ne` |  | [v128 v128] → [v128] | so sánh từng làn, khác nhau: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:37` | 0xFD 25 | `i8x16.lt_s` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn (có dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:38` | 0xFD 26 | `i8x16.lt_u` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn (không dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:39` | 0xFD 27 | `i8x16.gt_s` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn (có dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:40` | 0xFD 28 | `i8x16.gt_u` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn (không dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:41` | 0xFD 29 | `i8x16.le_s` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn hoặc bằng (có dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:42` | 0xFD 2A | `i8x16.le_u` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn hoặc bằng (không dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:43` | 0xFD 2B | `i8x16.ge_s` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn hoặc bằng (có dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:44` | 0xFD 2C | `i8x16.ge_u` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn hoặc bằng (không dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:45` | 0xFD 2D | `i16x8.eq` |  | [v128 v128] → [v128] | so sánh từng làn, bằng nhau: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:46` | 0xFD 2E | `i16x8.ne` |  | [v128 v128] → [v128] | so sánh từng làn, khác nhau: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:47` | 0xFD 2F | `i16x8.lt_s` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn (có dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:48` | 0xFD 30 | `i16x8.lt_u` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn (không dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:49` | 0xFD 31 | `i16x8.gt_s` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn (có dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:50` | 0xFD 32 | `i16x8.gt_u` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn (không dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:51` | 0xFD 33 | `i16x8.le_s` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn hoặc bằng (có dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:52` | 0xFD 34 | `i16x8.le_u` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn hoặc bằng (không dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:53` | 0xFD 35 | `i16x8.ge_s` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn hoặc bằng (có dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:54` | 0xFD 36 | `i16x8.ge_u` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn hoặc bằng (không dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:55` | 0xFD 37 | `i32x4.eq` |  | [v128 v128] → [v128] | so sánh từng làn, bằng nhau: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:56` | 0xFD 38 | `i32x4.ne` |  | [v128 v128] → [v128] | so sánh từng làn, khác nhau: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:57` | 0xFD 39 | `i32x4.lt_s` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn (có dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:58` | 0xFD 3A | `i32x4.lt_u` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn (không dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:59` | 0xFD 3B | `i32x4.gt_s` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn (có dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:60` | 0xFD 3C | `i32x4.gt_u` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn (không dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:61` | 0xFD 3D | `i32x4.le_s` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn hoặc bằng (có dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:62` | 0xFD 3E | `i32x4.le_u` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn hoặc bằng (không dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:63` | 0xFD 3F | `i32x4.ge_s` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn hoặc bằng (có dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:64` | 0xFD 40 | `i32x4.ge_u` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn hoặc bằng (không dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:65` | 0xFD 41 | `f32x4.eq` |  | [v128 v128] → [v128] | so sánh từng làn, bằng nhau: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:66` | 0xFD 42 | `f32x4.ne` |  | [v128 v128] → [v128] | so sánh từng làn, khác nhau: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:67` | 0xFD 43 | `f32x4.lt` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:68` | 0xFD 44 | `f32x4.gt` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:69` | 0xFD 45 | `f32x4.le` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn hoặc bằng: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:70` | 0xFD 46 | `f32x4.ge` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn hoặc bằng: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:71` | 0xFD 47 | `f64x2.eq` |  | [v128 v128] → [v128] | so sánh từng làn, bằng nhau: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:72` | 0xFD 48 | `f64x2.ne` |  | [v128 v128] → [v128] | so sánh từng làn, khác nhau: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:73` | 0xFD 49 | `f64x2.lt` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:74` | 0xFD 4A | `f64x2.gt` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:75` | 0xFD 4B | `f64x2.le` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn hoặc bằng: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:76` | 0xFD 4C | `f64x2.ge` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn hoặc bằng: đúng thì làn toàn bit 1, sai thì 0 |
+
+## Tiền tố 253: SIMD, phép bit trên cả 128 bit
+
+| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |
+|---|---|---|---|---|---|
+| `@253:77` | 0xFD 4D | `v128.not` |  | [v128] → [v128] | đảo từng bit |
+| `@253:78` | 0xFD 4E | `v128.and` |  | [v128 v128] → [v128] | VÀ từng bit |
+| `@253:79` | 0xFD 4F | `v128.andnot` |  | [v128 v128] → [v128] | VÀ với phần đảo của vectơ thứ hai |
+| `@253:80` | 0xFD 50 | `v128.or` |  | [v128 v128] → [v128] | HOẶC từng bit |
+| `@253:81` | 0xFD 51 | `v128.xor` |  | [v128 v128] → [v128] | HOẶC LOẠI TRỪ từng bit |
+| `@253:82` | 0xFD 52 | `v128.bitselect` |  | [v128 v128 v128] → [v128] | chọn từng bit: bit của mặt nạ (vectơ thứ ba) là 1 lấy từ vectơ thứ nhất, là 0 lấy từ vectơ thứ hai |
+| `@253:83` | 0xFD 53 | `v128.any_true` |  | [v128] → [i32] | có ít nhất một bit khác 0 thì ra 1 |
+
+## Tiền tố 253: SIMD, nạp hoặc ghi một làn, nạp kèm số 0
+
+| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |
+|---|---|---|---|---|---|
+| `@253:84` | 0xFD 54 | `v128.load8_lane` | [căn lề [độ lệch]] làn | [i32 v128] → [v128] | đọc 1 byte vào một làn 8-bit, giữ các làn khác (căn lề tự nhiên 0) |
+| `@253:85` | 0xFD 55 | `v128.load16_lane` | [căn lề [độ lệch]] làn | [i32 v128] → [v128] | đọc 2 byte vào một làn 16-bit, giữ các làn khác (căn lề tự nhiên 1) |
+| `@253:86` | 0xFD 56 | `v128.load32_lane` | [căn lề [độ lệch]] làn | [i32 v128] → [v128] | đọc 4 byte vào một làn 32-bit, giữ các làn khác (căn lề tự nhiên 2) |
+| `@253:87` | 0xFD 57 | `v128.load64_lane` | [căn lề [độ lệch]] làn | [i32 v128] → [v128] | đọc 8 byte vào một làn 64-bit, giữ các làn khác (căn lề tự nhiên 3) |
+| `@253:88` | 0xFD 58 | `v128.store8_lane` | [căn lề [độ lệch]] làn | [i32 v128] → [] | ghi một làn 8-bit vào bộ nhớ (căn lề tự nhiên 0) |
+| `@253:89` | 0xFD 59 | `v128.store16_lane` | [căn lề [độ lệch]] làn | [i32 v128] → [] | ghi một làn 16-bit vào bộ nhớ (căn lề tự nhiên 1) |
+| `@253:90` | 0xFD 5A | `v128.store32_lane` | [căn lề [độ lệch]] làn | [i32 v128] → [] | ghi một làn 32-bit vào bộ nhớ (căn lề tự nhiên 2) |
+| `@253:91` | 0xFD 5B | `v128.store64_lane` | [căn lề [độ lệch]] làn | [i32 v128] → [] | ghi một làn 64-bit vào bộ nhớ (căn lề tự nhiên 3) |
+| `@253:92` | 0xFD 5C | `v128.load32_zero` | căn lề, độ lệch (có thể bỏ) | [i32] → [v128] | đọc 4 byte vào làn thấp nhất, phần còn lại là 0 (căn lề tự nhiên 2) |
+| `@253:93` | 0xFD 5D | `v128.load64_zero` | căn lề, độ lệch (có thể bỏ) | [i32] → [v128] | đọc 8 byte vào làn thấp nhất, phần còn lại là 0 (căn lề tự nhiên 3) |
+
+## Tiền tố 253: SIMD, đổi độ chính xác số thực
+
+| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |
+|---|---|---|---|---|---|
+| `@253:94` | 0xFD 5E | `f32x4.demote_f64x2_zero` |  | [v128] → [v128] | đổi từng làn f64x2 sang f32x4, hai làn cao là 0 |
+| `@253:95` | 0xFD 5F | `f64x2.promote_low_f32x4` |  | [v128] → [v128] | đổi từng làn f32x4 sang f64x2 (nửa thấp) |
+
+## Tiền tố 253: SIMD, số học làn 8 và 16 bit (xen vài phép làm tròn số thực)
+
+| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |
+|---|---|---|---|---|---|
+| `@253:96` | 0xFD 60 | `i8x16.abs` |  | [v128] → [v128] | giá trị tuyệt đối từng làn |
+| `@253:97` | 0xFD 61 | `i8x16.neg` |  | [v128] → [v128] | đổi dấu từng làn |
+| `@253:98` | 0xFD 62 | `i8x16.popcnt` |  | [v128] → [v128] | đếm số bit 1 từng làn |
+| `@253:99` | 0xFD 63 | `i8x16.all_true` |  | [v128] → [i32] | mọi làn khác 0 thì ra 1 |
+| `@253:100` | 0xFD 64 | `i8x16.bitmask` |  | [v128] → [i32] | gom bit cao nhất của từng làn thành một số i32 |
+| `@253:101` | 0xFD 65 | `i8x16.narrow_i16x8_s` |  | [v128 v128] → [v128] | thu hẹp hai vectơ i16x8 thành i8x16, bão hòa có dấu |
+| `@253:102` | 0xFD 66 | `i8x16.narrow_i16x8_u` |  | [v128 v128] → [v128] | thu hẹp hai vectơ i16x8 thành i8x16, bão hòa không dấu |
+| `@253:103` | 0xFD 67 | `f32x4.ceil` |  | [v128] → [v128] | làm tròn lên từng làn |
+| `@253:104` | 0xFD 68 | `f32x4.floor` |  | [v128] → [v128] | làm tròn xuống từng làn |
+| `@253:105` | 0xFD 69 | `f32x4.trunc` |  | [v128] → [v128] | bỏ phần thập phân từng làn |
+| `@253:106` | 0xFD 6A | `f32x4.nearest` |  | [v128] → [v128] | làm tròn tới số nguyên gần nhất (hòa về chẵn) từng làn |
+| `@253:107` | 0xFD 6B | `i8x16.shl` |  | [v128 i32] → [v128] | dịch bit sang trái từng làn, số bước lấy theo modulo 8 |
+| `@253:108` | 0xFD 6C | `i8x16.shr_s` |  | [v128 i32] → [v128] | dịch bit sang phải (giữ dấu) từng làn, số bước lấy theo modulo 8 |
+| `@253:109` | 0xFD 6D | `i8x16.shr_u` |  | [v128 i32] → [v128] | dịch bit sang phải (điền 0) từng làn, số bước lấy theo modulo 8 |
+| `@253:110` | 0xFD 6E | `i8x16.add` |  | [v128 v128] → [v128] | cộng từng làn |
+| `@253:111` | 0xFD 6F | `i8x16.add_sat_s` |  | [v128 v128] → [v128] | cộng bão hòa (có dấu) từng làn |
+| `@253:112` | 0xFD 70 | `i8x16.add_sat_u` |  | [v128 v128] → [v128] | cộng bão hòa (không dấu) từng làn |
+| `@253:113` | 0xFD 71 | `i8x16.sub` |  | [v128 v128] → [v128] | trừ từng làn |
+| `@253:114` | 0xFD 72 | `i8x16.sub_sat_s` |  | [v128 v128] → [v128] | trừ bão hòa (có dấu) từng làn |
+| `@253:115` | 0xFD 73 | `i8x16.sub_sat_u` |  | [v128 v128] → [v128] | trừ bão hòa (không dấu) từng làn |
+| `@253:116` | 0xFD 74 | `f64x2.ceil` |  | [v128] → [v128] | làm tròn lên từng làn |
+| `@253:117` | 0xFD 75 | `f64x2.floor` |  | [v128] → [v128] | làm tròn xuống từng làn |
+| `@253:118` | 0xFD 76 | `i8x16.min_s` |  | [v128 v128] → [v128] | số nhỏ hơn (có dấu) từng làn |
+| `@253:119` | 0xFD 77 | `i8x16.min_u` |  | [v128 v128] → [v128] | số nhỏ hơn (không dấu) từng làn |
+| `@253:120` | 0xFD 78 | `i8x16.max_s` |  | [v128 v128] → [v128] | số lớn hơn (có dấu) từng làn |
+| `@253:121` | 0xFD 79 | `i8x16.max_u` |  | [v128 v128] → [v128] | số lớn hơn (không dấu) từng làn |
+| `@253:122` | 0xFD 7A | `f64x2.trunc` |  | [v128] → [v128] | bỏ phần thập phân từng làn |
+| `@253:123` | 0xFD 7B | `i8x16.avgr_u` |  | [v128 v128] → [v128] | trung bình làm tròn lên (không dấu) từng làn |
+| `@253:124` | 0xFD 7C | `i16x8.extadd_pairwise_i8x16_s` |  | [v128] → [v128] | đổi từng làn i8x16 sang i16x8 (có dấu), cộng từng cặp kề nhau |
+| `@253:125` | 0xFD 7D | `i16x8.extadd_pairwise_i8x16_u` |  | [v128] → [v128] | đổi từng làn i8x16 sang i16x8 (không dấu), cộng từng cặp kề nhau |
+| `@253:126` | 0xFD 7E | `i32x4.extadd_pairwise_i16x8_s` |  | [v128] → [v128] | đổi từng làn i16x8 sang i32x4 (có dấu), cộng từng cặp kề nhau |
+| `@253:127` | 0xFD 7F | `i32x4.extadd_pairwise_i16x8_u` |  | [v128] → [v128] | đổi từng làn i16x8 sang i32x4 (không dấu), cộng từng cặp kề nhau |
+| `@253:128` | 0xFD 80 01 | `i16x8.abs` |  | [v128] → [v128] | giá trị tuyệt đối từng làn |
+| `@253:129` | 0xFD 81 01 | `i16x8.neg` |  | [v128] → [v128] | đổi dấu từng làn |
+| `@253:130` | 0xFD 82 01 | `i16x8.q15mulr_sat_s` |  | [v128 v128] → [v128] | nhân Q15 làm tròn, bão hòa từng làn |
+| `@253:131` | 0xFD 83 01 | `i16x8.all_true` |  | [v128] → [i32] | mọi làn khác 0 thì ra 1 |
+| `@253:132` | 0xFD 84 01 | `i16x8.bitmask` |  | [v128] → [i32] | gom bit cao nhất của từng làn thành một số i32 |
+| `@253:133` | 0xFD 85 01 | `i16x8.narrow_i32x4_s` |  | [v128 v128] → [v128] | thu hẹp hai vectơ i32x4 thành i16x8, bão hòa có dấu |
+| `@253:134` | 0xFD 86 01 | `i16x8.narrow_i32x4_u` |  | [v128 v128] → [v128] | thu hẹp hai vectơ i32x4 thành i16x8, bão hòa không dấu |
+| `@253:135` | 0xFD 87 01 | `i16x8.extend_low_i8x16_s` |  | [v128] → [v128] | đổi từng làn i8x16 sang i16x8 (nửa thấp) (có dấu) |
+| `@253:136` | 0xFD 88 01 | `i16x8.extend_high_i8x16_s` |  | [v128] → [v128] | đổi từng làn i8x16 sang i16x8 (nửa cao) (có dấu) |
+| `@253:137` | 0xFD 89 01 | `i16x8.extend_low_i8x16_u` |  | [v128] → [v128] | đổi từng làn i8x16 sang i16x8 (nửa thấp) (không dấu) |
+| `@253:138` | 0xFD 8A 01 | `i16x8.extend_high_i8x16_u` |  | [v128] → [v128] | đổi từng làn i8x16 sang i16x8 (nửa cao) (không dấu) |
+| `@253:139` | 0xFD 8B 01 | `i16x8.shl` |  | [v128 i32] → [v128] | dịch bit sang trái từng làn, số bước lấy theo modulo 16 |
+| `@253:140` | 0xFD 8C 01 | `i16x8.shr_s` |  | [v128 i32] → [v128] | dịch bit sang phải (giữ dấu) từng làn, số bước lấy theo modulo 16 |
+| `@253:141` | 0xFD 8D 01 | `i16x8.shr_u` |  | [v128 i32] → [v128] | dịch bit sang phải (điền 0) từng làn, số bước lấy theo modulo 16 |
+| `@253:142` | 0xFD 8E 01 | `i16x8.add` |  | [v128 v128] → [v128] | cộng từng làn |
+| `@253:143` | 0xFD 8F 01 | `i16x8.add_sat_s` |  | [v128 v128] → [v128] | cộng bão hòa (có dấu) từng làn |
+| `@253:144` | 0xFD 90 01 | `i16x8.add_sat_u` |  | [v128 v128] → [v128] | cộng bão hòa (không dấu) từng làn |
+| `@253:145` | 0xFD 91 01 | `i16x8.sub` |  | [v128 v128] → [v128] | trừ từng làn |
+| `@253:146` | 0xFD 92 01 | `i16x8.sub_sat_s` |  | [v128 v128] → [v128] | trừ bão hòa (có dấu) từng làn |
+| `@253:147` | 0xFD 93 01 | `i16x8.sub_sat_u` |  | [v128 v128] → [v128] | trừ bão hòa (không dấu) từng làn |
+| `@253:148` | 0xFD 94 01 | `f64x2.nearest` |  | [v128] → [v128] | làm tròn tới số nguyên gần nhất (hòa về chẵn) từng làn |
+| `@253:149` | 0xFD 95 01 | `i16x8.mul` |  | [v128 v128] → [v128] | nhân từng làn |
+| `@253:150` | 0xFD 96 01 | `i16x8.min_s` |  | [v128 v128] → [v128] | số nhỏ hơn (có dấu) từng làn |
+| `@253:151` | 0xFD 97 01 | `i16x8.min_u` |  | [v128 v128] → [v128] | số nhỏ hơn (không dấu) từng làn |
+| `@253:152` | 0xFD 98 01 | `i16x8.max_s` |  | [v128 v128] → [v128] | số lớn hơn (có dấu) từng làn |
+| `@253:153` | 0xFD 99 01 | `i16x8.max_u` |  | [v128 v128] → [v128] | số lớn hơn (không dấu) từng làn |
+| `@253:155` | 0xFD 9B 01 | `i16x8.avgr_u` |  | [v128 v128] → [v128] | trung bình làm tròn lên (không dấu) từng làn |
+| `@253:156` | 0xFD 9C 01 | `i16x8.extmul_low_i8x16_s` |  | [v128 v128] → [v128] | nhân nửa thấp các làn i8x16 (có dấu), kết quả rộng gấp đôi |
+| `@253:157` | 0xFD 9D 01 | `i16x8.extmul_high_i8x16_s` |  | [v128 v128] → [v128] | nhân nửa cao các làn i8x16 (có dấu), kết quả rộng gấp đôi |
+| `@253:158` | 0xFD 9E 01 | `i16x8.extmul_low_i8x16_u` |  | [v128 v128] → [v128] | nhân nửa thấp các làn i8x16 (không dấu), kết quả rộng gấp đôi |
+| `@253:159` | 0xFD 9F 01 | `i16x8.extmul_high_i8x16_u` |  | [v128 v128] → [v128] | nhân nửa cao các làn i8x16 (không dấu), kết quả rộng gấp đôi |
+
+## Tiền tố 253: SIMD, số học làn 32 và 64 bit
+
+| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |
+|---|---|---|---|---|---|
+| `@253:160` | 0xFD A0 01 | `i32x4.abs` |  | [v128] → [v128] | giá trị tuyệt đối từng làn |
+| `@253:161` | 0xFD A1 01 | `i32x4.neg` |  | [v128] → [v128] | đổi dấu từng làn |
+| `@253:163` | 0xFD A3 01 | `i32x4.all_true` |  | [v128] → [i32] | mọi làn khác 0 thì ra 1 |
+| `@253:164` | 0xFD A4 01 | `i32x4.bitmask` |  | [v128] → [i32] | gom bit cao nhất của từng làn thành một số i32 |
+| `@253:167` | 0xFD A7 01 | `i32x4.extend_low_i16x8_s` |  | [v128] → [v128] | đổi từng làn i16x8 sang i32x4 (nửa thấp) (có dấu) |
+| `@253:168` | 0xFD A8 01 | `i32x4.extend_high_i16x8_s` |  | [v128] → [v128] | đổi từng làn i16x8 sang i32x4 (nửa cao) (có dấu) |
+| `@253:169` | 0xFD A9 01 | `i32x4.extend_low_i16x8_u` |  | [v128] → [v128] | đổi từng làn i16x8 sang i32x4 (nửa thấp) (không dấu) |
+| `@253:170` | 0xFD AA 01 | `i32x4.extend_high_i16x8_u` |  | [v128] → [v128] | đổi từng làn i16x8 sang i32x4 (nửa cao) (không dấu) |
+| `@253:171` | 0xFD AB 01 | `i32x4.shl` |  | [v128 i32] → [v128] | dịch bit sang trái từng làn, số bước lấy theo modulo 32 |
+| `@253:172` | 0xFD AC 01 | `i32x4.shr_s` |  | [v128 i32] → [v128] | dịch bit sang phải (giữ dấu) từng làn, số bước lấy theo modulo 32 |
+| `@253:173` | 0xFD AD 01 | `i32x4.shr_u` |  | [v128 i32] → [v128] | dịch bit sang phải (điền 0) từng làn, số bước lấy theo modulo 32 |
+| `@253:174` | 0xFD AE 01 | `i32x4.add` |  | [v128 v128] → [v128] | cộng từng làn |
+| `@253:177` | 0xFD B1 01 | `i32x4.sub` |  | [v128 v128] → [v128] | trừ từng làn |
+| `@253:181` | 0xFD B5 01 | `i32x4.mul` |  | [v128 v128] → [v128] | nhân từng làn |
+| `@253:182` | 0xFD B6 01 | `i32x4.min_s` |  | [v128 v128] → [v128] | số nhỏ hơn (có dấu) từng làn |
+| `@253:183` | 0xFD B7 01 | `i32x4.min_u` |  | [v128 v128] → [v128] | số nhỏ hơn (không dấu) từng làn |
+| `@253:184` | 0xFD B8 01 | `i32x4.max_s` |  | [v128 v128] → [v128] | số lớn hơn (có dấu) từng làn |
+| `@253:185` | 0xFD B9 01 | `i32x4.max_u` |  | [v128 v128] → [v128] | số lớn hơn (không dấu) từng làn |
+| `@253:186` | 0xFD BA 01 | `i32x4.dot_i16x8_s` |  | [v128 v128] → [v128] | nhân từng cặp i16 rồi cộng đôi một thành i32 |
+| `@253:188` | 0xFD BC 01 | `i32x4.extmul_low_i16x8_s` |  | [v128 v128] → [v128] | nhân nửa thấp các làn i16x8 (có dấu), kết quả rộng gấp đôi |
+| `@253:189` | 0xFD BD 01 | `i32x4.extmul_high_i16x8_s` |  | [v128 v128] → [v128] | nhân nửa cao các làn i16x8 (có dấu), kết quả rộng gấp đôi |
+| `@253:190` | 0xFD BE 01 | `i32x4.extmul_low_i16x8_u` |  | [v128 v128] → [v128] | nhân nửa thấp các làn i16x8 (không dấu), kết quả rộng gấp đôi |
+| `@253:191` | 0xFD BF 01 | `i32x4.extmul_high_i16x8_u` |  | [v128 v128] → [v128] | nhân nửa cao các làn i16x8 (không dấu), kết quả rộng gấp đôi |
+| `@253:192` | 0xFD C0 01 | `i64x2.abs` |  | [v128] → [v128] | giá trị tuyệt đối từng làn |
+| `@253:193` | 0xFD C1 01 | `i64x2.neg` |  | [v128] → [v128] | đổi dấu từng làn |
+| `@253:195` | 0xFD C3 01 | `i64x2.all_true` |  | [v128] → [i32] | mọi làn khác 0 thì ra 1 |
+| `@253:196` | 0xFD C4 01 | `i64x2.bitmask` |  | [v128] → [i32] | gom bit cao nhất của từng làn thành một số i32 |
+| `@253:199` | 0xFD C7 01 | `i64x2.extend_low_i32x4_s` |  | [v128] → [v128] | đổi từng làn i32x4 sang i64x2 (nửa thấp) (có dấu) |
+| `@253:200` | 0xFD C8 01 | `i64x2.extend_high_i32x4_s` |  | [v128] → [v128] | đổi từng làn i32x4 sang i64x2 (nửa cao) (có dấu) |
+| `@253:201` | 0xFD C9 01 | `i64x2.extend_low_i32x4_u` |  | [v128] → [v128] | đổi từng làn i32x4 sang i64x2 (nửa thấp) (không dấu) |
+| `@253:202` | 0xFD CA 01 | `i64x2.extend_high_i32x4_u` |  | [v128] → [v128] | đổi từng làn i32x4 sang i64x2 (nửa cao) (không dấu) |
+| `@253:203` | 0xFD CB 01 | `i64x2.shl` |  | [v128 i32] → [v128] | dịch bit sang trái từng làn, số bước lấy theo modulo 64 |
+| `@253:204` | 0xFD CC 01 | `i64x2.shr_s` |  | [v128 i32] → [v128] | dịch bit sang phải (giữ dấu) từng làn, số bước lấy theo modulo 64 |
+| `@253:205` | 0xFD CD 01 | `i64x2.shr_u` |  | [v128 i32] → [v128] | dịch bit sang phải (điền 0) từng làn, số bước lấy theo modulo 64 |
+| `@253:206` | 0xFD CE 01 | `i64x2.add` |  | [v128 v128] → [v128] | cộng từng làn |
+| `@253:209` | 0xFD D1 01 | `i64x2.sub` |  | [v128 v128] → [v128] | trừ từng làn |
+| `@253:213` | 0xFD D5 01 | `i64x2.mul` |  | [v128 v128] → [v128] | nhân từng làn |
+| `@253:214` | 0xFD D6 01 | `i64x2.eq` |  | [v128 v128] → [v128] | so sánh từng làn, bằng nhau: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:215` | 0xFD D7 01 | `i64x2.ne` |  | [v128 v128] → [v128] | so sánh từng làn, khác nhau: đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:216` | 0xFD D8 01 | `i64x2.lt_s` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn (có dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:217` | 0xFD D9 01 | `i64x2.gt_s` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn (có dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:218` | 0xFD DA 01 | `i64x2.le_s` |  | [v128 v128] → [v128] | so sánh từng làn, nhỏ hơn hoặc bằng (có dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:219` | 0xFD DB 01 | `i64x2.ge_s` |  | [v128 v128] → [v128] | so sánh từng làn, lớn hơn hoặc bằng (có dấu): đúng thì làn toàn bit 1, sai thì 0 |
+| `@253:220` | 0xFD DC 01 | `i64x2.extmul_low_i32x4_s` |  | [v128 v128] → [v128] | nhân nửa thấp các làn i32x4 (có dấu), kết quả rộng gấp đôi |
+| `@253:221` | 0xFD DD 01 | `i64x2.extmul_high_i32x4_s` |  | [v128 v128] → [v128] | nhân nửa cao các làn i32x4 (có dấu), kết quả rộng gấp đôi |
+| `@253:222` | 0xFD DE 01 | `i64x2.extmul_low_i32x4_u` |  | [v128 v128] → [v128] | nhân nửa thấp các làn i32x4 (không dấu), kết quả rộng gấp đôi |
+| `@253:223` | 0xFD DF 01 | `i64x2.extmul_high_i32x4_u` |  | [v128 v128] → [v128] | nhân nửa cao các làn i32x4 (không dấu), kết quả rộng gấp đôi |
+
+## Tiền tố 253: SIMD, số học số thực và chuyển kiểu
+
+| @ | Hex | Tên tham chiếu | Toán hạng | Ngăn xếp | Nghĩa |
+|---|---|---|---|---|---|
+| `@253:224` | 0xFD E0 01 | `f32x4.abs` |  | [v128] → [v128] | giá trị tuyệt đối từng làn |
+| `@253:225` | 0xFD E1 01 | `f32x4.neg` |  | [v128] → [v128] | đổi dấu từng làn |
+| `@253:227` | 0xFD E3 01 | `f32x4.sqrt` |  | [v128] → [v128] | căn bậc hai từng làn |
+| `@253:228` | 0xFD E4 01 | `f32x4.add` |  | [v128 v128] → [v128] | cộng từng làn |
+| `@253:229` | 0xFD E5 01 | `f32x4.sub` |  | [v128 v128] → [v128] | trừ từng làn |
+| `@253:230` | 0xFD E6 01 | `f32x4.mul` |  | [v128 v128] → [v128] | nhân từng làn |
+| `@253:231` | 0xFD E7 01 | `f32x4.div` |  | [v128 v128] → [v128] | chia từng làn |
+| `@253:232` | 0xFD E8 01 | `f32x4.min` |  | [v128 v128] → [v128] | số nhỏ hơn từng làn |
+| `@253:233` | 0xFD E9 01 | `f32x4.max` |  | [v128 v128] → [v128] | số lớn hơn từng làn |
+| `@253:234` | 0xFD EA 01 | `f32x4.pmin` |  | [v128 v128] → [v128] | nhỏ hơn kiểu b < a ? b : a từng làn |
+| `@253:235` | 0xFD EB 01 | `f32x4.pmax` |  | [v128 v128] → [v128] | lớn hơn kiểu a < b ? b : a từng làn |
+| `@253:236` | 0xFD EC 01 | `f64x2.abs` |  | [v128] → [v128] | giá trị tuyệt đối từng làn |
+| `@253:237` | 0xFD ED 01 | `f64x2.neg` |  | [v128] → [v128] | đổi dấu từng làn |
+| `@253:239` | 0xFD EF 01 | `f64x2.sqrt` |  | [v128] → [v128] | căn bậc hai từng làn |
+| `@253:240` | 0xFD F0 01 | `f64x2.add` |  | [v128 v128] → [v128] | cộng từng làn |
+| `@253:241` | 0xFD F1 01 | `f64x2.sub` |  | [v128 v128] → [v128] | trừ từng làn |
+| `@253:242` | 0xFD F2 01 | `f64x2.mul` |  | [v128 v128] → [v128] | nhân từng làn |
+| `@253:243` | 0xFD F3 01 | `f64x2.div` |  | [v128 v128] → [v128] | chia từng làn |
+| `@253:244` | 0xFD F4 01 | `f64x2.min` |  | [v128 v128] → [v128] | số nhỏ hơn từng làn |
+| `@253:245` | 0xFD F5 01 | `f64x2.max` |  | [v128 v128] → [v128] | số lớn hơn từng làn |
+| `@253:246` | 0xFD F6 01 | `f64x2.pmin` |  | [v128 v128] → [v128] | nhỏ hơn kiểu b < a ? b : a từng làn |
+| `@253:247` | 0xFD F7 01 | `f64x2.pmax` |  | [v128 v128] → [v128] | lớn hơn kiểu a < b ? b : a từng làn |
+| `@253:248` | 0xFD F8 01 | `i32x4.trunc_sat_f32x4_s` |  | [v128] → [v128] | đổi từng làn f32x4 sang i32x4 (có dấu), bão hòa, NaN ra 0 |
+| `@253:249` | 0xFD F9 01 | `i32x4.trunc_sat_f32x4_u` |  | [v128] → [v128] | đổi từng làn f32x4 sang i32x4 (không dấu), bão hòa, NaN ra 0 |
+| `@253:250` | 0xFD FA 01 | `f32x4.convert_i32x4_s` |  | [v128] → [v128] | đổi từng làn i32x4 sang f32x4 (có dấu) |
+| `@253:251` | 0xFD FB 01 | `f32x4.convert_i32x4_u` |  | [v128] → [v128] | đổi từng làn i32x4 sang f32x4 (không dấu) |
+| `@253:252` | 0xFD FC 01 | `i32x4.trunc_sat_f64x2_s_zero` |  | [v128] → [v128] | đổi từng làn f64x2 sang i32x4 (có dấu), bão hòa, NaN ra 0, hai làn cao là 0 |
+| `@253:253` | 0xFD FD 01 | `i32x4.trunc_sat_f64x2_u_zero` |  | [v128] → [v128] | đổi từng làn f64x2 sang i32x4 (không dấu), bão hòa, NaN ra 0, hai làn cao là 0 |
+| `@253:254` | 0xFD FE 01 | `f64x2.convert_low_i32x4_s` |  | [v128] → [v128] | đổi từng làn i32x4 sang f64x2 (nửa thấp) (có dấu) |
+| `@253:255` | 0xFD FF 01 | `f64x2.convert_low_i32x4_u` |  | [v128] → [v128] | đổi từng làn i32x4 sang f64x2 (nửa thấp) (không dấu) |
+
 ## Byte không thuộc bảng
 
-Các byte 6–10, 18–25, 29–31, 39, 197–207, 211–251, 253–255 không phải lệnh trong bảng này. Trình ghép báo lỗi nếu gặp; `@252` đứng một mình cũng là lỗi.
-Byte 253 (0xFD) là tiền tố của SIMD, sẽ thêm ở bước sau. Các byte khác được những đề xuất mới hơn 2.0 dùng (ví dụ 6–10 cho ngoại lệ, 20–21 cho gọi qua tham chiếu); khi thêm, bảng sẽ ghi rõ nguồn.
+Các byte 6–10, 18–25, 29–31, 39, 197–207, 211–251, 254–255 không phải lệnh trong bảng này. Trình ghép báo lỗi nếu gặp; `@252` hay `@253` đứng một mình cũng là lỗi, và các số k bỏ trống trong dãy SIMD (154, 162, 165, 166, 175, …) cũng vậy.
+Một số byte trong đó được những đề xuất mới hơn 2.0 dùng (ví dụ 6–10 cho ngoại lệ, 20–21 cho gọi qua tham chiếu); khi thêm, bảng sẽ ghi rõ nguồn.

@@ -22,9 +22,9 @@
 (function (root) {
   "use strict";
 
-  const T = { 127: "i32", 126: "i64", 125: "f32", 124: "f64", 112: "funcref", 111: "externref" };
-  const TYPE_CODE = { i32: 127, i64: 126, f32: 125, f64: 124, funcref: 112, externref: 111 };
-  const PREFIXES = new Set([0xFC]);
+  const T = { 127: "i32", 126: "i64", 125: "f32", 124: "f64", 123: "v128", 112: "funcref", 111: "externref" };
+  const TYPE_CODE = { i32: 127, i64: 126, f32: 125, f64: 124, v128: 123, funcref: 112, externref: 111 };
+  const PREFIXES = new Set([0xFC, 0xFD]);
 
   // [byte, tên tham chiếu, loại toán hạng]
   const RAW = [
@@ -99,6 +99,65 @@
     [0xFC, 8, "memory.init", "dz"], [0xFC, 9, "data.drop", "dat"], [0xFC, 10, "memory.copy", "zz"], [0xFC, 11, "memory.fill", "z"],
     [0xFC, 12, "table.init", "et"], [0xFC, 13, "elem.drop", "elm"], [0xFC, 14, "table.copy", "tt"],
     [0xFC, 15, "table.grow", "tbl"], [0xFC, 16, "table.size", "tbl"], [0xFC, 17, "table.fill", "tbl"],
+    // --- Tiền tố 253 (0xFD): SIMD 128-bit, xếp theo số k (sinh từ bản trích đặc tả, rồi kiểm lại bằng tools/doi-chieu-dac-ta.js) ---
+    [0xFD, 0, "v128.load", "mem"], [0xFD, 1, "v128.load8x8_s", "mem"], [0xFD, 2, "v128.load8x8_u", "mem"], [0xFD, 3, "v128.load16x4_s", "mem"],
+    [0xFD, 4, "v128.load16x4_u", "mem"], [0xFD, 5, "v128.load32x2_s", "mem"], [0xFD, 6, "v128.load32x2_u", "mem"], [0xFD, 7, "v128.load8_splat", "mem"],
+    [0xFD, 8, "v128.load16_splat", "mem"], [0xFD, 9, "v128.load32_splat", "mem"], [0xFD, 10, "v128.load64_splat", "mem"],
+    [0xFD, 11, "v128.store", "mem"], [0xFD, 12, "v128.const", "v16"], [0xFD, 13, "i8x16.shuffle", "shf"], [0xFD, 14, "i8x16.swizzle"],
+    [0xFD, 15, "i8x16.splat"], [0xFD, 16, "i16x8.splat"], [0xFD, 17, "i32x4.splat"], [0xFD, 18, "i64x2.splat"], [0xFD, 19, "f32x4.splat"],
+    [0xFD, 20, "f64x2.splat"], [0xFD, 21, "i8x16.extract_lane_s", "ln"], [0xFD, 22, "i8x16.extract_lane_u", "ln"], [0xFD, 23, "i8x16.replace_lane", "ln"],
+    [0xFD, 24, "i16x8.extract_lane_s", "ln"], [0xFD, 25, "i16x8.extract_lane_u", "ln"], [0xFD, 26, "i16x8.replace_lane", "ln"],
+    [0xFD, 27, "i32x4.extract_lane", "ln"], [0xFD, 28, "i32x4.replace_lane", "ln"], [0xFD, 29, "i64x2.extract_lane", "ln"],
+    [0xFD, 30, "i64x2.replace_lane", "ln"], [0xFD, 31, "f32x4.extract_lane", "ln"], [0xFD, 32, "f32x4.replace_lane", "ln"],
+    [0xFD, 33, "f64x2.extract_lane", "ln"], [0xFD, 34, "f64x2.replace_lane", "ln"], [0xFD, 35, "i8x16.eq"], [0xFD, 36, "i8x16.ne"],
+    [0xFD, 37, "i8x16.lt_s"], [0xFD, 38, "i8x16.lt_u"], [0xFD, 39, "i8x16.gt_s"], [0xFD, 40, "i8x16.gt_u"], [0xFD, 41, "i8x16.le_s"],
+    [0xFD, 42, "i8x16.le_u"], [0xFD, 43, "i8x16.ge_s"], [0xFD, 44, "i8x16.ge_u"], [0xFD, 45, "i16x8.eq"], [0xFD, 46, "i16x8.ne"],
+    [0xFD, 47, "i16x8.lt_s"], [0xFD, 48, "i16x8.lt_u"], [0xFD, 49, "i16x8.gt_s"], [0xFD, 50, "i16x8.gt_u"], [0xFD, 51, "i16x8.le_s"],
+    [0xFD, 52, "i16x8.le_u"], [0xFD, 53, "i16x8.ge_s"], [0xFD, 54, "i16x8.ge_u"], [0xFD, 55, "i32x4.eq"], [0xFD, 56, "i32x4.ne"],
+    [0xFD, 57, "i32x4.lt_s"], [0xFD, 58, "i32x4.lt_u"], [0xFD, 59, "i32x4.gt_s"], [0xFD, 60, "i32x4.gt_u"], [0xFD, 61, "i32x4.le_s"],
+    [0xFD, 62, "i32x4.le_u"], [0xFD, 63, "i32x4.ge_s"], [0xFD, 64, "i32x4.ge_u"], [0xFD, 65, "f32x4.eq"], [0xFD, 66, "f32x4.ne"],
+    [0xFD, 67, "f32x4.lt"], [0xFD, 68, "f32x4.gt"], [0xFD, 69, "f32x4.le"], [0xFD, 70, "f32x4.ge"], [0xFD, 71, "f64x2.eq"],
+    [0xFD, 72, "f64x2.ne"], [0xFD, 73, "f64x2.lt"], [0xFD, 74, "f64x2.gt"], [0xFD, 75, "f64x2.le"], [0xFD, 76, "f64x2.ge"],
+    [0xFD, 77, "v128.not"], [0xFD, 78, "v128.and"], [0xFD, 79, "v128.andnot"], [0xFD, 80, "v128.or"], [0xFD, 81, "v128.xor"],
+    [0xFD, 82, "v128.bitselect"], [0xFD, 83, "v128.any_true"], [0xFD, 84, "v128.load8_lane", "ml"], [0xFD, 85, "v128.load16_lane", "ml"],
+    [0xFD, 86, "v128.load32_lane", "ml"], [0xFD, 87, "v128.load64_lane", "ml"], [0xFD, 88, "v128.store8_lane", "ml"],
+    [0xFD, 89, "v128.store16_lane", "ml"], [0xFD, 90, "v128.store32_lane", "ml"], [0xFD, 91, "v128.store64_lane", "ml"],
+    [0xFD, 92, "v128.load32_zero", "mem"], [0xFD, 93, "v128.load64_zero", "mem"], [0xFD, 94, "f32x4.demote_f64x2_zero"],
+    [0xFD, 95, "f64x2.promote_low_f32x4"], [0xFD, 96, "i8x16.abs"], [0xFD, 97, "i8x16.neg"], [0xFD, 98, "i8x16.popcnt"],
+    [0xFD, 99, "i8x16.all_true"], [0xFD, 100, "i8x16.bitmask"], [0xFD, 101, "i8x16.narrow_i16x8_s"], [0xFD, 102, "i8x16.narrow_i16x8_u"],
+    [0xFD, 103, "f32x4.ceil"], [0xFD, 104, "f32x4.floor"], [0xFD, 105, "f32x4.trunc"], [0xFD, 106, "f32x4.nearest"],
+    [0xFD, 107, "i8x16.shl"], [0xFD, 108, "i8x16.shr_s"], [0xFD, 109, "i8x16.shr_u"], [0xFD, 110, "i8x16.add"], [0xFD, 111, "i8x16.add_sat_s"],
+    [0xFD, 112, "i8x16.add_sat_u"], [0xFD, 113, "i8x16.sub"], [0xFD, 114, "i8x16.sub_sat_s"], [0xFD, 115, "i8x16.sub_sat_u"],
+    [0xFD, 116, "f64x2.ceil"], [0xFD, 117, "f64x2.floor"], [0xFD, 118, "i8x16.min_s"], [0xFD, 119, "i8x16.min_u"], [0xFD, 120, "i8x16.max_s"],
+    [0xFD, 121, "i8x16.max_u"], [0xFD, 122, "f64x2.trunc"], [0xFD, 123, "i8x16.avgr_u"], [0xFD, 124, "i16x8.extadd_pairwise_i8x16_s"],
+    [0xFD, 125, "i16x8.extadd_pairwise_i8x16_u"], [0xFD, 126, "i32x4.extadd_pairwise_i16x8_s"], [0xFD, 127, "i32x4.extadd_pairwise_i16x8_u"],
+    [0xFD, 128, "i16x8.abs"], [0xFD, 129, "i16x8.neg"], [0xFD, 130, "i16x8.q15mulr_sat_s"], [0xFD, 131, "i16x8.all_true"],
+    [0xFD, 132, "i16x8.bitmask"], [0xFD, 133, "i16x8.narrow_i32x4_s"], [0xFD, 134, "i16x8.narrow_i32x4_u"], [0xFD, 135, "i16x8.extend_low_i8x16_s"],
+    [0xFD, 136, "i16x8.extend_high_i8x16_s"], [0xFD, 137, "i16x8.extend_low_i8x16_u"], [0xFD, 138, "i16x8.extend_high_i8x16_u"],
+    [0xFD, 139, "i16x8.shl"], [0xFD, 140, "i16x8.shr_s"], [0xFD, 141, "i16x8.shr_u"], [0xFD, 142, "i16x8.add"], [0xFD, 143, "i16x8.add_sat_s"],
+    [0xFD, 144, "i16x8.add_sat_u"], [0xFD, 145, "i16x8.sub"], [0xFD, 146, "i16x8.sub_sat_s"], [0xFD, 147, "i16x8.sub_sat_u"],
+    [0xFD, 148, "f64x2.nearest"], [0xFD, 149, "i16x8.mul"], [0xFD, 150, "i16x8.min_s"], [0xFD, 151, "i16x8.min_u"], [0xFD, 152, "i16x8.max_s"],
+    [0xFD, 153, "i16x8.max_u"], [0xFD, 155, "i16x8.avgr_u"], [0xFD, 156, "i16x8.extmul_low_i8x16_s"], [0xFD, 157, "i16x8.extmul_high_i8x16_s"],
+    [0xFD, 158, "i16x8.extmul_low_i8x16_u"], [0xFD, 159, "i16x8.extmul_high_i8x16_u"], [0xFD, 160, "i32x4.abs"], [0xFD, 161, "i32x4.neg"],
+    [0xFD, 163, "i32x4.all_true"], [0xFD, 164, "i32x4.bitmask"], [0xFD, 167, "i32x4.extend_low_i16x8_s"], [0xFD, 168, "i32x4.extend_high_i16x8_s"],
+    [0xFD, 169, "i32x4.extend_low_i16x8_u"], [0xFD, 170, "i32x4.extend_high_i16x8_u"], [0xFD, 171, "i32x4.shl"], [0xFD, 172, "i32x4.shr_s"],
+    [0xFD, 173, "i32x4.shr_u"], [0xFD, 174, "i32x4.add"], [0xFD, 177, "i32x4.sub"], [0xFD, 181, "i32x4.mul"], [0xFD, 182, "i32x4.min_s"],
+    [0xFD, 183, "i32x4.min_u"], [0xFD, 184, "i32x4.max_s"], [0xFD, 185, "i32x4.max_u"], [0xFD, 186, "i32x4.dot_i16x8_s"],
+    [0xFD, 188, "i32x4.extmul_low_i16x8_s"], [0xFD, 189, "i32x4.extmul_high_i16x8_s"], [0xFD, 190, "i32x4.extmul_low_i16x8_u"],
+    [0xFD, 191, "i32x4.extmul_high_i16x8_u"], [0xFD, 192, "i64x2.abs"], [0xFD, 193, "i64x2.neg"], [0xFD, 195, "i64x2.all_true"],
+    [0xFD, 196, "i64x2.bitmask"], [0xFD, 199, "i64x2.extend_low_i32x4_s"], [0xFD, 200, "i64x2.extend_high_i32x4_s"],
+    [0xFD, 201, "i64x2.extend_low_i32x4_u"], [0xFD, 202, "i64x2.extend_high_i32x4_u"], [0xFD, 203, "i64x2.shl"], [0xFD, 204, "i64x2.shr_s"],
+    [0xFD, 205, "i64x2.shr_u"], [0xFD, 206, "i64x2.add"], [0xFD, 209, "i64x2.sub"], [0xFD, 213, "i64x2.mul"], [0xFD, 214, "i64x2.eq"],
+    [0xFD, 215, "i64x2.ne"], [0xFD, 216, "i64x2.lt_s"], [0xFD, 217, "i64x2.gt_s"], [0xFD, 218, "i64x2.le_s"], [0xFD, 219, "i64x2.ge_s"],
+    [0xFD, 220, "i64x2.extmul_low_i32x4_s"], [0xFD, 221, "i64x2.extmul_high_i32x4_s"], [0xFD, 222, "i64x2.extmul_low_i32x4_u"],
+    [0xFD, 223, "i64x2.extmul_high_i32x4_u"], [0xFD, 224, "f32x4.abs"], [0xFD, 225, "f32x4.neg"], [0xFD, 227, "f32x4.sqrt"],
+    [0xFD, 228, "f32x4.add"], [0xFD, 229, "f32x4.sub"], [0xFD, 230, "f32x4.mul"], [0xFD, 231, "f32x4.div"], [0xFD, 232, "f32x4.min"],
+    [0xFD, 233, "f32x4.max"], [0xFD, 234, "f32x4.pmin"], [0xFD, 235, "f32x4.pmax"], [0xFD, 236, "f64x2.abs"], [0xFD, 237, "f64x2.neg"],
+    [0xFD, 239, "f64x2.sqrt"], [0xFD, 240, "f64x2.add"], [0xFD, 241, "f64x2.sub"], [0xFD, 242, "f64x2.mul"], [0xFD, 243, "f64x2.div"],
+    [0xFD, 244, "f64x2.min"], [0xFD, 245, "f64x2.max"], [0xFD, 246, "f64x2.pmin"], [0xFD, 247, "f64x2.pmax"], [0xFD, 248, "i32x4.trunc_sat_f32x4_s"],
+    [0xFD, 249, "i32x4.trunc_sat_f32x4_u"], [0xFD, 250, "f32x4.convert_i32x4_s"], [0xFD, 251, "f32x4.convert_i32x4_u"],
+    [0xFD, 252, "i32x4.trunc_sat_f64x2_s_zero"], [0xFD, 253, "i32x4.trunc_sat_f64x2_u_zero"], [0xFD, 254, "f64x2.convert_low_i32x4_s"],
+    [0xFD, 255, "f64x2.convert_low_i32x4_u"],
   ];
 
   // ---- Nghĩa tiếng Việt (mô tả, không phải từ khóa) ----
@@ -155,12 +214,70 @@
   const bitsOf = t => (t === "i64" || t === "f64") ? 64 : 32;
 
   const hex2 = n => n.toString(16).toUpperCase().padStart(2, "0");
+  const ulebHex = n => { const o = []; do { let b = n & 0x7F; n >>>= 7; if (n) b |= 0x80; o.push(hex2(b)); } while (n); return o.join(" "); };
+
+  // ---- SIMD (tiền tố 253): chữ ký và nghĩa suy từ tên, rồi được V8 kiểm từng lệnh trong bài thử ----
+  const SHAPE = { i8x16: [16, "i32", 8], i16x8: [8, "i32", 16], i32x4: [4, "i32", 32], i64x2: [2, "i64", 64], f32x4: [4, "f32", 32], f64x2: [2, "f64", 64] };
+  const SIMD_UNARY = /^(not|abs|neg|popcnt|sqrt|ceil|floor|trunc|nearest|extend_|extadd_pairwise_|convert_|demote_|promote_)/;
+  const SIMD_VI = {
+    and: "VÀ từng bit", or: "HOẶC từng bit", xor: "HOẶC LOẠI TRỪ từng bit", not: "đảo từng bit", andnot: "VÀ với phần đảo của vectơ thứ hai",
+    bitselect: "chọn từng bit: bit của mặt nạ (vectơ thứ ba) là 1 lấy từ vectơ thứ nhất, là 0 lấy từ vectơ thứ hai",
+    any_true: "có ít nhất một bit khác 0 thì ra 1", all_true: "mọi làn khác 0 thì ra 1", bitmask: "gom bit cao nhất của từng làn thành một số i32",
+    swizzle: "chọn byte theo chỉ số ở vectơ thứ hai; chỉ số từ 16 trở lên cho 0", shuffle: "chọn 16 byte từ hai vectơ theo 16 chỉ số cố định (0–31)",
+    splat: "chép một số ra mọi làn", extract_lane: "đọc một làn", extract_lane_s: "đọc một làn (giữ dấu)", extract_lane_u: "đọc một làn (điền 0)",
+    replace_lane: "thay một làn", avgr_u: "trung bình làm tròn lên (không dấu)", q15mulr_sat_s: "nhân Q15 làm tròn, bão hòa",
+    add_sat_s: "cộng bão hòa (có dấu)", add_sat_u: "cộng bão hòa (không dấu)", sub_sat_s: "trừ bão hòa (có dấu)", sub_sat_u: "trừ bão hòa (không dấu)",
+    min_s: "số nhỏ hơn (có dấu)", min_u: "số nhỏ hơn (không dấu)", max_s: "số lớn hơn (có dấu)", max_u: "số lớn hơn (không dấu)",
+    pmin: "nhỏ hơn kiểu b < a ? b : a", pmax: "lớn hơn kiểu a < b ? b : a", dot_i16x8_s: "nhân từng cặp i16 rồi cộng đôi một thành i32",
+  };
+  function describeSimd(e, name) {
+    const [sh, op] = name.split(".");
+    const S = SHAPE[sh];
+    let m;
+    const V = "v128";
+    if (sh === "v128" && (m = op.match(/^load(8x8|16x4|32x2)_([su])$/))) {
+      const [n, k] = m[1].split("x").map(Number); e.pop = ["i32"]; e.push = [V]; e.align = 3; e.bytes = 8;
+      e.vi = `đọc ${k} số ${n}-bit, nới ${m[2] === "s" ? "giữ dấu" : "điền 0"} thành ${k} làn ${2 * n}-bit`;
+    } else if (sh === "v128" && (m = op.match(/^load(8|16|32|64)_(splat|zero)$/))) {
+      const n = +m[1]; e.pop = ["i32"]; e.push = [V]; e.align = NATURAL_ALIGN[n]; e.bytes = n / 8;
+      e.vi = m[2] === "splat" ? `đọc ${n / 8} byte, chép ra mọi làn ${n}-bit` : `đọc ${n / 8} byte vào làn thấp nhất, phần còn lại là 0`;
+    } else if (sh === "v128" && (m = op.match(/^(load|store)(8|16|32|64)_lane$/))) {
+      const n = +m[2]; e.align = NATURAL_ALIGN[n]; e.bytes = n / 8; e.lanes = 128 / n;
+      if (m[1] === "load") { e.pop = ["i32", V]; e.push = [V]; e.vi = `đọc ${n / 8} byte vào một làn ${n}-bit, giữ các làn khác`; }
+      else { e.pop = ["i32", V]; e.push = []; e.vi = `ghi một làn ${n}-bit vào bộ nhớ`; }
+    } else if (name === "v128.load") { e.pop = ["i32"]; e.push = [V]; e.align = 4; e.bytes = 16; e.vi = "đọc 16 byte thành một vectơ"; }
+    else if (name === "v128.store") { e.pop = ["i32", V]; e.push = []; e.align = 4; e.bytes = 16; e.vi = "ghi 16 byte của vectơ vào bộ nhớ"; }
+    else if (name === "v128.const") { e.pop = []; e.push = [V]; e.vi = "nạp hằng vectơ: 16 byte, byte thấp trước"; }
+    else if (name === "i8x16.shuffle" || name === "i8x16.swizzle") { e.pop = [V, V]; e.push = [V]; e.vi = SIMD_VI[op]; }
+    else if (name === "v128.bitselect") { e.pop = [V, V, V]; e.push = [V]; e.vi = SIMD_VI.bitselect; }
+    else if (op === "splat") { e.pop = [S[1]]; e.push = [V]; e.vi = `${SIMD_VI.splat} (${S[0]} làn)`; }
+    else if (/^extract_lane/.test(op)) { e.pop = [V]; e.push = [S[1]]; e.lanes = S[0]; e.vi = `${SIMD_VI[op]} trong ${S[0]} làn`; }
+    else if (op === "replace_lane") { e.pop = [V, S[1]]; e.push = [V]; e.lanes = S[0]; e.vi = `${SIMD_VI[op]} trong ${S[0]} làn`; }
+    else if (/^(any_true|all_true|bitmask)$/.test(op)) { e.pop = [V]; e.push = ["i32"]; e.vi = SIMD_VI[op]; }
+    else if (/^(shl|shr_s|shr_u)$/.test(op)) { e.pop = [V, "i32"]; e.push = [V]; e.vi = `${STEM_VI[op]} từng làn, số bước lấy theo modulo ${S[2]}`; }
+    else if (SIMD_UNARY.test(op)) {
+      e.pop = [V]; e.push = [V];
+      if ((m = op.match(/^(extend|extadd_pairwise|convert|trunc_sat|demote|promote)_(?:(low|high)_)?([if]\d+x\d+)(?:_([su]))?(_zero)?$/)) || (m = op.match(/^(trunc_sat|demote|promote|convert)_(low_)?([if]\d+x\d+)_?([su])?(_zero)?$/))) {
+        e.vi = `đổi từng làn ${m[3]} sang ${sh}` + (m[2] === "low" ? " (nửa thấp)" : m[2] === "high" ? " (nửa cao)" : "")
+          + (m[4] === "s" ? " (có dấu)" : m[4] === "u" ? " (không dấu)" : "") + (op.startsWith("extadd") ? ", cộng từng cặp kề nhau" : "")
+          + (op.startsWith("trunc_sat") ? ", bão hòa, NaN ra 0" : "") + (m[5] ? ", hai làn cao là 0" : "");
+      } else e.vi = (SIMD_VI[op] || STEM_VI[op] || "") + (sh === "v128" ? "" : " từng làn");
+    } else if ((m = op.match(/^extmul_(low|high)_(i\d+x\d+)_([su])$/))) {
+      e.pop = [V, V]; e.push = [V]; e.vi = `nhân nửa ${m[1] === "low" ? "thấp" : "cao"} các làn ${m[2]} ${m[3] === "s" ? "(có dấu)" : "(không dấu)"}, kết quả rộng gấp đôi`;
+    } else if ((m = op.match(/^narrow_(i\d+x\d+)_([su])$/))) {
+      e.pop = [V, V]; e.push = [V]; e.vi = `thu hẹp hai vectơ ${m[1]} thành ${sh}, bão hòa ${m[2] === "s" ? "có dấu" : "không dấu"}`;
+    } else if (/^(eq|ne|lt|gt|le|ge)(_[su])?$/.test(op)) { e.pop = [V, V]; e.push = [V]; e.vi = `so sánh từng làn, ${STEM_VI[op]}: đúng thì làn toàn bit 1, sai thì 0`; }
+    else { e.pop = [V, V]; e.push = [V]; e.vi = (SIMD_VI[op] || STEM_VI[op]) + (sh === "v128" || op.startsWith("dot") ? "" : " từng làn"); }
+    if (!e.vi || /^undefined| undefined/.test(e.vi) || e.vi.startsWith(" ")) throw new Error("Thiếu nghĩa cho " + name);
+    return e;
+  }
   function describe(name, byte, sub) {
     const [ty, op] = name.split(".");
     const pre = sub !== undefined;
     const e = { code: byte, at: "@" + byte + (pre ? ":" + sub : ""), key: String(byte) + (pre ? ":" + sub : ""),
-                hex: "0x" + hex2(byte) + (pre ? " " + hex2(sub) : ""), ref: name };
+                hex: "0x" + hex2(byte) + (pre ? " " + ulebHex(sub) : ""), ref: name };
     if (pre) e.sub = sub;
+    if (byte === 0xFD) return describeSimd(e, name);
     if (FIXED_VI[name]) e.vi = FIXED_VI[name];
     if (byte === 0x1C) e.vi = FIXED_VI.select + " (ghi rõ kiểu, bắt buộc với kiểu tham chiếu)";
     if (name in FIXED_STACK) { const st = FIXED_STACK[name]; if (st) { e.pop = st[0]; e.push = st[1]; } return e; }

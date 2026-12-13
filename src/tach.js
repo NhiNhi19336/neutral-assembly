@@ -7,8 +7,8 @@
   "use strict";
   const BM = typeof require === "function" ? require("./bang-ma.js") : root.AtxBangMa;
   const LEB = typeof require === "function" ? require("./leb.js") : root.AtxLeb;
-  const TN = { 127: "i32", 126: "i64", 125: "f32", 124: "f64", 112: "funcref", 111: "externref" };
-  const BLOCK_BYTES = new Set([0x40, 127, 126, 125, 124, 112, 111]);
+  const TN = { 127: "i32", 126: "i64", 125: "f32", 124: "f64", 123: "v128", 112: "funcref", 111: "externref" };
+  const BLOCK_BYTES = new Set([0x40, 127, 126, 125, 124, 123, 112, 111]);
 
   function disassemble(input, opts) {
     const o = Object.assign({ comments: true }, opts);
@@ -36,7 +36,8 @@
       if (op === 0x41) v = String(s32()); else if (op === 0x42) v = String(s64()); else if (op === 0x43) v = fnum(4); else if (op === 0x44) v = fnum(8);
       else if (op === 0xD0) v = "@208." + u8();
       else if (op === 0xD2) v = "@210." + u32();
-      else fail(`biểu thức hằng mới hỗ trợ @65..@68, @208, @210; gặp @${op}`);
+      else if (op === 0xFD) { const k = u32(); if (k !== 12) fail(`biểu thức hằng chỉ nhận @253:12, gặp @253:${k}`); v = "@253:12." + Array.from(b.subarray(p, p + 16)).join("."); p += 16; }
+      else fail(`biểu thức hằng mới hỗ trợ @65..@68, @208, @210, @253:12; gặp @${op}`);
       if (u8() !== 0x0B) fail("biểu thức hằng thiếu @11");
       return { op, v };
     };
@@ -149,6 +150,10 @@
           case "i64": args = [s64()]; break;
           case "f32": args = [fnum(4)]; break;
           case "f64": args = [fnum(8)]; break;
+          case "ml": { args = [u32(), u32(), u8()]; if (args[2] >= op.lanes) fail(`@${key}: làn ${args[2]} vượt số làn ${op.lanes}`); break; }
+          case "ln": { args = [u8()]; if (args[0] >= op.lanes) fail(`@${key}: làn ${args[0]} vượt số làn ${op.lanes}`); break; }
+          case "v16": args = Array.from(b.subarray(p, p + 16)); if (args.length < 16) fail("v128.const bị cụt"); p += 16; break;
+          case "shf": args = Array.from(b.subarray(p, p + 16)); if (args.length < 16) fail("i8x16.shuffle bị cụt"); p += 16; if (args.some(x => x > 31)) fail("chỉ số xáo trộn vượt 31"); break;
         }
         if (key === "11" || key === "5") depth--;
         const pad = "  ".repeat(Math.max(depth - 1, 0));

@@ -1,0 +1,24 @@
+# Cộng mảng i32 bằng SIMD: mỗi vòng cộng 4 số một lúc bằng @253:174 (i32x4.add) trên kiểu 123 (v128).
+# Chạy (trong bài thử): ghi 10 số 1..10 rồi tong(10) = 55. Phần lẻ không đủ 4 số cộng từng số như tong-mang.
+@0:5 1
+@0:1 ghi 127 127                 # ghi(chỉ số, giá trị)
+@32 0 @65 4 @108 @32 1 @54 2 0
+@11
+@0:1 tong 127 : 127              # tổng n phần tử đầu
+@0:2 127 123 127                 # biến 1 = địa chỉ byte, biến 2 = tổng vectơ (4 làn), biến 3 = tổng
+@2 64 @3 64
+  @32 1 @65 16 @106 @32 0 @65 4 @108 @74 @13 1    # còn dưới 4 phần tử thì thoát (@74 = i32.gt_s)
+  @32 2 @32 1 @253:0 @253:174 @33 2               # nạp 16 byte (@253:0 = v128.load), cộng vào tổng vectơ
+  @32 1 @65 16 @106 @33 1
+  @12 0
+@11 @11
+# cộng 4 làn lại (@253:27 = i32x4.extract_lane, số theo sau là làn)
+@32 2 @253:27 0 @32 2 @253:27 1 @106 @32 2 @253:27 2 @106 @32 2 @253:27 3 @106 @33 3
+@2 64 @3 64
+  @32 1 @32 0 @65 4 @108 @78 @13 1                # hết mảng thì thoát (@78 = i32.ge_s)
+  @32 3 @32 1 @40 2 0 @106 @33 3
+  @32 1 @65 4 @106 @33 1
+  @12 0
+@11 @11
+@32 3
+@11

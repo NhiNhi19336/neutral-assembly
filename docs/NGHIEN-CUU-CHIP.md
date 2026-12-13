@@ -92,7 +92,7 @@ Nếu muốn dùng chung với hệ sinh thái sẵn có, có thể đặt tên 
 
 1. Giữ bảng @ đúng bằng WebAssembly 1.0 (đã xong, 172 mã, đối chiếu với đặc tả).
 2. Thêm các bản mở rộng của WebAssembly 2.0 trừ SIMD: nới dấu (192–196), tiền tố 252 (cắt bão hòa, bộ nhớ khối, bảng), tham chiếu, nhiều giá trị trả về (đã xong, 201 mã, đối chiếu với đặc tả 2.0). Lệnh có tiền tố viết `@252:k`; không viết `@252.k` vì dấu chấm đã có nghĩa là toán hạng.
-   Bước kế: SIMD (tiền tố 253).
+   SIMD 128-bit, tiền tố 253 (đã xong, 236 mã, tổng 437, đối chiếu với đặc tả 2.0, chạy thật từng làn). Trên chip, mỗi lệnh v128 ứng với lệnh vectơ của máy: NEON trên ARM64, SSE trên x86-64; vi điều khiển không có khối vectơ thì máy ảo tự chia ra từng làn.
 3. Thử nối WASI làm cổng hệ điều hành.
 4. Thử một bộ hạ đơn giản cho một tập con (chỉ i32, i64, khối, nhánh) ra hợp ngữ ARM64 dạng chữ, rồi so kết quả chạy với bản `.wasm` trên nhiều đầu vào (thử chéo). Cách dịch một lượt theo khuôn như V8 Liftoff hay wasm3 là điểm khởi đầu dễ nhất.
 

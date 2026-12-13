@@ -109,7 +109,7 @@ test("nghĩa: mọi lệnh số học, so sánh, chuyển kiểu chạy ra đún
 });
 
 test("nghĩa: lệnh bộ nhớ đọc/ghi đúng số byte, đúng dấu", () => {
-  const mods = BM.OPS.filter(o => o.imm === "mem");
+  const mods = BM.OPS.filter(o => o.imm === "mem" && o.code !== 0xFD);   // nạp, ghi SIMD thử ở tests/simd.test.js
   assert.equal(mods.length, 23);
   for (const op of mods) {
     const isLoad = op.ref.includes("load");

@@ -1,6 +1,6 @@
 # @_x · neutral-assembly
 
-Tầng thấp của ngôn ngữ trung lập @_x. Mỗi `@N` là đúng một byte lệnh WebAssembly, viết bằng số thập phân: `@32` là `local.get`, `@65` là `i32.const`, `@106` là `i32.add`. Lệnh có tiền tố viết `@252:k`, đúng hai byte `FC k`: `@252:10` là `memory.copy`. Bảng phủ WebAssembly 2.0 trừ SIMD. Tệp `.lenh` được ghép thẳng ra `.wasm`, không qua WAT.
+Tầng thấp của ngôn ngữ trung lập @_x. Mỗi `@N` là đúng một byte lệnh WebAssembly, viết bằng số thập phân: `@32` là `local.get`, `@65` là `i32.const`, `@106` là `i32.add`. Lệnh có tiền tố viết `@252:k` hoặc `@253:k`: byte tiền tố rồi k mã hóa LEB128, ví dụ `@252:10` là `memory.copy` (`FC 0A`), `@253:174` là `i32x4.add` (`FD AE 01`). Bảng phủ trọn WebAssembly 2.0, cả SIMD 128-bit. Tệp `.lenh` được ghép thẳng ra `.wasm`, không qua WAT.
 
 Lõi chỉ có số. Tên bằng tiếng nào cũng là một gói tên đặt bên trên, đổi qua lại 1-1 và không đổi một bit nào của tệp `.wasm`.
 
@@ -31,12 +31,12 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 
 ## Trong repo
 
-- `src/bang-ma.js`: bảng 201 mã (172 của 1.0, 29 thêm ở 2.0), nguồn duy nhất cho mọi thứ khác
+- `src/bang-ma.js`: bảng 437 mã (172 của 1.0, 29 thêm ở 2.0, 236 lệnh SIMD), nguồn duy nhất cho mọi thứ khác
 - `src/ghep.js`, `src/tach.js`, `src/leb.js`: ghép và tách
 - `src/goi.js`: nạp gói tên, đổi qua lại
 - `goi/`: gói tham chiếu (tên trong đặc tả) và gói tiếng Việt mẫu
-- `vi-du/`: 14 bài mẫu, từ cộng hai số đến bảng nhảy, gọi gián tiếp, hàm nhập từ ngoài, bộ nhớ khối, bảng tham chiếu, nhiều kết quả
-- `docs/CU-PHAP.md`: cú pháp, vì sao khai báo là `@0:k` chứ không phải `@96`, vì sao `@252:k` không lẫn với `@0:k`
+- `vi-du/`: 15 bài mẫu, từ cộng hai số đến bảng nhảy, gọi gián tiếp, hàm nhập từ ngoài, bộ nhớ khối, bảng tham chiếu, nhiều kết quả, cộng mảng bằng SIMD
+- `docs/CU-PHAP.md`: cú pháp, vì sao khai báo là `@0:k` chứ không phải `@96`, vì sao `@252:k`, `@253:k` không lẫn với `@0:k`, cách viết hằng 16 byte và chỉ số làn
 - `docs/BANG-MA.md`: bảng mã đầy đủ (sinh tự động)
 - `docs/THEM-NGON-NGU.md`: cách thêm một ngôn ngữ, nạp 13 gói cũ
 - `docs/NGHIEN-CUU-CHIP.md`: hạ xuống ARM64/x86-64, bộ nhớ, i64/f64, cổng syscall, chạy trên vi điều khiển
@@ -44,18 +44,19 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 
 ## Kiểm độ chính xác thế nào
 
-- Bảng mã được so tự động với tệp nguồn của đặc tả WebAssembly 2.0: 201/201 khớp byte và tên (phần 1.0 vẫn khớp 172/172 với đặc tả 1.0).
+- Bảng mã được so tự động với tệp nguồn của đặc tả WebAssembly 2.0: 437/437 khớp byte và tên (phần 1.0 vẫn khớp 172/172 với đặc tả 1.0). Tên lệnh SIMD đọc qua bảng macro của đặc tả, không gõ tay.
 - Mỗi mã được đặt vào một mô-đun và kiểm bằng `WebAssembly.validate`, rồi tách và ghép lại phải ra đúng byte cũ.
 - 136 lệnh số được chạy thật và so với cách tính viết riêng: 7944 phép so cho 1.0, 257 phép so cho 13 lệnh mở rộng dấu và đổi kiểu bão hòa của 2.0.
+- Cả 236 lệnh SIMD được chạy thật và so từng làn với cách tính viết riêng: mọi chỉ số làn, nhiều bộ chỉ số xáo trộn, NaN có đuôi khác nhau, 0 và -0, biên tràn và bão hòa, nạp ghi ở địa chỉ lệch và ca vượt cuối bộ nhớ.
 - Bộ nhớ khối, bảng, tham chiếu, nhiều kết quả và cả 8 dạng đoạn phần tử, 3 dạng đoạn dữ liệu được chạy thật với kết quả tính tay, kể cả các ca phải bẫy.
-- 14 bài mẫu chạy ra đúng kết quả. `vi-du/cong.lenh` ra đúng 44 byte giống bản viết tay của repo cũ.
+- 15 bài mẫu chạy ra đúng kết quả. `vi-du/cong.lenh` ra đúng 44 byte giống bản viết tay của repo cũ.
 - Một phần bản hạ tay sang x86-64 đã chạy thật. Bản ARM64 mới dịch được.
 
 Chi tiết và các điểm còn mở ở `docs/RUI-RO.md`.
 
 ## English
 
-@_x is a neutral low-level notation: each `@N` is exactly one WebAssembly opcode byte in decimal (prefixed ops as `@252:k` = bytes `FC k`; WebAssembly 2.0 without SIMD, 201 opcodes), and `.lenh` files assemble straight to `.wasm`. Human-language names live in separate name packs that map 1-1 to the numbers and never change the output bytes. The opcode table is checked mechanically against the spec source, every opcode is validated and round-tripped, and numeric ops are tested against an independent reference.
+@_x is a neutral low-level notation: each `@N` is exactly one WebAssembly opcode byte in decimal (prefixed ops as `@252:k` / `@253:k` = prefix byte then LEB128 k; full WebAssembly 2.0 including 128-bit SIMD, 437 opcodes), and `.lenh` files assemble straight to `.wasm`. Human-language names live in separate name packs that map 1-1 to the numbers and never change the output bytes. The opcode table is checked mechanically against the spec source, every opcode is validated and round-tripped, and numeric ops are tested against an independent reference.
 
 ## Ghi công
 

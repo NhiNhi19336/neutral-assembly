@@ -26,16 +26,17 @@ test("bảng mã: phần 1.0 vẫn đủ 172 lệnh, khớp danh sách trích t�
   assert.equal(spec.length, 172);
   for (const [b, n] of spec) assert.equal(BM.BY_CODE.get(+b).ref, n, "@" + b);
 });
-test("bảng mã: 201 lệnh của 2.0 (trừ SIMD), khớp từng khóa và tên trích từ đặc tả 2.0", () => {
-  assert.equal(BM.OPS.length, 201);
-  assert.equal(new Set(BM.OPS.map(o => o.key)).size, 201);
+test("bảng mã: 437 lệnh của 2.0 (cả SIMD), khớp từng khóa và tên trích từ đặc tả 2.0", () => {
+  assert.equal(BM.OPS.length, 437);
+  assert.equal(new Set(BM.OPS.map(o => o.key)).size, 437);
+  assert.equal(BM.OPS.filter(o => o.code === 253).length, 236);
   const spec = specList("tests/dac-ta-2.0.txt");
-  assert.equal(spec.length, 201);
+  assert.equal(spec.length, 437);
   assert.deepEqual(spec.map(r => r[0]).sort(), BM.OPS.map(o => o.key).sort());
   for (const [k, n] of spec) assert.equal(BM.BY_KEY.get(k).ref, n, "@" + k);
-  // lệnh có tiền tố chỉ dùng byte 252, và byte 252 không phải lệnh một byte
-  assert.ok(BM.OPS.filter(o => o.sub !== undefined).every(o => o.code === 252));
-  assert.equal(BM.BY_CODE.get(252), undefined);
+  // lệnh có tiền tố chỉ dùng byte 252, 253, và hai byte đó không phải lệnh một byte
+  assert.ok(BM.OPS.filter(o => o.sub !== undefined).every(o => o.code === 252 || o.code === 253));
+  assert.equal(BM.BY_CODE.get(252), undefined); assert.equal(BM.BY_CODE.get(253), undefined);
 });
 
 test("bảng mã: @N đúng bằng byte opcode (vài mốc quen thuộc)", () => {
@@ -45,10 +46,14 @@ test("bảng mã: @N đúng bằng byte opcode (vài mốc quen thuộc)", () =>
   assert.equal(at(96), "f32.ge");   // @96 là lệnh thật, không dùng làm khai báo hàm
   assert.equal(at(192), "i32.extend8_s"); assert.equal(at(208), "ref.null");
   assert.equal(BM.BY_KEY.get("252:10").ref, "memory.copy"); assert.equal(BM.BY_KEY.get("252:0").ref, "i32.trunc_sat_f32_s");
+  assert.equal(BM.BY_KEY.get("253:12").ref, "v128.const"); assert.equal(BM.BY_KEY.get("253:174").ref, "i32x4.add");
+  // từ k = 128, mã con LEB chiếm hai byte: @253:128 là FD 80 01
+  assert.equal(BM.BY_KEY.get("253:127").hex, "0xFD 7F"); assert.equal(BM.BY_KEY.get("253:128").hex, "0xFD 80 01");
+  assert.equal(BM.BY_KEY.get("253:255").hex, "0xFD FF 01");
 });
 
 // ---------- 2. Mỗi mã lệnh đều ghép ra mô-đun hợp lệ ----------
-const SIG = { i32: 127, i64: 126, f32: 125, f64: 124, funcref: 112, externref: 111 };
+const SIG = { i32: 127, i64: 126, f32: 125, f64: 124, v128: 123, funcref: 112, externref: 111 };
 function moduleFor(op) {
   // bảng 0 funcref, bảng 1 externref; đoạn phần tử 0 chủ động, 1 bị động; đoạn dữ liệu 0 bị động
   const head = "@0:5 1\n@0:4 1\n@0:4 1 - 111\n@0:6 127 1 0 g\n@0:1 -dich : \n@11\n@0:9 0 dich\n@0:9:1 dich\n@0:11:1 \"ab\"\n";
@@ -91,6 +96,10 @@ function moduleFor(op) {
   }
   if (op.imm === "i32" || op.imm === "i64" || op.imm === "f32" || op.imm === "f64") return fn([], op.push, `@${c} 0`);
   const loads = op.pop.map((_, i) => `@32 ${i}`).join(" ");
+  if (op.imm === "v16") return fn([], ["v128"], `@${c} 0 1 127 128 255 -1 -128 7 8 9 10 11 12 13 14 15`);
+  if (op.imm === "shf") return fn(["v128", "v128"], ["v128"], `${loads} @${c} 31 0 16 15 1 2 3 4 5 6 7 8 9 10 11 30`);
+  if (op.imm === "ln") return fn(op.pop, op.push, `${loads} @${c} ${op.lanes - 1}`);            // làn lớn nhất còn hợp lệ
+  if (op.imm === "ml") return fn(op.pop, op.push, `${loads} @${c} ${op.align} 3 ${op.lanes - 1}`);
   return fn(op.pop, op.push, `${loads} @${c}`);
 }
 test("mọi mã lệnh: ghép ra .wasm mà WebAssembly của Node xác nhận hợp lệ", () => {
@@ -165,7 +174,23 @@ test("báo lỗi: mã không thuộc MVP, sai toán hạng, sai cấu trúc", ()
   const bad = (src, re) => assert.throws(() => assemble(src), re);
   bad("@0:1 f\n@200\n@11", /Dòng 2: @200 không phải mã lệnh/);
   bad("@0:1 f\n@6\n@11", /@6 không phải mã lệnh WebAssembly 2.0/);
-  bad("@0:1 f\n@253:0\n@11", /@253 không phải byte tiền tố/);           // SIMD chưa có
+  bad("@0:1 f\n@254:0\n@11", /@254 không phải byte tiền tố/);
+  bad("@0:1 f\n@253\n@11", /@253 là byte tiền tố/);
+  bad("@0:1 f\n@253:154\n@11", /@253:154 không phải mã lệnh/);           // chỗ trống trong dãy SIMD
+  bad("@0:1 f\n@253:256\n@11", /@253:256 không phải mã lệnh/);
+  bad("@0:1 f : 127\n@253:12 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 @253:21 16\n@11", /chỉ có làn 0..15, gặp 16/);
+  bad("@0:1 f : 127\n@253:12 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 @253:29 2\n@11", /chỉ có làn 0..1, gặp 2/);
+  bad("@0:1 f\n@253:12 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n@11", /cần đúng 16 số, gặp 15/);
+  bad("@0:1 f\n@253:12 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 256\n@11", /256 ngoài khoảng -128..255/);
+  bad("@0:1 f\n@253:12 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -129\n@11", /ngoài khoảng/);
+  bad("@0:1 f\n@253:13 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 32\n@11", /32 ngoài khoảng 0..31/);
+  bad("@0:5 1\n@0:1 f\n@65 0 @253:0 5\n@11", /căn lề 5 vượt mức tự nhiên 4 của @253:0/);
+  bad("@0:5 1\n@0:1 f\n@65 0 @253:7 1\n@11", /căn lề 1 vượt mức tự nhiên 0 của @253:7/);
+  bad("@0:5 1\n@0:1 f\n@253:84\n@11", /viết: \[căn-lề \[độ-lệch\]\] làn/);
+  bad("@0:5 1\n@0:1 f\n@253:85 1 0 0 8\n@11", /viết: \[căn-lề \[độ-lệch\]\] làn/);
+  bad("@0:5 1\n@0:1 f\n@253:85 8\n@11", /chỉ có làn 0..7, gặp 8/);
+  bad("@0:6 123 0 0", /giá trị đầu kiểu v128 viết dính 16 byte/);
+  bad("@0:6 123 0 @253:12.1.2.3", /giá trị đầu kiểu v128 viết dính 16 byte/);
   bad("@0:1 f\n@252\n@11", /@252 là byte tiền tố, phải viết kèm số lệnh/);
   bad("@0:1 f\n@252:18\n@11", /@252:18 không phải mã lệnh/);
   bad("@0:1 f\n@106:1\n@11", /@106 không phải byte tiền tố/);
@@ -195,8 +220,8 @@ test("báo lỗi: mã không thuộc MVP, sai toán hạng, sai cấu trúc", ()
 });
 
 // ---------- 6. Gói tên: lớp hiển thị không đổi một bit nào ----------
-test("gói tên: khung gói có đủ 201 lệnh + 20 chỉ thị", () => {
-  assert.equal(Object.keys(G.packSkeleton().ma).length, 221);
+test("gói tên: khung gói có đủ 437 lệnh + 20 chỉ thị", () => {
+  assert.equal(Object.keys(G.packSkeleton().ma).length, 457);
 });
 test("gói tên: đổi sang gói tham chiếu rồi đổi về, .wasm giống hệt", () => {
   const pack = G.loadPack(read("goi/tham-chieu.json"));
