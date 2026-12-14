@@ -1,6 +1,6 @@
 # Nghiên cứu: từ lớp @ xuống máy ảo và chip thật
 
-Tài liệu này ghi lại lớp @ đứng ở đâu, chạy trên phần cứng bằng những cách nào, và nên mở rộng thế nào mà vẫn giữ tính 1-1. Những đoạn hợp ngữ ở đây có bản đầy đủ trong `docs/asm/`, kiểm bằng `sh tools/kiem-asm.sh` (bản x86-64 chạy thật, bản ARM64 dịch được bằng clang).
+Tài liệu này ghi lại lớp @ đứng ở đâu, chạy trên phần cứng bằng những cách nào, và nên mở rộng thế nào mà vẫn giữ tính 1-1. Những đoạn hợp ngữ ở đây có bản đầy đủ trong `docs/asm/`, kiểm bằng `sh tools/kiem-asm.sh` (bản x86-64 chạy thật; bản ARM64 dịch bằng clang và chạy trong bộ giả lập `tools/gia-lap-arm64.js`, chưa chạy trên máy ARM thật).
 
 ## 1. Lớp @ nằm ở đâu
 
@@ -94,7 +94,7 @@ Trên trình duyệt hay Node, hàm đó là JavaScript. Trên Linux hay Android
 2. Thêm các bản mở rộng của WebAssembly 2.0 trừ SIMD: nới dấu (192–196), tiền tố 252 (cắt bão hòa, bộ nhớ khối, bảng), tham chiếu, nhiều giá trị trả về (đã xong, 201 mã, đối chiếu với đặc tả 2.0). Lệnh có tiền tố viết `@252:k`; không viết `@252.k` vì dấu chấm đã có nghĩa là toán hạng.
    SIMD 128-bit, tiền tố 253 (đã xong, 236 mã, tổng 437, đối chiếu với đặc tả 2.0, chạy thật từng làn). Trên chip, mỗi lệnh v128 ứng với lệnh vectơ của máy: NEON trên ARM64, SSE trên x86-64; vi điều khiển không có khối vectơ thì máy ảo tự chia ra từng làn.
 3. Nối WASI preview1 làm cổng hệ điều hành (đã xong: 46 hàm đối chiếu với witx, 41 hàm chạy thật trên `node:wasi`, bài mẫu chạy giống nhau trên Node và Bun).
-4. Thử một bộ hạ đơn giản cho một tập con (chỉ i32, i64, khối, nhánh) ra hợp ngữ ARM64 dạng chữ, rồi so kết quả chạy với bản `.wasm` trên nhiều đầu vào (thử chéo). Cách dịch một lượt theo khuôn như V8 Liftoff hay wasm3 là điểm khởi đầu dễ nhất.
+4. Bộ hạ một lượt theo khuôn cho tập con số nguyên ra hợp ngữ ARM64 (đã có bước đầu, 109 mã, xem `docs/ARM64.md`). Kết quả so với bản `.wasm` trên Node qua hơn 24 000 lệnh gọi, nhưng mới chạy trong bộ giả lập; còn phải chạy trên qemu hoặc máy ARM64 thật, rồi thêm số thực, bảng, WASI.
 
 ## Nguồn tham khảo
 

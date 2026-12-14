@@ -44,7 +44,7 @@ Mỗi bước, trước khi coi là xong, ghi ít nhất ba cách nó có thể 
 | Rủi ro | Cách kiểm | Kết quả |
 |---|---|---|
 | Bản hạ tay sang x86-64 sai quy ước gọi hàm | `tools/kiem-asm.sh` dịch và chạy 5 hàm, gồm một lời gọi `write` thật | Đúng cả 5 |
-| Bản ARM64 sai cú pháp | Dịch bằng clang ra tệp `.o` | Dịch được, **chưa chạy** |
+| Bản ARM64 sai cú pháp hoặc sai nghĩa | Dịch bằng clang; từ bước 10 chạy cùng các ca với bản x86-64 trong bộ giả lập (`docs/asm/thu-arm64.s`); đổi `gt` thành `lt` thì báo sai | Đúng cả 5 hàm trong giả lập, **chưa chạy trên máy ARM thật** |
 | Số hiệu syscall nhầm giữa hai kiến trúc | Ghi nguồn trong tài liệu: x86-64 write=1 exit=60, ARM64 write=64 exit=93 | Khớp nguồn; x86-64 đã chạy thật |
 
 ## 6. App demo (`demo/`)
@@ -106,10 +106,29 @@ Mỗi bước, trước khi coi là xong, ghi ít nhất ba cách nó có thể 
 | Chỉ một máy ảo thì không biết lỗi do mình hay do máy | Chạy bài mẫu trên Bun (JavaScriptCore). Cài Wasmtime bị chặn nên dùng Bun làm máy thứ hai. Chạy luôn 45 bài thử cũ trên Bun: qua hết, kể cả 37 060 phép so SIMD, sau khi nới mẫu so câu báo bẫy (mỗi máy viết một kiểu) | Qua trên hai máy |
 | `node:wasi` còn ghi là thử nghiệm; tuỳ chọn khác nhau giữa Node và Bun (Bun bỏ qua `stdout`, `returnOnExit`) | Bài thử đầy đủ chạy trên Node; so chéo chạy mỗi bài trong tiến trình con và đọc stdout, mã thoát thật nên dùng được cho cả hai | Ghi chú |
 
+## 10. Dịch thẳng ra ARM64 (`src/arm64.js`, `tools/gia-lap-arm64.js`, `docs/ARM64.md`)
+
+Tập con số nguyên: 109 mã của 1.0 (i32, i64, khối, nhánh, gọi hàm, bộ nhớ có kiểm biên). Chạy bằng bộ giả lập tự viết vì không có máy ARM64 và cài `qemu-user-static` bị chặn.
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| Bộ giả lập tự viết sai cùng kiểu với bộ dịch, làm bài so qua mà cả hai cùng sai | Kiểm bộ giả lập độc lập với bộ dịch: chương trình C do clang dịch cho ARM64 (-O0, -O1, -O2, -Os) chạy trong giả lập phải in giống hệt bản x86-64 chạy thật, 40 368 dòng; thêm 18 tính chất lấy từ sách Arm. Viết sai kỳ vọng `rbit`+`clz` của 1 (ghi 31, đúng là 0): bài thử hỏng, sửa kỳ vọng chứ không sửa giả lập | Khớp cả 4 mức tối ưu; 18/18 |
+| Bộ giả lập gặp lệnh chưa viết mà đoán bừa | Lệnh lạ thì dừng và báo mã lệnh; bản -O0 đầu tiên dừng ở `fmov` (số thực) nên dịch C với `-mgeneral-regs-only` | Qua |
+| ARM64 không bẫy khi chia cho 0 hay `INT_MIN / -1`; WebAssembly phải bẫy | Chèn `cbz` và so trước khi chia. Bỏ một trong hai kiểm tra thì bài so với Node báo lệch | Qua; phép dư `INT_MIN % -1` ra 0 đúng cả hai |
+| i32 để lại rác ở 32 bit cao làm phép i64 hay so sánh sau đó sai | Chỉ dùng thanh ghi `w` cho i32 (ghi `w` xoá 32 bit cao, có trong 18 tính chất); bài thử kiểm mọi kết quả i32 đều ≤ 0xffffffff | Qua |
+| Kiểm biên bộ nhớ lệch 1 byte hoặc địa chỉ + độ lệch quay vòng 32 bit | Cộng bằng 64 bit; thử từng lệnh nạp ghi ở `cỡ - n` (vừa đủ) và `cỡ - n + 1` (vượt), địa chỉ 0xffffffff, độ lệch 4 294 967 295. Đổi `b.hi` thành `b.hs` thì bài so báo lệch | 460 lệnh gọi khớp Node |
+| Nhánh mang giá trị sai chỗ, mã sau `br` vẫn dịch làm lệch chiều cao ngăn xếp | Theo dõi mã không tới được; thử br_table cả chỉ số vượt bảng, if/else có kết quả, vòng lặp, nhiều kết quả, 8 bài mẫu | Khớp Node |
+| Đệ quy sâu làm hỏng bộ nhớ thay vì bẫy | Mỗi hàm so `sp` với giới hạn 1 MiB; hai hàm gọi nhau vô tận thì bẫy tràn ngăn xếp như Node | Qua |
+| Giao thức gọi không biết lệnh nào đã xong khi bẫy giữa chừng (hàm không trả gì) | Lần đầu bài so đếm lệch ở hàm ghi bộ nhớ. Sửa: mỗi lệnh gọi xong ghi số kết quả trước, bài so kiểm ô này | Qua |
+| Bài so qua vì không đủ sắc | Cố ý làm hỏng mã sinh ra 7 kiểu (dịch có dấu, so có dấu, bỏ kiểm tràn, bỏ kiểm chia 0, mở rộng dấu, rotl, biên lệch 1 byte) | Cả 7 đều bị bắt |
+| Câu báo bẫy của V8 khác nhau theo phép (`remainder by zero`, `divide result unrepresentable`) | Phân loại bẫy theo 5 loại trước khi so; lần đầu xếp `remainder by zero` vào loại lạ nên bài so hỏng, đã nới mẫu | Qua |
+| Trần bộ nhớ khác Node khi không khai tối đa (Node cho tới 65 536 trang) | Ghi rõ: không khai thì trần 256 trang; bài thử dùng bộ nhớ có khai tối đa | Ghi chú |
+
 ## Còn mở
 
 - Giao diện trang demo chưa được bấm thử trong trình duyệt thật: máy dựng không có Chromium, và việc cài thêm trình duyệt được để lại.
-- Bản ARM64 mới dịch được, chưa chạy trên máy ARM.
+- Bản ARM64 (tập con số nguyên) mới chạy trong bộ giả lập tự viết, chưa chạy trên máy ARM64 thật hay qemu (cài qemu bị chặn). Còn thiếu số thực, call_indirect, bảng, hàm nhập và WASI, tiền tố 252, SIMD sang NEON.
+- Bộ giả lập ARM64 chỉ có số nguyên và 4 lời gọi hệ thống; đối chiếu bằng bản x86-64 chỉ phủ các lệnh clang sinh ra cho chương trình C đó.
 - Chưa đối chiếu chéo với WABT (`wat2wasm`, `wasm-validate`): việc cài WABT trên máy dựng bị chặn. Đối chiếu hiện dựa vào đặc tả và bộ kiểm của V8.
 - Tệp `.wasm` lạ (không do `ghep.js` sinh) khi tách rồi ghép lại có thể gộp biến cục bộ khác nhóm: đúng nghĩa nhưng không chắc giống từng byte.
 - Phép so `f32.convert_i64` tránh ca làm tròn hai lần trong cách tính tham chiếu; ca đó chưa có phép so riêng.

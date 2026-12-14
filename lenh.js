@@ -6,6 +6,8 @@
 //   node lenh.js ghep  tep.lenh [-o tep.wasm] [--goi goi/x.json]   ghép ra .wasm (kiểm tra hợp lệ nếu máy có WebAssembly)
 //   node lenh.js chay  tep.lenh <hàm> [số...] [--goi ...]          ghép rồi chạy một hàm đã xuất
 //   node lenh.js wasi  tep.lenh [đối số...] [--goi ...]            ghép rồi chạy như chương trình WASI (gọi _start)
+//   node lenh.js arm64 tep.lenh [-o tep.s] [--elf tep]             dịch thẳng ra hợp ngữ ARM64 (tập con số nguyên), --elf ghép bằng clang + ld.lld
+//   node lenh.js chay-arm64 tep.lenh <hàm> [số...]                 dịch ra ARM64, ghép, chạy trong bộ giả lập tools/gia-lap-arm64.js
 //   node lenh.js tach  tep.wasm [--goi ...] [--gon]                 đọc ngược .wasm ra .lenh
 //   node lenh.js doi   tep.lenh --tu goi/a.json --sang goi/b.json  đổi gói hiển thị (bỏ một bên = dạng @)
 //   node lenh.js byte  tep.lenh                                    xem từng dòng sinh ra byte nào
@@ -63,6 +65,40 @@ try {
     const wasi = new WASI({ version: "preview1", args: [file, ...rest], env: {}, returnOnExit: true });
     const inst = new WebAssembly.Instance(new WebAssembly.Module(r.bytes), wasi.getImportObject());
     process.exitCode = wasi.start(inst);
+  } else if (cmd === "arm64" || cmd === "chay-arm64") {
+    const A = require("./src/arm64.js");
+    const out = opt("-o"), elfOut = opt("--elf"), g = opt("--goi");
+    const [file, fn, ...nums] = argv;
+    const r = A.compile(assemble(read(file, g)).bytes);
+    const linkElf = (dest) => {
+      const cp = require("child_process"), os = require("os"), path = require("path");
+      const d = fs.mkdtempSync(path.join(os.tmpdir(), "lenh-arm64-"));
+      fs.writeFileSync(path.join(d, "p.s"), r.asm);
+      cp.execFileSync("clang", ["--target=aarch64-linux-gnu", "-c", path.join(d, "p.s"), "-o", path.join(d, "p.o")], { stdio: "inherit" });
+      cp.execFileSync("ld.lld", ["-static", "-e", "_start", path.join(d, "p.o"), "-o", dest || path.join(d, "p")], { stdio: "inherit" });
+      return dest || path.join(d, "p");
+    };
+    if (cmd === "arm64") {
+      const dest = out || file.replace(/\.lenh$/, "") + ".s";
+      fs.writeFileSync(dest, r.asm);
+      console.log(`${dest}: ${r.asm.split("\n").length} dòng hợp ngữ; hàm: ${r.funcs.map(f => f.index + "=" + (f.name || "?")).join(" ")}`);
+      if (elfOut) console.log(`${linkElf(elfOut)}: ELF tĩnh AArch64`);
+    } else {
+      const f = r.funcs.find(x => x.name === fn);
+      if (!f) throw new Error(`không có hàm xuất "${fn}" (có: ${r.funcs.filter(x => x.name).map(x => x.name).join(", ")})`);
+      const buf = Buffer.alloc(8 * (1 + f.params.length));
+      buf.writeBigUInt64LE(BigInt(f.index), 0);
+      f.params.forEach((_, i) => buf.writeBigUInt64LE(BigInt.asUintN(64, BigInt(nums[i] ?? 0)), 8 + 8 * i));
+      const res = require("./tools/gia-lap-arm64.js").run(fs.readFileSync(linkElf()), { stdin: buf });
+      process.stderr.write(Buffer.from(res.stderr));
+      const o = Buffer.from(res.stdout), vals = [];
+      for (let i = 0; i < f.results.length && 16 + 8 * i <= o.length; i++) {
+        const v = o.readBigUInt64LE(8 + 8 * i);
+        vals.push(String(f.results[i] === 127 ? BigInt.asIntN(32, v) : BigInt.asIntN(64, v)));   // in có dấu như lệnh chay
+      }
+      if (vals.length) console.log(vals.join(" "));
+      process.exitCode = res.code;
+    }
   } else if (cmd === "tach") {
     const g = opt("--goi"), gon = has("--gon");
     let t = disassemble(fs.readFileSync(argv[0]), { comments: !gon });

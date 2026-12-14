@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Cùng các hàm đó, hạ xuống ARM64 (AArch64, quy ước AAPCS64: tham số w0/x0, w1/x1; kết quả w0/x0).
-// Chip điện thoại Android dùng kiến trúc này. Kiểm tra: sh tools/kiem-asm.sh (dịch được, chưa chạy)
+// Chip điện thoại Android dùng kiến trúc này. Kiểm tra: sh tools/kiem-asm.sh (dịch bằng clang, chạy trong bộ giả lập, chưa chạy trên máy ARM thật)
     .text
 
     .globl cong                 // @0:1 cộng 2

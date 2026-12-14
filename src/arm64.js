@@ -1,0 +1,453 @@
+// @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+// SPDX-License-Identifier: Apache-2.0
+//
+// Dịch thẳng mô-đun WebAssembly (tệp .wasm do ghep.js sinh từ .lenh) ra hợp ngữ ARM64 (AArch64, Linux),
+// một lượt, theo khuôn cố định cho từng mã @N. Không tối ưu: đúng trước, nhanh sau.
+//
+// Bước 1 (tập con): i32, i64; khối, vòng, if/else, br, br_if, br_table, return; gọi hàm trực tiếp;
+// biến cục bộ, biến toàn cục; bộ nhớ tuyến tính có kiểm biên; memory.size/grow; đoạn dữ liệu chủ động.
+// Gặp mã ngoài tập con thì báo lỗi rõ tên mã, không dịch đại.
+//
+// Cách đặt giá trị (xem docs/ARM64.md):
+//   - Mỗi ô ngăn xếp WebAssembly và mỗi biến cục bộ là một ô 8 byte trong khung hàm, vị trí biết lúc dịch.
+//     i32 luôn giữ ở 32 bit thấp, 32 bit cao bằng 0 (lệnh ARM64 ghi thanh ghi w tự xoá 32 bit cao).
+//   - x28 = gốc bộ nhớ tuyến tính, x27 = cỡ bộ nhớ hiện tại (byte), x26 = gốc vùng biến toàn cục,
+//     x25 = đáy ngăn xếp cho phép (vượt là bẫy "call stack exhausted").
+//   - Gọi hàm: x0 = địa chỉ ô tham số đầu tiên trong khung bên gọi; bên được gọi chép tham số vào biến
+//     cục bộ, khi về ghi kết quả đè lên đúng chỗ đó (nên nhiều kết quả cũng được).
+//   - Bẫy: thoát tiến trình với mã 100 + loại (1 unreachable, 2 chia cho 0, 3 tràn số nguyên,
+//     4 vượt bộ nhớ, 5 hết ngăn xếp gọi), in một dòng ra stderr.
+"use strict";
+const { readUleb, readSleb } = require("./leb.js");
+const B = require("./bang-ma.js");
+
+const I32 = 0x7f, I64 = 0x7e;
+const TRAPS = { unreachable: 1, div0: 2, overflow: 3, oob: 4, stack: 5 };
+const TRAP_MSG = { 1: "unreachable", 2: "integer divide by zero", 3: "integer overflow", 4: "out of bounds memory access", 5: "call stack exhausted" };
+const PAGE = 65536;
+
+class Arm64Error extends Error { constructor(msg) { super(msg); this.name = "Arm64Error"; } }
+const opName = c => (B.BY_CODE[c] ? `@${c} (${B.BY_CODE[c].ref})` : `@${c}`);
+
+// ---------------- Đọc mô-đun ----------------
+function parse(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (b[0] !== 0 || b[1] !== 0x61 || b[2] !== 0x73 || b[3] !== 0x6d || b[4] !== 1) throw new Arm64Error("không phải tệp .wasm bản 1");
+  let p = 8;
+  const u = () => { const [v, q] = readUleb(b, p); p = q; return Number(v); };
+  const vt = () => { const t = b[p++]; if (t !== I32 && t !== I64) throw new Arm64Error(`kiểu ${B.T[t] || t} chưa hỗ trợ ở bước này (chỉ i32, i64)`); return t; };
+  const m = { types: [], funcTypes: [], memory: null, globals: [], exports: [], start: null, data: [], codes: [] };
+  const constExpr = () => {
+    const op = b[p++]; let v;
+    if (op === 0x41) { const [x, q] = readSleb(b, p, 32); p = q; v = BigInt.asUintN(32, x); }
+    else if (op === 0x42) { const [x, q] = readSleb(b, p, 64); p = q; v = BigInt.asUintN(64, x); }
+    else throw new Arm64Error(`biểu thức hằng ${opName(op)} chưa hỗ trợ`);
+    if (b[p++] !== 0x0b) throw new Arm64Error("biểu thức hằng thiếu @11");
+    return { op, v };
+  };
+  while (p < b.length) {
+    const id = b[p++], size = u(), end = p + size;
+    switch (id) {
+      case 0: break;
+      case 1: for (let n = u(); n--;) {
+        if (b[p++] !== 0x60) throw new Arm64Error("kiểu hàm lạ");
+        const params = []; for (let k = u(); k--;) params.push(vt());
+        const results = []; for (let k = u(); k--;) results.push(vt());
+        m.types.push({ params, results });
+      } break;
+      case 2: if (u() > 0) throw new Arm64Error("hàm nhập (@0:3) chưa hỗ trợ ở bước này"); break;
+      case 3: for (let n = u(); n--;) m.funcTypes.push(u()); break;
+      case 4: if (u() > 0) throw new Arm64Error("bảng (@0:4) chưa hỗ trợ ở bước này"); break;
+      case 5: {
+        const n = u(); if (n > 1) throw new Arm64Error("chỉ một bộ nhớ");
+        if (n) { const f = b[p++]; const min = u(); const max = f & 1 ? u() : null; if (f & ~1) throw new Arm64Error("bộ nhớ dùng chung/64 bit chưa hỗ trợ"); m.memory = { min, max }; }
+        break;
+      }
+      case 6: for (let n = u(); n--;) { const type = vt(); const mut = b[p++]; m.globals.push({ type, mut, init: constExpr() }); } break;
+      case 7: for (let n = u(); n--;) { const len = u(); const name = new TextDecoder().decode(b.slice(p, p + len)); p += len; const kind = b[p++]; m.exports.push({ name, kind, index: u() }); } break;
+      case 8: m.start = u(); break;
+      case 9: if (u() > 0) throw new Arm64Error("đoạn phần tử (@0:9) chưa hỗ trợ ở bước này"); break;
+      case 10: for (let n = u(); n--;) {
+        const len = u(), cend = p + len, locals = [];
+        for (let g = u(); g--;) { const c = u(); const t = vt(); for (let k = 0; k < c; k++) locals.push(t); }
+        m.codes.push({ locals, start: p, end: cend }); p = cend;
+      } break;
+      case 11: for (let n = u(); n--;) {
+        const f = u();
+        if (f !== 0) throw new Arm64Error("chỉ hỗ trợ đoạn dữ liệu chủ động dạng 0 ở bước này");
+        const off = constExpr(); if (off.op !== 0x41) throw new Arm64Error("độ lệch đoạn dữ liệu phải là i32.const");
+        const len = u(); m.data.push({ offset: Number(off.v), bytes: b.slice(p, p + len) }); p += len;
+      } break;
+      case 12: u(); break;
+      default: throw new Arm64Error(`phần ${id} chưa hỗ trợ`);
+    }
+    if (id !== 0 && p !== end) throw new Arm64Error(`phần ${id} đọc lệch`);
+    p = end;
+  }
+  if (m.codes.length !== m.funcTypes.length) throw new Arm64Error("số thân hàm khác số hàm");
+  m.bytes = b;
+  return m;
+}
+
+// ---------------- Sinh lệnh ARM64 ----------------
+// Nạp hằng 64 bit vào thanh ghi bằng movz + movk (mỗi lệnh 16 bit), không dùng bể hằng.
+function movImm(reg, v, bits) {
+  v = BigInt.asUintN(bits, BigInt(v));
+  const r = bits === 32 ? "w" + reg : "x" + reg, out = [];
+  let first = true;
+  for (let s = 0; s < bits; s += 16) {
+    const h = Number((v >> BigInt(s)) & 0xffffn);
+    if (h === 0 && !(first && s + 16 >= bits)) continue;
+    out.push(`${first ? "movz" : "movk"} ${r}, #${h}, lsl #${s}`); first = false;
+  }
+  if (first) out.push(`movz ${r}, #0`);
+  return out;
+}
+
+const CMP32 = { 70: "eq", 71: "ne", 72: "lt", 73: "lo", 74: "gt", 75: "hi", 76: "le", 77: "ls", 78: "ge", 79: "hs" };
+const CMP64 = { 81: "eq", 82: "ne", 83: "lt", 84: "lo", 85: "gt", 86: "hi", 87: "le", 88: "ls", 89: "ge", 90: "hs" };
+// [mã, phép ARM64] cho phép hai ngôi không bẫy; w = 32 bit, x = 64 bit
+const BIN = {
+  106: ["w", "add"], 107: ["w", "sub"], 108: ["w", "mul"], 113: ["w", "and"], 114: ["w", "orr"], 115: ["w", "eor"],
+  116: ["w", "lsl"], 117: ["w", "asr"], 118: ["w", "lsr"], 120: ["w", "ror"],
+  124: ["x", "add"], 125: ["x", "sub"], 126: ["x", "mul"], 131: ["x", "and"], 132: ["x", "orr"], 133: ["x", "eor"],
+  134: ["x", "lsl"], 135: ["x", "asr"], 136: ["x", "lsr"], 138: ["x", "ror"],
+};
+// nạp/ghi: mã -> [lệnh ARM64, thanh ghi, số byte]
+const LOAD = {
+  40: ["ldr", "w", 4], 41: ["ldr", "x", 8], 44: ["ldrsb", "w", 1], 45: ["ldrb", "w", 1], 46: ["ldrsh", "w", 2], 47: ["ldrh", "w", 2],
+  48: ["ldrsb", "x", 1], 49: ["ldrb", "w", 1], 50: ["ldrsh", "x", 2], 51: ["ldrh", "w", 2], 52: ["ldrsw", "x", 4], 53: ["ldr", "w", 4],
+};
+const STORE = { 54: ["str", "w", 4], 55: ["str", "x", 8], 58: ["strb", "w", 1], 59: ["strh", "w", 2], 60: ["strb", "w", 1], 61: ["strh", "w", 2], 62: ["str", "w", 4] };
+
+function compile(bytes, opts = {}) {
+  const m = parse(bytes);
+  const capPages = Math.min(opts.maxPages ?? (m.memory ? (m.memory.max ?? 256) : 0), 65536);
+  if (m.memory && m.memory.min > capPages) throw new Arm64Error(`bộ nhớ cần ${m.memory.min} trang, vượt trần ${capPages}`);
+  for (const d of m.data) {
+    if (!m.memory) throw new Arm64Error("có đoạn dữ liệu mà không có bộ nhớ");
+    if (d.offset + d.bytes.length > m.memory.min * PAGE) throw new Arm64Error("đoạn dữ liệu vượt bộ nhớ ban đầu (WebAssembly cũng từ chối khi nạp)");
+  }
+  m._cap = capPages;
+  const out = [];
+  const L = s => out.push("    " + s);
+  let labelN = 0;
+  const newLabel = () => `.L${labelN++}`;
+
+  m.codes.forEach((code, fi) => compileFunc(m, fi, code, L, out, newLabel));
+  out.unshift(
+    "// Sinh bởi src/arm64.js từ một mô-đun @_x. Đích: AArch64 Linux, liên kết tĩnh, không cần thư viện C.",
+    "    .text", "    .p2align 2");
+  emitRuntime(m, out, capPages, opts);
+  const funcs = m.funcTypes.map((t, i) => ({ index: i, params: m.types[t].params, results: m.types[t].results, name: (m.exports.find(e => e.kind === 0 && e.index === i) || {}).name }));
+  return { asm: out.join("\n") + "\n", funcs, capPages, module: m };
+}
+
+function compileFunc(m, fi, code, L, out, newLabel) {
+  const type = m.types[m.funcTypes[fi]];
+  const b = m.bytes;
+  const locals = [...type.params, ...code.locals];
+  const NL = locals.length;
+  // Lượt 1: đo chiều cao ngăn xếp lớn nhất (để đặt khung) bằng chính lượt sinh mã, chạy hai lần.
+  let maxH = 0;
+  const run = (emit) => {
+    const lines = [];
+    const E = emit ? s => lines.push("    " + s) : () => {};
+    const slot = k => 8 * (NL + k);           // độ lệch so với sp của ô ngăn xếp thứ k
+    const loc = i => 8 * i;
+    let h = 0, p = code.start, dead = false, deadDepth = 0;
+    const push = n => { h += n; if (h > maxH) maxH = h; };
+    const u = () => { const [v, q] = readUleb(b, p); p = q; return Number(v); };
+    const ctrl = [];
+    const fnEnd = newLabel();
+    ctrl.push({ kind: "func", height: 0, params: [], results: type.results, label: fnEnd });
+    const blockType = () => {
+      const t = b[p];
+      if (t === 0x40) { p++; return { params: [], results: [] }; }
+      if (t === I32 || t === I64) { p++; return { params: [], results: [t] }; }
+      if (t >= 0x6f && t <= 0x7d) throw new Arm64Error(`kiểu khối ${B.T[t] || t} chưa hỗ trợ`);
+      const [v, q] = readSleb(b, p, 33); p = q; return m.types[Number(v)];
+    };
+    const ld = (r, k, w) => E(`ldr ${w || "x"}${r}, [sp, #${slot(k)}]`);
+    const st = (r, k, w) => E(`str ${w || "x"}${r}, [sp, #${slot(k)}]`);
+    const moveTo = (target) => {                                  // chép giá trị mang theo khi nhảy tới nhãn
+      const ar = target.kind === "loop" ? target.params.length : target.results.length;
+      for (let i = 0; i < ar; i++) if (target.height + i !== h - ar + i) { ld(9, h - ar + i); st(9, target.height + i); }
+      return target.kind === "loop" ? target.start : target.label;
+    };
+    const branch = d => { const t = ctrl[ctrl.length - 1 - d]; if (!t) throw new Arm64Error("nhảy quá số khối"); E(`b ${moveTo(t)}`); };
+    const trap = k => `__trap_${k}`;
+    const memCheck = (size) => {                                  // x10 = địa chỉ hiệu dụng 64 bit
+      E(`add x12, x10, #${size}`); E(`cmp x12, x27`); E(`b.hi ${trap("oob")}`);
+    };
+    const memarg = () => { u(); const off = u(); return off; };
+    const ea = (k, off) => {                                      // địa chỉ ở ô k (i32, đã nới không dấu) + độ lệch -> x10
+      ld(10, k);
+      if (off) { if (off < 4096) E(`add x10, x10, #${off}`); else { movImm(11, off, 64).forEach(E); E(`add x10, x10, x11`); } }
+    };
+    if (emit) {
+      E(`// hàm ${fi}: ${type.params.map(t => B.T[t]).join(" ")} : ${type.results.map(t => B.T[t]).join(" ")}, ${NL} biến cục bộ, ngăn xếp tối đa ${maxH} ô`);
+    }
+    while (p < code.end) {
+      const at = p, op = b[p++];
+      if (dead) {                                                 // mã không tới được: chỉ đọc qua, theo dõi lồng khối
+        if (op === 2 || op === 3 || op === 4) { deadDepth++; blockType(); continue; }
+        if (op === 11) { if (deadDepth > 0) { deadDepth--; continue; } }       // @11 của khối đang mở: xử lý bên dưới
+        else if (op === 5) { if (deadDepth > 0) continue; }                    // @5 của if đang mở: xử lý bên dưới
+        else { skipImm(op); continue; }
+      }
+      if (emit) E(`// ${opName(op)}`);
+      switch (op) {
+        case 0: E(`b ${trap("unreachable")}`); dead = true; break;
+        case 1: break;
+        case 2: case 3: {
+          const bt = blockType();
+          const c = { kind: op === 2 ? "block" : "loop", height: h - bt.params.length, params: bt.params, results: bt.results, label: newLabel() };
+          if (op === 3) { c.start = newLabel(); lines.push(c.start + ":"); }
+          ctrl.push(c); break;
+        }
+        case 4: {
+          const bt = blockType();
+          h--; ld(9, h, "w");
+          const c = { kind: "if", height: h - bt.params.length, params: bt.params, results: bt.results, label: newLabel(), elseLabel: newLabel(), hasElse: false };
+          E(`cbz w9, ${c.elseLabel}`);
+          ctrl.push(c); break;
+        }
+        case 5: {
+          const c = ctrl[ctrl.length - 1];
+          if (!c || c.kind !== "if") throw new Arm64Error("@5 (else) không nằm trong if");
+          if (!dead) E(`b ${c.label}`);
+          lines.push(c.elseLabel + ":"); c.hasElse = true;
+          h = c.height + c.params.length; dead = false; break;
+        }
+        case 11: {
+          const c = ctrl.pop();
+          if (c.kind === "if" && !c.hasElse) lines.push(c.elseLabel + ":");
+          lines.push(c.label + ":");
+          h = c.height + c.results.length; dead = false;
+          if (c.kind === "func") {
+            // về: chép kết quả tới chỗ bên gọi chỉ (x0 đã cất ở ô argp)
+            const argp = 8 * (NL + maxH);
+            E(`ldr x11, [sp, #${argp}]`);
+            for (let i = 0; i < c.results.length; i++) { ld(9, i); E(`str x9, [x11, #${8 * i}]`); }
+            E(`mov sp, x29`); E(`ldp x29, x30, [sp], #16`); E(`ret`);
+            if (p !== code.end) throw new Arm64Error("thân hàm còn mã sau @11 cuối");
+          }
+          break;
+        }
+        case 12: branch(u()); dead = true; break;
+        case 13: {
+          const d = u(); h--; ld(9, h, "w");
+          const skip = newLabel(); E(`cbz w9, ${skip}`); branch(d); lines.push(skip + ":"); break;
+        }
+        case 14: {
+          const n = u(), targets = []; for (let i = 0; i < n; i++) targets.push(u()); const def = u();
+          h--; ld(13, h, "w");
+          targets.forEach((d, i) => {
+            const next = newLabel();
+            if (i < 4096) E(`cmp w13, #${i}`); else { movImm(14, i, 32).forEach(E); E(`cmp w13, w14`); }
+            E(`b.ne ${next}`); branch(d); lines.push(next + ":");
+          });
+          branch(def); dead = true; break;
+        }
+        case 15: branch(ctrl.length - 1); dead = true; break;
+        case 16: {
+          const f = u(); const t = m.types[m.funcTypes[f]];
+          if (!t) throw new Arm64Error(`không có hàm số ${f}`);
+          const base = h - t.params.length;
+          E(`add x0, sp, #${slot(base)}`); E(`bl f${f}`);
+          h = base; push(t.results.length);
+          if (base + t.params.length > maxH) maxH = base + t.params.length;
+          break;
+        }
+        case 26: h--; break;
+        case 27: case 28: {
+          if (op === 28) { const n = u(); if (n !== 1) throw new Arm64Error("select có kiểu cần đúng 1 kiểu"); const t = b[p++]; if (t !== I32 && t !== I64) throw new Arm64Error("select chỉ hỗ trợ i32, i64"); }
+          ld(9, h - 3); ld(10, h - 2); ld(11, h - 1, "w"); h -= 2;
+          E(`cmp w11, #0`); E(`csel x9, x9, x10, ne`); st(9, h - 1); break;
+        }
+        case 32: { const i = u(); E(`ldr x9, [sp, #${loc(i)}]`); st(9, h); push(1); break; }
+        case 33: { const i = u(); h--; ld(9, h); E(`str x9, [sp, #${loc(i)}]`); break; }
+        case 34: { const i = u(); ld(9, h - 1); E(`str x9, [sp, #${loc(i)}]`); break; }
+        case 35: { const i = u(); if (i >= m.globals.length) throw new Arm64Error(`không có biến toàn cục ${i}`); E(`ldr x9, [x26, #${8 * i}]`); st(9, h); push(1); break; }
+        case 36: { const i = u(); h--; ld(9, h); E(`str x9, [x26, #${8 * i}]`); break; }
+        case 63: { if (b[p++] !== 0) throw new Arm64Error("memory.size cần số 0"); E(`lsr x9, x27, #16`); st(9, h); push(1); break; }
+        case 64: {
+          if (b[p++] !== 0) throw new Arm64Error("memory.grow cần số 0");
+          const fail = newLabel(), done = newLabel();
+          ld(9, h - 1, "w");                       // số trang muốn thêm (không dấu)
+          E(`lsr x10, x27, #16`);                  // số trang hiện có
+          E(`add x11, x10, x9`);
+          movImm(12, Math.min(capPagesOf(m), 65536), 64).forEach(E);
+          E(`cmp x11, x12`); E(`b.hi ${fail}`);
+          E(`lsl x27, x11, #16`); st(10, h - 1); E(`b ${done}`);
+          lines.push(fail + ":"); E(`movz w9, #65535`); E(`movk w9, #65535, lsl #16`); st(9, h - 1);
+          lines.push(done + ":"); break;
+        }
+        case 65: { const [v, q] = readSleb(b, p, 32); p = q; movImm(9, v, 32).forEach(E); st(9, h); push(1); break; }
+        case 66: { const [v, q] = readSleb(b, p, 64); p = q; movImm(9, v, 64).forEach(E); st(9, h); push(1); break; }
+        case 69: case 80: { const w = op === 69 ? "w" : "x"; ld(9, h - 1, w); E(`cmp ${w}9, #0`); E(`cset w9, eq`); st(9, h - 1); break; }
+        case 103: case 104: case 105: case 121: case 122: case 123: {
+          const w = op < 121 ? "w" : "x";
+          ld(9, h - 1, w);
+          if (op === 103 || op === 121) E(`clz ${w}9, ${w}9`);
+          else if (op === 104 || op === 122) { E(`rbit ${w}9, ${w}9`); E(`clz ${w}9, ${w}9`); }
+          else popcnt(E, w);
+          st(9, h - 1); break;
+        }
+        case 109: case 110: case 111: case 112: case 127: case 128: case 129: case 130: {
+          const w = op < 121 ? "w" : "x", signed = op === 109 || op === 111 || op === 127 || op === 129, rem = op === 111 || op === 112 || op === 129 || op === 130;
+          ld(9, h - 2, w); ld(10, h - 1, w); h--;
+          E(`cbz ${w}10, ${trap("div0")}`);
+          if (signed && !rem) {                     // INT_MIN / -1 tràn: WebAssembly bẫy, ARM64 thì không
+            const ok = newLabel();
+            E(`cmn ${w}10, #1`); E(`b.ne ${ok}`);
+            if (w === "w") E(`movz w11, #32768, lsl #16`); else E(`movz x11, #32768, lsl #48`);
+            E(`cmp ${w}9, ${w}11`); E(`b.eq ${trap("overflow")}`); lines.push(ok + ":");
+          }
+          E(`${signed ? "sdiv" : "udiv"} ${w}11, ${w}9, ${w}10`);
+          if (rem) E(`msub ${w}9, ${w}11, ${w}10, ${w}9`); else E(`mov ${w}9, ${w}11`);
+          st(9, h - 1); break;
+        }
+        case 119: case 137: {                       // rotl n = rotr (độ rộng - n); ror dùng n mod độ rộng
+          const w = op === 119 ? "w" : "x";
+          ld(9, h - 2, w); ld(10, h - 1, w); h--;
+          E(`neg ${w}10, ${w}10`); E(`ror ${w}9, ${w}9, ${w}10`); st(9, h - 1); break;
+        }
+        case 167: ld(9, h - 1, "w"); st(9, h - 1); break;                         // i32.wrap_i64: ghi w9 là xoá 32 bit cao
+        case 172: ld(9, h - 1, "w"); E(`sxtw x9, w9`); st(9, h - 1); break;       // i64.extend_i32_s
+        case 173: ld(9, h - 1, "w"); st(9, h - 1); break;                         // i64.extend_i32_u
+        case 192: ld(9, h - 1, "w"); E(`sxtb w9, w9`); st(9, h - 1); break;
+        case 193: ld(9, h - 1, "w"); E(`sxth w9, w9`); st(9, h - 1); break;
+        case 194: ld(9, h - 1, "w"); E(`sxtb x9, w9`); st(9, h - 1); break;
+        case 195: ld(9, h - 1, "w"); E(`sxth x9, w9`); st(9, h - 1); break;
+        case 196: ld(9, h - 1, "w"); E(`sxtw x9, w9`); st(9, h - 1); break;
+        default:
+          if (CMP32[op] || CMP64[op]) {
+            const w = CMP32[op] ? "w" : "x";
+            ld(9, h - 2, w); ld(10, h - 1, w); h--;
+            E(`cmp ${w}9, ${w}10`); E(`cset w9, ${CMP32[op] || CMP64[op]}`); st(9, h - 1);
+          } else if (BIN[op]) {
+            const [w, ins] = BIN[op];
+            ld(9, h - 2, w); ld(10, h - 1, w); h--;
+            E(`${ins} ${w}9, ${w}9, ${w}10`); st(9, h - 1);
+          } else if (LOAD[op]) {
+            if (!m.memory) throw new Arm64Error("lệnh bộ nhớ mà không có bộ nhớ");
+            const [ins, w, size] = LOAD[op];
+            ea(h - 1, memarg()); memCheck(size);
+            E(`${ins} ${w}9, [x28, x10]`); st(9, h - 1);
+          } else if (STORE[op]) {
+            if (!m.memory) throw new Arm64Error("lệnh bộ nhớ mà không có bộ nhớ");
+            const [ins, w, size] = STORE[op];
+            const off = memarg();
+            ld(11, h - 1); ea(h - 2, off); h -= 2; memCheck(size);
+            E(`${ins} ${w}11, [x28, x10]`);
+          } else throw new Arm64Error(`mã ${opName(op)} chưa hỗ trợ ở bước này (byte ${at - code.start} của hàm ${fi})`);
+      }
+      if (h < 0) throw new Arm64Error(`ngăn xếp âm ở hàm ${fi}`);
+    }
+    if (ctrl.length) throw new Arm64Error(`hàm ${fi} thiếu @11`);
+    return lines;
+  };
+  function skipImm(op) {
+    const u = () => { const [, q] = readUleb(b, p); p = q; };
+    if (op === 12 || op === 13 || op === 16 || (op >= 32 && op <= 36)) u();
+    else if (op === 14) { let [n, q] = readUleb(b, p); p = q; for (n = Number(n) + 1; n--;) u(); }
+    else if (op === 65 || op === 66) { const [, q] = readSleb(b, p, 64); p = q; }
+    else if (op === 63 || op === 64) p++;
+    else if (op === 28) { u(); p++; }
+    else if (op >= 40 && op <= 62) { u(); u(); }
+    else if (op >= 0xfc) throw new Arm64Error(`mã có tiền tố ${opName(op)} chưa hỗ trợ ở bước này`);
+  }
+  function capPagesOf() { return m._cap; }
+  run(false);                 // lượt đo maxH (nhãn sinh ra ở lượt này bị bỏ, không sao vì chỉ cần duy nhất)
+  const body = run(true);
+  const frame = (8 * (NL + maxH + 1) + 15) & ~15;   // +1 ô cất x0 (argp)
+  if (frame > 32760) throw new Arm64Error(`khung hàm ${fi} quá lớn (${frame} byte)`);
+  out.push(`f${fi}:`);
+  const P = s => out.push("    " + s);
+  P(`stp x29, x30, [sp, #-16]!`); P(`mov x29, sp`);
+  if (frame < 4096) P(`sub sp, sp, #${frame}`); else { movImm(16, frame, 64).forEach(P); P(`sub sp, sp, x16`); }
+  P(`cmp sp, x25`); P(`b.lo __trap_stack`);
+  P(`str x0, [sp, #${8 * (NL + maxH)}]`);
+  type.params.forEach((_, i) => { P(`ldr x9, [x0, #${8 * i}]`); P(`str x9, [sp, #${8 * i}]`); });
+  for (let i = type.params.length; i < NL; i++) P(`str xzr, [sp, #${8 * i}]`);
+  out.push(...body);
+}
+
+// popcount không cần lệnh vectơ: cộng bit theo nhóm (SWAR), kết quả ở w9/x9
+function popcnt(E, w) {
+  if (w === "w") E("mov w9, w9");                                  // i32: chỉ 32 bit thấp
+  const c = (r, v) => movImm(r, v, 64).forEach(E);
+  E("lsr x10, x9, #1"); c(11, 0x5555555555555555n); E("and x10, x10, x11"); E("sub x9, x9, x10");
+  c(11, 0x3333333333333333n); E("and x10, x9, x11"); E("lsr x9, x9, #2"); E("and x9, x9, x11"); E("add x9, x9, x10");
+  E("lsr x10, x9, #4"); E("add x9, x9, x10"); c(11, 0x0f0f0f0f0f0f0f0fn); E("and x9, x9, x11");
+  c(11, 0x0101010101010101n); E("mul x9, x9, x11"); E("lsr x9, x9, #56");
+}
+
+// Phần chạy: _start, đọc lệnh gọi từ stdin, ghi kết quả ra stdout, các điểm bẫy, vùng nhớ.
+// Giao thức (số 64 bit, byte thấp trước): mỗi lệnh gọi = số hàm, rồi các tham số. Gọi xong ghi ra số kết quả,
+// rồi từng kết quả (8 byte mỗi cái). Nhờ ô số kết quả, bên gọi biết lệnh nào đã xong khi chương trình dừng vì bẫy.
+function emitRuntime(m, out, capPages, opts) {
+  const P = s => out.push("    " + s);
+  const nf = m.funcTypes.length;
+  const maxArgs = Math.max(1, ...m.types.map(t => Math.max(t.params.length, t.results.length)));
+  out.push("", "    .globl _start", "_start:");
+  P("adrp x28, __mem"); P("add x28, x28, :lo12:__mem");
+  movImm(27, (m.memory ? m.memory.min : 0) * PAGE, 64).forEach(P);
+  P("adrp x26, __globals"); P("add x26, x26, :lo12:__globals");
+  P("mov x9, sp"); movImm(10, opts.stackBytes || 1 << 20, 64).forEach(P); P("sub x25, x9, x10");   // cho phép 1 MiB ngăn xếp
+  m.data.forEach((d, i) => {                                        // chép đoạn dữ liệu vào bộ nhớ
+    P(`adrp x9, __data${i}`); P(`add x9, x9, :lo12:__data${i}`);
+    movImm(10, d.offset, 64).forEach(P); P("add x10, x28, x10"); movImm(11, d.bytes.length, 64).forEach(P);
+    out.push(`.Ld${i}:`); P(`cbz x11, .Ld${i}e`); P("ldrb w12, [x9], #1"); P("strb w12, [x10], #1"); P("sub x11, x11, #1"); P(`b .Ld${i}`); out.push(`.Ld${i}e:`);
+  });
+  if (m.start !== null) { P("adrp x0, __args"); P("add x0, x0, :lo12:__args"); P(`bl f${m.start}`); }
+  out.push(".Lloop:");
+  P("adrp x0, __args"); P("add x0, x0, :lo12:__args"); P("mov x1, #8"); P("bl __read_exact"); P("cbz x0, .Lexit");
+  P("adrp x19, __args"); P("add x19, x19, :lo12:__args"); P("ldr x20, [x19]");          // x20 = số hàm
+  movImm(9, nf, 64).forEach(P); P("cmp x20, x9"); P("b.hs .Lbad");
+  P("adrp x21, __ftab"); P("add x21, x21, :lo12:__ftab"); P("add x21, x21, x20, lsl #4");
+  P("ldr w22, [x21, #8]");                                         // x22 = số tham số
+  P("lsl x1, x22, #3"); P("mov x0, x19"); P("bl __read_exact");
+  P("ldr x9, [x21]"); P("mov x0, x19"); P("blr x9");
+  P("adrp x21, __ftab"); P("add x21, x21, :lo12:__ftab"); P("add x21, x21, x20, lsl #4");
+  P("ldr w2, [x21, #12]");                                         // số kết quả
+  P("adrp x1, __hdr"); P("add x1, x1, :lo12:__hdr"); P("str x2, [x1]");
+  P("mov x0, #1"); P("mov x2, #8"); P("mov x8, #64"); P("svc #0");   // 8 byte đầu: số kết quả (để biết lệnh gọi đã xong)
+  P("ldr w2, [x21, #12]"); P("lsl x2, x2, #3");                   // rồi các kết quả, mỗi cái 8 byte
+  P("mov x0, #1"); P("mov x1, x19"); P("mov x8, #64"); P("svc #0");
+  P("b .Lloop");
+  out.push(".Lexit:"); P("mov x0, #0"); P("mov x8, #94"); P("svc #0");
+  out.push(".Lbad:"); P("mov x0, #99"); P("mov x8, #94"); P("svc #0");
+  // __read_exact(x0 = nơi ghi, x1 = số byte): trả x0 = 1 nếu đủ, 0 nếu hết dữ liệu ngay từ đầu
+  out.push("__read_exact:");
+  P("mov x13, x0"); P("mov x14, x1"); P("mov x15, #0");
+  out.push(".Lr:"); P("cmp x15, x14"); P("b.hs .Lrok");
+  P("mov x0, #0"); P("add x1, x13, x15"); P("sub x2, x14, x15"); P("mov x8, #63"); P("svc #0");
+  P("cmp x0, #0"); P("b.le .Lreof"); P("add x15, x15, x0"); P("b .Lr");
+  out.push(".Lrok:"); P("mov x0, #1"); P("ret");
+  out.push(".Lreof:"); P("cbz x15, .Lrz"); P("mov x0, #98"); P("mov x8, #94"); P("svc #0");
+  out.push(".Lrz:"); P("mov x0, #0"); P("ret");
+  for (const [k, n] of Object.entries(TRAPS)) {
+    out.push(`__trap_${k}:`); P(`mov x0, #${n}`); P("b __trap");
+  }
+  out.push("__trap:");
+  P("mov x19, x0"); P("adrp x1, __tmsg"); P("add x1, x1, :lo12:__tmsg"); P("add x1, x1, x0, lsl #6");
+  P("adrp x2, __tlen"); P("add x2, x2, :lo12:__tlen"); P("ldr x2, [x2, x0, lsl #3]");
+  P("mov x0, #2"); P("mov x8, #64"); P("svc #0");
+  P("add x0, x19, #100"); P("mov x8, #94"); P("svc #0");
+  out.push("", "    .data", "    .p2align 4", "__ftab:");
+  m.funcTypes.forEach((t, i) => { P(`.quad f${i}`); P(`.word ${m.types[t].params.length}, ${m.types[t].results.length}`); });
+  const msgs = [0, 1, 2, 3, 4, 5].map(i => "wasm trap: " + (TRAP_MSG[i] || "") + "\n");
+  out.push("__tlen:"); msgs.forEach(s => P(`.quad ${s.length}`));
+  out.push("__tmsg:"); msgs.forEach(s => { P(`.ascii "${s.slice(0, -1)}\\n"`); P(`.zero ${64 - s.length}`); });
+  out.push("__globals:");
+  m.globals.forEach(g => P(`.quad ${g.init.v}`));
+  if (!m.globals.length) P(".quad 0");
+  m.data.forEach((d, i) => { out.push(`__data${i}:`); if (d.bytes.length) P(`.byte ${[...d.bytes].join(", ")}`); });
+  out.push("", "    .bss", "    .p2align 4", "__hdr:", "    .zero 8", "__args:", `    .zero ${8 * (maxArgs + 1)}`);
+  out.push("    .p2align 16", "__mem:", `    .zero ${Math.max(capPages * PAGE, 16)}`);
+}
+
+module.exports = { compile, parse, TRAPS, TRAP_MSG, Arm64Error };
