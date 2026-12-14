@@ -21,13 +21,14 @@
 const { readUleb, readSleb } = require("./leb.js");
 const B = require("./bang-ma.js");
 
-const I32 = 0x7f, I64 = 0x7e;
-const TRAPS = { unreachable: 1, div0: 2, overflow: 3, oob: 4, stack: 5 };
-const TRAP_MSG = { 1: "unreachable", 2: "integer divide by zero", 3: "integer overflow", 4: "out of bounds memory access", 5: "call stack exhausted" };
+const I32 = 0x7f, I64 = 0x7e, F32 = 0x7d, F64 = 0x7c;
+const NUM = t => t === I32 || t === I64 || t === F32 || t === F64;
+const TRAPS = { unreachable: 1, div0: 2, overflow: 3, oob: 4, stack: 5, conv: 6 };
+const TRAP_MSG = { 1: "unreachable", 2: "integer divide by zero", 3: "integer overflow", 4: "out of bounds memory access", 5: "call stack exhausted", 6: "invalid conversion to integer" };
 const PAGE = 65536;
 
 class Arm64Error extends Error { constructor(msg) { super(msg); this.name = "Arm64Error"; } }
-const opName = c => (B.BY_CODE[c] ? `@${c} (${B.BY_CODE[c].ref})` : `@${c}`);
+const opName = c => (B.BY_CODE.get(c) ? `@${c} (${B.BY_CODE.get(c).ref})` : `@${c}`);
 
 // ---------------- Đọc mô-đun ----------------
 function parse(bytes) {
@@ -35,12 +36,14 @@ function parse(bytes) {
   if (b[0] !== 0 || b[1] !== 0x61 || b[2] !== 0x73 || b[3] !== 0x6d || b[4] !== 1) throw new Arm64Error("không phải tệp .wasm bản 1");
   let p = 8;
   const u = () => { const [v, q] = readUleb(b, p); p = q; return Number(v); };
-  const vt = () => { const t = b[p++]; if (t !== I32 && t !== I64) throw new Arm64Error(`kiểu ${B.T[t] || t} chưa hỗ trợ ở bước này (chỉ i32, i64)`); return t; };
+  const vt = () => { const t = b[p++]; if (!NUM(t)) throw new Arm64Error(`kiểu ${B.T[t] || t} chưa hỗ trợ ở bước này (chỉ i32, i64, f32, f64)`); return t; };
   const m = { types: [], funcTypes: [], memory: null, globals: [], exports: [], start: null, data: [], codes: [] };
   const constExpr = () => {
     const op = b[p++]; let v;
     if (op === 0x41) { const [x, q] = readSleb(b, p, 32); p = q; v = BigInt.asUintN(32, x); }
     else if (op === 0x42) { const [x, q] = readSleb(b, p, 64); p = q; v = BigInt.asUintN(64, x); }
+    else if (op === 0x43) { v = BigInt(new DataView(b.buffer, b.byteOffset + p, 4).getUint32(0, true)); p += 4; }       // f32: 4 byte thô
+    else if (op === 0x44) { v = new DataView(b.buffer, b.byteOffset + p, 8).getBigUint64(0, true); p += 8; }            // f64: 8 byte thô
     else throw new Arm64Error(`biểu thức hằng ${opName(op)} chưa hỗ trợ`);
     if (b[p++] !== 0x0b) throw new Arm64Error("biểu thức hằng thiếu @11");
     return { op, v };
@@ -113,12 +116,44 @@ const BIN = {
   124: ["x", "add"], 125: ["x", "sub"], 126: ["x", "mul"], 131: ["x", "and"], 132: ["x", "orr"], 133: ["x", "eor"],
   134: ["x", "lsl"], 135: ["x", "asr"], 136: ["x", "lsr"], 138: ["x", "ror"],
 };
+// Số thực. Ô ngăn xếp giữ nguyên bit (f32 nới bằng 0 lên 8 byte), nên nạp ghi, reinterpret, select chỉ chép bit.
+// Ghi một thanh ghi s (32 bit) thì ARM64 xoá phần trên của thanh ghi vectơ, nên "str d" vẫn giữ 32 bit cao bằng 0.
+const FUN = { 141: ["s", "frintp"], 142: ["s", "frintm"], 143: ["s", "frintz"], 144: ["s", "frintn"], 145: ["s", "fsqrt"],
+  155: ["d", "frintp"], 156: ["d", "frintm"], 157: ["d", "frintz"], 158: ["d", "frintn"], 159: ["d", "fsqrt"] };
+const FBIN = { 146: ["s", "fadd"], 147: ["s", "fsub"], 148: ["s", "fmul"], 149: ["s", "fdiv"], 150: ["s", "fmin"], 151: ["s", "fmax"],
+  160: ["d", "fadd"], 161: ["d", "fsub"], 162: ["d", "fmul"], 163: ["d", "fdiv"], 164: ["d", "fmin"], 165: ["d", "fmax"] };
+// so sánh sau fcmp: khi có NaN (không thứ tự) cờ là 0011, nên lt dùng mi, le dùng ls; cả hai ra 0, chỉ ne ra 1
+const FCMP = { 91: "eq", 92: "ne", 93: "mi", 94: "gt", 95: "ls", 96: "ge" };
+// abs, neg, copysign chỉ đổi bit dấu (đặc tả đòi giữ nguyên NaN), làm bằng phép số nguyên
+const FSIGN = { 139: ["w", "abs"], 140: ["w", "neg"], 152: ["w", "copysign"], 153: ["x", "abs"], 154: ["x", "neg"], 166: ["x", "copysign"] };
+// int -> float: [lệnh, thanh ghi nguồn, thanh ghi đích]
+const FCVT = { 178: ["scvtf", "w", "s"], 179: ["ucvtf", "w", "s"], 180: ["scvtf", "x", "s"], 181: ["ucvtf", "x", "s"],
+  183: ["scvtf", "w", "d"], 184: ["ucvtf", "w", "d"], 185: ["scvtf", "x", "d"], 186: ["ucvtf", "x", "d"] };
+// float -> int có bẫy: [nguồn, đích, có dấu]. ARM64 fcvtz* tự bão hoà và đổi NaN thành 0, nên phải kiểm trước.
+const FTRUNC = { 168: ["s", "w", 1], 169: ["s", "w", 0], 170: ["d", "w", 1], 171: ["d", "w", 0],
+  174: ["s", "x", 1], 175: ["s", "x", 0], 176: ["d", "x", 1], 177: ["d", "x", 0] };
+// bão hoà (@252:0 .. @252:7): đúng nghĩa fcvtz* của ARM64
+const FSAT = [["s", "w", 1], ["s", "w", 0], ["d", "w", 1], ["d", "w", 0], ["s", "x", 1], ["s", "x", 0], ["d", "x", 1], ["d", "x", 0]];
+function fbits(x, r) {                                                  // bit của số thực x ở dạng f32 (r = "s") hoặc f64
+  const dv = new DataView(new ArrayBuffer(8));
+  if (r === "s") { dv.setFloat32(0, x); if (dv.getFloat32(0) !== x) throw new Error("không biểu diễn đúng"); return BigInt(dv.getUint32(0)); }
+  dv.setFloat64(0, x); return dv.getBigUint64(0);
+}
+// khoảng hợp lệ của phép cắt: [cận dưới, cận dưới có lấy không, cận trên (luôn loại)]
+function truncRange(src, dst, signed) {
+  const bitsN = dst === "w" ? 32 : 64;
+  if (!signed) return [-1, false, 2 ** bitsN];
+  const lo = -(2 ** (bitsN - 1));
+  if (src === "d" && bitsN === 32) return [lo - 1, false, 2 ** 31];  // f64 biểu diễn được -2^31 - 1
+  return [lo, true, 2 ** (bitsN - 1)];                               // các số sát dưới -2^(n-1) không biểu diễn được
+}
+
 // nạp/ghi: mã -> [lệnh ARM64, thanh ghi, số byte]
 const LOAD = {
-  40: ["ldr", "w", 4], 41: ["ldr", "x", 8], 44: ["ldrsb", "w", 1], 45: ["ldrb", "w", 1], 46: ["ldrsh", "w", 2], 47: ["ldrh", "w", 2],
+  40: ["ldr", "w", 4], 41: ["ldr", "x", 8], 42: ["ldr", "w", 4], 43: ["ldr", "x", 8], 44: ["ldrsb", "w", 1], 45: ["ldrb", "w", 1], 46: ["ldrsh", "w", 2], 47: ["ldrh", "w", 2],
   48: ["ldrsb", "x", 1], 49: ["ldrb", "w", 1], 50: ["ldrsh", "x", 2], 51: ["ldrh", "w", 2], 52: ["ldrsw", "x", 4], 53: ["ldr", "w", 4],
 };
-const STORE = { 54: ["str", "w", 4], 55: ["str", "x", 8], 58: ["strb", "w", 1], 59: ["strh", "w", 2], 60: ["strb", "w", 1], 61: ["strh", "w", 2], 62: ["str", "w", 4] };
+const STORE = { 54: ["str", "w", 4], 55: ["str", "x", 8], 56: ["str", "w", 4], 57: ["str", "x", 8], 58: ["strb", "w", 1], 59: ["strh", "w", 2], 60: ["strb", "w", 1], 61: ["strh", "w", 2], 62: ["str", "w", 4] };
 
 function compile(bytes, opts = {}) {
   const m = parse(bytes);
@@ -164,12 +199,14 @@ function compileFunc(m, fi, code, L, out, newLabel) {
     const blockType = () => {
       const t = b[p];
       if (t === 0x40) { p++; return { params: [], results: [] }; }
-      if (t === I32 || t === I64) { p++; return { params: [], results: [t] }; }
+      if (NUM(t)) { p++; return { params: [], results: [t] }; }
       if (t >= 0x6f && t <= 0x7d) throw new Arm64Error(`kiểu khối ${B.T[t] || t} chưa hỗ trợ`);
       const [v, q] = readSleb(b, p, 33); p = q; return m.types[Number(v)];
     };
     const ld = (r, k, w) => E(`ldr ${w || "x"}${r}, [sp, #${slot(k)}]`);
     const st = (r, k, w) => E(`str ${w || "x"}${r}, [sp, #${slot(k)}]`);
+    const fr = (r, k, t) => E(`ldr ${t}${r}, [sp, #${slot(k)}]`);           // nạp số thực: t = "s" (f32) hoặc "d" (f64)
+    const fw = (r, k) => E(`str d${r}, [sp, #${slot(k)}]`);                 // ghi 8 byte; sau lệnh s, 32 bit cao đã là 0
     const moveTo = (target) => {                                  // chép giá trị mang theo khi nhảy tới nhãn
       const ar = target.kind === "loop" ? target.params.length : target.results.length;
       for (let i = 0; i < ar; i++) if (target.height + i !== h - ar + i) { ld(9, h - ar + i); st(9, target.height + i); }
@@ -262,7 +299,7 @@ function compileFunc(m, fi, code, L, out, newLabel) {
         }
         case 26: h--; break;
         case 27: case 28: {
-          if (op === 28) { const n = u(); if (n !== 1) throw new Arm64Error("select có kiểu cần đúng 1 kiểu"); const t = b[p++]; if (t !== I32 && t !== I64) throw new Arm64Error("select chỉ hỗ trợ i32, i64"); }
+          if (op === 28) { const n = u(); if (n !== 1) throw new Arm64Error("select có kiểu cần đúng 1 kiểu"); const t = b[p++]; if (!NUM(t)) throw new Arm64Error("select chỉ hỗ trợ i32, i64, f32, f64"); }
           ld(9, h - 3); ld(10, h - 2); ld(11, h - 1, "w"); h -= 2;
           E(`cmp w11, #0`); E(`csel x9, x9, x10, ne`); st(9, h - 1); break;
         }
@@ -322,8 +359,40 @@ function compileFunc(m, fi, code, L, out, newLabel) {
         case 194: ld(9, h - 1, "w"); E(`sxtb x9, w9`); st(9, h - 1); break;
         case 195: ld(9, h - 1, "w"); E(`sxth x9, w9`); st(9, h - 1); break;
         case 196: ld(9, h - 1, "w"); E(`sxtw x9, w9`); st(9, h - 1); break;
+        case 67: { const v = new DataView(b.buffer, b.byteOffset + p, 4).getUint32(0, true); p += 4; movImm(9, v, 32).forEach(E); st(9, h); push(1); break; }
+        case 68: { const v = new DataView(b.buffer, b.byteOffset + p, 8).getBigUint64(0, true); p += 8; movImm(9, v, 64).forEach(E); st(9, h); push(1); break; }
+        case 182: fr(0, h - 1, "d"); E("fcvt s0, d0"); fw(0, h - 1); break;          // f32.demote_f64
+        case 187: fr(0, h - 1, "s"); E("fcvt d0, s0"); fw(0, h - 1); break;          // f64.promote_f32
+        case 188: case 189: case 190: case 191: break;                                // reinterpret: bit giữ nguyên
+        case 0xfc: {
+          const sub = u();
+          if (sub > 7) throw new Arm64Error(`mã @252:${sub} chưa hỗ trợ ở bước này`);
+          const [src, dst, signed] = FSAT[sub];
+          fr(0, h - 1, src); E(`fcvtz${signed ? "s" : "u"} ${dst}9, ${src}0`); st(9, h - 1); break;
+        }
         default:
-          if (CMP32[op] || CMP64[op]) {
+          if (FUN[op]) { const [r, ins] = FUN[op]; fr(0, h - 1, r); E(`${ins} ${r}0, ${r}0`); fw(0, h - 1); }
+          else if (FBIN[op]) { const [r, ins] = FBIN[op]; fr(0, h - 2, r); fr(1, h - 1, r); h--; E(`${ins} ${r}0, ${r}0, ${r}1`); fw(0, h - 1); }
+          else if ((op >= 91 && op <= 102)) {
+            const r = op <= 96 ? "s" : "d", c = FCMP[op <= 96 ? op : op - 6];
+            fr(0, h - 2, r); fr(1, h - 1, r); h--; E(`fcmp ${r}0, ${r}1`); E(`cset w9, ${c}`); st(9, h - 1);
+          } else if (FSIGN[op]) {
+            const [w, kind] = FSIGN[op], sign = w === "w" ? "0x80000000" : "0x8000000000000000", rest = w === "w" ? "0x7fffffff" : "0x7fffffffffffffff";
+            if (kind === "copysign") { ld(9, h - 2, w); ld(10, h - 1, w); h--; E(`and ${w}9, ${w}9, #${rest}`); E(`and ${w}10, ${w}10, #${sign}`); E(`orr ${w}9, ${w}9, ${w}10`); }
+            else { ld(9, h - 1, w); E(kind === "abs" ? `and ${w}9, ${w}9, #${rest}` : `eor ${w}9, ${w}9, #${sign}`); }
+            st(9, h - 1);
+          } else if (FCVT[op]) { const [ins, src, dst] = FCVT[op]; ld(9, h - 1, src); E(`${ins} ${dst}0, ${src}9`); fw(0, h - 1); }
+          else if (FTRUNC[op]) {
+            const [src, dst, signed] = FTRUNC[op], [lo, loIn, hi] = truncRange(src, dst, signed), g = src === "s" ? "w" : "x";
+            fr(0, h - 1, src);
+            E(`fcmp ${src}0, ${src}0`); E(`b.vs ${trap("conv")}`);                    // NaN: bẫy đổi kiểu không hợp lệ
+            movImm(11, fbits(lo, src), src === "s" ? 32 : 64).forEach(E); E(`fmov ${src}1, ${g}11`);
+            E(`fcmp ${src}0, ${src}1`); E(`b.${loIn ? "mi" : "ls"} ${trap("overflow")}`);
+            movImm(11, fbits(hi, src), src === "s" ? 32 : 64).forEach(E); E(`fmov ${src}1, ${g}11`);
+            E(`fcmp ${src}0, ${src}1`); E(`b.ge ${trap("overflow")}`);
+            E(`fcvtz${signed ? "s" : "u"} ${dst}9, ${src}0`); st(9, h - 1);
+          }
+          else if (CMP32[op] || CMP64[op]) {
             const w = CMP32[op] ? "w" : "x";
             ld(9, h - 2, w); ld(10, h - 1, w); h--;
             E(`cmp ${w}9, ${w}10`); E(`cset w9, ${CMP32[op] || CMP64[op]}`); st(9, h - 1);
@@ -354,10 +423,13 @@ function compileFunc(m, fi, code, L, out, newLabel) {
     if (op === 12 || op === 13 || op === 16 || (op >= 32 && op <= 36)) u();
     else if (op === 14) { let [n, q] = readUleb(b, p); p = q; for (n = Number(n) + 1; n--;) u(); }
     else if (op === 65 || op === 66) { const [, q] = readSleb(b, p, 64); p = q; }
+    else if (op === 67) p += 4;
+    else if (op === 68) p += 8;
+    else if (op === 0xfc) { const [v, q] = readUleb(b, p); p = q; if (Number(v) > 7) throw new Arm64Error(`mã @252:${v} chưa hỗ trợ ở bước này`); }
     else if (op === 63 || op === 64) p++;
     else if (op === 28) { u(); p++; }
     else if (op >= 40 && op <= 62) { u(); u(); }
-    else if (op >= 0xfc) throw new Arm64Error(`mã có tiền tố ${opName(op)} chưa hỗ trợ ở bước này`);
+    else if (op >= 0xfd) throw new Arm64Error(`mã có tiền tố ${opName(op)} chưa hỗ trợ ở bước này`);
   }
   function capPagesOf() { return m._cap; }
   run(false);                 // lượt đo maxH (nhãn sinh ra ở lượt này bị bỏ, không sao vì chỉ cần duy nhất)
@@ -439,7 +511,7 @@ function emitRuntime(m, out, capPages, opts) {
   P("add x0, x19, #100"); P("mov x8, #94"); P("svc #0");
   out.push("", "    .data", "    .p2align 4", "__ftab:");
   m.funcTypes.forEach((t, i) => { P(`.quad f${i}`); P(`.word ${m.types[t].params.length}, ${m.types[t].results.length}`); });
-  const msgs = [0, 1, 2, 3, 4, 5].map(i => "wasm trap: " + (TRAP_MSG[i] || "") + "\n");
+  const msgs = [0, 1, 2, 3, 4, 5, 6].map(i => "wasm trap: " + (TRAP_MSG[i] || "") + "\n");
   out.push("__tlen:"); msgs.forEach(s => P(`.quad ${s.length}`));
   out.push("__tmsg:"); msgs.forEach(s => { P(`.ascii "${s.slice(0, -1)}\\n"`); P(`.zero ${64 - s.length}`); });
   out.push("__globals:");

@@ -67,7 +67,7 @@ WebAssembly luôn dùng thứ tự byte nhỏ trước (little-endian), trùng v
 
 Đã có: kiểu `126` (i64) và `124` (f64), hằng `@66` `@68`, số học i64 `@121`–`@138`, số thực f64 `@153`–`@166`, chuyển kiểu `@167`–`@191`. Bài `vi-du/giai-thua.lenh` tính 20! bằng i64.
 
-i64 nằm gọn trong một thanh ghi `x` (ARM64) hoặc `r` (x86-64); f64 nằm trong `d` (ARM64) hoặc `xmm` (x86-64). Có một chỗ phải cẩn thận: lệnh cắt số thực thành số nguyên (`@168`–`@171`, `@174`–`@177`) phải bẫy khi số ngoài khoảng, trong khi x86-64 trả một giá trị đặc biệt còn ARM64 trả giá trị bão hòa. Trình dịch phải chèn lệnh kiểm tra trước.
+i64 nằm gọn trong một thanh ghi `x` (ARM64) hoặc `r` (x86-64); f64 nằm trong `d` (ARM64) hoặc `xmm` (x86-64). Có một chỗ phải cẩn thận: lệnh cắt số thực thành số nguyên (`@168`–`@171`, `@174`–`@177`) phải bẫy khi số ngoài khoảng, trong khi x86-64 trả một giá trị đặc biệt còn ARM64 trả giá trị bão hòa. Trình dịch phải chèn lệnh kiểm tra trước; `src/arm64.js` làm vậy (kiểm NaN rồi so hai cận, xem `docs/ARM64.md`).
 
 ### 4.3 Cổng gọi hệ điều hành và phần cứng
 
@@ -94,7 +94,7 @@ Trên trình duyệt hay Node, hàm đó là JavaScript. Trên Linux hay Android
 2. Thêm các bản mở rộng của WebAssembly 2.0 trừ SIMD: nới dấu (192–196), tiền tố 252 (cắt bão hòa, bộ nhớ khối, bảng), tham chiếu, nhiều giá trị trả về (đã xong, 201 mã, đối chiếu với đặc tả 2.0). Lệnh có tiền tố viết `@252:k`; không viết `@252.k` vì dấu chấm đã có nghĩa là toán hạng.
    SIMD 128-bit, tiền tố 253 (đã xong, 236 mã, tổng 437, đối chiếu với đặc tả 2.0, chạy thật từng làn). Trên chip, mỗi lệnh v128 ứng với lệnh vectơ của máy: NEON trên ARM64, SSE trên x86-64; vi điều khiển không có khối vectơ thì máy ảo tự chia ra từng làn.
 3. Nối WASI preview1 làm cổng hệ điều hành (đã xong: 46 hàm đối chiếu với witx, 41 hàm chạy thật trên `node:wasi`, bài mẫu chạy giống nhau trên Node và Bun).
-4. Bộ hạ một lượt theo khuôn cho tập con số nguyên ra hợp ngữ ARM64 (đã có bước đầu, 109 mã, xem `docs/ARM64.md`). Kết quả so với bản `.wasm` trên Node qua hơn 24 000 lệnh gọi, chạy trên qemu-aarch64 và bộ giả lập; còn phải chạy trên chip ARM64 thật, rồi thêm số thực, bảng, WASI.
+4. Bộ hạ một lượt theo khuôn ra hợp ngữ ARM64 (185 mã: số nguyên và số thực, xem `docs/ARM64.md`). Kết quả so với bản `.wasm` trên Node qua hơn 94 000 lệnh gọi, chạy trên qemu-aarch64 và bộ giả lập; còn phải chạy trên chip ARM64 thật, rồi thêm bảng, WASI.
 
 ## Nguồn tham khảo
 

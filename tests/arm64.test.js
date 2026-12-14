@@ -56,13 +56,21 @@ function build(src, opts) {
 }
 const u64 = (v) => BigInt.asUintN(64, BigInt(v));
 // giá trị trả về của Node -> số 64 bit không dấu như bên ARM64 ghi ra (i32 nới không dấu)
-const norm = (v, t) => t === 127 ? BigInt(v >>> 0) : u64(v);
+const fdv = new DataView(new ArrayBuffer(8));
+const f32bits = x => { fdv.setFloat32(0, x); return BigInt(fdv.getUint32(0)); };
+const f64bits = x => { fdv.setFloat64(0, x); return fdv.getBigUint64(0); };
+const bitsF32 = b => { fdv.setUint32(0, Number(b & 0xffffffffn)); return fdv.getFloat32(0); };
+const bitsF64 = b => { fdv.setBigUint64(0, BigInt.asUintN(64, BigInt(b))); return fdv.getFloat64(0); };
+const norm = (v, t) => t === 127 ? BigInt(v >>> 0) : t === 125 ? f32bits(v) : t === 124 ? f64bits(v) : u64(v);
+// đối số (bit) -> giá trị JavaScript theo kiểu tham số
+const arg = (a, t) => t === 126 ? BigInt.asIntN(64, BigInt(a)) : t === 125 ? bitsF32(BigInt(a)) : t === 124 ? bitsF64(BigInt(a)) : Number(BigInt.asIntN(32, BigInt(a)));
 
 // Phân loại lỗi bẫy của Node theo cùng năm loại bên ARM64 dùng
 function kindOf(e) {
   if (e instanceof RangeError && /call stack/i.test(e.message)) return "stack";
   const s = e && e.message || "";
   if (/by zero/i.test(s)) return "div0";                       // V8: "divide by zero", "remainder by zero"
+  if (/float unrepresentable/i.test(s)) return "unrepr";       // V8 dùng một câu cho cả NaN lẫn ngoài khoảng
   if (/unrepresentable|overflow/i.test(s)) return "overflow";
   if (/out of bounds/i.test(s)) return "oob";
   if (/unreachable/i.test(s)) return "unreachable";
@@ -109,7 +117,7 @@ function runNode(b, calls) {
     if (!inst) inst = new WebAssembly.Instance(new WebAssembly.Module(b.bytes), {}).exports;
     const f = b.funcs.find(f => f.name === name);
     try {
-      const r = inst[name](...args.map((a, j) => f.params[j] === 126 ? BigInt.asIntN(64, BigInt(a)) : Number(BigInt.asIntN(32, BigInt(a)))));
+      const r = inst[name](...args.map((a, j) => arg(a, f.params[j])));
       const arr = f.results.length === 0 ? [] : f.results.length === 1 ? [r] : r;
       return { vals: arr.map((v, k) => norm(v, f.results[k])) };
     } catch (e) { inst = null; return { trap: kindOf(e) }; }
@@ -174,8 +182,8 @@ test("bộ giả lập: tính chất ghi trong sách kiến trúc Arm", { skip: 
 });
 
 test("bộ giả lập: lệnh chưa hỗ trợ thì dừng và báo, không đoán", { skip: skipLLVM }, () => {
-  const elf = link("    .globl _start\n_start:\n    fmov d0, x1\n");
-  assert.throws(() => G.run(elf), /chưa hỗ trợ: 0x9e670020/);
+  const elf = link("    .globl _start\n_start:\n    fmadd d0, d1, d2, d3\n");    // nhân-cộng gộp: bộ dịch không dùng
+  assert.throws(() => G.run(elf), /chưa hỗ trợ: 0x1f420c20/);
 });
 
 // ---------------- 2. so từng lệnh với Node ----------------
@@ -349,6 +357,8 @@ test("các bài mẫu trong vi-du/ dịch ra ARM64 chạy đúng như Node", { s
     "giai-thua.lenh": [["giai_thua", [0]], ["giai_thua", [20]], ["giai_thua", [21]]],
     "fibonacci.lenh": [["fib", [0]], ["fib", [1]], ["fib", [30]]],
     "tong-mang.lenh": [["ghi", [0, 5]], ["ghi", [1, 7]], ["ghi", [2, 30]], ["tong", [3]], ["ghi", [16384, 1]]],
+    "so-thuc.lenh": [["canh_huyen", [f64bits(3), f64bits(4)]], ["canh_huyen", [f64bits(1e200), f64bits(1e200)]], ["canh_huyen", [f64bits(-0), f64bits(1.5)]],
+      ["nhan_doi", [f32bits(1.25)]], ["nhan_doi", [f32bits(3e38)]], ["nhan_doi", [f32bits(1e-45)]]],
     "lon-nhat.lenh": null, "nhieu-ket-qua.lenh": null, "bang-nhay.lenh": null, "do-dai-chuoi.lenh": null,
   };
   for (const [f, given] of Object.entries(cases)) {
@@ -362,10 +372,107 @@ test("các bài mẫu trong vi-du/ dịch ra ARM64 chạy đúng như Node", { s
 
 test("bộ dịch từ chối rõ ràng phần chưa hỗ trợ thay vì sinh mã sai", () => {
   const bad = (src, re) => assert.throws(() => A.compile(assemble(src).bytes), re);
-  bad(fs.readFileSync(path.join(ROOT, "vi-du", "so-thuc.lenh"), "utf8"), /chưa hỗ trợ/);
   bad(fs.readFileSync(path.join(ROOT, "vi-du", "goi-gian-tiep.lenh"), "utf8"), /chưa hỗ trợ/);
   bad(fs.readFileSync(path.join(ROOT, "vi-du", "xin-chao-wasi.lenh"), "utf8"), /chưa hỗ trợ/);
   bad("@0:5 1\n@0:1 f 127 127 127\n@32 0 @32 1 @32 2 @252:11\n@11", /chưa hỗ trợ/);
+});
+
+// ---------------- 3b. số thực ----------------
+// Mỗi lệnh số thực được bọc trong một hàm nhận và trả BIT (i32/i64, đổi bằng reinterpret), để Node không làm
+// mất tải của NaN khi đổi sang số JavaScript. Đặc tả WebAssembly để NaN ra là "không tất định": khi kết quả
+// là NaN, chỉ đòi (a) ARM64 cũng ra NaN, (b) nếu mọi NaN vào đều chuẩn (hoặc không có NaN vào) thì NaN ra
+// chuẩn, (c) nếu không thì NaN ra có bit yên. abs, neg, copysign thì phải khớp đúng từng bit.
+const Q = require("./arm64/quet-so-thuc.js");
+const FOPS = [];
+{
+  const add = (code, ins, out) => FOPS.push({ code, ins, out });
+  for (let c = 139; c <= 145; c++) add(c, [125], 125);
+  for (let c = 146; c <= 152; c++) add(c, [125, 125], 125);
+  for (let c = 153; c <= 159; c++) add(c, [124], 124);
+  for (let c = 160; c <= 166; c++) add(c, [124, 124], 124);
+  for (let c = 91; c <= 96; c++) add(c, [125, 125], 127);
+  for (let c = 97; c <= 102; c++) add(c, [124, 124], 127);
+  [[168, 125, 127], [169, 125, 127], [170, 124, 127], [171, 124, 127], [174, 125, 126], [175, 125, 126], [176, 124, 126], [177, 124, 126],
+    [178, 127, 125], [179, 127, 125], [180, 126, 125], [181, 126, 125], [182, 124, 125],
+    [183, 127, 124], [184, 127, 124], [185, 126, 124], [186, 126, 124], [187, 125, 124]].forEach(([c, i, o]) => add(c, [i], o));
+  [[125, 127], [125, 127], [124, 127], [124, 127], [125, 126], [125, 126], [124, 126], [124, 126]].forEach(([i, o], k) => add("252:" + k, [i], o));
+}
+const BITT = t => t === 125 ? 127 : t === 124 ? 126 : t;
+const fname = o => "f" + String(o.code).replace(":", "_");
+function fopsSrc(list) {
+  return list.map(o => [
+    `@0:1 ${fname(o)} ${o.ins.map(BITT).join(" ")} : ${BITT(o.out)}`,
+    o.ins.map((t, j) => `@32 ${j}` + (t === 125 ? " @190" : t === 124 ? " @191" : "")).join(" ") + ` @${o.code}` + (o.out === 125 ? " @188" : o.out === 124 ? " @189" : ""),
+    "@11"].join("\n")).join("\n");
+}
+const fval = (() => {
+  const r = (seed, W) => { let s = BigInt(seed); return () => { s = (s * 6364136223846793005n + 1442695040888963407n) & ((1n << 64n) - 1n); return W === 32 ? s >> 32n : s; }; };
+  const g32 = r(101, 32), g64 = r(103, 64), gi = r(107, 64), pick = (base, g, n) => base.concat(Array.from({ length: n }, g));
+  const ints = pick(Q.INTS, gi, 10);
+  return { 125: pick(Q.F32, g32, 10), 124: pick(Q.F64, g64, 10), 126: ints, 127: [...new Set(ints.map(v => v & 0xffffffffn))] };
+})();
+function fcalls(o) {
+  const vs = o.ins.map(t => fval[t]);
+  if (vs.length === 1) return vs[0].map(a => [fname(o), [a]]);
+  const out = []; for (const a of vs[0]) for (const b of vs[1]) out.push([fname(o), [a, b]]); return out;
+}
+const isNaNb = (v, t) => t === 125 ? ((v >> 23n) & 0xffn) === 0xffn && (v & 0x7fffffn) !== 0n : ((v >> 52n) & 0x7ffn) === 0x7ffn && (v & 0xfffffffffffffn) !== 0n;
+const QUIET = { 125: 0x400000n, 124: 0x8000000000000n }, FRAC = { 125: 0x7fffffn, 124: 0xfffffffffffffn };
+const SIGNOPS = new Set([139, 140, 152, 153, 154, 166]);
+// So một lệnh số thực: trả danh sách chỗ sai và số liệu (bao nhiêu kết quả NaN, bao nhiêu bẫy mỗi loại)
+function fcompare(b, list) {
+  const calls = list.flatMap(fcalls), a = runArm(b, calls), n = runNode(b, calls), bad = [], st = { nan: 0, conv: 0, overflow: 0 };
+  const byName = Object.fromEntries(list.map(o => [fname(o), o]));
+  calls.forEach(([name, args], k) => {
+    const o = byName[name], A_ = a[k], N_ = n[k], tag = `${name}(${args.map(x => "0x" + x.toString(16)).join(", ")})`;
+    if (N_.trap) {
+      const want = N_.trap === "unrepr" ? (isNaNb(args[0], o.ins[0]) ? "conv" : "overflow") : N_.trap;
+      if (A_.trap !== want) bad.push(`${tag}: ARM64 ${show(A_)}, Node bẫy ${N_.trap} (đòi ${want})`); else st[want] = (st[want] || 0) + 1;
+      return;
+    }
+    if (A_.trap) { bad.push(`${tag}: ARM64 ${show(A_)}, Node ${show(N_)}`); return; }
+    const av = A_.vals[0], nv = N_.vals[0], t = o.out;
+    if ((t === 125 || t === 124) && !SIGNOPS.has(o.code) && isNaNb(nv & (t === 125 ? 0xffffffffn : -1n & ((1n << 64n) - 1n)), t)) {
+      st.nan++;
+      if (!isNaNb(av, t)) { bad.push(`${tag}: Node ra NaN, ARM64 0x${av.toString(16)}`); return; }
+      const nanIn = args.map((x, j) => [x, o.ins[j]]).filter(([x, ti]) => (ti === 125 || ti === 124) && isNaNb(x, ti));
+      const allCanon = nanIn.every(([x, ti]) => (x & FRAC[ti]) === QUIET[ti]);
+      if (allCanon && (av & FRAC[t]) !== QUIET[t]) bad.push(`${tag}: NaN ra phải chuẩn, ARM64 0x${av.toString(16)}`);
+      if ((av & QUIET[t]) === 0n) bad.push(`${tag}: NaN ra thiếu bit yên, ARM64 0x${av.toString(16)}`);
+      return;
+    }
+    if (av !== nv) bad.push(`${tag}: ARM64 0x${av.toString(16)}, Node 0x${nv.toString(16)}`);
+  });
+  return { bad, n: calls.length, st };
+}
+let FB = null;
+const fbuild = () => FB || (FB = build(fopsSrc(FOPS)));
+
+test("bộ giả lập: mọi lệnh số thực bộ dịch dùng, trên NaN, ±0, vô cực, số dưới chuẩn, biên đổi kiểu: giống hệt qemu từng bit", { skip: skipLLVM || (QEMU ? false : "máy không có qemu-aarch64"), timeout: 120000 }, (t) => {
+  const g = Q.generate();
+  const r = runElf(link(g.asm), null, 5e8);                     // runElf tự so với qemu
+  assert.equal(r.code, 0);
+  assert.equal(r.stdout.length, 8 * g.count);
+  t.diagnostic(`${g.count} kết quả so từng bit`);
+});
+
+test("66 lệnh số thực (f32/f64, so sánh, đổi kiểu có bẫy và bão hoà): ARM64 khớp Node, NaN theo đặc tả", { skip: skipLLVM, timeout: 600000 }, (t) => {
+  assert.equal(FOPS.length, 66);
+  const r = fcompare(fbuild(), FOPS);
+  assert.deepEqual(r.bad.slice(0, 10), []);
+  assert.ok(r.n > 50000, `chỉ có ${r.n} lệnh gọi`);
+  assert.ok(r.st.nan > 1000 && r.st.conv > 20 && r.st.overflow > 50, JSON.stringify(r.st));
+  t.diagnostic(`${r.n} lệnh gọi, ${r.st.nan} kết quả NaN, ${r.st.conv} bẫy NaN, ${r.st.overflow} bẫy ngoài khoảng`);
+});
+
+test("số thực ngoài phép tính: hằng NaN báo hiệu, nạp/ghi, select, khối, biến toàn cục/cục bộ giữ nguyên từng bit", { skip: skipLLVM }, () => {
+  const b = build(fs.readFileSync(path.join(__dirname, "arm64", "so-thuc-khac.lenh"), "utf8"));
+  const calls = [["hang", []], ["ghi_nap", [8, 0x7f812345, u64(-1)]], ["ghi_nap", [65524, 0xff800001, 0x7ff0000000000001n]], ["ghi_nap", [65528, 1, 2]],
+    ["chon", [0x7ff4000000000001n, 2, 0]], ["chon", [0x7ff4000000000001n, 2, 1]], ["khoi", [0x7fa00001]],
+    ["toan_cuc", [0xfff0000000000001n]], ["toan_cuc", [5]], ["cuc_bo", []]];
+  const r = compare(b, calls);
+  assert.deepEqual(r.bad, []);
+  assert.equal(r.arm[2].trap, "oob");                          // 65528 + 8 + 8 vượt trang
 });
 
 // ---------------- 4. bài thử có bắt được lỗi không: cố ý làm hỏng bộ dịch ----------------
@@ -391,6 +498,24 @@ test("cố ý làm hỏng mã sinh ra (7 kiểu lỗi): lần nào bài so với
   const asm = mem.asm.replace(/b\.hi __trap_oob/g, "b.hs __trap_oob");               // kiểm biên lệch 1 byte
   const r = compare({ ...mem, elf: link(asm) }, [["ghi32", [65532, 1]], ["nap32", [65532]]]);
   assert.ok(r.bad.length > 0, "kiểm biên lệch 1 byte: bài so không phát hiện");
+});
+
+test("cố ý làm hỏng phần số thực (6 kiểu lỗi): lần nào bài so với Node cũng phát hiện", { skip: skipLLVM, timeout: 600000 }, () => {
+  const base = fbuild();
+  const muts = [
+    ["f32.lt dùng lt thay mi (sai khi có NaN)", s => s.replace(/cset w9, mi/g, "cset w9, lt")],
+    ["bỏ kiểm NaN trước khi cắt", s => s.replace(/b\.vs __trap_conv/g, "nop")],
+    ["cận trên của phép cắt lệch một (ge thành gt)", s => s.replace(/b\.ge __trap_overflow/g, "b.gt __trap_overflow")],
+    ["nearest làm tròn hoà ra xa 0 (frintn thành frinta)", s => s.replace(/frintn/g, "frinta")],
+    ["min/max bỏ qua NaN (fmin thành fminnm)", s => s.replace(/fmin (s|d)0/g, "fminnm $10").replace(/fmax (s|d)0/g, "fmaxnm $10")],
+    ["f32.neg lật nhầm thêm một bit định trị", s => s.replace(/eor w9, w9, #0x80000000/g, "eor w9, w9, #0x80000001")],
+  ];
+  for (const [name, f] of muts) {
+    const asm = f(base.asm);
+    assert.notEqual(asm, base.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
+    const r = fcompare({ ...base, elf: link(asm) }, FOPS);
+    assert.ok(r.bad.length > 0, `${name}: bài so không phát hiện`);
+  }
 });
 
 test("qemu-aarch64: mọi tệp ELF ở trên cũng chạy trên qemu và ra giống hệt bộ giả lập", { skip: QEMU ? false : "máy không có qemu-aarch64" }, (t) => {

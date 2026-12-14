@@ -1,24 +1,27 @@
 # Dịch @_x thẳng ra ARM64
 
-`src/arm64.js` dịch một mô-đun (bản `.wasm` do `.lenh` ghép ra) thành hợp ngữ AArch64 dạng chữ. LLVM (`clang --target=aarch64-linux-gnu`, `ld.lld`) ghép thành tệp ELF tĩnh chạy trên Linux ARM64. Đây là bước đầu: chỉ số nguyên.
+`src/arm64.js` dịch một mô-đun (bản `.wasm` do `.lenh` ghép ra) thành hợp ngữ AArch64 dạng chữ. LLVM (`clang --target=aarch64-linux-gnu`, `ld.lld`) ghép thành tệp ELF tĩnh chạy trên Linux ARM64. Có số nguyên (i32, i64) và số thực (f32, f64).
 
 ```
 node lenh.js arm64 vi-du/fibonacci.lenh -o fib.s --elf fib     # ra hợp ngữ, và ELF nếu có clang + ld.lld
 node lenh.js chay-arm64 vi-du/giai-thua.lenh giai_thua 20       # dịch, ghép, chạy trong bộ giả lập
+node lenh.js chay-arm64 vi-du/so-thuc.lenh canh_huyen 3 4        # tham số số thực viết thập phân
 ```
 
 ## Phạm vi
 
-109 mã của WebAssembly 1.0:
+185 mã: 177 của WebAssembly 1.0 và 8 lệnh cắt bão hòa của 2.0.
 
 - điều khiển: `@0` `@1` `@2` `@3` `@4` `@5` `@11` `@12` `@13` `@14` `@15` `@16` (chưa có `@17` call_indirect)
 - ngăn xếp, biến: `@26` `@27` `@28` `@32`–`@36`
-- bộ nhớ: 12 lệnh nạp `@40` `@41` `@44`–`@53`, 7 lệnh ghi `@54` `@55` `@58`–`@62`, `@63` `@64`
-- hằng: `@65` `@66`
+- bộ nhớ: 14 lệnh nạp `@40`–`@53`, 9 lệnh ghi `@54`–`@62`, `@63` `@64`
+- hằng: `@65`–`@68`
 - số nguyên: so sánh `@69`–`@90`, `@103`–`@138` (cộng trừ nhân chia, dư, bit, dịch, xoay, đếm bit)
-- đổi kiểu: `@167` `@172` `@173`, mở rộng dấu của 2.0 `@192`–`@196`
+- số thực: so sánh `@91`–`@102`, phép tính `@139`–`@166` (abs, neg, ceil, floor, trunc, nearest, sqrt, cộng trừ nhân chia, min, max, copysign)
+- đổi kiểu: `@167`–`@191` (cắt có bẫy, đổi số nguyên sang số thực, demote, promote, reinterpret), mở rộng dấu của 2.0 `@192`–`@196`, cắt bão hòa `@252:0`–`@252:7`
+- biến cục bộ, biến toàn cục, kết quả khối, `select` có kiểu: cả bốn kiểu số
 
-Mô-đun có số thực, v128, bảng, hàm nhập (kể cả WASI), đoạn bị động hay lệnh có tiền tố 252/253 thì bộ dịch báo lỗi rõ, không sinh mã.
+Mô-đun có v128, bảng, hàm nhập (kể cả WASI), đoạn bị động hay lệnh có tiền tố 252 (trừ 0–7) hay 253 thì bộ dịch báo lỗi rõ, không sinh mã.
 
 ## Cách dịch
 
@@ -29,6 +32,7 @@ Dịch một lượt theo khuôn, giống hướng của V8 Liftoff và wasm3: m
 - Thanh ghi cố định: `x28` gốc bộ nhớ, `x27` cỡ bộ nhớ (byte), `x26` gốc biến toàn cục, `x25` giới hạn ngăn xếp.
 - Gọi hàm: `x0` trỏ tới ô tham số đầu trong khung bên gọi; bên được gọi chép tham số vào biến, khi về ghi kết quả đè lên chính chỗ đó. Nhờ vậy nhiều kết quả không cần cách riêng.
 - Kiểm biên bộ nhớ: địa chỉ i32 (nới không dấu) cộng độ lệch tính bằng 64 bit nên không quay vòng; bẫy khi `địa chỉ + độ lệch + cỡ > cỡ bộ nhớ`.
+- Số thực: ô khung giữ nguyên bit (f32 nới bằng 0 lên 8 byte). Phép tính nạp vào thanh ghi `s`/`d`, tính, ghi lại bằng `str d` (ghi thanh ghi `s` xoá phần trên). Nạp ghi bộ nhớ, `reinterpret`, `select`, biến cục bộ chỉ chép bit nên NaN báo hiệu đi qua nguyên vẹn.
 - `memory.grow` thành công tới trần đã khai (`@0:5 tối-thiểu tối-đa`), không khai thì trần 256 trang (16 MiB); quá trần trả -1.
 
 ## Những chỗ ARM64 khác WebAssembly, phải chèn kiểm tra
@@ -41,10 +45,17 @@ Dịch một lượt theo khuôn, giống hướng của V8 Liftoff và wasm3: m
 | dịch, xoay | lấy số bước theo mô-đun độ rộng | giống | dùng thẳng `lsl` `asr` `lsr` `ror` |
 | rotl | không có | xoay trái | `ror` với số bước đổi dấu |
 | ctz, popcnt | không có lệnh số nguyên | | `rbit` + `clz`; popcnt cộng bit theo nhóm (không dùng NEON) |
+| cắt số thực ra số nguyên (`@168`…) | `fcvtzs`/`fcvtzu` bão hòa, NaN ra 0 | bẫy khi NaN hay ngoài khoảng | `fcmp x, x` + `b.vs` (NaN), rồi so với hai cận nạp từ mẫu bit; cận dưới của i32 từ f64 là `> -2^31 - 1`, từ f32 là `≥ -2^31` |
+| cắt bão hòa (`@252:0`–`7`) | `fcvtzs`/`fcvtzu` | bão hòa, NaN ra 0 | dùng thẳng |
+| abs, neg, copysign | `fabs`/`fneg` không đổi NaN | chỉ đổi bit dấu | làm bằng phép bit trên thanh ghi số nguyên cho chắc |
+| so sánh có NaN | `fcmp` đặt cờ 0011 | lt, le, gt, ge, eq ra 0; ne ra 1 | lt dùng `mi`, le dùng `ls` (không dùng `lt`, `le` vì hai cờ này đúng khi không thứ tự) |
+| min, max | `fmin`/`fmax`: NaN lan, -0 < +0 | giống | dùng thẳng (không dùng `fminnm`) |
+| nearest | `frintn` hòa về chẵn | giống | dùng thẳng |
+| NaN ra | NaN mặc định `0x7fc00000`, hoặc NaN vào được bật bit yên | đặc tả để không tất định, chỉ đòi NaN chuẩn hoặc có bit yên | dùng thẳng |
 
 ## Bẫy và giao thức chạy
 
-Bẫy ghi `wasm trap: <lý do>` ra stderr và thoát với mã 100 + loại: 101 unreachable, 102 chia cho 0, 103 tràn, 104 vượt bộ nhớ, 105 tràn ngăn xếp (mặc định 1 MiB).
+Bẫy ghi `wasm trap: <lý do>` ra stderr và thoát với mã 100 + loại: 101 unreachable, 102 chia cho 0, 103 tràn, 104 vượt bộ nhớ, 105 tràn ngăn xếp (mặc định 1 MiB), 106 đổi số thực sang số nguyên không hợp lệ (NaN).
 
 Chương trình đọc lệnh gọi từ stdin, số 64 bit byte thấp trước: số hàm, rồi các tham số. Gọi xong ghi ra stdout số kết quả, rồi từng kết quả (8 byte mỗi cái). Hết stdin thì thoát 0; số hàm sai thoát 99; stdin bị cắt giữa chừng thoát 98.
 
@@ -53,28 +64,32 @@ Chương trình đọc lệnh gọi từ stdin, số 64 bit byte thấp trước
 Máy dựng là x86-64, không có máy ARM64. Mã ARM64 chạy bằng hai đường độc lập:
 
 - `qemu-aarch64` 8.2.2 (gói `qemu-user-static` của Ubuntu): máy ảo ARM64 dùng rộng rãi, chạy tệp ELF Linux ARM64 trên máy x86-64.
-- `tools/gia-lap-arm64.js`: bộ giả lập AArch64 tự viết theo mã giả trong sách kiến trúc Arm, chỉ số nguyên, nạp ghi, rẽ nhánh, 4 lời gọi hệ thống (read, write, exit, exit_group). Gặp lệnh chưa có thì dừng và báo mã lệnh. Dùng được khi máy không có qemu.
+- `tools/gia-lap-arm64.js`: bộ giả lập AArch64 tự viết theo mã giả trong sách kiến trúc Arm, số nguyên, số thực vô hướng (s, d), nạp ghi, rẽ nhánh, 4 lời gọi hệ thống (read, write, exit, exit_group). Gặp lệnh chưa có thì dừng và báo mã lệnh. Dùng được khi máy không có qemu.
 
-Khi máy có qemu, bài thử chạy mỗi tệp ELF trên cả hai và đòi stdout, stderr, mã thoát giống hệt nhau (1275 lần chạy, kể cả các bản cố ý làm hỏng).
+Khi máy có qemu, bài thử chạy mỗi tệp ELF trên cả hai và đòi stdout, stderr, mã thoát giống hệt nhau (2519 lần chạy, kể cả các bản cố ý làm hỏng).
 
 Bộ giả lập tự viết thì có thể sai cùng kiểu với bộ dịch, nên nó còn được kiểm riêng (`tests/arm64.test.js`):
 
 1. Chương trình C `tests/arm64/doi-chieu.c` (phép số nguyên, dịch, chia, đếm bit, so sánh, nhân 128 bit trên 29 giá trị biên) dịch bằng clang cho ARM64 ở -O0 và -O2, chạy trong bộ giả lập và trên qemu, phải in giống hệt bản dịch cho x86-64 chạy thật: 40 368 dòng. Đã thử thêm -O1 và -Os, cũng khớp trên cả hai.
 2. 18 tính chất ghi trong sách Arm: chia cho 0 ra 0, `INT_MIN / -1`, số bước dịch lấy theo mô-đun, ghi thanh ghi `w` xoá 32 bit cao, cờ tràn, nhân lấy nửa cao.
+3. Số thực: `tests/arm64/quet-so-thuc.js` sinh chương trình chạy mọi lệnh số thực bộ dịch dùng (và vài lệnh bài đột biến dùng) trên 51 mẫu bit f32, 52 mẫu f64 (NaN yên, NaN báo hiệu có tải, ±0, ±vô cực, số dưới chuẩn, các biên đổi kiểu, số ngẫu nhiên) và 32 số nguyên chọn để lộ lỗi làm tròn hai lần; in kết quả theo bit và cờ NZCV. Qemu và bộ giả lập phải in giống hệt: 53 509 ô 8 byte.
 
 Sau đó bộ dịch được so với Node: cùng mô-đun chạy bằng WebAssembly trên Node và bằng ARM64 (qemu và bộ giả lập), so từng kết quả và từng bẫy:
 
 - 66 lệnh số nguyên với giá trị biên: 23 469 lệnh gọi
 - 19 lệnh nạp ghi ở giữa, sát mép, lệch 1 byte, địa chỉ 0xffffffff: 460 lệnh gọi; độ lệch 4 294 967 295 không quay vòng; memory.grow trong và quá trần
 - rẽ nhánh, br_table (cả chỉ số vượt bảng), if/else, vòng lặp, đệ quy sâu, nhiều kết quả, biến toàn cục, unreachable, tràn ngăn xếp
-- 8 bài mẫu trong `vi-du/`
-- Cố ý làm hỏng mã sinh ra 7 kiểu (dịch phải có dấu thành không dấu, so sánh có dấu thành không dấu, bỏ kiểm tràn, bỏ kiểm chia 0, mở rộng dấu sai, rotl thành rotr, kiểm biên lệch 1 byte): lần nào bài so cũng báo lệch.
+- 66 lệnh số thực, mỗi lệnh bọc trong hàm nhận và trả bit để không mất tải NaN: 70 829 lệnh gọi, trong đó 7 126 kết quả NaN, 48 bẫy NaN, 136 bẫy ngoài khoảng. Kết quả NaN so theo đặc tả (ARM64 cũng ra NaN; NaN vào đều chuẩn thì NaN ra chuẩn; không thì có bit yên); còn lại và abs, neg, copysign phải khớp từng bit
+- hằng NaN báo hiệu, nạp ghi f32/f64 ở sát mép, `select` có kiểu, khối trả f32, biến toàn cục và cục bộ số thực: giữ nguyên từng bit
+- 9 bài mẫu trong `vi-du/` (thêm `so-thuc.lenh`)
+- Cố ý làm hỏng mã sinh ra 7 kiểu (dịch phải có dấu thành không dấu, so sánh có dấu thành không dấu, bỏ kiểm tràn, bỏ kiểm chia 0, mở rộng dấu sai, rotl thành rotr, kiểm biên lệch 1 byte): lần nào bài so cũng báo lệch. Phần số thực thêm 6 kiểu (so sánh `lt` thay `mi`, bỏ kiểm NaN trước khi cắt, cận trên lệch một, `frintn` thành `frinta`, `fmin` thành `fminnm`, neg lật nhầm một bit): cả 6 bị bắt.
 
 Bài thử cần `clang` và `ld.lld`; thiếu thì bỏ qua và ghi lý do. Không có qemu thì chỉ chạy trên bộ giả lập.
 
 ## Chưa có
 
 - Chạy trên chip ARM64 thật (điện thoại, Raspberry Pi, máy chủ ARM). qemu và bộ giả lập đều là phần mềm mô phỏng chạy trên x86-64.
-- Số thực (f32, f64), call_indirect và bảng, hàm nhập và WASI, lệnh 2.0 có tiền tố 252 (bộ nhớ khối, cắt số thực bão hòa), SIMD sang NEON.
+- call_indirect và bảng, hàm nhập và WASI, lệnh bộ nhớ khối của 2.0 (`@252:8` trở đi), SIMD sang NEON.
+- Số thực chưa chạy trên chip ARM thật: chip thật có thể đặt FPCR khác (xả số dưới chuẩn, NaN mặc định); Linux mặc định để tắt cả hai, qemu cũng vậy.
 - Tối ưu: mỗi giá trị đi qua bộ nhớ khung, chưa giữ trong thanh ghi.
 - Ngắt vòng lặp vô tận: chương trình không tự dừng, chỉ bộ giả lập có giới hạn số bước.

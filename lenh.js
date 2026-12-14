@@ -88,13 +88,22 @@ try {
       if (!f) throw new Error(`không có hàm xuất "${fn}" (có: ${r.funcs.filter(x => x.name).map(x => x.name).join(", ")})`);
       const buf = Buffer.alloc(8 * (1 + f.params.length));
       buf.writeBigUInt64LE(BigInt(f.index), 0);
-      f.params.forEach((_, i) => buf.writeBigUInt64LE(BigInt.asUintN(64, BigInt(nums[i] ?? 0)), 8 + 8 * i));
+      const dv = new DataView(new ArrayBuffer(8));
+      const toBits = (s, t) => {                                // số thực: viết số thập phân; i32/i64: số nguyên
+        if (t === 125) { dv.setFloat32(0, Number(s)); return BigInt(dv.getUint32(0)); }
+        if (t === 124) { dv.setFloat64(0, Number(s)); return dv.getBigUint64(0); }
+        return BigInt.asUintN(64, BigInt(s));
+      };
+      f.params.forEach((t, i) => buf.writeBigUInt64LE(toBits(nums[i] ?? 0, t), 8 + 8 * i));
       const res = require("./tools/gia-lap-arm64.js").run(fs.readFileSync(linkElf()), { stdin: buf });
       process.stderr.write(Buffer.from(res.stderr));
       const o = Buffer.from(res.stdout), vals = [];
       for (let i = 0; i < f.results.length && 16 + 8 * i <= o.length; i++) {
         const v = o.readBigUInt64LE(8 + 8 * i);
-        vals.push(String(f.results[i] === 127 ? BigInt.asIntN(32, v) : BigInt.asIntN(64, v)));   // in có dấu như lệnh chay
+        const t = f.results[i];
+        if (t === 125) { dv.setUint32(0, Number(v & 0xffffffffn)); vals.push(String(dv.getFloat32(0))); }
+        else if (t === 124) { dv.setBigUint64(0, v); vals.push(String(dv.getFloat64(0))); }
+        else vals.push(String(t === 127 ? BigInt.asIntN(32, v) : BigInt.asIntN(64, v)));   // in có dấu như lệnh chay
       }
       if (vals.length) console.log(vals.join(" "));
       process.exitCode = res.code;

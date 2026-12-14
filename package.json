@@ -1,7 +1,7 @@
 {
   "name": "neutral-assembly",
-  "version": "0.5.0",
-  "description": "@_x: tầng thấp trung lập, mỗi @N là đúng một byte lệnh WebAssembly (trọn WebAssembly 2.0, cả SIMD); ghép .lenh ra .wasm, chạy được qua WASI preview1; tập con số nguyên dịch thẳng ra ARM64",
+  "version": "0.6.0",
+  "description": "@_x: tầng thấp trung lập, mỗi @N là đúng một byte lệnh WebAssembly (trọn WebAssembly 2.0, cả SIMD); ghép .lenh ra .wasm, chạy được qua WASI preview1; số nguyên và số thực dịch thẳng ra ARM64",
   "license": "Apache-2.0",
   "author": "Lê Nguyễn Tuệ Nhi",
   "private": true,

@@ -125,11 +125,30 @@ Tập con số nguyên: 109 mã của 1.0 (i32, i64, khối, nhánh, gọi hàm,
 | Bộ giả lập và qemu cùng sai thì không biết | Hai bên viết độc lập (qemu của dự án QEMU, giả lập theo sách Arm); thêm bản x86-64 chạy thật làm mốc thứ ba cho chương trình C | 1275 lần chạy, qemu và giả lập giống hệt; C khớp x86-64 trên cả hai |
 | Trần bộ nhớ khác Node khi không khai tối đa (Node cho tới 65 536 trang) | Ghi rõ: không khai thì trần 256 trang; bài thử dùng bộ nhớ có khai tối đa | Ghi chú |
 
+## 11. Số thực f32/f64 cho ARM64
+
+Thêm 76 mã: nạp ghi số thực, hằng, so sánh, phép tính, đổi kiểu có bẫy và bão hòa, reinterpret. Bộ giả lập thêm thanh ghi `s`/`d` và các lệnh số thực vô hướng.
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| NaN mất tải hay mất bit dấu khi đi qua bộ nhớ, biến, `select`, `reinterpret` | Những lệnh này chỉ chép bit qua thanh ghi số nguyên hoặc `ldr`/`str`. Bài thử đưa NaN báo hiệu có tải (`0x7f812345`, `0x7ff4000000000abc`…) qua hằng, nạp ghi, select, khối, biến toàn cục và cục bộ | Giữ nguyên từng bit, khớp Node |
+| abs, neg, copysign trên NaN: đặc tả đòi chỉ đổi bit dấu | Làm bằng phép bit số nguyên; so từng bit với Node trên mọi mẫu kể cả NaN. Đột biến lật thêm một bit: bị bắt | Qua |
+| NaN ra của phép tính: ARM64 và x86 ra khác nhau (dấu, tải) | Đặc tả cho phép khác. Bài so đòi: Node ra NaN thì ARM64 cũng NaN; NaN vào đều chuẩn (hoặc không có NaN vào) thì NaN ra chuẩn; còn lại có bit yên | 7 126 kết quả NaN đạt |
+| So sánh sai khi có NaN: ARM64 `lt`, `le` đúng khi không thứ tự | Dùng `mi`, `ls`. Đổi sang `lt` thì bài so báo lệch | Qua |
+| Cắt số thực sang số nguyên: `fcvtz*` của ARM64 bão hòa và đổi NaN thành 0, không bẫy | Kiểm NaN (`b.vs`) rồi so hai cận lấy từ mẫu bit. Mẫu thử có đúng các biên: -2^31-1 và số sát trên nó (f64), -2^31, 2^31, 2^32, 2^63, 2^64 và số liền dưới. Bỏ kiểm NaN hay đổi `b.ge` thành `b.gt` thì bị bắt | 48 bẫy NaN, 136 bẫy ngoài khoảng, khớp Node |
+| V8 báo cùng một câu `float unrepresentable in integer range` cho cả NaN lẫn ngoài khoảng, còn ARM64 tách hai loại | Bài so đòi bẫy 106 khi đầu vào là NaN, 103 khi ngoài khoảng | Qua |
+| Làm tròn hai lần khi đổi i64 sang f32 (qua f64 rồi mới về f32) | ARM64 `scvtf s, x` làm tròn một lần. Bộ giả lập tự làm tròn 24 bit hòa về chẵn từ số nguyên, không qua f64. Mẫu thử có các số làm lộ lỗi này (`0x8000008000000001`, 2^62+2^38+1…) so với qemu và với V8 | Khớp |
+| nearest, ceil, trunc làm mất dấu của -0 (`nearest(-0.5)` phải ra -0) | `frintn`/`frintp`/`frintz` giữ dấu; bộ giả lập giữ dấu riêng (bỏ đi thì khác qemu). Đổi `frintn` thành `frinta`: bị bắt | Qua |
+| min, max với ±0 và NaN | Dùng `fmin`/`fmax` (NaN lan, -0 < +0), không dùng `fminnm`. Đột biến sang `fminnm`: bị bắt | Qua |
+| f32 để rác ở 32 bit cao của ô khung | Ghi thanh ghi `s` xoá phần trên của thanh ghi vectơ, nên `str d` vẫn ghi 0. Bài quét làm bẩn `d0` rồi `ldr s0`: qemu ra 0 ở 32 bit cao, bộ giả lập phải giống (đột biến giữ rác thì lệch) | Qua |
+| Bộ giả lập sai số thực cùng kiểu với bộ dịch | Quét mọi lệnh số thực trên các mẫu bit khó, so với qemu từng bit, cả cờ NZCV. Thử 9 đột biến trong bộ giả lập (thứ tự lan NaN, làm tròn, dấu NaN mặc định, làm tròn hai lần, FCVT NaN, cờ không thứ tự, NaN khi cắt, dấu -0, bão hòa): bị bắt 8; cái còn lại hóa ra là mã thừa (`Math.max` đã coi -0 < +0) nên bỏ | 53 509 ô khớp qemu |
+| Không biết dấu của phép f32 tính bằng số f64 của JavaScript rồi làm tròn | Với cộng, trừ, nhân, chia, căn, làm tròn từ f64 về f32 cho đúng kết quả (53 ≥ 2·24 + 2). Vẫn so với qemu để chắc | Khớp |
+
 ## Còn mở
 
 - Giao diện trang demo chưa được bấm thử trong trình duyệt thật: máy dựng không có Chromium, và việc cài thêm trình duyệt được để lại.
-- Bản ARM64 (tập con số nguyên) đã chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. Còn thiếu số thực, call_indirect, bảng, hàm nhập và WASI, tiền tố 252, SIMD sang NEON.
-- Bộ giả lập ARM64 chỉ có số nguyên và 4 lời gọi hệ thống; đối chiếu bằng bản x86-64 chỉ phủ các lệnh clang sinh ra cho chương trình C đó.
+- Bản ARM64 (số nguyên và số thực) đã chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. Còn thiếu call_indirect, bảng, hàm nhập và WASI, bộ nhớ khối (`@252:8` trở đi), SIMD sang NEON.
+- Bộ giả lập ARM64 có số nguyên, số thực vô hướng và 4 lời gọi hệ thống; phần số nguyên đối chiếu với x86-64 thật, phần số thực chỉ đối chiếu với qemu (chưa có mốc thứ ba).
 - Chưa đối chiếu chéo với WABT (`wat2wasm`, `wasm-validate`): việc cài WABT trên máy dựng bị chặn. Đối chiếu hiện dựa vào đặc tả và bộ kiểm của V8.
 - Tệp `.wasm` lạ (không do `ghep.js` sinh) khi tách rồi ghép lại có thể gộp biến cục bộ khác nhóm: đúng nghĩa nhưng không chắc giống từng byte.
 - Phép so `f32.convert_i64` tránh ca làm tròn hai lần trong cách tính tham chiếu; ca đó chưa có phép so riêng.
@@ -141,4 +160,5 @@ Tập con số nguyên: 109 mã của 1.0 (i32, i64, khối, nhánh, gọi hàm,
 - Dạng LEB dài hơn cần mới được chặn ở mã con sau 252; với toán hạng (chỉ số biến, hằng số…) trong tệp lạ, tách rồi ghép có thể ngắn lại. Đúng nghĩa nhưng không giống từng byte.
 - Trang demo chưa truyền được giá trị externref từ ô nhập; các bài dùng externref chạy được qua `npm test` hoặc mã JS.
 - Mức hỗ trợ lệnh 2.0 của các máy ảo cho vi điều khiển (WAMR, wasm3…) khác nhau theo bản và cờ dịch; mới kiểm trên V8 (Node) và JavaScriptCore (Bun).
+- Bài WASI `poll_oneoff` chờ 1 ms đo thời gian thật: khi máy bận (bài ARM64 chạy song song), Node đã trả về sớm hơn 0,9 ms một lần trong 6 lần chạy cả bộ thử. Chưa nới ngưỡng; ghi lại để biết đây là lỗi đo giờ, không phải lỗi dịch.
 - WASI mới chạy trên `node:wasi` và Bun; chưa thử Wasmtime (cài bị chặn), WAMR, wasm3. Bốn hàm ổ cắm và `proc_raise` chưa chạy thật. WASI preview2 chưa có.

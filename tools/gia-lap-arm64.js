@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Bộ giả lập ARM64 (AArch64) nhỏ để chạy tệp ELF tĩnh do LLVM (clang + ld.lld) dịch ra, trên máy không phải ARM.
-// Chỉ có chế độ người dùng Linux: nạp ELF, chạy lệnh số nguyên, nạp/ghi bộ nhớ, rẽ nhánh, và bốn lời gọi hệ thống
+// Chỉ có chế độ người dùng Linux: nạp ELF, chạy lệnh số nguyên, số thực vô hướng (thanh ghi s, d), nạp/ghi bộ nhớ, rẽ nhánh, và bốn lời gọi hệ thống
 // read (63), write (64), exit (93), exit_group (94). Gặp lệnh chưa biết thì dừng và báo rõ mã lệnh, không đoán.
 // Ngữ nghĩa từng lệnh viết theo mã giả trong sách Arm Architecture Reference Manual (Armv8-A).
 // Bộ giả lập được kiểm riêng: chương trình C dịch bằng clang cho ARM64 chạy ở đây phải in ra giống hệt
-// cùng chương trình đó dịch cho x86-64 chạy thật (tests/arm64.test.js).
+// cùng chương trình đó dịch cho x86-64 chạy thật; phần số thực chạy chương trình quét tests/arm64/quet-so-thuc.js
+// và phải in giống hệt qemu-aarch64 đến từng bit (tests/arm64.test.js).
 //
 // Dùng: node tools/gia-lap-arm64.js tệp-elf < đầu-vào > đầu-ra   (mã thoát là mã chương trình trả).
 // Đầu vào đọc hết từ stdin trước khi chạy; không có gì để đưa vào thì viết < /dev/null, kẻo lệnh chờ mãi.
@@ -46,10 +47,49 @@ function decodeBitMasks(N, imms, immr, immediate, M) {
   return { wmask: replicate(ror(welem, R, esize), esize, M), tmask: replicate(telem, esize, M) };
 }
 
+// ---- số thực: làm việc trên bit, đổi sang số JavaScript (f64) chỉ khi tính ----
+const fdv = new DataView(new ArrayBuffer(8));
+function roundEven(x) {                                                        // làm tròn tới số nguyên, hoà thì lấy số chẵn
+  const f = Math.floor(x), d = x - f;
+  return d < 0.5 ? f : d > 0.5 ? f + 1 : (f % 2 === 0 ? f : f + 1);
+}
+function roundAway(x) {                                                        // FRINTA: hoà thì ra xa số không
+  const f = Math.trunc(x);
+  return Math.abs(x - f) >= 0.5 ? f + Math.sign(x) : f;
+}
+function fpKind(W) {
+  const E = W === 32 ? 8 : 11, Fb = W - 1 - E;
+  const k = {
+    SIGN: 1n << BigInt(W - 1), EXP: ((1n << BigInt(E)) - 1n) << BigInt(Fb), FRAC: (1n << BigInt(Fb)) - 1n, QUIET: 1n << BigInt(Fb - 1),
+    isNaN: b => (b & k.EXP) === k.EXP && (b & k.FRAC) !== 0n,
+    isSNaN: b => k.isNaN(b) && (b & k.QUIET) === 0n,
+    quiet: b => b | k.QUIET,
+    num: b => { if (W === 32) { fdv.setUint32(0, Number(b)); return fdv.getFloat32(0); } fdv.setBigUint64(0, b); return fdv.getFloat64(0); },
+    bits: x => { if (W === 32) { fdv.setFloat32(0, x); return BigInt(fdv.getUint32(0)); } fdv.setFloat64(0, x); return fdv.getBigUint64(0); },
+    processNaNs: (a, b) => k.isSNaN(a) ? k.quiet(a) : k.isSNaN(b) ? k.quiet(b) : k.isNaN(a) ? a : k.isNaN(b) ? b : null,
+    fromInt: v => {                                                             // số nguyên BigInt -> số thực, làm tròn MỘT lần
+      if (W === 64) return k.bits(Number(v));                                   // Number(BigInt) làm tròn đúng gần nhất chẵn
+      const neg = v < 0n; let a = neg ? -v : v, sh = 0n;
+      const L = a.toString(2).length;
+      if (a !== 0n && L > 24) {
+        sh = BigInt(L - 24); let q = a >> sh; const rem = a - (q << sh), half = 1n << (sh - 1n);
+        if (rem > half || (rem === half && (q & 1n))) q++;
+        a = q;
+      }
+      const x = Number(a) * 2 ** Number(sh);
+      return k.bits(neg ? -x : x);
+    },
+  };
+  k.DNAN = k.EXP | k.QUIET;                                                     // NaN mặc định: dấu dương, bit yên
+  return k;
+}
+const FS = fpKind(32), FD = fpKind(64);
+
 class Cpu {
   constructor(elf, opts = {}) {
     this.mem = new Mem();
     this.x = new Array(31).fill(0n); this.sp = 0n; this.pc = 0;
+    this.f = new Array(32).fill(0n);                                           // 64 bit thấp của v0..v31 (chỉ dùng s, d)
     this.n = this.z = this.c = this.v = false;
     this.stdin = opts.stdin || new Uint8Array(0); this.inPos = 0;
     this.out = []; this.err = []; this.steps = 0; this.maxSteps = opts.maxSteps || 2e8;
@@ -185,7 +225,14 @@ class Cpu {
     }
     // ---- nạp, ghi ----
     if ((op0 & 0b0101) === 0b0100) {
-      if ((i >>> 26) & 1) this.bad(i, pc);                                      // thanh ghi số thực/vectơ: chưa có
+      if ((i >>> 26) & 1) {                                                     // LDR/STR thanh ghi s, d (độ lệch không dấu)
+        const size = bits(i, 31, 30), opc = bits(i, 23, 22), Rt = i & 31;
+        if (bits(i, 29, 24) !== 0b111101 || size < 2 || opc > 1) this.bad(i, pc);
+        const bytes = 1 << size, a = Number(this.get(Rn, true, true)) + bits(i, 21, 10) * bytes;
+        if (opc) this.f[Rt] = this.mem.read(a, bytes);                          // ghi s xoá phần trên
+        else this.mem.write(a, bytes, this.f[Rt] & mask(8 * bytes));
+        return;
+      }
       const g = bits(i, 29, 27);
       if (g === 0b011) {                                                        // LDR (hằng theo PC)
         const opc = bits(i, 31, 30), a = pc + sext(bits(i, 23, 5), 19) * 4;
@@ -319,6 +366,86 @@ class Cpu {
         this.bad(i, pc);
       }
       this.bad(i, pc);
+    }
+    // ---- số thực vô hướng ----
+    if ((i & 0x7f200000) === 0x1e200000) { this.fp(i, pc); return; }
+    this.bad(i, pc);
+  }
+  // Lệnh số thực vô hướng (s = f32, d = f64), theo mã giả FPAdd, FPMin, FPRoundInt, FPCompare, FPToFixed, FixedToFP
+  // trong sách Arm, với FPCR mặc định của Linux: làm tròn gần nhất chẵn, không xả số dưới chuẩn (FZ = 0), DN = 0.
+  fp(i, pc) {
+    const t = bits(i, 23, 22), Rd = i & 31, Rn = (i >>> 5) & 31, Rm = (i >>> 16) & 31;
+    if (t > 1) this.bad(i, pc);
+    const W = t ? 64 : 32, F = t ? FD : FS;
+    const rd = r => this.f[r] & mask(W), wr = v => { this.f[Rd] = v & mask(W); };
+    if (bits(i, 15, 10) === 0) {                                                // đổi giữa số thực và số nguyên
+      const sf = i >>> 31, rmode = bits(i, 20, 19), op = bits(i, 18, 16), N = sf ? 64 : 32;
+      if (bits(i, 30, 29)) this.bad(i, pc);
+      if (rmode === 0 && op === 6 && W === N) { this.set(Rd, sf === 1, rd(Rn)); return; }          // FMOV Wd/Xd, Sn/Dn
+      if (rmode === 0 && op === 7 && W === N) { wr(this.get(Rn, sf === 1)); return; }               // FMOV Sd/Dd, Wn/Xn
+      if (rmode === 0 && (op === 2 || op === 3)) {                                                  // SCVTF, UCVTF
+        let v = this.get(Rn, sf === 1); if (op === 2) v = sint(v, N);
+        wr(F.fromInt(v)); return;
+      }
+      if (rmode === 3 && (op === 0 || op === 1)) {                                                  // FCVTZS, FCVTZU
+        const b = rd(Rn);
+        if (F.isNaN(b)) { this.set(Rd, sf === 1, 0n); return; }
+        const x = F.num(b);
+        const lo = op === 0 ? -(1n << BigInt(N - 1)) : 0n, hi = op === 0 ? (1n << BigInt(N - 1)) - 1n : (1n << BigInt(N)) - 1n;
+        let v = x === Infinity ? hi : x === -Infinity ? lo : BigInt(Math.trunc(x));
+        if (v < lo) v = lo; if (v > hi) v = hi;
+        this.set(Rd, sf === 1, BigInt.asUintN(64, v)); return;
+      }
+      this.bad(i, pc);
+    }
+    if (bits(i, 31, 29)) this.bad(i, pc);
+    if (bits(i, 14, 10) === 0b10000) {                                          // một nguồn
+      const op = bits(i, 20, 15), a = rd(Rn);
+      if (op === 0) return wr(a);                                               // FMOV
+      if (op === 1) return wr(a & ~F.SIGN);                                     // FABS: chỉ xoá bit dấu, kể cả NaN
+      if (op === 2) return wr(a ^ F.SIGN);                                      // FNEG
+      if (op === 4 || op === 5) {                                               // FCVT đổi độ chính xác
+        const to = op === 4 ? FS : FD;
+        if (to === F) this.bad(i, pc);
+        let r;
+        if (F.isNaN(a)) {                                                       // giữ dấu và các bit phân số cao nhất, bật bit yên
+          const sign = (a & F.SIGN) !== 0n, frac = a & F.FRAC;
+          const f2 = to === FD ? frac << 29n : frac >> 29n;
+          r = (sign ? to.SIGN : 0n) | to.EXP | to.QUIET | f2;
+        } else r = to.bits(F.num(a));                                           // f32 -> f64 đúng; f64 -> f32 làm tròn một lần
+        this.f[Rd] = r; return;
+      }
+      if (F.isNaN(a)) return wr(F.quiet(a));
+      const x = F.num(a);
+      if (op === 3) return wr(x < 0 ? F.DNAN : F.bits(Math.sqrt(x)));            // FSQRT (-0 cho -0)
+      const rint = { 8: roundEven, 9: Math.ceil, 10: Math.floor, 11: Math.trunc, 12: roundAway }[op];
+      if (!rint) this.bad(i, pc);
+      let y = rint(x); if (y === 0) y = (a & F.SIGN) ? -0 : 0;                  // giữ dấu của số không
+      return wr(F.bits(y));
+    }
+    if (bits(i, 13, 10) === 0b1000 && bits(i, 15, 14) === 0) {                  // FCMP, FCMPE
+      const op2 = i & 31; if (op2 & 7) this.bad(i, pc);
+      const a = rd(Rn), b = op2 & 8 ? 0n : rd(Rm);
+      let f;
+      if (F.isNaN(a) || F.isNaN(b)) f = 0b0011;
+      else { const x = F.num(a), y = F.num(b); f = x === y ? 0b0110 : x < y ? 0b1000 : 0b0010; }
+      this.n = !!(f & 8); this.z = !!(f & 4); this.c = !!(f & 2); this.v = !!(f & 1); return;
+    }
+    if (bits(i, 11, 10) === 0b10) {                                             // hai nguồn
+      const op = bits(i, 15, 12);
+      let a = rd(Rn), b = rd(Rm);
+      if (op > 7) this.bad(i, pc);
+      if (op >= 6) {                                                            // FMAXNM, FMINNM: NaN yên nhường số kia
+        const qa = F.isNaN(a) && !F.isSNaN(a), qb = F.isNaN(b) && !F.isSNaN(b), inf = op === 6 ? F.SIGN | F.EXP : F.EXP;
+        if (qa && !qb) a = inf; else if (qb && !qa) b = inf;
+      }
+      const nan = F.processNaNs(a, b);
+      if (nan !== null) return wr(nan);
+      const x = F.num(a), y = F.num(b);
+      let r;
+      if (op === 0) r = x * y; else if (op === 1) r = x / y; else if (op === 2) r = x + y; else if (op === 3) r = x - y;
+      else r = op === 4 || op === 6 ? Math.max(x, y) : Math.min(x, y);         // Math.max/min coi -0 < +0, như FMAX/FMIN
+      return wr(Number.isNaN(r) ? F.DNAN : F.bits(r));                          // inf-inf, 0*inf, 0/0: NaN mặc định
     }
     this.bad(i, pc);
   }

@@ -25,7 +25,7 @@ node lenh.js byte vi-du/cong.lenh                   # từng dòng ra byte nào
 node lenh.js tach cong.wasm                         # đọc ngược về @
 node lenh.js doi vi-du/lon-nhat.lenh --sang goi/vi-mau.json
 node lenh.js wasi vi-du/xin-chao-wasi.lenh            # chạy như chương trình WASI: Xin chào, @_x!
-node lenh.js arm64 vi-du/fibonacci.lenh -o fib.s     # dịch thẳng ra hợp ngữ ARM64 (tập con số nguyên)
+node lenh.js arm64 vi-du/fibonacci.lenh -o fib.s     # dịch thẳng ra hợp ngữ ARM64 (số nguyên và số thực)
 node lenh.js chay-arm64 vi-du/giai-thua.lenh giai_thua 20  # cần clang, ld.lld; chạy trong bộ giả lập
 qemu-aarch64-static fib < /dev/null                 # tệp ELF ở trên chạy được trên qemu hoặc máy Linux ARM64
 npm test
@@ -38,7 +38,7 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 - `src/bang-ma.js`: bảng 437 mã (172 của 1.0, 29 thêm ở 2.0, 236 lệnh SIMD), nguồn duy nhất cho mọi thứ khác
 - `src/ghep.js`, `src/tach.js`, `src/leb.js`: ghép và tách
 - `src/goi.js`: nạp gói tên, đổi qua lại
-- `src/arm64.js`: dịch tập con số nguyên (109 mã) thẳng ra hợp ngữ ARM64
+- `src/arm64.js`: dịch 185 mã (số nguyên, số thực) thẳng ra hợp ngữ ARM64
 - `tools/gia-lap-arm64.js`: bộ giả lập AArch64 nhỏ để chạy tệp ELF đó trên máy không phải ARM
 - `src/wasi.js`: bảng 46 hàm WASI preview1 để bộ ghép kiểm chữ ký, và một WASI nhỏ cho trang demo
 - `goi/`: gói tham chiếu (tên trong đặc tả) và gói tiếng Việt mẫu
@@ -62,13 +62,13 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 - Các bài thử cũ cũng qua trên Bun (JavaScriptCore), máy ảo khác V8.
 - 17 bài mẫu chạy ra đúng kết quả. `vi-du/cong.lenh` ra đúng 44 byte giống bản viết tay của repo cũ.
 - Một phần bản hạ tay sang x86-64 đã chạy thật.
-- Bộ dịch ARM64 (số nguyên) được so với Node qua hơn 24 000 lệnh gọi, kể cả bẫy chia 0, tràn, vượt bộ nhớ. Mã chạy trên qemu-aarch64 và trên bộ giả lập tự viết, hai bên ra giống hệt nhau. Chưa chạy trên chip ARM64 thật.
+- Bộ dịch ARM64 được so với Node qua hơn 94 000 lệnh gọi, kể cả bẫy chia 0, tràn, vượt bộ nhớ, NaN khi cắt số thực; NaN so theo đặc tả, còn lại khớp từng bit. Mã chạy trên qemu-aarch64 và trên bộ giả lập tự viết, hai bên ra giống hệt nhau. Chưa chạy trên chip ARM64 thật.
 
 Chi tiết và các điểm còn mở ở `docs/RUI-RO.md`.
 
 ## English
 
-@_x is a neutral low-level notation: each `@N` is exactly one WebAssembly opcode byte in decimal (prefixed ops as `@252:k` / `@253:k` = prefix byte then LEB128 k; full WebAssembly 2.0 including 128-bit SIMD, 437 opcodes), and `.lenh` files assemble straight to `.wasm`. Programs can call WASI preview1 (46 imports checked against the witx spec). An integer subset (109 opcodes) also compiles straight to AArch64 assembly; it is differentially tested against Node on qemu-aarch64 and on a small AArch64 emulator (both agree), not yet on physical ARM64 hardware. Human-language names live in separate name packs that map 1-1 to the numbers and never change the output bytes. The opcode table is checked mechanically against the spec source, every opcode is validated and round-tripped, and numeric ops are tested against an independent reference.
+@_x is a neutral low-level notation: each `@N` is exactly one WebAssembly opcode byte in decimal (prefixed ops as `@252:k` / `@253:k` = prefix byte then LEB128 k; full WebAssembly 2.0 including 128-bit SIMD, 437 opcodes), and `.lenh` files assemble straight to `.wasm`. Programs can call WASI preview1 (46 imports checked against the witx spec). A 185-opcode subset (integer and floating point) also compiles straight to AArch64 assembly; it is differentially tested against Node on qemu-aarch64 and on a small AArch64 emulator (both agree), not yet on physical ARM64 hardware. Human-language names live in separate name packs that map 1-1 to the numbers and never change the output bytes. The opcode table is checked mechanically against the spec source, every opcode is validated and round-tripped, and numeric ops are tested against an independent reference.
 
 ## Ghi công
 
