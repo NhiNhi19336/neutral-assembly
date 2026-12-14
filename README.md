@@ -19,6 +19,8 @@ Lõi chỉ có số. Tên bằng tiếng nào cũng là một gói tên đặt b
 @106
 @11
 ```
+Or EX R : @0:1 - 2
+@32 0 @32 1 @106 @11
 
 ## Chạy thử
 
