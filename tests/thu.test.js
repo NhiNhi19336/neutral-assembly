@@ -39,6 +39,16 @@ test("bảng mã: 437 lệnh của 2.0 (cả SIMD), khớp từng khóa và tên
   assert.equal(BM.BY_CODE.get(252), undefined); assert.equal(BM.BY_CODE.get(253), undefined);
 });
 
+test("lõi trung lập: bảng mã không chứa chữ của tiếng nào; lời giải thích tiếng Việt nằm riêng, đủ 437 mã, BANG-MA.md sinh ra giống tệp đã lưu", () => {
+  assert.match(JSON.stringify(BM.OPS), /^[\x20-\x7e]*$/, "bảng mã có ký tự ngoài ASCII");
+  assert.ok(!BM.OPS.some(o => "vi" in o));
+  const VI = JSON.parse(read("giai-thich/vi.json"))["nghĩa"];
+  assert.deepEqual(Object.keys(VI).sort(), BM.OPS.map(o => o.key).sort());
+  assert.ok(Object.values(VI).every(v => typeof v === "string" && v.length > 2 && !/undefined/.test(v)));
+  const fresh = require("child_process").execFileSync(process.execPath, [path.join(ROOT, "tools", "tao-bang-ma.js")]).toString();
+  assert.equal(fresh, read("docs/BANG-MA.md"), "docs/BANG-MA.md cũ: chạy npm run bang-ma");
+});
+
 test("bảng mã: @N đúng bằng byte opcode (vài mốc quen thuộc)", () => {
   const at = n => BM.BY_CODE.get(n).ref;
   assert.equal(at(32), "local.get"); assert.equal(at(33), "local.set"); assert.equal(at(65), "i32.const");

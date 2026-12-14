@@ -1,5 +1,12 @@
 # @_x · neutral-assembly
 
+> **Trạng thái: đang phát triển, chưa xong.** Đây là dự án thử nghiệm, vẫn đang được làm tiếp và chưa được kiểm đủ. Không nên coi là đúng tuyệt đối hay dùng cho việc quan trọng.
+>
+> - Đã kiểm trên máy: bảng mã so với đặc tả WebAssembly 2.0, mọi mã ghép ra `.wasm` hợp lệ, bài thử chạy trên Node và Bun.
+> - Bộ dịch ARM64 còn là thử nghiệm: mới chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật.
+> - Trang demo chưa được bấm thử trên trình duyệt thật.
+> - Còn thiếu và chưa kiểm: xem mục "Còn mở" trong `docs/RUI-RO.md`.
+
 Tầng thấp của ngôn ngữ trung lập @_x. Mỗi `@N` là đúng một byte lệnh WebAssembly, viết bằng số thập phân: `@32` là `local.get`, `@65` là `i32.const`, `@106` là `i32.add`. Lệnh có tiền tố viết `@252:k` hoặc `@253:k`: byte tiền tố rồi k mã hóa LEB128, ví dụ `@252:10` là `memory.copy` (`FC 0A`), `@253:174` là `i32x4.add` (`FD AE 01`). Bảng phủ trọn WebAssembly 2.0, cả SIMD 128-bit. Tệp `.lenh` được ghép thẳng ra `.wasm`, không qua WAT.
 
 Lõi chỉ có số. Tên bằng tiếng nào cũng là một gói tên đặt bên trên, đổi qua lại 1-1 và không đổi một bit nào của tệp `.wasm`.
@@ -35,10 +42,11 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 
 ## Trong repo
 
-- `src/bang-ma.js`: bảng 437 mã (172 của 1.0, 29 thêm ở 2.0, 236 lệnh SIMD), nguồn duy nhất cho mọi thứ khác
+- `src/bang-ma.js`: bảng 437 mã (172 của 1.0, 29 thêm ở 2.0, 236 lệnh SIMD), nguồn duy nhất cho mọi thứ khác; chỉ có số và chữ ký, không có chữ của tiếng nào
+- `giai-thich/vi.json`: lời giải thích nghĩa từng mã bằng tiếng Việt, dùng để sinh `docs/BANG-MA.md`
 - `src/ghep.js`, `src/tach.js`, `src/leb.js`: ghép và tách
 - `src/goi.js`: nạp gói tên, đổi qua lại
-- `src/arm64.js`: dịch 185 mã (số nguyên, số thực) thẳng ra hợp ngữ ARM64
+- `src/arm64.js`: dịch 201 mã (mọi lệnh 2.0 trừ SIMD: số nguyên, số thực, bảng hàm, bộ nhớ khối) thẳng ra hợp ngữ ARM64
 - `tools/gia-lap-arm64.js`: bộ giả lập AArch64 nhỏ để chạy tệp ELF đó trên máy không phải ARM
 - `src/wasi.js`: bảng 46 hàm WASI preview1 để bộ ghép kiểm chữ ký, và một WASI nhỏ cho trang demo
 - `goi/`: gói tham chiếu (tên trong đặc tả) và gói tiếng Việt mẫu
@@ -62,13 +70,13 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 - Các bài thử cũ cũng qua trên Bun (JavaScriptCore), máy ảo khác V8.
 - 17 bài mẫu chạy ra đúng kết quả. `vi-du/cong.lenh` ra đúng 44 byte giống bản viết tay của repo cũ.
 - Một phần bản hạ tay sang x86-64 đã chạy thật.
-- Bộ dịch ARM64 được so với Node qua hơn 94 000 lệnh gọi, kể cả bẫy chia 0, tràn, vượt bộ nhớ, NaN khi cắt số thực; NaN so theo đặc tả, còn lại khớp từng bit. Mã chạy trên qemu-aarch64 và trên bộ giả lập tự viết, hai bên ra giống hệt nhau. Chưa chạy trên chip ARM64 thật.
+- Bộ dịch ARM64 được so với Node qua hơn 98 000 lệnh gọi, kể cả bẫy chia 0, tràn, vượt bộ nhớ, NaN khi cắt số thực, vượt bảng, ô bảng rỗng, sai chữ ký khi gọi gián tiếp; NaN so theo đặc tả, còn lại khớp từng bit. Mã chạy trên qemu-aarch64 và trên bộ giả lập tự viết, hai bên ra giống hệt nhau. Chưa chạy trên chip ARM64 thật.
 
 Chi tiết và các điểm còn mở ở `docs/RUI-RO.md`.
 
 ## English
 
-@_x is a neutral low-level notation: each `@N` is exactly one WebAssembly opcode byte in decimal (prefixed ops as `@252:k` / `@253:k` = prefix byte then LEB128 k; full WebAssembly 2.0 including 128-bit SIMD, 437 opcodes), and `.lenh` files assemble straight to `.wasm`. Programs can call WASI preview1 (46 imports checked against the witx spec). A 185-opcode subset (integer and floating point) also compiles straight to AArch64 assembly; it is differentially tested against Node on qemu-aarch64 and on a small AArch64 emulator (both agree), not yet on physical ARM64 hardware. Human-language names live in separate name packs that map 1-1 to the numbers and never change the output bytes. The opcode table is checked mechanically against the spec source, every opcode is validated and round-tripped, and numeric ops are tested against an independent reference.
+@_x is a neutral low-level notation: each `@N` is exactly one WebAssembly opcode byte in decimal (prefixed ops as `@252:k` / `@253:k` = prefix byte then LEB128 k; full WebAssembly 2.0 including 128-bit SIMD, 437 opcodes), and `.lenh` files assemble straight to `.wasm`. Programs can call WASI preview1 (46 imports checked against the witx spec). Status: work in progress, experimental, not fully verified. A 201-opcode subset (all of WebAssembly 2.0 except SIMD; funcref tables only) also compiles straight to AArch64 assembly; it is differentially tested against Node on qemu-aarch64 and on a small AArch64 emulator (both agree), not yet on physical ARM64 hardware. Human-language names live in separate name packs that map 1-1 to the numbers and never change the output bytes. The opcode table is checked mechanically against the spec source, every opcode is validated and round-tripped, and numeric ops are tested against an independent reference.
 
 ## Ghi công
 

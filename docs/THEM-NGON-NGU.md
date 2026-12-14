@@ -46,6 +46,10 @@ node tools/nhap-goi-cu.js ../neutral-language/goi/vi.json "Tiếng Việt" > goi
 
 Gói tên chỉ đổi chữ, giữ nguyên cấu trúc một-lệnh-một-dòng. Muốn một ngôn ngữ có cú pháp riêng (biểu thức, khối, vòng `khi`), viết một tầng trên dịch xuống dạng `@`. Lõi không cần biết tầng trên. Chỉ cần đầu ra ghép được bằng `node lenh.js ghep` là tệp `.wasm` hợp lệ, và `node lenh.js tach` luôn đọc ngược được về `@`. Tiền tố `@1:` và `@2:` để dành cho các tầng đó.
 
+## Lời giải thích nghĩa theo từng tiếng
+
+Gói tên đổi chữ của lệnh; lời giải thích nghĩa của lệnh là phần khác, nằm ở `giai-thich/`. `giai-thich/vi.json` có 437 câu tiếng Việt, khóa là cột `key` của bảng mã (ví dụ `"106"`, `"252:8"`, `"253:174"`). Tiếng khác thêm một tệp cùng dạng, ví dụ `giai-thich/en.json`. Lõi (`src/bang-ma.js`) không chứa chữ của tiếng nào, nên thêm hay sửa lời giải thích không đổi một byte `.wasm` nào.
+
 ## Giới hạn hiện tại
 
 - Dạng có gói viết mỗi dòng một lệnh; chỉ từ đầu dòng được dịch. Dạng `@` thì viết nhiều lệnh một dòng được.

@@ -72,6 +72,8 @@ function kindOf(e) {
   if (/by zero/i.test(s)) return "div0";                       // V8: "divide by zero", "remainder by zero"
   if (/float unrepresentable/i.test(s)) return "unrepr";       // V8 dùng một câu cho cả NaN lẫn ngoài khoảng
   if (/unrepresentable|overflow/i.test(s)) return "overflow";
+  if (/table index is out of bounds|element segment out of bounds/i.test(s)) return "table";
+  if (/null function or function signature mismatch/i.test(s)) return "nullsig";   // V8 gộp ô rỗng và sai chữ ký
   if (/out of bounds/i.test(s)) return "oob";
   if (/unreachable/i.test(s)) return "unreachable";
   return "khác: " + s;
@@ -127,7 +129,8 @@ const show = r => r.trap ? "bẫy " + r.trap : r.vals.join(",");
 function compare(b, calls) {
   const a = runArm(b, calls), n = runNode(b, calls);
   const bad = [];
-  calls.forEach((c, k) => { if (show(a[k]) !== show(n[k])) bad.push(`${c[0]}(${c[1].join(", ")}): ARM64 ${show(a[k])}, Node ${show(n[k])}`); });
+  const same = (x, y) => show(x) === show(y) || (y.trap === "nullsig" && (x.trap === "null" || x.trap === "sig"));
+  calls.forEach((c, k) => { if (!same(a[k], n[k])) bad.push(`${c[0]}(${c[1].join(", ")}): ARM64 ${show(a[k])}, Node ${show(n[k])}`); });
   return { bad, n: calls.length, arm: a };
 }
 
@@ -359,6 +362,10 @@ test("các bài mẫu trong vi-du/ dịch ra ARM64 chạy đúng như Node", { s
     "tong-mang.lenh": [["ghi", [0, 5]], ["ghi", [1, 7]], ["ghi", [2, 30]], ["tong", [3]], ["ghi", [16384, 1]]],
     "so-thuc.lenh": [["canh_huyen", [f64bits(3), f64bits(4)]], ["canh_huyen", [f64bits(1e200), f64bits(1e200)]], ["canh_huyen", [f64bits(-0), f64bits(1.5)]],
       ["nhan_doi", [f32bits(1.25)]], ["nhan_doi", [f32bits(3e38)]], ["nhan_doi", [f32bits(1e-45)]]],
+    "goi-gian-tiep.lenh": [["ap_dung", [0, 21]], ["ap_dung", [1, 9]], ["ap_dung", [2, 9]], ["ap_dung", [0xffffffff, 9]]],
+    "bang-ham.lenh": [["goi", [0, 5]], ["nap", [1]], ["goi", [1, 5]], ["goi", [2, 5]], ["chep", [0, 1, 2]], ["goi", [0, 5]], ["dat", [3]], ["goi", [3, 5]],
+      ["nap", [3]], ["bo", []], ["nap", [0]], ["chep", [3, 2, 2]], ["goi", [4, 5]]],
+    "bo-nho-khoi.lenh": [["nap", [0]], ["chep", [1, 0, 9]], ["dien", [0, 65, 1]], ["nap", [65527]], ["nap", [65528]], ["dien", [65535, 1, 2]], ["bo", []], ["nap", [0]]],
     "lon-nhat.lenh": null, "nhieu-ket-qua.lenh": null, "bang-nhay.lenh": null, "do-dai-chuoi.lenh": null,
   };
   for (const [f, given] of Object.entries(cases)) {
@@ -372,9 +379,174 @@ test("các bài mẫu trong vi-du/ dịch ra ARM64 chạy đúng như Node", { s
 
 test("bộ dịch từ chối rõ ràng phần chưa hỗ trợ thay vì sinh mã sai", () => {
   const bad = (src, re) => assert.throws(() => A.compile(assemble(src).bytes), re);
-  bad(fs.readFileSync(path.join(ROOT, "vi-du", "goi-gian-tiep.lenh"), "utf8"), /chưa hỗ trợ/);
+  bad(fs.readFileSync(path.join(ROOT, "vi-du", "bang-tham-chieu.lenh"), "utf8"), /externref chưa hỗ trợ/);
+  bad("@0:4 1 - 111", /chỉ hỗ trợ bảng funcref/);
+  assert.throws(() => A.compile(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 1, 4, 1, 0x60, 0, 0, 3, 2, 1, 0, 10, 5, 1, 3, 0, 0x6a, 0x0b])), /không hợp lệ/);  // i32.add trên ngăn rỗng
   bad(fs.readFileSync(path.join(ROOT, "vi-du", "xin-chao-wasi.lenh"), "utf8"), /chưa hỗ trợ/);
-  bad("@0:5 1\n@0:1 f 127 127 127\n@32 0 @32 1 @32 2 @252:11\n@11", /chưa hỗ trợ/);
+  bad(fs.readFileSync(path.join(ROOT, "vi-du", "tong-vecto.lenh"), "utf8"), /v128 chưa hỗ trợ/);
+});
+
+// ---------------- 3c. bảng hàm, gọi gián tiếp, bộ nhớ khối ----------------
+// Dãy lệnh gọi giả ngẫu nhiên (hạt cố định) chạy nối tiếp trên một phiên bản, để trạng thái bảng/bộ nhớ dồn lại
+// qua nhiều lệnh. Node báo chung "null function or function signature mismatch" cho ô rỗng và sai chữ ký,
+// nên khi so chỉ đòi ARM64 bẫy một trong hai; bài riêng ở dưới kiểm đúng loại.
+function rng(seed) { let x = seed >>> 0 || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x; }; }
+const pick = (r, a) => a[r() % a.length];
+const TIDX = [0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9, 0x80000000, 0xffffffff];
+const TN = [0, 0, 1, 1, 2, 3, 4, 5, 0xffffffff, 0x80000000];
+function tableCalls(seed, n) {
+  const r = rng(seed), I = () => pick(r, TIDX), N = () => pick(r, TN), X = () => r();
+  const D = () => pick(r, [f64bits(1.5), f64bits(-0), 0x7ff4000000000001n, f64bits(1e308)]);
+  const gen = [
+    () => ["g_ii", [I(), X()]], () => ["g_ll", [BigInt(X()) << 20n, I()]], () => ["g_dd", [D(), I()]], () => ["g_v", [I()]],
+    () => ["g_hai", [I(), X(), X()]], () => ["h_ii", [I(), X()]], () => ["h_hai", [I(), X(), X()]], () => ["h_dd", [D(), I()]], () => ["k_v", [I()]],
+    () => ["rong0", [I()]], () => ["rong1", [I()]], () => ["rong2", [I()]], () => ["sao0", [I(), I()]], () => ["sao01", [I(), I()]],
+    () => ["xoa0", [I()]], () => ["dat_nhan3", [I()]], () => ["dat_bon_hai2", [I()]], () => ["co0", []], () => ["co1", []], () => ["co2", []],
+    () => ["noi0", [N(), r() & 1]], () => ["noi1", [N()]], () => ["noi2", [N()]], () => ["dien0", [I(), N()]], () => ["dienrong1", [I(), N()]],
+    () => ["chep00", [I(), I(), N()]], () => ["chep01", [I(), I(), N()]], () => ["nap4", [I(), I(), N()]], () => ["nap5", [I(), I(), N()]],
+    () => ["nap0", [I(), I(), N()]], () => ["nap6", [I(), I(), N()]], () => ["bo4", []], () => ["bo5", []],
+  ];
+  return Array.from({ length: n }, () => pick(r, gen)());
+}
+const TBL = () => fs.readFileSync(path.join(__dirname, "arm64", "bang-ham-khac.lenh"), "utf8");
+const BULK = () => fs.readFileSync(path.join(__dirname, "arm64", "bo-nho-khoi-khac.lenh"), "utf8");
+const BIDX = [0, 1, 2, 5, 9, 16, 17, 100, 65530, 65531, 65535, 65536, 65537, 0x80000000, 0xffffffff];
+function bulkCalls(seed, n) {
+  const r = rng(seed), A = () => pick(r, BIDX), N = () => pick(r, [0, 1, 2, 3, 5, 6, 7, 16, 0xffffffff]);
+  const gen = [
+    () => ["dien", [A(), r(), N()]], () => ["chep", [A(), A(), N()]], () => ["chep", [16, 17, 7]], () => ["chep", [17, 16, 7]],
+    () => ["nap1", [A(), r() % 7, N()]], () => ["nap0", [A(), 0, r() % 2]], () => ["nap2", [A(), r() % 2, r() % 2]], () => ["bo1", []], () => ["bo0", []],
+    () => ["doc", [pick(r, [0, 16, 17, 20, 65530, 65532, 65533])]], () => ["doc8", [pick(r, [9, 16, 65528, 65529])]],
+  ];
+  return Array.from({ length: n }, () => pick(r, gen)());
+}
+// chép bảng chồng lấn hai chiều trên trạng thái ban đầu [cong1, nhan3, cong5, rỗng], rồi gọi thử từng ô để thấy kết quả
+const TPROBE = [["chep00", [1, 0, 3]], ["g_ii", [1, 5]], ["g_ii", [2, 5]], ["g_ll", [5, 3]],
+  ["chep00", [0, 1, 3]], ["g_ii", [0, 5]], ["g_ii", [1, 5]], ["g_ll", [5, 2]], ["g_ii", [3, 5]]];
+function tableTrapsByKind(b, calls) {                              // đếm loại bẫy bên ARM64
+  const c = {}; runArm(b, calls).forEach(x => { if (x.trap) c[x.trap] = (c[x.trap] || 0) + 1; }); return c;
+}
+
+test("bảng hàm: call_indirect nhiều chữ ký và 3 bảng, get/set/size/grow/fill/copy/init/elem.drop, 8 dạng đoạn phần tử: ARM64 khớp Node", { skip: skipLLVM, timeout: 600000 }, (t) => {
+  const b = build(TBL());
+  let calls = 0, traps = {};
+  for (let seed = 1; seed <= 30; seed++) {
+    const cs = tableCalls(seed * 7919, 80);
+    const r = compare(b, cs);
+    assert.deepEqual(r.bad, [], `hạt ${seed}`);
+    calls += cs.length;
+    r.arm.forEach(x => { const k = x.trap || "ok"; traps[k] = (traps[k] || 0) + 1; });
+  }
+  t.diagnostic(`${calls} lệnh gọi; ${JSON.stringify(traps)}`);
+  for (const k of ["ok", "table", "null", "sig"]) assert.ok(traps[k] > 20, `quá ít ca ${k}`);
+});
+
+test("bảng hàm: đúng loại bẫy (ô rỗng, sai chữ ký, ngoài bảng), ô biên, nới tới trần khai báo, các đoạn chủ động đã bị bỏ", { skip: skipLLVM }, () => {
+  const b = build(TBL());
+  const calls = [
+    ["g_ii", [0, 5]], ["g_ii", [1, 5]], ["g_ll", [5, 2]], ["g_v", [5]],
+    ["g_ii", [3, 5]],                                   // ô 3 rỗng (dạng 4 đặt @208)
+    ["g_ii", [2, 5]],                                   // ô 2 là cong5 (i64): sai chữ ký
+    ["g_v", [0]],                                       // cong1 nhận i32, gọi với chữ ký không tham số: sai chữ ký
+    ["g_ii", [4, 5]], ["g_ii", [0xffffffff, 5]],        // ngoài bảng (cỡ 4), kể cả chỉ số âm
+    ["h_hai", [1, 7, 9]], ["h_dd", [f64bits(2.5), 2]], ["h_ii", [0, 1]], ["k_v", [0]],
+    ["noi0", [4, 0]], ["co0", []], ["g_ii", [7, 5]], ["noi0", [1, 0]], ["co0", []], ["noi0", [0, 0]],   // tới trần 8, thêm 1 thì -1, thêm 0 vẫn được
+    ["noi2", [2]], ["k_v", [1]], ["noi2", [1]], ["co2", []],
+    ["nap0", [0, 0, 0]], ["nap0", [0, 0, 1]],            // đoạn chủ động đã bỏ: n = 0 được, n = 1 bẫy
+    ["nap6", [0, 0, 0]], ["nap6", [0, 0, 1]],            // đoạn khai báo: như đã bỏ
+    ["nap4", [0, 0, 3]], ["g_ii", [0, 5]], ["g_v", [2]], ["bo4", []], ["nap4", [0, 3, 0]], ["nap4", [0, 0, 1]],
+    ["nap5", [0, 0, 2]], ["h_ii", [0, 1]], ["h_hai", [1, 3, 4]],
+    ["chep00", [4, 0, 1]], ["chep00", [3, 0, 2]], ["chep00", [4, 4, 0]], ["chep00", [5, 4, 0]],
+    ["dien0", [3, 1]], ["dien0", [4, 0]], ["dien0", [4, 1]], ["dien0", [2, 3]],
+  ];
+  const r = compare(b, calls);
+  assert.deepEqual(r.bad, []);
+  const p = compare(b, TPROBE);
+  assert.deepEqual(p.bad, []);
+  assert.deepEqual(p.arm.map(show), ["", "6", "15", "10", "", "6", "15", "10", "bẫy sig"]);
+  const at = (name, args) => r.arm[calls.findIndex(c => c[0] === name && JSON.stringify(c[1]) === JSON.stringify(args))];
+  assert.equal(at("g_ii", [3, 5]).trap, "null");
+  assert.equal(at("g_ii", [2, 5]).trap, "sig");
+  assert.equal(at("g_v", [0]).trap, "sig");
+  assert.equal(at("g_ii", [0xffffffff, 5]).trap, "table");
+  assert.equal(at("g_ll", [5, 2]).vals[0], 10n);
+  assert.deepEqual(at("h_hai", [1, 7, 9]).vals, [9n, 7n]);
+});
+
+test("bảng hàm: hai kiểu cùng chữ ký nhưng khác số kiểu vẫn gọi được (so theo cấu trúc như WebAssembly)", { skip: skipLLVM }, () => {
+  // viết tay: kiểu 0 và kiểu 1 đều (i32) -> i32; hàm 0 mang kiểu 1; hàm 1 gọi gián tiếp với kiểu 0; kiểu 2 () -> i32 khác hẳn
+  const sec = (id, body) => [id, body.length, ...body];
+  const fn0 = [0, 0x20, 0, 0x41, 1, 0x6a, 0x0b], fn1 = [0, 0x20, 1, 0x20, 0, 0x11, 0, 0, 0x0b], fn2 = [0, 0x20, 0, 0x11, 2, 0, 0x0b];
+  const bytes = new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0,
+    ...sec(1, [4, 0x60, 1, 0x7f, 1, 0x7f, 0x60, 1, 0x7f, 1, 0x7f, 0x60, 0, 1, 0x7f, 0x60, 2, 0x7f, 0x7f, 1, 0x7f]),
+    ...sec(3, [3, 1, 3, 3]),
+    ...sec(4, [1, 0x70, 0, 1]),
+    ...sec(7, [2, 1, 0x61, 0, 1, 1, 0x62, 0, 2]),
+    ...sec(9, [1, 0, 0x41, 0, 0x0b, 1, 0]),
+    ...sec(10, [3, fn0.length, ...fn0, fn1.length, ...fn1, fn2.length, ...fn2])]);
+  assert.ok(WebAssembly.validate(bytes));
+  const c = A.compile(bytes);
+  const b = { bytes, elf: link(c.asm), funcs: c.funcs };
+  const r = compare(b, [["a", [0, 41]], ["b", [0, 41]], ["a", [1, 41]]]);
+  assert.deepEqual(r.bad, []);
+  assert.equal(r.arm[0].vals[0], 42n);
+  assert.equal(r.arm[1].trap, "sig");
+  assert.equal(r.arm[2].trap, "table");
+});
+
+test("bảng hàm: nới tới đúng trần 65536 ô rồi thêm 1 thì -1; cần sẵn quá 65536 ô thì từ chối khi dịch", { skip: skipLLVM }, () => {
+  const b = build("@0:4 0 65536\n@0:1 noi 127 : 127\n@208 112 @32 0 @252:15 0\n@11\n@0:1 co : 127\n@252:16 0\n@11\n@0:1 lay 127 : 127\n@32 0 @37 0 @209\n@11");
+  const r = compare(b, [["noi", [65535]], ["noi", [2]], ["noi", [1]], ["co", []], ["noi", [1]], ["noi", [0]], ["lay", [65535]], ["lay", [65536]]]);
+  assert.deepEqual(r.bad, []);
+  assert.equal(r.arm[3].vals[0], 65536n);
+  assert.throws(() => A.compile(assemble("@0:4 65537").bytes), /vượt trần/);
+});
+
+test("bộ nhớ khối: fill/copy (chồng lấn hai chiều)/init/data.drop ở giữa, sát mép, lệch 1 byte, n = 0 ở mép: ARM64 khớp Node", { skip: skipLLVM, timeout: 600000 }, (t) => {
+  const b = build(BULK());
+  const fixed = [
+    ["doc", [65532]], ["doc8", [65528]],                                  // đoạn chủ động đã chép sát mép
+    ["nap0", [0, 0, 0]], ["nap0", [0, 0, 1]],                             // đã bỏ
+    ["nap1", [16, 0, 5]], ["doc8", [16]], ["chep", [17, 16, 5]], ["doc8", [16]], ["nap1", [16, 0, 5]], ["chep", [16, 17, 4]], ["doc8", [16]],
+    ["dien", [65535, 7, 1]], ["doc", [65532]], ["dien", [65536, 7, 0]], ["dien", [65536, 7, 1]], ["dien", [65537, 7, 0]],
+    ["chep", [65536, 0, 0]], ["chep", [0, 65536, 0]], ["chep", [65535, 0, 2]], ["chep", [0, 65535, 2]], ["chep", [0, 65537, 0]],
+    ["nap1", [65531, 0, 5]], ["doc", [65532]], ["nap1", [65532, 0, 5]], ["nap1", [0, 5, 0]], ["nap1", [0, 6, 0]], ["nap1", [0, 4, 2]],
+    ["dien", [100, 0x1ff, 3]], ["doc", [100]], ["bo1", []], ["nap1", [0, 0, 0]], ["nap1", [0, 0, 1]], ["nap2", [0, 0, 0]], ["nap2", [0, 1, 0]],
+  ];
+  const r0 = compare(b, fixed);
+  assert.deepEqual(r0.bad, []);
+  let calls = fixed.length, traps = {};
+  for (let seed = 1; seed <= 25; seed++) {
+    const cs = bulkCalls(seed * 104729, 60);
+    const r = compare(b, cs);
+    assert.deepEqual(r.bad, [], `hạt ${seed}`);
+    calls += cs.length;
+    r.arm.forEach(x => { const k = x.trap || "ok"; traps[k] = (traps[k] || 0) + 1; });
+  }
+  t.diagnostic(`${calls} lệnh gọi; ${JSON.stringify(traps)}`);
+  assert.ok(traps.ok > 300 && traps.oob > 50);
+});
+
+test("cố ý làm hỏng bảng hàm và bộ nhớ khối (6 kiểu lỗi): lần nào bài so với Node cũng phát hiện", { skip: skipLLVM, timeout: 600000 }, () => {
+  const tb = build(TBL()), bk = build(BULK());
+  const tcalls = [].concat(TPROBE, ...[1, 2, 3, 4, 5, 6].map(s => tableCalls(s * 7919, 80)));
+  const bcalls = [].concat(...[1, 2, 3, 4].map(s => bulkCalls(s * 104729, 60)),
+    [["nap1", [16, 0, 5]], ["chep", [17, 16, 5]], ["doc8", [16]], ["chep", [16, 17, 4]], ["doc8", [16]], ["dien", [65535, 7, 1]], ["doc", [65532]]]);
+  const muts = [
+    [tb, tcalls, "bỏ kiểm chữ ký", s => s.replace(/b\.ne __trap_sig/g, "nop")],
+    [tb, tcalls, "bỏ kiểm ô rỗng", s => s.replace(/cbz x12, __trap_null/g, "nop")],
+    [tb, tcalls, "kiểm chỉ số bảng lệch một (hs thành hi)", s => s.replace(/b\.hs __trap_table/g, "b.hi __trap_table")],
+    [tb, tcalls, "chép bảng luôn xuôi chiều", s => s.replace(/b\.hi \.Ltcb\n/g, "nop\n")],
+    [bk, bcalls, "chép bộ nhớ luôn xuôi chiều", s => s.replace(/b\.hi \.Lcpb\n/g, "nop\n")],
+    [bk, bcalls, "memory.init không kiểm độ dài đoạn", s => s.replace(/cmp x9, x4\n    b\.hi __trap_oob/g, "cmp x9, x4\n    nop")],
+  ];
+  for (const [b, calls, name, f] of muts) {
+    const asm = f(b.asm);
+    assert.notEqual(asm, b.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
+    let found;
+    try { found = compare({ ...b, elf: link(asm) }, calls).bad.length > 0; } catch { found = true; }   // chương trình hỏng tới mức sập cũng là bắt được
+    assert.ok(found, `${name}: bài so không phát hiện`);
+  }
 });
 
 // ---------------- 3b. số thực ----------------

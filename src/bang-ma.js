@@ -3,8 +3,8 @@
 //
 // Bảng mã lệnh @: nguồn sự thật duy nhất của tầng thấp.
 // Mỗi @N là đúng một byte opcode của WebAssembly (N viết ở hệ thập phân).
-// Lệnh có tiền tố viết @P:k = byte tiền tố P rồi số k (LEB128 không dấu). Hiện có P = 252 (0xFC).
-// Phạm vi: WebAssembly 1.0 (MVP) và các lệnh thêm ở 2.0, trừ SIMD (tiền tố 253).
+// Lệnh có tiền tố viết @P:k = byte tiền tố P rồi số k (LEB128 không dấu): P = 252 (0xFC) hoặc 253 (0xFD, SIMD).
+// Phạm vi: trọn WebAssembly 2.0, cả SIMD. Tệp này không chứa chữ của tiếng nào ngoài chú thích.
 // Cột "tên tham chiếu" là tên trong đặc tả WebAssembly, chỉ để đối chiếu, không phải lớp gốc.
 //
 // Loại toán hạng (imm):
@@ -160,48 +160,8 @@
     [0xFD, 255, "f64x2.convert_low_i32x4_u"],
   ];
 
-  // ---- Nghĩa tiếng Việt (mô tả, không phải từ khóa) ----
-  const STEM_VI = {
-    eqz: "bằng 0 thì ra 1, khác thì ra 0", eq: "bằng nhau", ne: "khác nhau",
-    lt_s: "nhỏ hơn (có dấu)", lt_u: "nhỏ hơn (không dấu)", gt_s: "lớn hơn (có dấu)", gt_u: "lớn hơn (không dấu)",
-    le_s: "nhỏ hơn hoặc bằng (có dấu)", le_u: "nhỏ hơn hoặc bằng (không dấu)",
-    ge_s: "lớn hơn hoặc bằng (có dấu)", ge_u: "lớn hơn hoặc bằng (không dấu)",
-    lt: "nhỏ hơn", gt: "lớn hơn", le: "nhỏ hơn hoặc bằng", ge: "lớn hơn hoặc bằng",
-    clz: "đếm số bit 0 đầu", ctz: "đếm số bit 0 cuối", popcnt: "đếm số bit 1",
-    add: "cộng", sub: "trừ", mul: "nhân", div_s: "chia (có dấu)", div_u: "chia (không dấu)", div: "chia",
-    rem_s: "lấy dư (có dấu)", rem_u: "lấy dư (không dấu)",
-    and: "VÀ từng bit", or: "HOẶC từng bit", xor: "HOẶC LOẠI TRỪ từng bit",
-    shl: "dịch bit sang trái", shr_s: "dịch bit sang phải (giữ dấu)", shr_u: "dịch bit sang phải (điền 0)",
-    rotl: "xoay bit sang trái", rotr: "xoay bit sang phải",
-    abs: "giá trị tuyệt đối", neg: "đổi dấu", ceil: "làm tròn lên", floor: "làm tròn xuống",
-    trunc: "bỏ phần thập phân", nearest: "làm tròn tới số nguyên gần nhất (hòa về chẵn)", sqrt: "căn bậc hai",
-    min: "số nhỏ hơn", max: "số lớn hơn", copysign: "lấy độ lớn của số thứ nhất, dấu của số thứ hai",
-  };
-  const FIXED_VI = {
-    unreachable: "dừng ngay, báo lỗi (bẫy)", nop: "không làm gì",
-    block: "mở khối; nhảy tới nhãn của khối = ra khỏi khối", loop: "mở vòng lặp; nhảy tới nhãn của vòng = quay lại đầu vòng",
-    if: "lấy số trên đỉnh: khác 0 thì chạy nhánh đầu", else: "bắt đầu nhánh còn lại của @4", end: "đóng khối, vòng, nhánh hoặc thân hàm",
-    br: "nhảy tới nhãn thứ n tính từ khối trong cùng", br_if: "lấy số trên đỉnh: khác 0 thì nhảy tới nhãn n",
-    br_table: "nhảy theo bảng: chỉ số trên đỉnh chọn nhãn, ngoài bảng thì dùng nhãn mặc định",
-    return: "trả về từ hàm", call: "gọi hàm theo chỉ số", call_indirect: "gọi hàm qua bảng, kiểm tra chữ ký lúc chạy",
-    drop: "bỏ giá trị trên đỉnh", select: "lấy điều kiện trên đỉnh: khác 0 chọn giá trị thứ nhất, bằng 0 chọn giá trị thứ hai",
-    "local.get": "đọc biến cục bộ (tham số là các biến đầu tiên)", "local.set": "ghi đỉnh vào biến cục bộ",
-    "local.tee": "ghi đỉnh vào biến cục bộ và giữ lại trên ngăn xếp",
-    "global.get": "đọc biến toàn cục", "global.set": "ghi đỉnh vào biến toàn cục (biến phải cho phép đổi)",
-    "memory.size": "số trang bộ nhớ hiện có (1 trang = 65536 byte)", "memory.grow": "nới bộ nhớ thêm n trang, trả số trang cũ hoặc -1",
-    "i32.wrap_i64": "cắt số 64-bit lấy 32 bit thấp",
-    "i64.extend_i32_s": "nới số 32-bit thành 64-bit (giữ dấu)", "i64.extend_i32_u": "nới số 32-bit thành 64-bit (điền 0)",
-    "f32.demote_f64": "hạ số thực 64-bit xuống 32-bit", "f64.promote_f32": "nâng số thực 32-bit lên 64-bit",
-    "ref.null": "nạp tham chiếu rỗng của kiểu đã cho", "ref.is_null": "tham chiếu rỗng thì ra 1, không thì ra 0",
-    "ref.func": "nạp tham chiếu tới hàm (hàm phải được khai báo ngoài thân hàm, ví dụ trong @0:9 hay được xuất)",
-    "table.get": "đọc ô của bảng", "table.set": "ghi tham chiếu vào ô của bảng",
-    "table.size": "số ô hiện có của bảng", "table.grow": "nới bảng thêm n ô điền sẵn một tham chiếu, trả số ô cũ hoặc -1",
-    "table.fill": "điền một tham chiếu vào n ô liên tiếp của bảng",
-    "table.init": "chép n tham chiếu từ một đoạn phần tử vào bảng", "elem.drop": "bỏ một đoạn phần tử, không dùng được nữa",
-    "table.copy": "chép n ô từ bảng nguồn sang bảng đích (cho phép chồng lấn)",
-    "memory.init": "chép n byte từ một đoạn dữ liệu vào bộ nhớ", "data.drop": "bỏ một đoạn dữ liệu, không dùng được nữa",
-    "memory.copy": "chép n byte trong bộ nhớ (cho phép chồng lấn)", "memory.fill": "điền một byte vào n byte liên tiếp của bộ nhớ",
-  };
+  // Lời giải thích nghĩa theo từng tiếng không nằm ở đây: lõi chỉ có số và chữ ký ngăn xếp.
+  // Bản tiếng Việt ở giai-thich/vi.json (khóa = cột key, ví dụ "106", "252:8", "253:174").
   // Ngăn xếp cố định của các lệnh mới (lệnh phụ thuộc kiểu bảng thì để trống, như local.get)
   const FIXED_STACK = {
     "ref.is_null": null, "ref.null": null, "ref.func": [[], ["funcref"]],
@@ -219,56 +179,29 @@
   // ---- SIMD (tiền tố 253): chữ ký và nghĩa suy từ tên, rồi được V8 kiểm từng lệnh trong bài thử ----
   const SHAPE = { i8x16: [16, "i32", 8], i16x8: [8, "i32", 16], i32x4: [4, "i32", 32], i64x2: [2, "i64", 64], f32x4: [4, "f32", 32], f64x2: [2, "f64", 64] };
   const SIMD_UNARY = /^(not|abs|neg|popcnt|sqrt|ceil|floor|trunc|nearest|extend_|extadd_pairwise_|convert_|demote_|promote_)/;
-  const SIMD_VI = {
-    and: "VÀ từng bit", or: "HOẶC từng bit", xor: "HOẶC LOẠI TRỪ từng bit", not: "đảo từng bit", andnot: "VÀ với phần đảo của vectơ thứ hai",
-    bitselect: "chọn từng bit: bit của mặt nạ (vectơ thứ ba) là 1 lấy từ vectơ thứ nhất, là 0 lấy từ vectơ thứ hai",
-    any_true: "có ít nhất một bit khác 0 thì ra 1", all_true: "mọi làn khác 0 thì ra 1", bitmask: "gom bit cao nhất của từng làn thành một số i32",
-    swizzle: "chọn byte theo chỉ số ở vectơ thứ hai; chỉ số từ 16 trở lên cho 0", shuffle: "chọn 16 byte từ hai vectơ theo 16 chỉ số cố định (0–31)",
-    splat: "chép một số ra mọi làn", extract_lane: "đọc một làn", extract_lane_s: "đọc một làn (giữ dấu)", extract_lane_u: "đọc một làn (điền 0)",
-    replace_lane: "thay một làn", avgr_u: "trung bình làm tròn lên (không dấu)", q15mulr_sat_s: "nhân Q15 làm tròn, bão hòa",
-    add_sat_s: "cộng bão hòa (có dấu)", add_sat_u: "cộng bão hòa (không dấu)", sub_sat_s: "trừ bão hòa (có dấu)", sub_sat_u: "trừ bão hòa (không dấu)",
-    min_s: "số nhỏ hơn (có dấu)", min_u: "số nhỏ hơn (không dấu)", max_s: "số lớn hơn (có dấu)", max_u: "số lớn hơn (không dấu)",
-    pmin: "nhỏ hơn kiểu b < a ? b : a", pmax: "lớn hơn kiểu a < b ? b : a", dot_i16x8_s: "nhân từng cặp i16 rồi cộng đôi một thành i32",
-  };
   function describeSimd(e, name) {
     const [sh, op] = name.split(".");
     const S = SHAPE[sh];
     let m;
     const V = "v128";
-    if (sh === "v128" && (m = op.match(/^load(8x8|16x4|32x2)_([su])$/))) {
-      const [n, k] = m[1].split("x").map(Number); e.pop = ["i32"]; e.push = [V]; e.align = 3; e.bytes = 8;
-      e.vi = `đọc ${k} số ${n}-bit, nới ${m[2] === "s" ? "giữ dấu" : "điền 0"} thành ${k} làn ${2 * n}-bit`;
-    } else if (sh === "v128" && (m = op.match(/^load(8|16|32|64)_(splat|zero)$/))) {
-      const n = +m[1]; e.pop = ["i32"]; e.push = [V]; e.align = NATURAL_ALIGN[n]; e.bytes = n / 8;
-      e.vi = m[2] === "splat" ? `đọc ${n / 8} byte, chép ra mọi làn ${n}-bit` : `đọc ${n / 8} byte vào làn thấp nhất, phần còn lại là 0`;
-    } else if (sh === "v128" && (m = op.match(/^(load|store)(8|16|32|64)_lane$/))) {
+    if (sh === "v128" && (m = op.match(/^load(8x8|16x4|32x2)_([su])$/))) { e.pop = ["i32"]; e.push = [V]; e.align = 3; e.bytes = 8; }
+    else if (sh === "v128" && (m = op.match(/^load(8|16|32|64)_(splat|zero)$/))) { const n = +m[1]; e.pop = ["i32"]; e.push = [V]; e.align = NATURAL_ALIGN[n]; e.bytes = n / 8; }
+    else if (sh === "v128" && (m = op.match(/^(load|store)(8|16|32|64)_lane$/))) {
       const n = +m[2]; e.align = NATURAL_ALIGN[n]; e.bytes = n / 8; e.lanes = 128 / n;
-      if (m[1] === "load") { e.pop = ["i32", V]; e.push = [V]; e.vi = `đọc ${n / 8} byte vào một làn ${n}-bit, giữ các làn khác`; }
-      else { e.pop = ["i32", V]; e.push = []; e.vi = `ghi một làn ${n}-bit vào bộ nhớ`; }
-    } else if (name === "v128.load") { e.pop = ["i32"]; e.push = [V]; e.align = 4; e.bytes = 16; e.vi = "đọc 16 byte thành một vectơ"; }
-    else if (name === "v128.store") { e.pop = ["i32", V]; e.push = []; e.align = 4; e.bytes = 16; e.vi = "ghi 16 byte của vectơ vào bộ nhớ"; }
-    else if (name === "v128.const") { e.pop = []; e.push = [V]; e.vi = "nạp hằng vectơ: 16 byte, byte thấp trước"; }
-    else if (name === "i8x16.shuffle" || name === "i8x16.swizzle") { e.pop = [V, V]; e.push = [V]; e.vi = SIMD_VI[op]; }
-    else if (name === "v128.bitselect") { e.pop = [V, V, V]; e.push = [V]; e.vi = SIMD_VI.bitselect; }
-    else if (op === "splat") { e.pop = [S[1]]; e.push = [V]; e.vi = `${SIMD_VI.splat} (${S[0]} làn)`; }
-    else if (/^extract_lane/.test(op)) { e.pop = [V]; e.push = [S[1]]; e.lanes = S[0]; e.vi = `${SIMD_VI[op]} trong ${S[0]} làn`; }
-    else if (op === "replace_lane") { e.pop = [V, S[1]]; e.push = [V]; e.lanes = S[0]; e.vi = `${SIMD_VI[op]} trong ${S[0]} làn`; }
-    else if (/^(any_true|all_true|bitmask)$/.test(op)) { e.pop = [V]; e.push = ["i32"]; e.vi = SIMD_VI[op]; }
-    else if (/^(shl|shr_s|shr_u)$/.test(op)) { e.pop = [V, "i32"]; e.push = [V]; e.vi = `${STEM_VI[op]} từng làn, số bước lấy theo modulo ${S[2]}`; }
-    else if (SIMD_UNARY.test(op)) {
-      e.pop = [V]; e.push = [V];
-      if ((m = op.match(/^(extend|extadd_pairwise|convert|trunc_sat|demote|promote)_(?:(low|high)_)?([if]\d+x\d+)(?:_([su]))?(_zero)?$/)) || (m = op.match(/^(trunc_sat|demote|promote|convert)_(low_)?([if]\d+x\d+)_?([su])?(_zero)?$/))) {
-        e.vi = `đổi từng làn ${m[3]} sang ${sh}` + (m[2] === "low" ? " (nửa thấp)" : m[2] === "high" ? " (nửa cao)" : "")
-          + (m[4] === "s" ? " (có dấu)" : m[4] === "u" ? " (không dấu)" : "") + (op.startsWith("extadd") ? ", cộng từng cặp kề nhau" : "")
-          + (op.startsWith("trunc_sat") ? ", bão hòa, NaN ra 0" : "") + (m[5] ? ", hai làn cao là 0" : "");
-      } else e.vi = (SIMD_VI[op] || STEM_VI[op] || "") + (sh === "v128" ? "" : " từng làn");
-    } else if ((m = op.match(/^extmul_(low|high)_(i\d+x\d+)_([su])$/))) {
-      e.pop = [V, V]; e.push = [V]; e.vi = `nhân nửa ${m[1] === "low" ? "thấp" : "cao"} các làn ${m[2]} ${m[3] === "s" ? "(có dấu)" : "(không dấu)"}, kết quả rộng gấp đôi`;
-    } else if ((m = op.match(/^narrow_(i\d+x\d+)_([su])$/))) {
-      e.pop = [V, V]; e.push = [V]; e.vi = `thu hẹp hai vectơ ${m[1]} thành ${sh}, bão hòa ${m[2] === "s" ? "có dấu" : "không dấu"}`;
-    } else if (/^(eq|ne|lt|gt|le|ge)(_[su])?$/.test(op)) { e.pop = [V, V]; e.push = [V]; e.vi = `so sánh từng làn, ${STEM_VI[op]}: đúng thì làn toàn bit 1, sai thì 0`; }
-    else { e.pop = [V, V]; e.push = [V]; e.vi = (SIMD_VI[op] || STEM_VI[op]) + (sh === "v128" || op.startsWith("dot") ? "" : " từng làn"); }
-    if (!e.vi || /^undefined| undefined/.test(e.vi) || e.vi.startsWith(" ")) throw new Error("Thiếu nghĩa cho " + name);
+      e.pop = ["i32", V]; e.push = m[1] === "load" ? [V] : [];
+    } else if (name === "v128.load") { e.pop = ["i32"]; e.push = [V]; e.align = 4; e.bytes = 16; }
+    else if (name === "v128.store") { e.pop = ["i32", V]; e.push = []; e.align = 4; e.bytes = 16; }
+    else if (name === "v128.const") { e.pop = []; e.push = [V]; }
+    else if (name === "i8x16.shuffle" || name === "i8x16.swizzle") { e.pop = [V, V]; e.push = [V]; }
+    else if (name === "v128.bitselect") { e.pop = [V, V, V]; e.push = [V]; }
+    else if (op === "splat") { e.pop = [S[1]]; e.push = [V]; }
+    else if (/^extract_lane/.test(op)) { e.pop = [V]; e.push = [S[1]]; e.lanes = S[0]; }
+    else if (op === "replace_lane") { e.pop = [V, S[1]]; e.push = [V]; e.lanes = S[0]; }
+    else if (/^(any_true|all_true|bitmask)$/.test(op)) { e.pop = [V]; e.push = ["i32"]; }
+    else if (/^(shl|shr_s|shr_u)$/.test(op)) { e.pop = [V, "i32"]; e.push = [V]; }
+    else if (SIMD_UNARY.test(op)) { e.pop = [V]; e.push = [V]; }
+    else { e.pop = [V, V]; e.push = [V]; }                          // extmul, narrow, so sánh, phép hai ngôi
+    if (!S && sh !== "v128") throw new Error("Không rõ dạng làn của " + name);
     return e;
   }
   function describe(name, byte, sub) {
@@ -278,40 +211,25 @@
                 hex: "0x" + hex2(byte) + (pre ? " " + ulebHex(sub) : ""), ref: name };
     if (pre) e.sub = sub;
     if (byte === 0xFD) return describeSimd(e, name);
-    if (FIXED_VI[name]) e.vi = FIXED_VI[name];
-    if (byte === 0x1C) e.vi = FIXED_VI.select + " (ghi rõ kiểu, bắt buộc với kiểu tham chiếu)";
     if (name in FIXED_STACK) { const st = FIXED_STACK[name]; if (st) { e.pop = st[0]; e.push = st[1]; } return e; }
     if (!op || ty === "table" || ty === "ref") return e;
     let m;
-    if ((m = op.match(/^extend(8|16|32)_s$/))) { e.pop = [ty]; e.push = [ty]; e.vi = `lấy ${m[1]} bit thấp, nới dấu ra đủ ${bitsOf(ty)} bit`; }
-    else if ((m = op.match(/^trunc_sat_(f32|f64)_([su])$/))) {
-      e.pop = [m[1]]; e.push = [ty];
-      e.vi = `cắt phần thập phân của ${m[1]} thành ${ty} ${m[2] === "s" ? "(có dấu)" : "(không dấu)"}; vượt khoảng thì lấy giá trị biên, NaN ra 0, không bẫy`;
-    }
-    else if (op === "const") { e.pop = []; e.push = [ty]; e.vi = `nạp hằng số ${ty}`; }
+    if ((m = op.match(/^extend(8|16|32)_s$/))) { e.pop = [ty]; e.push = [ty]; }
+    else if ((m = op.match(/^trunc_sat_(f32|f64)_([su])$/))) { e.pop = [m[1]]; e.push = [ty]; }
+    else if (op === "const") { e.pop = []; e.push = [ty]; }
     else if ((m = op.match(/^load(8|16|32)?(_[su])?$/))) {
       const size = m[1] ? +m[1] : bitsOf(ty);
       e.pop = ["i32"]; e.push = [ty]; e.align = NATURAL_ALIGN[size]; e.bytes = size / 8;
-      e.vi = `đọc ${size / 8} byte từ bộ nhớ thành ${ty}` + (m[2] === "_s" ? " (giữ dấu)" : m[2] === "_u" ? " (điền 0)" : "");
     } else if ((m = op.match(/^store(8|16|32)?$/))) {
       const size = m[1] ? +m[1] : bitsOf(ty);
       e.pop = ["i32", ty]; e.push = []; e.align = NATURAL_ALIGN[size]; e.bytes = size / 8;
-      e.vi = `ghi ${size / 8} byte thấp của ${ty} vào bộ nhớ`;
     } else if (ty === "memory") { e.pop = op === "grow" ? ["i32"] : []; e.push = ["i32"]; }
     else if (ty === "local" || ty === "global") { /* tuỳ kiểu biến */ }
-    else if ((m = op.match(/_(i32|i64|f32|f64)(_[su])?$/))) {           // chuyển kiểu
-      e.pop = [m[1]]; e.push = [ty];
-      if (!e.vi) {
-        const kind = op.split("_")[0];
-        const sign = m[2] === "_s" ? " (có dấu)" : m[2] === "_u" ? " (không dấu)" : "";
-        e.vi = { trunc: `cắt phần thập phân của ${m[1]} thành ${ty}${sign}`, convert: `đổi ${m[1]}${sign} thành số thực ${ty}`,
-                 reinterpret: `giữ nguyên 32/64 bit, đọc lại ${m[1]} như ${ty}` }[kind];
-      }
-    } else if (op === "eqz") { e.pop = [ty]; e.push = ["i32"]; e.vi = STEM_VI.eqz; }
-    else if (/^(eq|ne|lt|gt|le|ge)(_[su])?$/.test(op)) { e.pop = [ty, ty]; e.push = ["i32"]; e.vi = "so sánh " + STEM_VI[op] + ": đúng ra 1, sai ra 0"; }
-    else if (/^(clz|ctz|popcnt|abs|neg|ceil|floor|trunc|nearest|sqrt)$/.test(op)) { e.pop = [ty]; e.push = [ty]; e.vi = STEM_VI[op]; }
-    else { e.pop = [ty, ty]; e.push = [ty]; e.vi = STEM_VI[op]; }
-    if (!e.vi) throw new Error("Thiếu nghĩa cho " + name);
+    else if ((m = op.match(/_(i32|i64|f32|f64)(_[su])?$/))) { e.pop = [m[1]]; e.push = [ty]; }   // chuyển kiểu
+    else if (op === "eqz") { e.pop = [ty]; e.push = ["i32"]; }
+    else if (/^(eq|ne|lt|gt|le|ge)(_[su])?$/.test(op)) { e.pop = [ty, ty]; e.push = ["i32"]; }
+    else if (/^(clz|ctz|popcnt|abs|neg|ceil|floor|trunc|nearest|sqrt)$/.test(op)) { e.pop = [ty]; e.push = [ty]; }
+    else { e.pop = [ty, ty]; e.push = [ty]; }
     return e;
   }
 

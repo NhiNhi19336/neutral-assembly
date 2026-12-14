@@ -144,10 +144,32 @@ Thêm 76 mã: nạp ghi số thực, hằng, so sánh, phép tính, đổi kiể
 | Bộ giả lập sai số thực cùng kiểu với bộ dịch | Quét mọi lệnh số thực trên các mẫu bit khó, so với qemu từng bit, cả cờ NZCV. Thử 9 đột biến trong bộ giả lập (thứ tự lan NaN, làm tròn, dấu NaN mặc định, làm tròn hai lần, FCVT NaN, cờ không thứ tự, NaN khi cắt, dấu -0, bão hòa): bị bắt 8; cái còn lại hóa ra là mã thừa (`Math.max` đã coi -0 < +0) nên bỏ | 53 509 ô khớp qemu |
 | Không biết dấu của phép f32 tính bằng số f64 của JavaScript rồi làm tròn | Với cộng, trừ, nhân, chia, căn, làm tròn từ f64 về f32 cho đúng kết quả (53 ≥ 2·24 + 2). Vẫn so với qemu để chắc | Khớp |
 
+## 12. Bảng hàm, gọi gián tiếp, bộ nhớ khối cho ARM64; tách lời giải thích khỏi lõi
+
+Thêm 16 mã cho ARM64 (`@17`, `@37`, `@38`, `@208`–`@210`, `@252:8`–`@252:17`): bộ dịch giờ có mọi lệnh của WebAssembly 2.0 trừ SIMD, kiểu tham chiếu chỉ funcref.
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| Gọi gián tiếp sai chữ ký mà không bẫy, nhảy vào hàm đọc sai tham số | So chữ ký của hàm trong ô với chữ ký cần gọi trước `blr`. Bài riêng: hàm i64 gọi bằng chữ ký i32, hàm một tham số gọi bằng chữ ký không tham số. Bỏ kiểm này thì bài so báo lệch | Bẫy 109, khớp Node |
+| Chỉ số ngoài bảng, kể cả 0xffffffff, 0x80000000 và đúng bằng cỡ bảng | Chỉ số i32 nới không dấu so với cỡ hiện tại bằng `b.hs`. Đột biến `b.hi` (lệch một): bị bắt | 1 285 bẫy vượt bảng khớp Node |
+| Ô rỗng (đoạn dạng 4 đặt `@208`, `table.fill` rỗng, `ref.null` ghi vào) | `cbz` trước khi đọc chữ ký. Bỏ đi thì chương trình nhảy tới địa chỉ 0 và dừng; bài thử tính là bắt được | Bẫy 108 |
+| V8 gộp ô rỗng và sai chữ ký thành một câu | Khi so với Node, chấp nhận 108 hoặc 109; bài riêng kiểm đúng từng loại | Qua |
+| Hai kiểu cùng chữ ký nhưng khác chỉ số: đặc tả coi là bằng nhau | Đổi mỗi kiểu về chỉ số đầu tiên cùng cấu trúc lúc dịch. Bộ ghép tự gộp kiểu trùng nên phải viết tay mô-đun có hai kiểu trùng; `WebAssembly.validate` xác nhận mô-đun hợp lệ | Gọi được, khớp Node |
+| Chép bảng hay bộ nhớ chồng lấn chép đè dữ liệu nguồn | Chép ngược khi đích ở sau nguồn. Bài thử chép chồng lấn hai chiều rồi đọc lại; đột biến luôn chép xuôi: bị bắt ở cả bảng lẫn bộ nhớ | Qua |
+| Bẫy giữa chừng để lại bảng hay bộ nhớ ghi dở | Kiểm hết biên trước, rồi mới chép | Qua |
+| n = 0 ở đúng mép, quá mép 1 | Đặc tả: hợp lệ khi `đầu + n ≤ cỡ`. Bài thử có địa chỉ 65536 với n = 0 và 65537 với n = 0 | Khớp Node |
+| Đoạn chủ động và đoạn khai báo phải coi như đã bỏ sau khi nạp | Sau khởi động đặt độ dài về 0. `memory.init`, `table.init` với n = 0 thì được, n = 1 thì bẫy | Khớp Node |
+| `memory.init` đọc quá đoạn dữ liệu | So `nguồn + n` với độ dài đoạn. Đột biến bỏ kiểm: bị bắt | Qua |
+| `table.grow` quá sức chứa | Sức chứa = tối đa đã khai, không khai thì 65536 ô. Nới tới đúng 65536 rồi thêm 1 ra -1, khớp Node. Bảng không khai tối đa: V8 cho lớn tới 10 triệu ô, bản này dừng ở 65536 (đặc tả cho phép nới thất bại). Bài so tránh vùng này | Ghi rõ là chỗ khác |
+| Mô-đun không hợp lệ làm bộ dịch sinh mã đọc ô ngoài khung | Bộ dịch gọi `WebAssembly.validate` trước khi dịch; mô-đun `i32.add` trên ngăn rỗng bị từ chối | Qua |
+| Lời giải thích tiếng Việt nằm trong lõi (`src/bang-ma.js`) | Chuyển sang `giai-thich/vi.json`. Bài thử đòi bảng mã chỉ còn ký tự ASCII, tệp giải thích có đủ đúng 437 khóa, `docs/BANG-MA.md` sinh lại giống hệt tệp đã lưu; bảng mã trước và sau (bỏ phần nghĩa) giống hệt | Qua |
+
+Sửa một chỗ ghi sai ở bước 11: tài liệu ARM64 ghi "177 mã của WebAssembly 1.0"; đúng là 171 mã của 1.0 (thiếu `@17`) và 6 mã của 2.0 (`select` có kiểu, 5 lệnh mở rộng dấu). Tổng 185 vẫn đúng.
+
 ## Còn mở
 
 - Giao diện trang demo chưa được bấm thử trong trình duyệt thật: máy dựng không có Chromium, và việc cài thêm trình duyệt được để lại.
-- Bản ARM64 (số nguyên và số thực) đã chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. Còn thiếu call_indirect, bảng, hàm nhập và WASI, bộ nhớ khối (`@252:8` trở đi), SIMD sang NEON.
+- Bản ARM64 (số nguyên và số thực) đã chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. Còn thiếu hàm nhập và WASI, externref, SIMD sang NEON.
 - Bộ giả lập ARM64 có số nguyên, số thực vô hướng và 4 lời gọi hệ thống; phần số nguyên đối chiếu với x86-64 thật, phần số thực chỉ đối chiếu với qemu (chưa có mốc thứ ba).
 - Chưa đối chiếu chéo với WABT (`wat2wasm`, `wasm-validate`): việc cài WABT trên máy dựng bị chặn. Đối chiếu hiện dựa vào đặc tả và bộ kiểm của V8.
 - Tệp `.wasm` lạ (không do `ghep.js` sinh) khi tách rồi ghép lại có thể gộp biến cục bộ khác nhóm: đúng nghĩa nhưng không chắc giống từng byte.

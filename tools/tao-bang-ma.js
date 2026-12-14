@@ -1,8 +1,11 @@
 // @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
 // SPDX-License-Identifier: Apache-2.0
-// Sinh docs/BANG-MA.md từ src/bang-ma.js (một nguồn duy nhất). Chạy: npm run bang-ma
+// Sinh docs/BANG-MA.md từ src/bang-ma.js (một nguồn duy nhất) và lời giải thích ở giai-thich/vi.json. Chạy: npm run bang-ma
 "use strict";
 const BM = require("../src/bang-ma.js");
+const VI = require("../giai-thich/vi.json")["nghĩa"];     // lời giải thích tiếng Việt nằm ngoài lõi
+for (const o of BM.OPS) if (!VI[o.key]) throw new Error(`giai-thich/vi.json thiếu nghĩa cho ${o.at} (${o.ref})`);
+for (const k of Object.keys(VI)) if (!BM.BY_KEY.has(k)) throw new Error(`giai-thich/vi.json có khóa lạ ${k}`);
 const IMM = { bt: "kiểu khối: một số (64, 127, 126, 125, 124, 112, 111) hoặc chữ ký tham số… : kết quả…", lbl: "nhãn", brt: "nhãn… nhãn-mặc-định", fn: "hàm (số hoặc tên)",
   ci: "chữ ký: tham số… : kết quả… [: bảng]", loc: "biến cục bộ", glb: "biến toàn cục (số hoặc tên)", mem: "căn lề, độ lệch (có thể bỏ)",
   z: "(byte 0 tự thêm)", i32: "số nguyên 32-bit", i64: "số nguyên 64-bit", f32: "số thực hoặc 0x mẫu bit", f64: "số thực hoặc 0x mẫu bit",
@@ -24,7 +27,7 @@ const GROUPS = [["Điều khiển", 0x00, 0x11], ["Tham số", 0x1A, 0x1C], ["Bi
 const stack = o => o.pop ? `[${o.pop.join(" ")}] → [${o.push.join(" ")}]` : "";
 const out = [];
 out.push("# Bảng mã @", "",
-  "Sinh tự động từ `src/bang-ma.js` bằng `npm run bang-ma`. Đừng sửa tay tệp này.", "",
+  "Sinh tự động bằng `npm run bang-ma` từ `src/bang-ma.js` (số và chữ ký) và `giai-thich/vi.json` (cột Nghĩa). Đừng sửa tay tệp này.", "",
   `Có ${BM.OPS.length} mã lệnh: trọn tập lệnh của WebAssembly 2.0 (172 lệnh của 1.0, 29 lệnh thêm ở 2.0, 236 lệnh SIMD). Mỗi \`@N\` là byte opcode N viết ở hệ thập phân.`,
   "Lệnh có tiền tố viết `@252:k` hoặc `@253:k`: byte tiền tố (0xFC hoặc 0xFD) rồi số k mã hóa LEB128 không dấu. Với k dưới 128 đó là một byte; từ 128 trở lên là hai byte, ví dụ `@253:128` là `FD 80 01`. Cột Hex ghi đúng các byte thật.",
   "Cột *tên tham chiếu* là tên trong đặc tả WebAssembly, để đối chiếu; nó cũng chỉ là một gói hiển thị như mọi gói khác.", "",
@@ -58,7 +61,7 @@ for (const [title, lo, hi, slo, shi] of GROUPS) {
   const rows = BM.OPS.filter(o => o.code >= lo && o.code <= hi && (slo === undefined ? o.sub === undefined : o.sub >= slo && o.sub <= shi));
   shown += rows.length;
   for (const o of rows)
-    out.push(`| \`${o.at}\` | ${o.hex} | \`${o.ref}\` | ${o.imm ? IMM[o.imm] : ""} | ${stack(o)} | ${o.vi || ""}${o.align !== undefined ? ` (căn lề tự nhiên ${o.align})` : ""} |`);
+    out.push(`| \`${o.at}\` | ${o.hex} | \`${o.ref}\` | ${o.imm ? IMM[o.imm] : ""} | ${stack(o)} | ${VI[o.key]}${o.align !== undefined ? ` (căn lề tự nhiên ${o.align})` : ""} |`);
   out.push("");
 }
 if (shown !== BM.OPS.length) throw new Error(`các nhóm chỉ in ${shown}/${BM.OPS.length} lệnh`);

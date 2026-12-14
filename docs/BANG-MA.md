@@ -1,6 +1,6 @@
 # Bảng mã @
 
-Sinh tự động từ `src/bang-ma.js` bằng `npm run bang-ma`. Đừng sửa tay tệp này.
+Sinh tự động bằng `npm run bang-ma` từ `src/bang-ma.js` (số và chữ ký) và `giai-thich/vi.json` (cột Nghĩa). Đừng sửa tay tệp này.
 
 Có 437 mã lệnh: trọn tập lệnh của WebAssembly 2.0 (172 lệnh của 1.0, 29 lệnh thêm ở 2.0, 236 lệnh SIMD). Mỗi `@N` là byte opcode N viết ở hệ thập phân.
 Lệnh có tiền tố viết `@252:k` hoặc `@253:k`: byte tiền tố (0xFC hoặc 0xFD) rồi số k mã hóa LEB128 không dấu. Với k dưới 128 đó là một byte; từ 128 trở lên là hai byte, ví dụ `@253:128` là `FD 80 01`. Cột Hex ghi đúng các byte thật.
