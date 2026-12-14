@@ -84,4 +84,4 @@ Bảng mã dựa trên đặc tả WebAssembly của nhóm cộng đồng W3C. P
 
 ## Giấy phép
 
-Apache 2.0, xem `LICENSE` và `NOTICE`. Copyright 2026 Lê Nguyễn Tuệ Nhi.
+Apache 2.0, xem `LICENSE` và `NOTICE`. Copyright 2026 Tuệ Nhi.
