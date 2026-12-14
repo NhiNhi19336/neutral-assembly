@@ -27,6 +27,7 @@ node lenh.js doi vi-du/lon-nhat.lenh --sang goi/vi-mau.json
 node lenh.js wasi vi-du/xin-chao-wasi.lenh            # chạy như chương trình WASI: Xin chào, @_x!
 node lenh.js arm64 vi-du/fibonacci.lenh -o fib.s     # dịch thẳng ra hợp ngữ ARM64 (tập con số nguyên)
 node lenh.js chay-arm64 vi-du/giai-thua.lenh giai_thua 20  # cần clang, ld.lld; chạy trong bộ giả lập
+qemu-aarch64-static fib < /dev/null                 # tệp ELF ở trên chạy được trên qemu hoặc máy Linux ARM64
 npm test
 ```
 
@@ -61,13 +62,13 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 - Các bài thử cũ cũng qua trên Bun (JavaScriptCore), máy ảo khác V8.
 - 17 bài mẫu chạy ra đúng kết quả. `vi-du/cong.lenh` ra đúng 44 byte giống bản viết tay của repo cũ.
 - Một phần bản hạ tay sang x86-64 đã chạy thật.
-- Bộ dịch ARM64 (số nguyên) được so với Node qua hơn 24 000 lệnh gọi, kể cả bẫy chia 0, tràn, vượt bộ nhớ. Mã chạy trong bộ giả lập tự viết; bộ giả lập được kiểm bằng chương trình C cho ra giống hệt bản x86-64 chạy thật. Chưa chạy trên máy ARM64 thật.
+- Bộ dịch ARM64 (số nguyên) được so với Node qua hơn 24 000 lệnh gọi, kể cả bẫy chia 0, tràn, vượt bộ nhớ. Mã chạy trên qemu-aarch64 và trên bộ giả lập tự viết, hai bên ra giống hệt nhau. Chưa chạy trên chip ARM64 thật.
 
 Chi tiết và các điểm còn mở ở `docs/RUI-RO.md`.
 
 ## English
 
-@_x is a neutral low-level notation: each `@N` is exactly one WebAssembly opcode byte in decimal (prefixed ops as `@252:k` / `@253:k` = prefix byte then LEB128 k; full WebAssembly 2.0 including 128-bit SIMD, 437 opcodes), and `.lenh` files assemble straight to `.wasm`. Programs can call WASI preview1 (46 imports checked against the witx spec). An integer subset (109 opcodes) also compiles straight to AArch64 assembly; it is differentially tested against Node in a small AArch64 emulator, not yet on real ARM64 hardware. Human-language names live in separate name packs that map 1-1 to the numbers and never change the output bytes. The opcode table is checked mechanically against the spec source, every opcode is validated and round-tripped, and numeric ops are tested against an independent reference.
+@_x is a neutral low-level notation: each `@N` is exactly one WebAssembly opcode byte in decimal (prefixed ops as `@252:k` / `@253:k` = prefix byte then LEB128 k; full WebAssembly 2.0 including 128-bit SIMD, 437 opcodes), and `.lenh` files assemble straight to `.wasm`. Programs can call WASI preview1 (46 imports checked against the witx spec). An integer subset (109 opcodes) also compiles straight to AArch64 assembly; it is differentially tested against Node on qemu-aarch64 and on a small AArch64 emulator (both agree), not yet on physical ARM64 hardware. Human-language names live in separate name packs that map 1-1 to the numbers and never change the output bytes. The opcode table is checked mechanically against the spec source, every opcode is validated and round-tripped, and numeric ops are tested against an independent reference.
 
 ## Ghi công
 

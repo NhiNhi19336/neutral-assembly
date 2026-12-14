@@ -50,14 +50,19 @@ Chương trình đọc lệnh gọi từ stdin, số 64 bit byte thấp trước
 
 ## Chạy và kiểm
 
-Máy dựng là x86-64, không có qemu hay máy ARM64 (cài `qemu-user-static` bị chặn). Vì vậy mã ARM64 chạy trong `tools/gia-lap-arm64.js`, một bộ giả lập AArch64 tự viết theo mã giả trong sách kiến trúc Arm: chỉ số nguyên, nạp ghi, rẽ nhánh, 4 lời gọi hệ thống (read, write, exit, exit_group). Gặp lệnh chưa có thì dừng và báo mã lệnh.
+Máy dựng là x86-64, không có máy ARM64. Mã ARM64 chạy bằng hai đường độc lập:
 
-Bộ giả lập tự viết thì có thể sai cùng kiểu với bộ dịch, nên nó được kiểm riêng trước (`tests/arm64.test.js`):
+- `qemu-aarch64` 8.2.2 (gói `qemu-user-static` của Ubuntu): máy ảo ARM64 dùng rộng rãi, chạy tệp ELF Linux ARM64 trên máy x86-64.
+- `tools/gia-lap-arm64.js`: bộ giả lập AArch64 tự viết theo mã giả trong sách kiến trúc Arm, chỉ số nguyên, nạp ghi, rẽ nhánh, 4 lời gọi hệ thống (read, write, exit, exit_group). Gặp lệnh chưa có thì dừng và báo mã lệnh. Dùng được khi máy không có qemu.
 
-1. Chương trình C `tests/arm64/doi-chieu.c` (phép số nguyên, dịch, chia, đếm bit, so sánh, nhân 128 bit trên 29 giá trị biên) dịch bằng clang cho ARM64 ở -O0 và -O2, chạy trong bộ giả lập, phải in giống hệt bản dịch cho x86-64 chạy thật: 40 368 dòng. Đã thử thêm -O1 và -Os, cũng khớp.
+Khi máy có qemu, bài thử chạy mỗi tệp ELF trên cả hai và đòi stdout, stderr, mã thoát giống hệt nhau (1275 lần chạy, kể cả các bản cố ý làm hỏng).
+
+Bộ giả lập tự viết thì có thể sai cùng kiểu với bộ dịch, nên nó còn được kiểm riêng (`tests/arm64.test.js`):
+
+1. Chương trình C `tests/arm64/doi-chieu.c` (phép số nguyên, dịch, chia, đếm bit, so sánh, nhân 128 bit trên 29 giá trị biên) dịch bằng clang cho ARM64 ở -O0 và -O2, chạy trong bộ giả lập và trên qemu, phải in giống hệt bản dịch cho x86-64 chạy thật: 40 368 dòng. Đã thử thêm -O1 và -Os, cũng khớp trên cả hai.
 2. 18 tính chất ghi trong sách Arm: chia cho 0 ra 0, `INT_MIN / -1`, số bước dịch lấy theo mô-đun, ghi thanh ghi `w` xoá 32 bit cao, cờ tràn, nhân lấy nửa cao.
 
-Sau đó bộ dịch được so với Node: cùng mô-đun chạy bằng WebAssembly trên Node và bằng ARM64 trong bộ giả lập, so từng kết quả và từng bẫy:
+Sau đó bộ dịch được so với Node: cùng mô-đun chạy bằng WebAssembly trên Node và bằng ARM64 (qemu và bộ giả lập), so từng kết quả và từng bẫy:
 
 - 66 lệnh số nguyên với giá trị biên: 23 469 lệnh gọi
 - 19 lệnh nạp ghi ở giữa, sát mép, lệch 1 byte, địa chỉ 0xffffffff: 460 lệnh gọi; độ lệch 4 294 967 295 không quay vòng; memory.grow trong và quá trần
@@ -65,11 +70,11 @@ Sau đó bộ dịch được so với Node: cùng mô-đun chạy bằng WebAss
 - 8 bài mẫu trong `vi-du/`
 - Cố ý làm hỏng mã sinh ra 7 kiểu (dịch phải có dấu thành không dấu, so sánh có dấu thành không dấu, bỏ kiểm tràn, bỏ kiểm chia 0, mở rộng dấu sai, rotl thành rotr, kiểm biên lệch 1 byte): lần nào bài so cũng báo lệch.
 
-Bài thử cần `clang` và `ld.lld`; thiếu thì bỏ qua và ghi lý do.
+Bài thử cần `clang` và `ld.lld`; thiếu thì bỏ qua và ghi lý do. Không có qemu thì chỉ chạy trên bộ giả lập.
 
 ## Chưa có
 
-- Chạy trên máy ARM64 thật hoặc qemu. Mọi kết quả trên đây là từ bộ giả lập.
+- Chạy trên chip ARM64 thật (điện thoại, Raspberry Pi, máy chủ ARM). qemu và bộ giả lập đều là phần mềm mô phỏng chạy trên x86-64.
 - Số thực (f32, f64), call_indirect và bảng, hàm nhập và WASI, lệnh 2.0 có tiền tố 252 (bộ nhớ khối, cắt số thực bão hòa), SIMD sang NEON.
 - Tối ưu: mỗi giá trị đi qua bộ nhớ khung, chưa giữ trong thanh ghi.
 - Ngắt vòng lặp vô tận: chương trình không tự dừng, chỉ bộ giả lập có giới hạn số bước.

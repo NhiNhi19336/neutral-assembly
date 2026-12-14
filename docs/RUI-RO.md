@@ -44,7 +44,7 @@ Mỗi bước, trước khi coi là xong, ghi ít nhất ba cách nó có thể 
 | Rủi ro | Cách kiểm | Kết quả |
 |---|---|---|
 | Bản hạ tay sang x86-64 sai quy ước gọi hàm | `tools/kiem-asm.sh` dịch và chạy 5 hàm, gồm một lời gọi `write` thật | Đúng cả 5 |
-| Bản ARM64 sai cú pháp hoặc sai nghĩa | Dịch bằng clang; từ bước 10 chạy cùng các ca với bản x86-64 trong bộ giả lập (`docs/asm/thu-arm64.s`); đổi `gt` thành `lt` thì báo sai | Đúng cả 5 hàm trong giả lập, **chưa chạy trên máy ARM thật** |
+| Bản ARM64 sai cú pháp hoặc sai nghĩa | Dịch bằng clang; từ bước 10 chạy cùng các ca với bản x86-64 trong bộ giả lập và trên qemu (`docs/asm/thu-arm64.s`); đổi `gt` thành `lt` thì báo sai | Đúng cả 5 hàm trong giả lập và trên qemu-aarch64, **chưa chạy trên chip ARM thật** |
 | Số hiệu syscall nhầm giữa hai kiến trúc | Ghi nguồn trong tài liệu: x86-64 write=1 exit=60, ARM64 write=64 exit=93 | Khớp nguồn; x86-64 đã chạy thật |
 
 ## 6. App demo (`demo/`)
@@ -108,7 +108,7 @@ Mỗi bước, trước khi coi là xong, ghi ít nhất ba cách nó có thể 
 
 ## 10. Dịch thẳng ra ARM64 (`src/arm64.js`, `tools/gia-lap-arm64.js`, `docs/ARM64.md`)
 
-Tập con số nguyên: 109 mã của 1.0 (i32, i64, khối, nhánh, gọi hàm, bộ nhớ có kiểm biên). Chạy bằng bộ giả lập tự viết vì không có máy ARM64 và cài `qemu-user-static` bị chặn.
+Tập con số nguyên: 109 mã của 1.0 (i32, i64, khối, nhánh, gọi hàm, bộ nhớ có kiểm biên). Lần đầu cài `qemu-user-static` bị chặn nên viết bộ giả lập riêng; sau khi bạn cho cài, mọi tệp ELF chạy thêm trên qemu-aarch64 8.2.2.
 
 | Rủi ro | Cách kiểm | Kết quả |
 |---|---|---|
@@ -122,12 +122,13 @@ Tập con số nguyên: 109 mã của 1.0 (i32, i64, khối, nhánh, gọi hàm,
 | Giao thức gọi không biết lệnh nào đã xong khi bẫy giữa chừng (hàm không trả gì) | Lần đầu bài so đếm lệch ở hàm ghi bộ nhớ. Sửa: mỗi lệnh gọi xong ghi số kết quả trước, bài so kiểm ô này | Qua |
 | Bài so qua vì không đủ sắc | Cố ý làm hỏng mã sinh ra 7 kiểu (dịch có dấu, so có dấu, bỏ kiểm tràn, bỏ kiểm chia 0, mở rộng dấu, rotl, biên lệch 1 byte) | Cả 7 đều bị bắt |
 | Câu báo bẫy của V8 khác nhau theo phép (`remainder by zero`, `divide result unrepresentable`) | Phân loại bẫy theo 5 loại trước khi so; lần đầu xếp `remainder by zero` vào loại lạ nên bài so hỏng, đã nới mẫu | Qua |
+| Bộ giả lập và qemu cùng sai thì không biết | Hai bên viết độc lập (qemu của dự án QEMU, giả lập theo sách Arm); thêm bản x86-64 chạy thật làm mốc thứ ba cho chương trình C | 1275 lần chạy, qemu và giả lập giống hệt; C khớp x86-64 trên cả hai |
 | Trần bộ nhớ khác Node khi không khai tối đa (Node cho tới 65 536 trang) | Ghi rõ: không khai thì trần 256 trang; bài thử dùng bộ nhớ có khai tối đa | Ghi chú |
 
 ## Còn mở
 
 - Giao diện trang demo chưa được bấm thử trong trình duyệt thật: máy dựng không có Chromium, và việc cài thêm trình duyệt được để lại.
-- Bản ARM64 (tập con số nguyên) mới chạy trong bộ giả lập tự viết, chưa chạy trên máy ARM64 thật hay qemu (cài qemu bị chặn). Còn thiếu số thực, call_indirect, bảng, hàm nhập và WASI, tiền tố 252, SIMD sang NEON.
+- Bản ARM64 (tập con số nguyên) đã chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. Còn thiếu số thực, call_indirect, bảng, hàm nhập và WASI, tiền tố 252, SIMD sang NEON.
 - Bộ giả lập ARM64 chỉ có số nguyên và 4 lời gọi hệ thống; đối chiếu bằng bản x86-64 chỉ phủ các lệnh clang sinh ra cho chương trình C đó.
 - Chưa đối chiếu chéo với WABT (`wat2wasm`, `wasm-validate`): việc cài WABT trên máy dựng bị chặn. Đối chiếu hiện dựa vào đặc tả và bộ kiểm của V8.
 - Tệp `.wasm` lạ (không do `ghep.js` sinh) khi tách rồi ghép lại có thể gộp biến cục bộ khác nhóm: đúng nghĩa nhưng không chắc giống từng byte.

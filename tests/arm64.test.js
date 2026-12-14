@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Bộ dịch ARM64 (src/arm64.js): dịch .lenh ra hợp ngữ AArch64, LLVM (clang + ld.lld) ghép thành tệp ELF,
-// chạy trong bộ giả lập tools/gia-lap-arm64.js, rồi so từng kết quả với cùng mô-đun chạy bằng WebAssembly trên Node.
-// Máy này không có qemu hay máy ARM64 thật, nên bộ giả lập được kiểm trước bằng hai cách độc lập:
+// chạy trong bộ giả lập tools/gia-lap-arm64.js và (nếu máy có) trên qemu-aarch64, rồi so từng kết quả với cùng
+// mô-đun chạy bằng WebAssembly trên Node. Bộ giả lập tự viết nên được kiểm thêm bằng hai cách độc lập:
 //   1. chương trình C dịch cho ARM64 chạy trong bộ giả lập phải in giống hệt bản dịch cho x86-64 chạy thật;
 //   2. vài tính chất ghi rõ trong sách kiến trúc Arm (chia cho 0 ra 0, độ dịch lấy theo mô-đun độ rộng...).
-// Thiếu clang, ld.lld hay cc thì các bài liên quan được bỏ qua và ghi rõ lý do.
+// Thiếu clang hay ld.lld thì các bài liên quan được bỏ qua và ghi rõ lý do.
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -23,6 +23,22 @@ const has = c => { try { cp.execFileSync(c, ["--version"], { stdio: "ignore" });
 const LLVM = has("clang") && has("ld.lld");
 
 const skipLLVM = LLVM ? false : "thiếu clang hoặc ld.lld";
+// qemu-aarch64 (chế độ người dùng) chạy mã ARM64 thật trên máy x86-64. Có thì mọi tệp ELF chạy cả trên qemu
+// lẫn bộ giả lập, và hai bên phải ra giống hệt nhau (stdout, stderr, mã thoát).
+const QEMU = ["qemu-aarch64-static", "qemu-aarch64"].find(has) || null;
+let nQemu = 0;
+function runElf(elf, stdin, maxSteps) {
+  const r = G.run(elf, { stdin, maxSteps });
+  if (QEMU) {
+    const f = path.join(TMP, "q" + nTmp++); fs.writeFileSync(f, elf, { mode: 0o755 });
+    const q = cp.spawnSync(QEMU, [f], { input: stdin || Buffer.alloc(0), maxBuffer: 1 << 26 });
+    assert.equal(q.status, r.code, "qemu và bộ giả lập khác mã thoát");
+    assert.equal(Buffer.compare(q.stdout, Buffer.from(r.stdout)), 0, "qemu và bộ giả lập khác stdout");
+    assert.equal(Buffer.compare(q.stderr, Buffer.from(r.stderr)), 0, "qemu và bộ giả lập khác stderr");
+    nQemu++;
+  }
+  return r;
+}
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "atx-arm64-"));
 let nTmp = 0;
 
@@ -68,7 +84,7 @@ function runArm(b, calls) {
       args.forEach((a, j) => buf.writeBigUInt64LE(u64(a), 8 + 8 * j));
       parts.push(buf);
     }
-    const r = G.run(b.elf, { stdin: Buffer.concat(parts), maxSteps: 5e8 });
+    const r = runElf(b.elf, Buffer.concat(parts), 5e8);
     const so = Buffer.from(r.stdout);
     let pos = 0;
     for (; i < calls.length; i++) {
@@ -119,7 +135,7 @@ test("bộ giả lập: chương trình C cho ARM64 in giống hệt bản x86-6
     const e = path.join(TMP, "c" + O);
     cp.execFileSync("clang", ["--target=aarch64-linux-gnu", O, "-mgeneral-regs-only", "-ffreestanding", "-nostdlib", "-fno-stack-protector",
       "-static", "-fuse-ld=lld", "-Wl,-e,_start", src, "-o", e]);
-    const r = G.run(fs.readFileSync(e), { maxSteps: 1e8 });
+    const r = runElf(fs.readFileSync(e), null, 1e8);
     assert.equal(r.code, 0);
     assert.equal(Buffer.compare(Buffer.from(r.stdout), want), 0, `bản ARM64 ${O} in khác bản x86-64`);
   }
@@ -151,7 +167,7 @@ test("bộ giả lập: tính chất ghi trong sách kiến trúc Arm", { skip: 
   const asm = `    .globl _start\n_start:\n    adrp x20, buf\n    add x20, x20, :lo12:buf\n${body}\n` +
     `    mov x0, #1\n    mov x1, x20\n    mov x2, #${8 * cases.length}\n    mov x8, #64\n    svc #0\n    mov x0, #0\n    mov x8, #93\n    svc #0\n` +
     `    .bss\nbuf:\n    .zero ${8 * cases.length}\n`;
-  const r = G.run(link(asm));
+  const r = runElf(link(asm));
   assert.equal(r.code, 0);
   const so = Buffer.from(r.stdout);
   cases.forEach((c, i) => assert.equal(so.readBigUInt64LE(8 * i), c[1], c[0]));
@@ -375,4 +391,9 @@ test("cố ý làm hỏng mã sinh ra (7 kiểu lỗi): lần nào bài so với
   const asm = mem.asm.replace(/b\.hi __trap_oob/g, "b.hs __trap_oob");               // kiểm biên lệch 1 byte
   const r = compare({ ...mem, elf: link(asm) }, [["ghi32", [65532, 1]], ["nap32", [65532]]]);
   assert.ok(r.bad.length > 0, "kiểm biên lệch 1 byte: bài so không phát hiện");
+});
+
+test("qemu-aarch64: mọi tệp ELF ở trên cũng chạy trên qemu và ra giống hệt bộ giả lập", { skip: QEMU ? false : "máy không có qemu-aarch64" }, (t) => {
+  t.diagnostic(`số lần chạy trên qemu: ${nQemu}`);
+  assert.ok(nQemu > 100, `mới chạy ${nQemu} lần trên qemu`);
 });
