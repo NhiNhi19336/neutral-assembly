@@ -1,0 +1,66 @@
+# Bài thử WASI ở chế độ chương trình (bộ dịch ARM64 so với Node): in biến môi trường, chép stdin ra stdout
+# qua 3 iovec (có một iovec rỗng), ghi stderr, kiểm đồng hồ, số ngẫu nhiên, sched_yield, rồi thoát với mã 7.
+# Dòng trạng thái là 6 chữ số 0/1, phải là 111111 ở cả hai bên.
+@0:3 esz wasi_snapshot_preview1 environ_sizes_get 127 127 : 127
+@0:3 eget wasi_snapshot_preview1 environ_get 127 127 : 127
+@0:3 doc wasi_snapshot_preview1 fd_read 127 127 127 127 : 127
+@0:3 viet wasi_snapshot_preview1 fd_write 127 127 127 127 : 127
+@0:3 gio wasi_snapshot_preview1 clock_time_get 127 126 127 : 127
+@0:3 dophan wasi_snapshot_preview1 clock_res_get 127 127 : 127
+@0:3 ngaunhien wasi_snapshot_preview1 random_get 127 127 : 127
+@0:3 nhuong wasi_snapshot_preview1 sched_yield : 127
+@0:3 thoat wasi_snapshot_preview1 proc_exit 127 :
+@0:5 1
+@0:7 2 0 memory
+# bộ nhớ: 0 iovec, 32 số byte, 40 số biến, 44 tổng byte, 48/56/64/72 đồng hồ, 80/96 số ngẫu nhiên,
+# 128 dòng trạng thái, 135 "\n", 140 "loi\n", 1024 mảng con trỏ, 2048 chuỗi, 8192 vùng đọc stdin
+@0:11 135 "\n"
+@0:11 140 "loi\n"
+@0:1 -dong 127 127 :                         # in vùng (p, độ dài) rồi xuống dòng
+@65 0 @32 0 @54 2 0 @65 4 @32 1 @54 2 0
+@65 8 @65 135 @54 2 0 @65 12 @65 1 @54 2 0
+@65 1 @65 0 @65 2 @65 32 @16 viet @26
+@11
+@0:1 -dai 127 : 127                          # độ dài chuỗi kết thúc bằng byte 0
+@0:2 127
+@2 64 @3 64
+  @32 0 @32 1 @106 @45 0 0 @69 @13 1
+  @32 1 @65 1 @106 @33 1 @12 0
+@11 @11
+@32 1
+@11
+@0:1 _start
+@0:2 127 127
+@65 40 @65 44 @16 esz @26
+@65 1024 @65 2048 @16 eget @26
+@2 64 @3 64                                  # mỗi biến môi trường một dòng
+  @32 0 @65 40 @40 2 0 @79 @13 1
+  @32 0 @65 4 @108 @65 1024 @106 @40 2 0 @33 1
+  @32 1 @32 1 @16 dai @16 dong
+  @32 0 @65 1 @106 @33 0 @12 0
+@11 @11
+@2 64 @3 64                                  # chép stdin ra stdout: đọc vào iovec 3 + 0 + 61 byte
+  @65 0 @65 8192 @54 2 0 @65 4 @65 3 @54 2 0
+  @65 8 @65 8195 @54 2 0 @65 12 @65 0 @54 2 0
+  @65 16 @65 8195 @54 2 0 @65 20 @65 61 @54 2 0
+  @65 0 @65 0 @65 3 @65 32 @16 doc @13 1     # errno khác 0 thì dừng
+  @65 32 @40 2 0 @69 @13 1                   # đọc được 0 byte: hết
+  @65 0 @65 8192 @54 2 0 @65 4 @65 32 @40 2 0 @54 2 0
+  @65 8 @65 8192 @54 2 0 @65 12 @65 0 @54 2 0
+  @65 1 @65 0 @65 2 @65 32 @16 viet @26
+  @12 0
+@11 @11
+@65 0 @65 140 @54 2 0 @65 4 @65 4 @54 2 0
+@65 2 @65 0 @65 1 @65 32 @16 viet @26       # "loi" ra stderr
+@65 1 @66 0 @65 48 @16 gio @26 @16 nhuong @26 @65 1 @66 0 @65 56 @16 gio @26
+@65 128 @65 56 @41 3 0 @65 48 @41 3 0 @90 @65 48 @106 @58 0 0        # đồng hồ đơn điệu không lùi
+@65 0 @66 0 @65 64 @16 gio @26
+@65 129 @65 64 @41 3 0 @66 1600000000000000000 @86 @65 48 @106 @58 0 0   # giờ thật sau năm 2020
+@65 130 @65 9 @66 0 @65 64 @16 gio @65 28 @70 @65 48 @106 @58 0 0  # đồng hồ 9 không có: inval (28)
+@65 80 @65 16 @16 ngaunhien @26 @65 96 @65 16 @16 ngaunhien @26
+@65 131 @65 80 @41 3 0 @65 96 @41 3 0 @82 @65 88 @41 3 0 @65 104 @41 3 0 @82 @114 @65 48 @106 @58 0 0
+@65 132 @16 nhuong @69 @65 48 @106 @58 0 0
+@65 133 @65 1 @65 72 @16 dophan @69 @65 48 @106 @58 0 0
+@65 128 @65 6 @16 dong
+@65 7 @16 thoat
+@11

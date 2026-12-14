@@ -382,7 +382,9 @@ test("bộ dịch từ chối rõ ràng phần chưa hỗ trợ thay vì sinh m�
   bad(fs.readFileSync(path.join(ROOT, "vi-du", "bang-tham-chieu.lenh"), "utf8"), /externref chưa hỗ trợ/);
   bad("@0:4 1 - 111", /chỉ hỗ trợ bảng funcref/);
   assert.throws(() => A.compile(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 1, 4, 1, 0x60, 0, 0, 3, 2, 1, 0, 10, 5, 1, 3, 0, 0x6a, 0x0b])), /không hợp lệ/);  // i32.add trên ngăn rỗng
-  bad(fs.readFileSync(path.join(ROOT, "vi-du", "xin-chao-wasi.lenh"), "utf8"), /chưa hỗ trợ/);
+  bad("@0:3 dong wasi_snapshot_preview1 fd_close 127 : 127\n@0:5 1\n@0:7 2 0 memory", /fd_close chưa hỗ trợ/);   // hàm WASI chưa làm
+  bad("@0:3 in moi in_so 127 :", /moi\.in_so chưa hỗ trợ/);                                    // mô-đun nhập khác WASI
+  assert.throws(() => A.compile(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 2, 8, 1, 1, 0x61, 1, 0x62, 2, 0, 1])), /chỉ nhập được hàm/);  // nhập bộ nhớ a.b
   bad(fs.readFileSync(path.join(ROOT, "vi-du", "tong-vecto.lenh"), "utf8"), /v128 chưa hỗ trợ/);
 });
 
@@ -687,6 +689,253 @@ test("cố ý làm hỏng phần số thực (6 kiểu lỗi): lần nào bài s
     assert.notEqual(asm, base.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
     const r = fcompare({ ...base, elf: link(asm) }, FOPS);
     assert.ok(r.bad.length > 0, `${name}: bài so không phát hiện`);
+  }
+});
+
+// ---------------- 3d. WASI preview1 ----------------
+// Bên Node chạy trong một tiến trình con (node:wasi, args/env như bên ARM64) để bắt riêng stdout/stderr mà WASI ghi.
+// Bên ARM64 chạy trên bộ giả lập và qemu (runElf đòi hai bên giống hệt). Đồng hồ và số ngẫu nhiên khác nhau mỗi lần
+// nên chỉ so mã lỗi, không đọc lại giá trị; giá trị đồng hồ được kiểm riêng trên qemu.
+// fd 0, 1, 2 của tiến trình con do Node tạo là cặp socket hai chiều (không phải ống một chiều), nên đọc fd 1 sẽ chờ mãi
+// và ghi fd 0 lại được. Vì vậy bài gọi trực tiếp chỉ ghi ra fd 2 và fd lạ, chỉ đọc fd 0 với iovec rỗng (không lấy mất
+// dữ liệu lệnh gọi) và fd lạ; đọc stdin thật nằm ở bài chạy thẳng chương trình.
+const WASI_CHILD = `
+const fs = require("fs"), { WASI } = require("node:wasi");
+const [wasmF, cfgF, outF] = process.argv.slice(1);
+const cfg = JSON.parse(fs.readFileSync(cfgF, "utf8"));
+const w = new WASI({ version: "preview1", args: cfg.args, env: cfg.env, returnOnExit: true });
+const inst = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(wasmF)), w.getImportObject());
+if (cfg.calls) {
+  w.initialize(inst);
+  const res = cfg.calls.map(([n, a]) => {
+    try { const r = inst.exports[n](...a.map(x => typeof x === "string" ? BigInt(x) : x)); return r === undefined ? "" : String(r >>> 0); }
+    catch (e) { return "bẫy " + e.message; }
+  });
+  fs.writeFileSync(outF, JSON.stringify(res));
+} else process.exitCode = w.start(inst);`;
+function nodeWasi(bytes, cfg, stdin) {
+  const d = path.join(TMP, "n" + nTmp++); fs.mkdirSync(d);
+  fs.writeFileSync(path.join(d, "m.wasm"), bytes); fs.writeFileSync(path.join(d, "c.json"), JSON.stringify(cfg));
+  const r = cp.spawnSync(process.execPath, ["--no-warnings", "-e", WASI_CHILD, path.join(d, "m.wasm"), path.join(d, "c.json"), path.join(d, "o.json")],
+    { input: stdin || Buffer.alloc(0), maxBuffer: 1 << 26 });
+  return { code: r.status, stdout: r.stdout, stderr: r.stderr, res: cfg.calls ? JSON.parse(fs.readFileSync(path.join(d, "o.json"), "utf8")) : null };
+}
+// chương trình WASI trên ARM64: bộ giả lập và qemu (đối số 0 đặt bằng -0, biến môi trường đúng như cho)
+function armWasi(elf, args, env, stdin, cmpEmu = true) {
+  const f = path.join(TMP, "w" + nTmp++); fs.writeFileSync(f, elf, { mode: 0o755 });
+  const envList = Object.entries(env).map(([k, v]) => k + "=" + v);
+  const e = G.run(elf, { args, env: envList, stdin: stdin || Buffer.alloc(0) });
+  const emu = { code: e.code, stdout: Buffer.from(e.stdout), stderr: Buffer.from(e.stderr) };
+  if (!QEMU) return emu;
+  const q = cp.spawnSync(QEMU, ["-0", args[0], f, ...args.slice(1)], { input: stdin || Buffer.alloc(0), env, maxBuffer: 1 << 26 });
+  const qe = { code: q.status, stdout: q.stdout, stderr: q.stderr };
+  if (cmpEmu) assert.deepEqual(qe, emu, "qemu và bộ giả lập khác nhau");
+  nQemu++;
+  return qe;
+}
+const WREAD = f => fs.readFileSync(path.join(__dirname, "arm64", f), "utf8");
+const W_ADDR = [0, 4, 100, 108, 65528, 65531, 65532, 65533, 65535, 65536, 65537, 0x7fffffff, 0xfffffffc, 0xffffffff];
+const W_BUFS = [[100, 10], [100, 0], [65530, 6], [65530, 7], [65536, 0], [65535, 1], [0xfffffff0, 16], [0, 0], [100, 11]];
+const wIn = (a, n) => a < 65536 && a + n <= 65536;
+// Dãy lệnh gọi: mở đầu bằng các ca biên cố định, rồi giả ngẫu nhiên. Ghi xong số liệu đổi mỗi lần (đồng hồ, số
+// ngẫu nhiên) thì xoá lại vùng đó về 0, để các lần đọc sau giống nhau ở hai bên.
+function wasiCalls(seed, n) {
+  const r = rng(seed), c = [];
+  const zero = (a, len) => { for (let k = 0; k < len; k += 4) c.push(["ghi32", [a + k, 0]]); };
+  const read32 = a => { if (wIn(a, 4)) c.push(["doc32", [a]]); };
+  c.push(["w_rand", [65536, 0]], ["w_rand", [65535, 1]], ...[["ghi32", [65532, 0]]], ["w_rand", [60000, 16]], ["w_rand", [0xffffffff, 0]]);
+  zero(60000, 16); // byte ngẫu nhiên khác nhau giữa các lần chạy: xoá trước khi có lệnh ghi nào đưa vùng này ra stderr
+  c.push(["w_write", [2, 20000, 1025, 32]], ["doc32", [32]], ["w_read", [0, 20000, 1500, 36]], ["doc32", [36]]);
+  c.push(["w_clock", [4, "0", 0]], ["w_clock", [0xffffffff, "0", 0]], ["w_res", [4, 8]]);
+  c.push(["ghi32", [200, 100]], ["ghi32", [204, 5]], ["w_write", [7, 200, 1, 40]], ["doc32", [40]], ["w_write", [2, 200, 1, 40]], ["doc32", [40]]);
+  for (let k = 0; k < n; k++) {
+    const op = r() % 8, a = pick(r, W_ADDR), b2 = pick(r, W_ADDR);
+    if (op <= 1) {
+      const iovs = r() % 4 === 0 ? 200 : a, nIov = pick(r, [0, 1, 2, 3, 3, 1025]), pout = b2;
+      if (nIov <= 3 && wIn(iovs, 8 * nIov)) for (let j = 0; j < nIov; j++) { const [bp, bl] = pick(r, W_BUFS); c.push(["ghi32", [iovs + 8 * j, bp]], ["ghi32", [iovs + 8 * j + 4, bl]]); }
+      c.push(op === 0 ? ["w_write", [pick(r, [2, 2, 3, 7, 0xffffffff]), iovs, nIov, pout]] : ["w_read", [pick(r, [3, 4, 0xffffffff]), iovs, nIov, pout]]);
+      read32(pout);
+    } else if (op === 2) { c.push([pick(r, ["w_asz", "w_esz"]), [a, b2]]); read32(a); read32(b2); }
+    else if (op === 3) c.push([pick(r, ["w_aget", "w_eget"]), [a, b2]]);
+    else if (op === 4) {
+      const id = pick(r, [0, 1, 2, 3, 4, 9, 0xffffffff]), clock = r() % 2 === 0;
+      c.push(clock ? ["w_clock", [id, pick(r, ["0", "1", "18446744073709551615"]), a]] : ["w_res", [id, a]]);
+      if (id <= 3 && wIn(a, 8)) zero(a, 8);
+    } else if (op === 5) {
+      const [bp, bl] = pick(r, [[60000, 16], [60000, 0], [65530, 6], [65535, 1], [65536, 0], [65537, 0], [0, 0xffffffff], [65530, 7], [0xffffffff, 1]]);
+      c.push(["w_rand", [bp, bl]]); if (bl && wIn(bp, bl)) bp === 60000 ? zero(60000, 16) : zero(65528, 8);
+    } else if (op === 6) c.push(["w_yield", []]);
+    else read32(pick(r, [0, 4, 32, 100, 200, 204, 65528, 65532]));
+  }
+  return c;
+}
+let WG = null;
+const wgoi = () => WG || (WG = build(WREAD("wasi-goi.lenh")));
+function armCalls(b, calls) {
+  const parts = calls.map(([name, args]) => {
+    const f = b.funcs.find(f => f.name === name), buf = Buffer.alloc(8 * (1 + args.length));
+    buf.writeBigUInt64LE(BigInt(f.index), 0); args.forEach((x, j) => buf.writeBigUInt64LE(u64(x), 8 + 8 * j)); return buf;
+  });
+  const r = runElf(b.elf, Buffer.concat(parts), 5e8), so = Buffer.from(r.stdout), res = [];
+  let pos = 0;
+  for (const [name] of calls) {
+    const f = b.funcs.find(f => f.name === name);
+    if (pos + 8 > so.length) break;
+    pos += 8; res.push(f.results.length ? String(so.readBigUInt64LE(pos)) : ""); pos += 8 * f.results.length;
+  }
+  return { code: r.code, res, stderr: Buffer.from(r.stderr) };
+}
+function wasiCompare(b, calls) {
+  const a = armCalls(b, calls), n = nodeWasi(b.bytes, { args: [], env: {}, calls: calls.map(([k, v]) => [k, v]) });
+  const bad = [];
+  if (a.code !== 0) bad.push(`ARM64 thoát mã ${a.code}: ${a.stderr}`);
+  let known = 0;
+  calls.forEach((c, k) => {
+    // khác biệt đã biết: Node trả 28 (inval) cho args_get/environ_get khi danh sách rỗng; ARM64 trả 0 (không có gì để chép)
+    if ((c[0] === "w_aget" || c[0] === "w_eget") && a.res[k] === "0" && n.res[k] === "28") { known++; return; }
+    if (a.res[k] !== n.res[k]) bad.push(`${c[0]}(${c[1].join(", ")}): ARM64 ${a.res[k]}, Node ${n.res[k]}`);
+  });
+  if (Buffer.compare(a.stderr, n.stderr) !== 0) bad.push(`stderr khác: ARM64 ${JSON.stringify(a.stderr.toString())}, Node ${JSON.stringify(n.stderr.toString())}`);
+  return { bad, res: a.res, known };
+}
+
+test("WASI: 11 hàm gọi trực tiếp với con trỏ giữa, sát mép, đúng mép, ngoài bộ nhớ, fd lạ, đồng hồ lạ, hơn 1024 iovec: ARM64 khớp Node", { skip: skipLLVM, timeout: 600000 }, (t) => {
+  const b = wgoi();
+  let total = 0, known = 0; const tally = {};
+  for (let seed = 1; seed <= 12; seed++) {
+    const calls = wasiCalls(seed, 120), r = wasiCompare(b, calls);
+    assert.deepEqual(r.bad.slice(0, 5), [], `hạt ${seed}`); known += r.known;
+    calls.forEach((c, k) => { if (c[0].startsWith("w_")) { const key = r.res[k]; tally[key] = (tally[key] || 0) + 1; } });
+    total += calls.length;
+  }
+  t.diagnostic(`${total} lệnh gọi; mã trả của hàm WASI (bên ARM64): ${Object.entries(tally).map(([k, v]) => k + "×" + v).join(" ")}; ${known} ca args_get/environ_get danh sách rỗng Node trả 28`);
+  for (const e of ["0", "8", "28", "61"]) assert.ok(tally[e] > 5, `ít ca trả ${e}`);
+});
+
+test("WASI: bảng errno Linux trong bộ dịch đúng số với tệp tiêu đề asm-generic/errno-base.h của máy", { skip: fs.existsSync("/usr/include/asm-generic/errno-base.h") ? false : "máy không có tệp tiêu đề Linux" }, () => {
+  const h = fs.readFileSync("/usr/include/asm-generic/errno-base.h", "utf8");
+  const found = [...h.matchAll(/#define\s+E([A-Z0-9]+)\s+(\d+)/g)].map(m => [m[1].toLowerCase(), +m[2]]);
+  assert.equal(found.length, 34);
+  for (const [name, num] of found) assert.equal(A.LINUX_ERRNO[num], name, `E${name.toUpperCase()}`);
+  const W = require("../src/wasi.js");
+  for (let i = 1; i <= 34; i++) assert.equal(W.ERRNO[A.ERRMAP[i]], A.LINUX_ERRNO[i] === "notblk" ? "io" : A.LINUX_ERRNO[i]);
+});
+
+test("WASI: hai bài mẫu và chương trình thử chạy thẳng (đối số, biến môi trường, stdin, stderr, mã thoát): ARM64 khớp Node", { skip: skipLLVM, timeout: 600000 }, (t) => {
+  const cases = [];
+  const xin = build(fs.readFileSync(path.join(ROOT, "vi-du", "xin-chao-wasi.lenh"), "utf8"));
+  const doi = build(fs.readFileSync(path.join(ROOT, "vi-du", "doi-so-wasi.lenh"), "utf8"));
+  const ct = build(WREAD("wasi-chuong-trinh.lenh"));
+  cases.push([xin, ["xin-chao-wasi"], {}, ""]);
+  for (const args of [[], ["mot", "hai", "ba"], ["xin chào", "", "日本語", "@_x"], Array.from({ length: 60 }, (_, i) => "a" + i), ["x".repeat(5000)]])
+    cases.push([doi, ["doi-so-wasi", ...args], {}, ""]);
+  const bin = Buffer.from(Array.from({ length: 3000 }, (_, i) => (i * 37 + 11) & 255));
+  for (const [env, stdin] of [[{}, ""], [{ A: "1", B: "xin chào" }, "abc"], [{ K: "=", RONG: "" }, bin],
+    [Object.fromEntries(Array.from({ length: 40 }, (_, i) => ["BIEN_" + i, "gia tri " + i])), "dòng 1\ndòng 2\n"]])
+    cases.push([ct, ["chuong-trinh"], env, stdin]);
+  for (const [b, args, env, stdin] of cases) {
+    const a = armWasi(b.elf, args, env, Buffer.from(stdin)), n = nodeWasi(b.bytes, { args, env }, Buffer.from(stdin));
+    const tag = `${args[0]} ${args.length - 1} đối số, ${Object.keys(env).length} biến`;
+    assert.equal(a.code, n.code, tag + ": mã thoát");
+    assert.equal(a.stdout.toString("latin1"), n.stdout.toString("latin1"), tag + ": stdout");
+    assert.equal(a.stderr.toString("latin1"), n.stderr.toString("latin1"), tag + ": stderr");
+    if (b === ct) assert.match(a.stdout.toString(), /111111\n$/);
+  }
+  // args_get với danh sách không rỗng (argv = ["ab"], 3 byte) ở sát mép: mã thoát = errno
+  for (const [pp, pb] of [[65532, 65533], [65532, 65534], [65533, 0], [0, 65536], [100, 200]]) {
+    const b = build(`@0:3 lay wasi_snapshot_preview1 args_get 127 127 : 127\n@0:3 thoat wasi_snapshot_preview1 proc_exit 127 :\n@0:5 1\n@0:7 2 0 memory\n@0:1 _start\n@65 ${pp} @65 ${pb} @16 lay @16 thoat\n@11`);
+    const a = armWasi(b.elf, ["ab"], {}, Buffer.alloc(0)), n = nodeWasi(b.bytes, { args: ["ab"], env: {} });
+    assert.equal(a.code, n.code, `args_get(${pp}, ${pb})`);
+    assert.equal(a.stdout.length + a.stderr.length + n.stdout.length + n.stderr.length, 0); cases.push(null);
+  }
+  t.diagnostic(`${cases.length} lần chạy, mỗi lần so mã thoát, stdout, stderr`);
+});
+
+test("WASI trên qemu: đồng hồ thật lệch Date.now dưới 10 giây, đồng hồ đơn điệu không lùi, độ phân giải đồng hồ 0..2 bằng Node", { skip: skipLLVM || (QEMU ? false : "máy không có qemu-aarch64") }, (t) => {
+  const b = wgoi(), f = path.join(TMP, "c" + nTmp++); fs.writeFileSync(f, b.elf, { mode: 0o755 });
+  const calls = [["w_clock", [0, "0", 1000]], ["doc32", [1000]], ["doc32", [1004]], ["w_clock", [1, "0", 1008]], ["w_yield", []], ["w_clock", [1, "0", 1016]],
+    ["doc32", [1008]], ["doc32", [1012]], ["doc32", [1016]], ["doc32", [1020]], ...[0, 1, 2, 3].flatMap(i => [["w_res", [i, 1024 + 8 * i]], ["doc32", [1024 + 8 * i]], ["doc32", [1028 + 8 * i]]])];
+  const parts = calls.map(([name, args]) => { const fn = b.funcs.find(x => x.name === name), buf = Buffer.alloc(8 * (1 + args.length)); buf.writeBigUInt64LE(BigInt(fn.index), 0); args.forEach((x, j) => buf.writeBigUInt64LE(u64(x), 8 + 8 * j)); return buf; });
+  const q = cp.spawnSync(QEMU, [f], { input: Buffer.concat(parts) }), so = q.stdout, v = [];
+  for (let pos = 0; pos < so.length; pos += 8) { const cnt = so.readBigUInt64LE(pos); if (cnt) { pos += 8; v.push(so.readBigUInt64LE(pos)); } else v.push(null); }
+  const w64 = (lo, hi) => (v[hi] << 32n) | v[lo];
+  assert.equal(v[0], 0n);
+  const real = w64(1, 2), drift = Number(real / 1000000n) - Date.now();
+  assert.ok(Math.abs(drift) < 10000, `lệch ${drift} ms`);
+  assert.ok(w64(8, 9) >= w64(6, 7), "đồng hồ đơn điệu lùi");
+  const res = [0, 1, 2, 3].map(i => [v[10 + 3 * i], w64(11 + 3 * i, 12 + 3 * i)]);
+  const node = nodeWasi(b.bytes, { args: [], env: {}, calls: [0, 1, 2, 3].flatMap(i => [["w_res", [i, 2000 + 8 * i]], ["doc32", [2000 + 8 * i]]]) }).res;
+  for (const i of [0, 1, 2]) { assert.equal(res[i][0], 0n); assert.equal(String(res[i][1]), node[2 * i + 1], `độ phân giải đồng hồ ${i}`); }
+  t.diagnostic(`lệch ${drift} ms; độ phân giải đồng hồ 3 (luồng): ARM64 ${res[3][1]} ns, Node ${node[7]} (Node không theo clock_getres ở đồng hồ này)`);
+});
+
+test("WASI: ghi vào ống đã đóng trả lỗi pipe (64) như Node, không bị tín hiệu SIGPIPE giết", { skip: skipLLVM || (QEMU ? false : "máy không có qemu-aarch64"), timeout: 60000 }, async () => {
+  const src = `@0:3 doc wasi_snapshot_preview1 fd_read 127 127 127 127 : 127
+@0:3 viet wasi_snapshot_preview1 fd_write 127 127 127 127 : 127
+@0:3 thoat wasi_snapshot_preview1 proc_exit 127 :
+@0:5 1
+@0:7 2 0 memory
+@0:11 0 16 0 0 0 64 0 0 0
+@0:1 _start
+@2 64 @3 64 @65 0 @65 0 @65 1 @65 8 @16 doc @13 1 @65 8 @40 2 0 @69 @13 1 @12 0 @11 @11
+@65 1 @65 0 @65 1 @65 8 @16 viet @16 thoat
+@11`;
+  const b = build(src), f = path.join(TMP, "p" + nTmp++); fs.writeFileSync(f, b.elf, { mode: 0o755 });
+  const wf = path.join(TMP, "p" + nTmp++ + ".wasm"); fs.writeFileSync(wf, b.bytes);
+  const cfgF = wf + ".json"; fs.writeFileSync(cfgF, JSON.stringify({ args: ["p"], env: {} }));
+  // đọc stdin tới hết rồi mới ghi: đóng đầu đọc của stdout trước, chờ, rồi mới đóng stdin
+  const runClosed = (cmd, args) => new Promise(res => {
+    const ch = cp.spawn(cmd, args, { stdio: ["pipe", "pipe", "ignore"] });
+    ch.stdout.destroy();
+    setTimeout(() => ch.stdin.end(), 500);
+    ch.on("exit", (code, sig) => res({ code, sig }));
+  });
+  const arm = await runClosed(QEMU, [f]);
+  const node = await runClosed(process.execPath, ["--no-warnings", "-e", WASI_CHILD, wf, cfgF, wf + ".out"]);
+  assert.deepEqual(node, { code: 64, sig: null }, "Node");
+  assert.deepEqual(arm, { code: 64, sig: null }, "ARM64 trên qemu");
+});
+
+// stdin đóng thật (không phải /dev/null): Linux trả EBADF, bộ dịch phải đổi thành 8 (badf). Node mở lại fd 0 bằng
+// /dev/null khi khởi động nên không so được với Node ở ca này; chỉ kiểm trên qemu.
+const CLOSED_SRC = `@0:3 doc wasi_snapshot_preview1 fd_read 127 127 127 127 : 127
+@0:3 thoat wasi_snapshot_preview1 proc_exit 127 :
+@0:5 1
+@0:7 2 0 memory
+@0:11 0 16 0 0 0 4 0 0 0
+@0:1 _start
+@65 0 @65 0 @65 1 @65 8 @16 doc @16 thoat
+@11`;
+let CLOSED = null;
+function closedStdin(elf) {
+  const f = path.join(TMP, "s" + nTmp++); fs.writeFileSync(f, elf, { mode: 0o755 });
+  return cp.spawnSync("sh", ["-c", 'exec <&- "$0" "$1"', QEMU, f]).status;
+}
+test("WASI trên qemu: đọc stdin đã đóng thật trả 8 (badf) qua bảng errno", { skip: skipLLVM || (QEMU ? false : "máy không có qemu-aarch64") }, () => {
+  CLOSED = build(CLOSED_SRC);
+  assert.equal(closedStdin(CLOSED.elf), 8);
+});
+
+test("cố ý làm hỏng phần WASI (5 kiểu lỗi): lần nào bài so với Node cũng phát hiện", { skip: skipLLVM, timeout: 600000 }, () => {
+  const b = wgoi(), doi = build(fs.readFileSync(path.join(ROOT, "vi-du", "doi-so-wasi.lenh"), "utf8"));
+  const calls = wasiCalls(1, 40);
+  const fuzzBad = asm => { try { return wasiCompare({ ...b, elf: link(asm) }, calls).bad.length > 0; } catch { return true; } };   // qemu khác bộ giả lập cũng là phát hiện
+  const muts = [
+    ["kiểm biên cho địa chỉ đúng bằng cỡ bộ nhớ khi độ dài 0", b.asm, s => s.replace(/cmp x(\d+), x27\n(\s+)b\.hs (\.Lw\d+_oob)/g, "cmp x$1, x27\n$2b.hi $3"), fuzzBad],
+    ["gộp 2048 iovec một lần (vượt IOV_MAX của Linux)", b.asm, s => s.replace(/cmp x3, #1024/g, "cmp x3, #2048"), fuzzBad],
+    ["bảng errno: EBADF thành io", CLOSED.asm, s => s.replace(/(__errmap:\n\s+\.byte (?:\d+, ){9})8,/, "$129,"), asm => closedStdin(link(asm)) !== 8],
+    ["không chặn số đồng hồ > 3 (Linux có đồng hồ 4)", b.asm, s => s.replace(/cmp x9, #3\n(\s+)b\.hi (\.Lw\d+_inval)/g, "cmp x9, #3\n$1nop"), fuzzBad],
+    ["argv bắt đầu lệch một ô (mất đối số 0)", doi.asm, s => s.replace(/add x14, x12, #8/g, "add x14, x12, #16"), asm => {
+      const e = link(asm), args = ["doi-so-wasi", "mot", "hai"];
+      const a = armWasi(e, args, {}, Buffer.alloc(0)), n = nodeWasi(doi.bytes, { args, env: {} });
+      return a.code !== n.code || Buffer.compare(a.stdout, n.stdout) !== 0;
+    }],
+  ];
+  for (const [name, base, f, detect] of muts) {
+    const asm = f(base);
+    assert.notEqual(asm, base, `${name}: không tìm thấy chỗ để làm hỏng`);
+    assert.ok(!detect(base), `${name}: bản chưa làm hỏng cũng bị coi là sai (phép đối chứng hỏng)`);
+    assert.ok(detect(asm), `${name}: bài so không phát hiện`);
   }
 });
 

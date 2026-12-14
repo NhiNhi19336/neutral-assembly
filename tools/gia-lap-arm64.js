@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Bộ giả lập ARM64 (AArch64) nhỏ để chạy tệp ELF tĩnh do LLVM (clang + ld.lld) dịch ra, trên máy không phải ARM.
-// Chỉ có chế độ người dùng Linux: nạp ELF, chạy lệnh số nguyên, số thực vô hướng (thanh ghi s, d), nạp/ghi bộ nhớ, rẽ nhánh, và bốn lời gọi hệ thống
-// read (63), write (64), exit (93), exit_group (94). Gặp lệnh chưa biết thì dừng và báo rõ mã lệnh, không đoán.
+// Chỉ có chế độ người dùng Linux: nạp ELF, chạy lệnh số nguyên, số thực vô hướng (thanh ghi s, d), nạp/ghi bộ nhớ, rẽ nhánh, và các lời gọi hệ thống
+// read (63), write (64), readv (65), writev (66), exit (93), exit_group (94), clock_gettime (113), clock_getres (114),
+// sched_yield (124), rt_sigaction (134, không làm gì), getrandom (278). Gặp lệnh chưa biết thì dừng và báo rõ mã lệnh, không đoán.
+// opts.args, opts.env (mảng chuỗi) được đặt ở đỉnh ngăn xếp như Linux (argc, argv, envp) cho chương trình WASI.
 // Ngữ nghĩa từng lệnh viết theo mã giả trong sách Arm Architecture Reference Manual (Armv8-A).
 // Bộ giả lập được kiểm riêng: chương trình C dịch bằng clang cho ARM64 chạy ở đây phải in ra giống hệt
 // cùng chương trình đó dịch cho x86-64 chạy thật; phần số thực chạy chương trình quét tests/arm64/quet-so-thuc.js
@@ -93,9 +95,9 @@ class Cpu {
     this.n = this.z = this.c = this.v = false;
     this.stdin = opts.stdin || new Uint8Array(0); this.inPos = 0;
     this.out = []; this.err = []; this.steps = 0; this.maxSteps = opts.maxSteps || 2e8;
-    this.load(elf);
+    this.load(elf, opts);
   }
-  load(e) {
+  load(e, opts = {}) {
     const dv = new DataView(e.buffer, e.byteOffset, e.byteLength);
     if (dv.getUint32(0) !== 0x7f454c46 || e[4] !== 2 || e[5] !== 1) throw new Error("không phải ELF64 byte thấp trước");
     if (dv.getUint16(18, true) !== 183) throw new Error("ELF không phải AArch64 (e_machine 183)");
@@ -107,8 +109,13 @@ class Cpu {
       const off = Number(dv.getBigUint64(o + 8, true)), va = Number(dv.getBigUint64(o + 16, true)), fsz = Number(dv.getBigUint64(o + 32, true));
       this.mem.set(va, e.subarray(off, off + fsz));                            // phần còn lại (bss) là 0 sẵn
     }
-    this.sp = 0x7fff0000n;                                                     // ngăn xếp: argc = 0, argv/envp rỗng
-    this.mem.write(Number(this.sp), 8, 0n); this.mem.write(Number(this.sp) + 8, 8, 0n); this.mem.write(Number(this.sp) + 16, 8, 0n);
+    // ngăn xếp đầu như Linux: argc, argv[...], NULL, envp[...], NULL, rồi auxv rỗng; chuỗi UTF-8 đặt phía trên
+    const enc = new TextEncoder(), args = (opts.args || []).map(a => enc.encode(a + "\0")), env = (opts.env || []).map(a => enc.encode(a + "\0"));
+    let top = 0x7fff8000;
+    const ptrs = [...args, ...env].map(b => { top -= b.length; this.mem.set(top, b); return BigInt(top); });
+    const words = [BigInt(args.length), ...ptrs.slice(0, args.length), 0n, ...ptrs.slice(args.length), 0n, 0n, 0n];
+    this.sp = BigInt((top - 8 * words.length) & ~15);
+    words.forEach((w, i) => this.mem.write(Number(this.sp) + 8 * i, 8, w));
   }
   // r: số thanh ghi; 31 là XZR (hoặc SP khi sp = true)
   get(r, sf, sp) { const v = r === 31 ? (sp ? this.sp : 0n) : this.x[r]; return sf ? v : v & M32; }
@@ -461,6 +468,31 @@ class Cpu {
       const k = Math.min(a2, this.stdin.length - this.inPos);
       this.mem.set(a1, this.stdin.subarray(this.inPos, this.inPos + k)); this.inPos += k; this.x[0] = BigInt(k); return;
     }
+    if (nr === 65 || nr === 66) {                                              // readv/writev(fd, iov, n): iovec 16 byte
+      if (a2 > 1024) { this.x[0] = BigInt.asUintN(64, -22n); return; }
+      let total = 0;
+      for (let k = 0; k < a2; k++) {
+        const base = Number(this.mem.read(a1 + 16 * k, 8)), len = Number(this.mem.read(a1 + 16 * k + 8, 8));
+        if (nr === 66) {
+          if (a0 !== 1n && a0 !== 2n) { this.x[0] = BigInt.asUintN(64, -9n); return; }
+          (a0 === 1n ? this.out : this.err).push(this.mem.bytes(base, len)); total += len;
+        } else {
+          if (a0 !== 0n) { this.x[0] = BigInt.asUintN(64, -9n); return; }
+          const n = Math.min(len, this.stdin.length - this.inPos);
+          this.mem.set(base, this.stdin.subarray(this.inPos, this.inPos + n)); this.inPos += n; total += n;
+          if (n < len) break;
+        }
+      }
+      this.x[0] = BigInt(total); return;
+    }
+    if (nr === 113 || nr === 114) {                                            // clock_gettime / clock_getres(id, ts)
+      if (a0 > 3n) { this.x[0] = BigInt.asUintN(64, -22n); return; }
+      let ns = 1n;
+      if (nr === 113) ns = a0 === 0n ? BigInt(Date.now()) * 1000000n : a0 === 1n ? process.hrtime.bigint() : BigInt(process.cpuUsage().user) * 1000n;
+      this.mem.write(a1, 8, ns / 1000000000n); this.mem.write(a1 + 8, 8, ns % 1000000000n); this.x[0] = 0n; return;
+    }
+    if (nr === 278) { const b = new Uint8Array(a1); require("crypto").randomFillSync(b); this.mem.set(Number(a0), b); this.x[0] = BigInt(a1); return; }  // getrandom
+    if (nr === 124 || nr === 134) { this.x[0] = 0n; return; }                  // sched_yield; rt_sigaction (bộ giả lập không có tín hiệu)
     if (nr === 93 || nr === 94) return Number(a0 & 0xffn);
     throw new Error(`lời gọi hệ thống ${nr} chưa hỗ trợ`);
   }

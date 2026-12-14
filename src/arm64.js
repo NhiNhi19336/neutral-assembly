@@ -4,9 +4,8 @@
 // Dịch thẳng mô-đun WebAssembly (tệp .wasm do ghep.js sinh từ .lenh) ra hợp ngữ ARM64 (AArch64, Linux),
 // một lượt, theo khuôn cố định cho từng mã @N. Không tối ưu: đúng trước, nhanh sau.
 //
-// Bước 1 (tập con): i32, i64; khối, vòng, if/else, br, br_if, br_table, return; gọi hàm trực tiếp;
-// biến cục bộ, biến toàn cục; bộ nhớ tuyến tính có kiểm biên; memory.size/grow; đoạn dữ liệu chủ động.
-// Gặp mã ngoài tập con thì báo lỗi rõ tên mã, không dịch đại.
+// Có: mọi mã WebAssembly 1.0 và 2.0 trừ SIMD (bảng chỉ funcref); 11 hàm nhập WASI preview1 dịch thẳng ra lời gọi
+// hệ thống Linux (xem WASI_DONE). Gặp mã hay hàm nhập ngoài tập này thì báo lỗi rõ tên, không dịch đại.
 //
 // Cách đặt giá trị (xem docs/ARM64.md):
 //   - Mỗi ô ngăn xếp WebAssembly và mỗi biến cục bộ là một ô 8 byte trong khung hàm, vị trí biết lúc dịch.
@@ -16,7 +15,7 @@
 //   - Gọi hàm: x0 = địa chỉ ô tham số đầu tiên trong khung bên gọi; bên được gọi chép tham số vào biến
 //     cục bộ, khi về ghi kết quả đè lên đúng chỗ đó (nên nhiều kết quả cũng được).
 //   - Bẫy: thoát tiến trình với mã 100 + loại (1 unreachable, 2 chia cho 0, 3 tràn số nguyên,
-//     4 vượt bộ nhớ, 5 hết ngăn xếp gọi), in một dòng ra stderr.
+//     4 vượt bộ nhớ, 5 hết ngăn xếp gọi, 6 đổi số thực sai, 7 vượt bảng, 8 ô rỗng, 9 sai chữ ký), in một dòng ra stderr.
 "use strict";
 const { readUleb, readSleb } = require("./leb.js");
 const B = require("./bang-ma.js");
@@ -29,6 +28,17 @@ const TRAPS = { unreachable: 1, div0: 2, overflow: 3, oob: 4, stack: 5, conv: 6,
 const TRAP_MSG = { 1: "unreachable", 2: "integer divide by zero", 3: "integer overflow", 4: "out of bounds memory access", 5: "call stack exhausted", 6: "invalid conversion to integer",
   7: "out of bounds table access", 8: "uninitialized element", 9: "indirect call type mismatch" };
 const TABLE_CAP = 65536;
+// WASI preview1 dịch thẳng ra lời gọi hệ thống Linux aarch64. Chữ ký lấy từ bảng chung src/wasi.js.
+const WASI = require("./wasi.js");
+const WASI_MODULE = WASI.MODULE;
+const WASI_DONE = Object.fromEntries(["args_get", "args_sizes_get", "environ_get", "environ_sizes_get", "clock_res_get", "clock_time_get",
+  "fd_read", "fd_write", "proc_exit", "random_get", "sched_yield"].map(n => [n, WASI.FUNCS[n]]));
+// errno Linux (asm-generic/errno-base.h, 1..34) -> errno WASI theo tên; bài thử so lại với tệp tiêu đề của máy.
+// Số Linux ngoài bảng này, hoặc tên không có bên WASI (notblk), thì trả 29 (io).
+const LINUX_ERRNO = ["", "perm", "noent", "srch", "intr", "io", "nxio", "2big", "noexec", "badf", "child", "again", "nomem", "acces", "fault",
+  "notblk", "busy", "exist", "xdev", "nodev", "notdir", "isdir", "inval", "nfile", "mfile", "notty", "txtbsy", "fbig", "nospc", "spipe",
+  "rofs", "mlink", "pipe", "dom", "range"];
+const ERRMAP = Array.from({ length: 128 }, (_, i) => { const k = WASI.ERRNO.indexOf(LINUX_ERRNO[i]); return i === 0 ? 0 : k < 0 ? 29 : k; });
 const PAGE = 65536;
 
 class Arm64Error extends Error { constructor(msg) { super(msg); this.name = "Arm64Error"; } }
@@ -41,7 +51,7 @@ function parse(bytes) {
   let p = 8;
   const u = () => { const [v, q] = readUleb(b, p); p = q; return Number(v); };
   const vt = () => { const t = b[p++]; if (!VAL(t)) throw new Arm64Error(`kiểu ${B.T[t] || t} chưa hỗ trợ ở bước này (chỉ i32, i64, f32, f64, funcref)`); return t; };
-  const m = { types: [], funcTypes: [], memory: null, tables: [], globals: [], exports: [], start: null, data: [], elems: [], codes: [] };
+  const m = { types: [], funcTypes: [], imports: [], nimp: 0, memory: null, tables: [], globals: [], exports: [], start: null, data: [], elems: [], codes: [] };
   const constExpr = () => {
     const op = b[p++]; let v;
     if (op === 0x41) { const [x, q] = readSleb(b, p, 32); p = q; v = BigInt.asUintN(32, x); }
@@ -64,7 +74,12 @@ function parse(bytes) {
         const results = []; for (let k = u(); k--;) results.push(vt());
         m.types.push({ params, results });
       } break;
-      case 2: if (u() > 0) throw new Arm64Error("hàm nhập (@0:3) chưa hỗ trợ ở bước này"); break;
+      case 2: for (let n = u(); n--;) {                         // hàm nhập: đứng trước hàm tự có trong dãy số hàm
+        const str = () => { const len = u(); const t = new TextDecoder().decode(b.slice(p, p + len)); p += len; return t; };
+        const mod = str(), name = str(), kind = b[p++];
+        if (kind !== 0) throw new Arm64Error(`chỉ nhập được hàm (nhập ${mod}.${name} loại ${kind} chưa hỗ trợ)`);
+        const type = u(); m.imports.push({ module: mod, name, type }); m.funcTypes.push(type);
+      } m.nimp = m.imports.length; break;
       case 3: for (let n = u(); n--;) m.funcTypes.push(u()); break;
       case 4: for (let n = u(); n--;) {
         if (b[p++] !== FUNCREF) throw new Arm64Error("chỉ hỗ trợ bảng funcref (bảng externref chưa có)");
@@ -119,7 +134,7 @@ function parse(bytes) {
     if (id !== 0 && p !== end) throw new Arm64Error(`phần ${id} đọc lệch`);
     p = end;
   }
-  if (m.codes.length !== m.funcTypes.length) throw new Arm64Error("số thân hàm khác số hàm");
+  if (m.codes.length !== m.funcTypes.length - m.nimp) throw new Arm64Error("số thân hàm khác số hàm");
   m.bytes = b;
   return m;
 }
@@ -197,6 +212,19 @@ function compile(bytes, opts = {}) {
     if (!m.memory && (d.mode === "active" || d.bytes.length)) throw new Arm64Error("có đoạn dữ liệu mà không có bộ nhớ");
     if (d.mode === "active" && d.offset + d.bytes.length > m.memory.min * PAGE) throw new Arm64Error("đoạn dữ liệu vượt bộ nhớ ban đầu (WebAssembly cũng báo lỗi khi nạp)");
   }
+  // hàm nhập: chỉ nhận các hàm WASI preview1 đã làm (WASI_DONE); hàm khác báo lỗi rõ, không trả bừa
+  for (const im of m.imports) {
+    if (im.module !== WASI_MODULE || !WASI_DONE[im.name]) throw new Arm64Error(`hàm nhập ${im.module}.${im.name} chưa hỗ trợ (ARM64 mới có WASI: ${Object.keys(WASI_DONE).join(", ")})`);
+    const t = m.types[im.type], want = WASI_DONE[im.name];
+    if (t.params.join() !== want[0].join() || t.results.join() !== want[1].join()) throw new Arm64Error(`hàm nhập ${im.name} sai chữ ký WASI`);
+  }
+  // chế độ: "wasi" = chương trình WASI (ELF tự gọi _start của mô-đun, đối số và biến môi trường lấy từ Linux),
+  // "goi" = đọc lệnh gọi từ stdin như các bước trước. Mặc định: có nhập WASI và xuất _start () -> () thì là "wasi".
+  const startExp = m.exports.find(e => e.kind === 0 && e.name === "_start");
+  const isCmd = startExp && m.types[m.funcTypes[startExp.index]].params.length === 0 && m.types[m.funcTypes[startExp.index]].results.length === 0;
+  m.mode = opts.mode || (m.imports.length && isCmd ? "wasi" : "goi");
+  if (m.mode === "wasi" && !isCmd) throw new Arm64Error("chế độ wasi cần hàm xuất _start không tham số, không kết quả");
+  m.startFn = isCmd ? startExp.index : null;
   // bảng: cất trong vùng nhớ tĩnh, sức chứa = tối đa đã khai (không khai thì TABLE_CAP), không quá TABLE_CAP ô
   m.tables.forEach((t, i) => {
     t.cap = Math.min(t.max ?? TABLE_CAP, TABLE_CAP);
@@ -216,12 +244,12 @@ function compile(bytes, opts = {}) {
   let labelN = 0;
   const newLabel = () => `.L${labelN++}`;
 
-  m.codes.forEach((code, fi) => compileFunc(m, fi, code, L, out, newLabel));
+  m.codes.forEach((code, ci) => compileFunc(m, m.nimp + ci, code, L, out, newLabel));
   out.unshift(
     "// Sinh bởi src/arm64.js từ một mô-đun @_x. Đích: AArch64 Linux, liên kết tĩnh, không cần thư viện C.",
     "    .text", "    .p2align 2");
   emitRuntime(m, out, capPages, opts);
-  const funcs = m.funcTypes.map((t, i) => ({ index: i, params: m.types[t].params, results: m.types[t].results, name: (m.exports.find(e => e.kind === 0 && e.index === i) || {}).name }));
+  const funcs = m.funcTypes.map((t, i) => ({ index: i, params: m.types[t].params, results: m.types[t].results, name: (m.exports.find(e => e.kind === 0 && e.index === i) || {}).name, ...(i < m.nimp ? { import: m.imports[i].module + "." + m.imports[i].name } : {}) }));
   return { asm: out.join("\n") + "\n", funcs, capPages, module: m };
 }
 
@@ -574,6 +602,11 @@ function emitRuntime(m, out, capPages, opts) {
   const nf = m.funcTypes.length;
   const maxArgs = Math.max(1, ...m.types.map(t => Math.max(t.params.length, t.results.length)));
   out.push("", "    .globl _start", "_start:");
+  if (m.mode === "wasi") {
+    // giữ địa chỉ argc/argv/envp mà Linux đặt ở đỉnh ngăn xếp; bỏ qua SIGPIPE để ghi vào ống đã đóng trả lỗi pipe (64)
+    P("mov x9, sp"); P("adrp x10, __sp0"); P("str x9, [x10, :lo12:__sp0]");
+    P("mov x0, #13"); P("adrp x1, __sigign"); P("add x1, x1, :lo12:__sigign"); P("mov x2, #0"); P("mov x3, #8"); P("mov x8, #134"); P("svc #0");
+  }
   P("adrp x28, __mem"); P("add x28, x28, :lo12:__mem");
   movImm(27, (m.memory ? m.memory.min : 0) * PAGE, 64).forEach(P);
   P("adrp x26, __globals"); P("add x26, x26, :lo12:__globals");
@@ -595,6 +628,10 @@ function emitRuntime(m, out, capPages, opts) {
     P("bl __minit"); A(9, `__dlen${i}`); P("str xzr, [x9]");
   });
   if (m.start !== null) { P("adrp x0, __args"); P("add x0, x0, :lo12:__args"); P(`bl f${m.start}`); }
+  if (m.mode === "wasi") {                                         // gọi _start của mô-đun; trở về bình thường là mã thoát 0
+    P("adrp x0, __args"); P("add x0, x0, :lo12:__args"); P(`bl f${m.startFn}`);
+    P("mov x0, #0"); P("mov x8, #94"); P("svc #0");
+  }
   out.push(".Lloop:");
   P("adrp x0, __args"); P("add x0, x0, :lo12:__args"); P("mov x1, #8"); P("bl __read_exact"); P("cbz x0, .Lexit");
   P("adrp x19, __args"); P("add x19, x19, :lo12:__args"); P("ldr x20, [x19]");          // x20 = số hàm
@@ -663,6 +700,7 @@ function emitRuntime(m, out, capPages, opts) {
   P("add x10, x3, x0, lsl #3");
   out.push(".Ltf:"); P("cbz x2, .Ltfd"); P("str x1, [x10], #8"); P("sub x2, x2, #1"); P("b .Ltf");
   out.push(".Ltfd:"); P("ret");
+  emitWasi(m, out);
   for (const [k, n] of Object.entries(TRAPS)) {
     out.push(`__trap_${k}:`); P(`mov x0, #${n}`); P("b __trap");
   }
@@ -680,6 +718,10 @@ function emitRuntime(m, out, capPages, opts) {
   const msgs = Array.from({ length: 10 }, (_, i) => i).map(i => "wasm trap: " + (TRAP_MSG[i] || "") + "\n");
   out.push("__tlen:"); msgs.forEach(s => P(`.quad ${s.length}`));
   out.push("__tmsg:"); msgs.forEach(s => { P(`.ascii "${s.slice(0, -1)}\\n"`); P(`.zero ${64 - s.length}`); });
+  // ở chế độ "goi", đối số và biến môi trường WASI là rỗng (như WASI({ args: [], env: {} }) bên Node)
+  out.push("__nostack:", "    .quad 0, 0, 0", "__sp0:", "    .quad __nostack");
+  out.push("__sigign:", "    .quad 1, 0, 0, 0");                 // struct sigaction: sa_handler = SIG_IGN, còn lại 0
+  out.push("__errmap:"); P(`.byte ${ERRMAP.join(", ")}`); out.push("    .p2align 3");
   out.push("__globals:");
   m.globals.forEach(g => P(`.quad ${g.init.v}`));
   if (!m.globals.length) P(".quad 0");
@@ -690,9 +732,106 @@ function emitRuntime(m, out, capPages, opts) {
     out.push(`__elem${j}:`); e.items.forEach(v => P(`.quad ${v}`));
   });
   m.data.forEach((d, i) => { out.push(`__data${i}:`); if (d.bytes.length) P(`.byte ${[...d.bytes].join(", ")}`); });
-  out.push("", "    .bss", "    .p2align 4", "__hdr:", "    .zero 8", "__args:", `    .zero ${8 * (maxArgs + 1)}`);
+  out.push("", "    .bss", "    .p2align 4", "__iov:", `    .zero ${m.imports.length ? 16 * 1024 : 16}`, "__ts:", "    .zero 16", "__hdr:", "    .zero 8", "__args:", `    .zero ${8 * (maxArgs + 1)}`);
   m.tables.forEach((t, i) => out.push("    .p2align 3", `__tab${i}:`, `    .zero ${8 * Math.max(t.cap, 1)}`));
   out.push("    .p2align 16", "__mem:", `    .zero ${Math.max(capPages * PAGE, 16)}`);
 }
 
-module.exports = { compile, parse, TRAPS, TRAP_MSG, Arm64Error };
+// Hàm nhập WASI: mỗi hàm f{i} theo cùng cách gọi như hàm thường (x0 trỏ ô tham số, kết quả ghi đè ô đầu).
+// Chỉ dùng x0..x17 (không đụng x19..x28 mà phần chạy và mã dịch giữ), không gọi bl nên x30 giữ nguyên.
+// Kiểm biên như Node: vùng [địa chỉ, địa chỉ + độ dài) phải có địa chỉ < cỡ bộ nhớ và hết vùng <= cỡ bộ nhớ,
+// kể cả khi độ dài 0; sai thì trả 61 (overflow). Kiểm hết mọi vùng trước, rồi mới đọc ghi hay gọi hệ thống.
+function emitWasi(m, out) {
+  const P = s => out.push("    " + s);
+  m.imports.forEach((im, i) => {
+    const l = s => `.Lw${i}_${s}`;
+    const ret = v => { P(`mov w9, #${v}`); P("str x9, [x5]"); P("ret"); };
+    const inMem = (a, lenOp) => { P(`cmp x${a}, x27`); P(`b.hs ${l("oob")}`); P(`add x7, x${a}, ${lenOp}`); P("cmp x7, x27"); P(`b.hi ${l("oob")}`); };
+    // x14 = đầu mảng con trỏ (argv hoặc envp), x13 = số chuỗi, x6 = tổng byte kể cả byte 0 cuối mỗi chuỗi
+    const strList = env => {
+      P("adrp x12, __sp0"); P("ldr x12, [x12, :lo12:__sp0]"); P("add x14, x12, #8");
+      if (env) { out.push(l("skip") + ":"); P("ldr x15, [x14], #8"); P(`cbnz x15, ${l("skip")}`); }
+      P("mov x13, #0"); P("mov x6, #0");
+      out.push(l("cnt") + ":"); P("ldr x15, [x14, x13, lsl #3]"); P(`cbz x15, ${l("cntd")}`);
+      out.push(l("len") + ":"); P("ldrb w17, [x15], #1"); P("add x6, x6, #1"); P(`cbnz w17, ${l("len")}`);
+      P("add x13, x13, #1"); P(`b ${l("cnt")}`);
+      out.push(l("cntd") + ":");
+    };
+    out.push(`f${i}:`, `    // nhập ${im.module}.${im.name}`);
+    P("mov x5, x0");
+    switch (im.name) {
+      case "fd_write": case "fd_read": {
+        // (fd, iovs, số iovec, nơi ghi số byte). Gom iovec 32 bit thành iovec 64 bit của Linux, mỗi lần tối đa 1024
+        // (IOV_MAX), gọi writev/readv; lần nào làm ít hơn đã xin thì dừng. Chỉ fd 0, 1, 2 (không có thư mục mở sẵn).
+        P("ldr w9, [x5]"); P("ldr w10, [x5, #8]"); P("ldr w11, [x5, #16]"); P("ldr w12, [x5, #24]");
+        inMem(10, "x11, lsl #3"); inMem(12, "#4");
+        P("mov x13, #0");
+        out.push(l("chk") + ":"); P("cmp x13, x11"); P(`b.hs ${l("chkd")}`);
+        P("add x16, x28, x10"); P("add x16, x16, x13, lsl #3"); P("ldp w17, w14, [x16]");
+        inMem(17, "x14"); P("add x13, x13, #1"); P(`b ${l("chk")}`);
+        out.push(l("chkd") + ":"); P("cmp x9, #2"); P(`b.hi ${l("badf")}`);
+        P("mov x4, #0"); P("mov x13, #0"); P("adrp x15, __iov"); P("add x15, x15, :lo12:__iov");
+        out.push(l("chunk") + ":"); P("cmp x13, x11"); P(`b.hs ${l("done")}`); P("mov x3, #0"); P("mov x6, #0");
+        out.push(l("fill") + ":"); P("cmp x13, x11"); P(`b.hs ${l("go")}`); P("cmp x3, #1024"); P(`b.hs ${l("go")}`);
+        P("add x16, x28, x10"); P("add x16, x16, x13, lsl #3"); P("ldp w17, w14, [x16]");
+        P("add x7, x15, x3, lsl #4"); P("add x16, x28, x17"); P("stp x16, x14, [x7]");
+        P("add x6, x6, x14"); P("add x3, x3, #1"); P("add x13, x13, #1"); P(`b ${l("fill")}`);
+        out.push(l("go") + ":"); P("mov x0, x9"); P("mov x1, x15"); P("mov x2, x3"); P(`mov x8, #${im.name === "fd_write" ? 66 : 65}`); P("svc #0");
+        P(`tbnz x0, #63, ${l("err")}`); P("add x4, x4, x0"); P("cmp x0, x6"); P(`b.lo ${l("done")}`); P(`b ${l("chunk")}`);
+        out.push(l("done") + ":"); P("add x7, x28, x12"); P("str w4, [x7]"); ret(0);
+        out.push(l("badf") + ":"); ret(8);
+        break;
+      }
+      case "args_sizes_get": case "environ_sizes_get":            // (nơi ghi số chuỗi, nơi ghi tổng byte)
+        P("ldr w10, [x5]"); P("ldr w11, [x5, #8]"); inMem(10, "#4"); inMem(11, "#4");
+        strList(im.name[0] === "e");
+        P("add x7, x28, x10"); P("str w13, [x7]"); P("add x7, x28, x11"); P("str w6, [x7]"); ret(0);
+        break;
+      case "args_get": case "environ_get":                        // (mảng con trỏ u32, vùng chuỗi)
+        P("ldr w10, [x5]"); P("ldr w11, [x5, #8]");
+        strList(im.name[0] === "e");
+        inMem(10, "x13, lsl #2"); inMem(11, "x6");
+        P("mov x13, #0"); P("mov x16, x11");
+        out.push(l("cp") + ":"); P("ldr x15, [x14, x13, lsl #3]"); P(`cbz x15, ${l("ok")}`);
+        P("add x7, x28, x10"); P("add x7, x7, x13, lsl #2"); P("str w16, [x7]"); P("add x7, x28, x16");
+        out.push(l("cpb") + ":"); P("ldrb w17, [x15], #1"); P("strb w17, [x7], #1"); P("add x16, x16, #1"); P(`cbnz w17, ${l("cpb")}`);
+        P("add x13, x13, #1"); P(`b ${l("cp")}`);
+        out.push(l("ok") + ":"); ret(0);
+        break;
+      case "clock_time_get": case "clock_res_get": {              // id 0..3 trùng số đồng hồ Linux; kết quả u64 nano giây
+        const po = im.name === "clock_time_get" ? 16 : 8;
+        P("ldr w9, [x5]"); P(`ldr w12, [x5, #${po}]`); inMem(12, "#8");
+        P("cmp x9, #3"); P(`b.hi ${l("inval")}`);
+        P("mov x0, x9"); P("adrp x1, __ts"); P("add x1, x1, :lo12:__ts"); P(`mov x8, #${im.name === "clock_time_get" ? 113 : 114}`); P("svc #0");
+        P(`tbnz x0, #63, ${l("err")}`);
+        P("ldp x9, x10, [x1]"); movImm(11, 1000000000, 64).forEach(P); P("madd x9, x9, x11, x10");
+        P("add x7, x28, x12"); P("str x9, [x7]"); ret(0);
+        out.push(l("inval") + ":"); ret(28);
+        break;
+      }
+      case "random_get":                                           // (vùng, độ dài): getrandom tới khi đủ, bị ngắt (EINTR) thì gọi lại
+        P("ldr w10, [x5]"); P("ldr w11, [x5, #8]"); inMem(10, "x11");
+        P("add x12, x28, x10");
+        out.push(l("rnd") + ":"); P(`cbz x11, ${l("ok")}`);
+        P("mov x0, x12"); P("mov x1, x11"); P("mov x2, #0"); P("mov x8, #278"); P("svc #0");
+        P("cmn x0, #4"); P(`b.eq ${l("rnd")}`); P(`tbnz x0, #63, ${l("err")}`);
+        P("add x12, x12, x0"); P("sub x11, x11, x0"); P(`b ${l("rnd")}`);
+        out.push(l("ok") + ":"); ret(0);
+        break;
+      case "sched_yield": P("mov x8, #124"); P("svc #0"); ret(0); break;
+      case "proc_exit": P("ldr w0, [x5]"); P("mov x8, #94"); P("svc #0"); break;   // exit_group: không trở về
+      default: throw new Arm64Error(`hàm nhập ${im.name} chưa hỗ trợ`);
+    }
+    if (im.name !== "proc_exit" && im.name !== "sched_yield") {
+      out.push(l("oob") + ":"); ret(61);
+      if (!im.name.startsWith("args") && !im.name.startsWith("environ")) {
+        out.push(l("err") + ":");                                  // x0 = -errno của Linux
+        P("neg x9, x0"); P("cmp x9, #127"); P(`b.hi ${l("io")}`);
+        P("adrp x10, __errmap"); P("add x10, x10, :lo12:__errmap"); P("ldrb w9, [x10, x9]"); P("str x9, [x5]"); P("ret");
+        out.push(l("io") + ":"); ret(29);
+      }
+    }
+  });
+}
+
+module.exports = { compile, parse, TRAPS, TRAP_MSG, Arm64Error, WASI_DONE, LINUX_ERRNO, ERRMAP };

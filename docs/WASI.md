@@ -126,6 +126,8 @@ Cỡ và độ lệch cũng do `tools/doi-chieu-wasi.js --cau-truc` tính từ w
 - Cả 46 hàm được gọi với đối số rác: hàm nào cũng trả errno hợp lệ, không làm hỏng máy ảo.
 - Hai bài mẫu chạy trên `node:wasi` và trên WASI nhỏ của `src/wasi.js`, kết quả và mã thoát giống nhau. `tools/chay-cheo-wasi.js` chạy lại chúng trên Bun (JavaScriptCore, máy ảo khác V8): kết quả giống Node từng byte.
 
+Trên ARM64: `src/arm64.js` dịch 11 hàm (`args_*`, `environ_*`, `clock_*`, `fd_read`, `fd_write`, `random_get`, `sched_yield`, `proc_exit`) thành lời gọi hệ thống Linux, chạy trên qemu-aarch64 và so với `node:wasi`. Chi tiết và hai chỗ khác Node ở `docs/ARM64.md`.
+
 Điều tìm được khi thử: `fd_fdstat_get` của Node 22 trả cờ mở tệp của Linux thay cho cờ `fdflags` của WASI (mở không cờ vẫn ra 32770). Bài thử kiểm cờ append bằng hành vi ghi thay vì đọc cờ. Bun cung cấp 45 hàm, thiếu `sock_accept`, và bỏ qua tuỳ chọn `stdout`, `returnOnExit` của `node:wasi`, nên bài thử đầy đủ chỉ chạy trên Node.
 
 ## Chưa kiểm

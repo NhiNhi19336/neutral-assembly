@@ -166,11 +166,30 @@ Thêm 16 mã cho ARM64 (`@17`, `@37`, `@38`, `@208`–`@210`, `@252:8`–`@252:1
 
 Sửa một chỗ ghi sai ở bước 11: tài liệu ARM64 ghi "177 mã của WebAssembly 1.0"; đúng là 171 mã của 1.0 (thiếu `@17`) và 6 mã của 2.0 (`select` có kiểu, 5 lệnh mở rộng dấu). Tổng 185 vẫn đúng.
 
+## 13. WASI cho ARM64 (11 hàm, lời gọi hệ thống Linux aarch64)
+
+Chương trình WASI dịch ra ARM64 chạy thẳng trên Linux, không qua máy ảo hay thư viện C. Mốc so là `node:wasi`.
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| Con trỏ sát mép: địa chỉ đúng bằng cỡ bộ nhớ khi độ dài 0, địa chỉ + độ dài quay vòng 32 bit | Dò Node trước: Node trả 61 cho vùng độ dài 0 ở đúng mép. Kiểm `địa chỉ < cỡ` rồi `địa chỉ + độ dài ≤ cỡ`, tính 64 bit. 2 805 lệnh gọi so với Node. Đột biến `b.hs` thành `b.hi`: bị bắt | Khớp Node |
+| Ghi dở rồi mới báo lỗi biên | Kiểm hết mọi con trỏ và mọi iovec trước lời gọi hệ thống đầu tiên. Bài so đọc lại ô kết quả sau lệnh lỗi và ghi vùng nhớ ra stderr để so | Khớp Node |
+| Hơn 1024 iovec: Linux trả EINVAL (IOV_MAX), Node thì chạy được | Chia mỗi lần 1024 cái; bộ giả lập trả -22 như Linux khi quá 1024. Bài có 1025 và 1500 iovec. Đột biến gộp 2048: bị bắt | Khớp Node |
+| Mã lỗi Linux đổi sai sang errno WASI | Bảng sinh từ tên lỗi, so với tệp `asm-generic/errno-base.h` của máy (34 mã). Đọc stdin đã đóng thật trên qemu phải ra 8. Đột biến EBADF thành io: bị bắt | Qua |
+| Ghi vào ống đã đóng làm tiến trình chết vì SIGPIPE, trong khi Node trả lỗi | Bỏ qua SIGPIPE lúc khởi động. Bài thử đóng stdout của tiến trình con rồi cho ghi | Cả hai trả 64 |
+| Đồng hồ: số hiệu Linux khác WASI, hay đồng hồ lạ đi tới nhân | Đồng hồ 0–3 cùng số; > 3 trả 28 trước khi gọi Linux. Đồng hồ thật so với `Date.now` của máy, đồng hồ đơn điệu không lùi. Đột biến bỏ chặn: bị bắt | Qua; đồng hồ 3 trả độ phân giải khác Node (ghi ở `docs/ARM64.md`) |
+| Đối số, biến môi trường đọc lệch ô trên ngăn xếp ban đầu | Bộ giả lập dựng ngăn xếp như Linux; qemu dùng ngăn xếp thật. So với Node: không đối số, tiếng Việt và chữ Nhật, chuỗi rỗng, 60 đối số, một đối số 5 000 ký tự, 40 biến. Đột biến argv lệch một ô: bị bắt | Khớp Node |
+| Tiến trình con của Node nối stdio bằng socketpair hai chiều: đọc fd 1 chờ mãi, ghi fd 0 thành công | Tìm ra khi qemu và bộ giả lập khác nhau. Bài so chỉ đọc fd 0 với iovec độ dài 0, chỉ ghi fd 2; fd 0 đóng thật thì thử riêng | Ghi lại, bài thử tránh |
+| Byte ngẫu nhiên lọt ra stderr làm hai lần chạy khác nhau | Xoá vùng nhận số ngẫu nhiên ngay sau mỗi lần lấy. Tìm ra khi bài so báo lệch ở 16 byte | Qua |
+| Bài làm hỏng cố ý "bắt được" chỉ vì bài so tự hỏng | Mỗi kiểu chạy cả bản chưa làm hỏng, đòi bản đó không bị báo | Qua |
+
+Khác Node, không sửa: `args_get`, `environ_get` với danh sách rỗng Node trả 28 (thấy khi chạy thử, chưa rõ nguyên do), ARM64 trả 0; 70 ca trong bài so được đếm riêng.
+
 ## Còn mở
 
 - Giao diện trang demo chưa được bấm thử trong trình duyệt thật: máy dựng không có Chromium, và việc cài thêm trình duyệt được để lại.
-- Bản ARM64 (số nguyên và số thực) đã chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. Còn thiếu hàm nhập và WASI, externref, SIMD sang NEON.
-- Bộ giả lập ARM64 có số nguyên, số thực vô hướng và 4 lời gọi hệ thống; phần số nguyên đối chiếu với x86-64 thật, phần số thực chỉ đối chiếu với qemu (chưa có mốc thứ ba).
+- Bản ARM64 (số nguyên, số thực, bảng hàm, bộ nhớ khối, 11 hàm WASI) đã chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. Còn thiếu 35 hàm WASI khác, externref, SIMD sang NEON. WASI trên ARM64 mới so với Node.
+- Bộ giả lập ARM64 có số nguyên, số thực vô hướng và 11 lời gọi hệ thống; phần số nguyên đối chiếu với x86-64 thật, phần số thực chỉ đối chiếu với qemu (chưa có mốc thứ ba).
 - Chưa đối chiếu chéo với WABT (`wat2wasm`, `wasm-validate`): việc cài WABT trên máy dựng bị chặn. Đối chiếu hiện dựa vào đặc tả và bộ kiểm của V8.
 - Tệp `.wasm` lạ (không do `ghep.js` sinh) khi tách rồi ghép lại có thể gộp biến cục bộ khác nhóm: đúng nghĩa nhưng không chắc giống từng byte.
 - Phép so `f32.convert_i64` tránh ca làm tròn hai lần trong cách tính tham chiếu; ca đó chưa có phép so riêng.
