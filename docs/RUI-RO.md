@@ -244,7 +244,7 @@ Còn chưa kiểm ở bước này: chip ARM thật (FPCR có thể khác, ví d
 
 ## Còn mở
 
-- Trang demo đã mở được trên trình duyệt thật trên Windows (ảnh chụp ngày 15/12/2026: mã và bảng byte hiện đúng); nút chạy chưa được xác nhận. Máy dựng không có trình duyệt nên không tự kiểm được.
+- Trang demo `atx-demo.html` đã chạy trên trình duyệt thật trên Windows (ảnh chụp ngày 15/12/2026): mã và bảng byte hiện đúng, bài `xin-chao-wasi.lenh` bấm chạy in "Xin chào, @_x!" và báo `_start` kết thúc, mã thoát 0. Các bài khác trên trình duyệt thật chưa xác nhận. Máy dựng không có trình duyệt nên không tự kiểm được.
 - Bản ARM64 (số nguyên, số thực, bảng hàm, bộ nhớ khối, 46 hàm WASI) đã chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. SIMD sang NEON có đủ 236 lệnh. WASI trên ARM64 mới so với Node; ổ cắm chưa chạy trên ổ cắm thật.
 - Bộ giả lập ARM64 có số nguyên, số thực vô hướng, NEON số nguyên và số thực, và 41 lời gọi hệ thống; phần NEON chỉ đối chiếu với qemu; phần số nguyên đối chiếu với x86-64 thật, phần số thực chỉ đối chiếu với qemu (chưa có mốc thứ ba).
 - Chưa đối chiếu chéo với WABT (`wat2wasm`, `wasm-validate`): việc cài WABT trên máy dựng bị chặn. Đối chiếu hiện dựa vào đặc tả và bộ kiểm của V8.

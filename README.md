@@ -4,7 +4,7 @@
 >
 > - Đã kiểm trên máy: bảng mã so với đặc tả WebAssembly 2.0, mọi mã ghép ra `.wasm` hợp lệ, bài thử chạy trên Node và Bun.
 > - Bộ dịch ARM64 còn là thử nghiệm: mới chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. SIMD trên ARM64 có đủ 236 lệnh (NEON). WASI trên ARM64 có đủ 46 hàm, mới so với `node:wasi`; ổ cắm chưa chạy trên ổ cắm thật.
-> - Trang demo chưa được bấm thử trên trình duyệt thật.
+> - Trang demo `atx-demo.html` đã chạy trên trình duyệt thật trên Windows một bài: `xin-chao-wasi.lenh` in "Xin chào, @_x!", mã thoát 0. Các bài khác trên trình duyệt thật chưa xác nhận.
 > - Còn thiếu và chưa kiểm: xem mục "Còn mở" trong `docs/RUI-RO.md`.
 
 Tầng thấp của ngôn ngữ trung lập @_x. Mỗi `@N` là đúng một byte lệnh WebAssembly, viết bằng số thập phân: `@32` là `local.get`, `@65` là `i32.const`, `@106` là `i32.add`. Lệnh có tiền tố viết `@252:k` hoặc `@253:k`: byte tiền tố rồi k mã hóa LEB128, ví dụ `@252:10` là `memory.copy` (`FC 0A`), `@253:174` là `i32x4.add` (`FD AE 01`). Bảng phủ trọn WebAssembly 2.0, cả SIMD 128-bit. Tệp `.lenh` được ghép thẳng ra `.wasm`, không qua WAT.
