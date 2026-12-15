@@ -1,5 +1,11 @@
 # @_x · neutral-assembly
 
+**An experimental, language-neutral assembly for WebAssembly. Each instruction is written as a number (`@106` = `i32.add`), so that any human language could, we hope, put its own words on top.**
+
+Một thử nghiệm nhỏ: viết lệnh bằng số, gắn tên bằng tiếng nào cũng được, ghép ra `.wasm`. Bản dịch xuống chip ARM64 mới chạy trên giả lập.
+
+Hy vọng sau này nó có thể giúp người học hiểu máy chạy thế nào bằng tiếng mẹ đẻ, làm tầng đáy cho những ngôn ngữ khác, và cho model AI viết code mà máy kiểm được.
+
 > **Trạng thái: đang phát triển, chưa xong.** Đây là dự án thử nghiệm, vẫn đang được làm tiếp và chưa được kiểm đủ. Không nên coi là đúng tuyệt đối hay dùng cho việc quan trọng.
 >
 > - Đã kiểm trên máy: bảng mã so với đặc tả WebAssembly 2.0, mọi mã ghép ra `.wasm` hợp lệ, bài thử chạy trên Node và Bun.
