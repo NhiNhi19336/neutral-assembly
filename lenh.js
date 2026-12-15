@@ -6,7 +6,7 @@
 //   node lenh.js ghep  tep.lenh [-o tep.wasm] [--goi goi/x.json]   ghép ra .wasm (kiểm tra hợp lệ nếu máy có WebAssembly)
 //   node lenh.js chay  tep.lenh <hàm> [số...] [--goi ...]          ghép rồi chạy một hàm đã xuất
 //   node lenh.js wasi  tep.lenh [đối số...] [--goi ...] [--dir máy[:tên]]   ghép rồi chạy như chương trình WASI (gọi _start)
-//   node lenh.js arm64 tep.lenh [-o tep.s] [--elf tep] [--dir ...]  dịch thẳng ra hợp ngữ ARM64 (mọi lệnh 2.0 trừ SIMD, đủ 46 hàm WASI), --elf ghép bằng clang + ld.lld
+//   node lenh.js arm64 tep.lenh [-o tep.s] [--elf tep] [--dir ...]  dịch thẳng ra hợp ngữ ARM64 (mọi lệnh 2.0 trừ SIMD làn số thực, đủ 46 hàm WASI), --elf ghép bằng clang + ld.lld
 //   node lenh.js chay-arm64 tep.lenh <hàm> [số...]                 dịch ra ARM64, ghép, chạy trong bộ giả lập tools/gia-lap-arm64.js
 //   node lenh.js wasi-arm64 tep.lenh [đối số...]                   chương trình WASI dịch ra ARM64, chạy trong bộ giả lập
 //   node lenh.js tach  tep.wasm [--goi ...] [--gon]                 đọc ngược .wasm ra .lenh
@@ -93,21 +93,27 @@ try {
     } else {
       const f = r.funcs.find(x => x.name === fn);
       if (!f) throw new Error(`không có hàm xuất "${fn}" (có: ${r.funcs.filter(x => x.name).map(x => x.name).join(", ")})`);
-      const buf = Buffer.alloc(8 * (1 + f.params.length));
+      const S = r.wide ? 16 : 8;                                 // mô-đun có v128: mỗi tham số, kết quả 16 byte
+      const buf = Buffer.alloc(8 + S * f.params.length);
       buf.writeBigUInt64LE(BigInt(f.index), 0);
       const dv = new DataView(new ArrayBuffer(8));
       const toBits = (s, t) => {                                // số thực: viết số thập phân; i32/i64: số nguyên
         if (t === 125) { dv.setFloat32(0, Number(s)); return BigInt(dv.getUint32(0)); }
         if (t === 124) { dv.setFloat64(0, Number(s)); return dv.getBigUint64(0); }
-        return BigInt.asUintN(64, BigInt(s));
+        return BigInt.asUintN(t === 123 ? 128 : 64, BigInt(s));   // v128: một số nguyên 128 bit (vd. 0x...)
       };
-      f.params.forEach((t, i) => buf.writeBigUInt64LE(toBits(nums[i] ?? 0, t), 8 + 8 * i));
+      f.params.forEach((t, i) => {
+        const v = toBits(nums[i] ?? 0, t);
+        buf.writeBigUInt64LE(v & 0xffffffffffffffffn, 8 + S * i);
+        if (t === 123) buf.writeBigUInt64LE(v >> 64n, 16 + S * i);
+      });
       const res = require("./tools/gia-lap-arm64.js").run(fs.readFileSync(linkElf()), { stdin: buf });
       process.stderr.write(Buffer.from(res.stderr));
       const o = Buffer.from(res.stdout), vals = [];
-      for (let i = 0; i < f.results.length && 16 + 8 * i <= o.length; i++) {
-        const v = o.readBigUInt64LE(8 + 8 * i);
+      for (let i = 0; i < f.results.length && 8 + S * (i + 1) <= o.length; i++) {
+        const v = o.readBigUInt64LE(8 + S * i);
         const t = f.results[i];
+        if (t === 123) { vals.push("0x" + (o.readBigUInt64LE(16 + S * i) << 64n | v).toString(16).padStart(32, "0")); continue; }
         if (t === 125) { dv.setUint32(0, Number(v & 0xffffffffn)); vals.push(String(dv.getFloat32(0))); }
         else if (t === 124) { dv.setBigUint64(0, v); vals.push(String(dv.getFloat64(0))); }
         else vals.push(String(t === 127 ? BigInt.asIntN(32, v) : BigInt.asIntN(64, v)));   // in có dấu như lệnh chay

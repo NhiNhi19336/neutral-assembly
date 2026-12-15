@@ -52,7 +52,7 @@ function link(asm) {
 }
 function build(src, opts) {
   const bytes = assemble(src).bytes, r = A.compile(bytes, opts);
-  return { bytes, elf: link(r.asm), funcs: r.funcs, asm: r.asm };
+  return { bytes, elf: link(r.asm), funcs: r.funcs, asm: r.asm, wide: r.wide };
 }
 const u64 = (v) => BigInt.asUintN(64, BigInt(v));
 // giá trị trả về của Node -> số 64 bit không dấu như bên ARM64 ghi ra (i32 nới không dấu)
@@ -89,15 +89,17 @@ const KIND_BY_CODE = Object.fromEntries(Object.entries(A.TRAPS).map(([k, n]) => 
 // Chạy một dãy lệnh gọi trên ARM64. Gặp bẫy thì chương trình dừng: ghi bẫy cho lệnh gọi đó,
 // rồi chạy lại từ đầu (trạng thái mới) cho các lệnh gọi sau, giống bên Node tạo phiên bản mới.
 function runArm(b, calls) {
-  const out = [];
+  const out = [], S = b.wide ? 16 : 8;
   let i = 0;
   while (i < calls.length) {
     const parts = [];
     for (let k = i; k < calls.length; k++) {
       const [name, args] = calls[k], f = b.funcs.find(f => f.name === name);
-      const buf = Buffer.alloc(8 * (1 + args.length));
+      // số hàm luôn 8 byte; mô-đun có v128 dùng ô 16 byte cho mọi đối số và kết quả (ở đây chỉ truyền số nguyên
+      // hay bit nên 8 byte cao là 0)
+      const buf = Buffer.alloc(8 + S * args.length);
       buf.writeBigUInt64LE(BigInt(f.index), 0);
-      args.forEach((a, j) => buf.writeBigUInt64LE(u64(a), 8 + 8 * j));
+      args.forEach((a, j) => buf.writeBigUInt64LE(u64(a), 8 + S * j));
       parts.push(buf);
     }
     const r = runElf(b.elf, Buffer.concat(parts), 5e8);
@@ -105,9 +107,13 @@ function runArm(b, calls) {
     let pos = 0;
     for (; i < calls.length; i++) {
       const f = b.funcs.find(f => f.name === calls[i][0]);
-      if (pos + 8 * (1 + f.results.length) > so.length) break;
-      assert.equal(so.readBigUInt64LE(pos), BigInt(f.results.length), "ô số kết quả sai"); pos += 8;
-      const vals = []; for (let k = 0; k < f.results.length; k++, pos += 8) vals.push(so.readBigUInt64LE(pos));
+      if (pos + 8 + S * f.results.length > so.length) break;
+      assert.equal(so.readBigUInt64LE(pos), BigInt(f.results.length), "ô số kết quả sai"); pos += 8;   // ô đầu luôn 8 byte
+      const vals = [];
+      for (let k = 0; k < f.results.length; k++, pos += S) {
+        vals.push(so.readBigUInt64LE(pos));
+        if (S === 16 && f.results[k] !== 0x7b) assert.equal(so.readBigUInt64LE(pos + 8), 0n, "8 byte cao của kết quả vô hướng khác 0");
+      }
       out.push({ vals });
     }
     if (r.code === 0) { assert.equal(i, calls.length, "chương trình thoát sớm"); assert.equal(pos, so.length, "thừa byte ra"); break; }
@@ -392,7 +398,7 @@ test("bộ dịch từ chối rõ ràng phần chưa hỗ trợ thay vì sinh m�
   assert.throws(() => A.compile(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 1, 4, 1, 0x60, 0, 0, 2, 35, 1, wn.length, ...wn, kn.length, ...kn, 0, 0])), /khong_co chưa hỗ trợ/);
   bad("@0:3 in moi in_so 127 :", /moi\.in_so chưa hỗ trợ/);                                    // mô-đun nhập khác WASI
   assert.throws(() => A.compile(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 2, 8, 1, 1, 0x61, 1, 0x62, 2, 0, 1])), /chỉ nhập được hàm/);  // nhập bộ nhớ a.b
-  bad(fs.readFileSync(path.join(ROOT, "vi-du", "tong-vecto.lenh"), "utf8"), /v128 chưa hỗ trợ/);
+  bad("@0:1 f 123 123 : 123\n@32 0 @32 1 @253:228\n@11", /@253:228 \(f32x4\.add\) chưa hỗ trợ/);  // làn số thực: chưa làm
 });
 
 // ---------------- 3c. bảng hàm, gọi gián tiếp, bộ nhớ khối ----------------
@@ -1436,6 +1442,248 @@ test("cố ý làm hỏng phần WASI mới (7 kiểu lỗi): lần nào bài so
     const asm = f(w.asm);
     assert.notEqual(asm, w.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
     assert.ok(detect(asm), `${name}: bài so không phát hiện`);
+  }
+});
+
+// ---------------- 3f. SIMD (v128) dịch ra NEON ----------------
+// Mỗi lệnh SIMD có một hàm bọc như tests/simd.test.js: vectơ vào đặt ở byte 0/16/32, vectơ ra ghi ở byte 48.
+// Số thực vô hướng vào/ra đi qua bit (reinterpret, ghi bộ nhớ) để so được từng bit. Mỗi lần thử là một dãy lệnh
+// gọi: w64 ghi đầu vào, gọi hàm bọc, r64 đọc 16 byte kết quả; cả dãy chạy trên ARM64 (bộ giả lập + qemu) và Node.
+// Bước này làm 184 lệnh làn số nguyên, logic, bộ nhớ, làn; 52 lệnh làn số thực (phép tính, so sánh, đổi kiểu) chưa làm.
+const BM = require("../src/bang-ma.js");
+const SIMDOPS = BM.OPS.filter(o => o.code === 253);
+const FLOAT_LANE = r => /f32|f64/.test(r) && !/splat|extract_lane|replace_lane/.test(r);   // phần 2, chưa dịch
+const VTC = { i32: 127, i64: 126, f32: 125, f64: 124, v128: 123 };
+const VSHIFTS = [0, 1, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65, -1, -8, -65, 2147483647, -2147483648];
+const VEDGE = {
+  8: [0n, 1n, -1n, 127n, -128n, 126n, -127n, 2n, 0x55n, -0x56n, 64n, -64n],
+  16: [0n, 1n, -1n, 32767n, -32768n, 32766n, -32767n, 255n, 256n, -256n, 0x5555n, 16384n, -16384n],
+  32: [0n, 1n, -1n, 2147483647n, -2147483648n, 65535n, 65536n, -65536n, 0x55555555n, 1073741824n, -1073741824n, 32767n, -32768n],
+  64: [0n, 1n, -1n, (1n << 63n) - 1n, -(1n << 63n), 1n << 32n, -(1n << 32n), 0xffffffffn, 0x80000000n, 2147483647n, -2147483648n],
+};
+const VW = { i8x16: 8, i16x8: 16, i32x4: 32, i64x2: 64, f32x4: 32, f64x2: 64 };
+// 16 byte -> [lo, hi] (2 số 64 bit không dấu)
+function vecPair(r, shape) {
+  const b = Buffer.alloc(16);
+  if (!shape || r() % 4 === 0) { for (let i = 0; i < 16; i++) b[i] = r() & 255; }
+  else {
+    const w = VW[shape], n = 128 / w;
+    for (let i = 0; i < n; i++) {
+      let x = r() % 4 ? pick(r, VEDGE[w]) : BigInt(r()) << 32n | BigInt(r());
+      x = BigInt.asUintN(w, x);
+      for (let k = 0; k < w / 8; k++) b[i * w / 8 + k] = Number((x >> BigInt(8 * k)) & 255n);
+    }
+  }
+  return [b.readBigUInt64LE(0), b.readBigUInt64LE(8)];
+}
+function vecSrc() {
+  const lines = ["@0:5 1", "@0:7 2 0 m",
+    "@0:1 w64 127 126", "@32 0 @32 1 @55 3 0", "@11",                 // w64(địa chỉ, giá trị)
+    "@0:1 r64 127 : 126", "@32 0 @41 3 0", "@11"];                    // r64(địa chỉ)
+  const fns = [];
+  const add = (name, params, results, body) => lines.push(`@0:1 ${name} ${params.map(t => VTC[t]).join(" ")} : ${results.map(t => VTC[t]).join(" ")}`, body, "@11");
+  function lanewise(op, name, imm) {
+    const res = op.push[0], viaMem = res === "v128" || res === "f32" || res === "f64";
+    let vi = 0, pi = 0, body = viaMem ? "@65 48 " : "";
+    const params = [];
+    for (const t of op.pop) {
+      if (t === "v128") body += `@65 ${16 * vi++} @253:0 `;
+      else if (t === "f32") { body += `@32 ${pi++} @190 `; params.push("i32"); }
+      else if (t === "f64") { body += `@32 ${pi++} @191 `; params.push("i64"); }
+      else { body += `@32 ${pi++} `; params.push(t); }
+    }
+    body += op.at + (imm !== undefined ? " " + imm : "") + (res === "v128" ? " @253:11" : res === "f32" ? " @56 2 0" : res === "f64" ? " @57 3 0" : "");
+    add(name, params, viaMem ? [] : [res], body);
+    return params;
+  }
+  const sh = [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31],
+    [31, 0, 16, 15, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 30], [0, 16, 1, 17, 2, 18, 3, 19, 4, 20, 5, 21, 6, 22, 7, 23],
+    [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3], [5, 29, 12, 18, 0, 31, 7, 23, 16, 2, 27, 9, 14, 20, 1, 30]];
+  const consts = [Array(16).fill(0), Array(16).fill(255), [0, 1, 127, 128, 255, 255, 128, 7, 8, 9, 10, 11, 12, 13, 14, 15], [222, 173, 190, 239, 1, 2, 3, 4, 250, 251, 252, 253, 0, 128, 64, 32]];
+  for (const op of SIMDOPS) {
+    if (FLOAT_LANE(op.ref)) continue;
+    const id = `s${op.sub}`;
+    const shape = (op.ref.match(/(i8x16|i16x8|i32x4|i64x2|f32x4|f64x2)/g) || []).pop() || null;   // dạng đầu vào (chữ cuối)
+    if (!op.imm) fns.push({ name: id, op, kind: "lane", shape, params: lanewise(op, id) });
+    else if (op.imm === "ln") for (let L = 0; L < op.lanes; L++) fns.push({ name: `${id}_${L}`, op, kind: "lane", shape, params: lanewise(op, `${id}_${L}`, String(L)) });
+    else if (op.imm === "shf") sh.forEach((ix, k) => fns.push({ name: `${id}_${k}`, op, kind: "lane", shape, params: lanewise(op, `${id}_${k}`, ix.join(" ")) }));
+    else if (op.imm === "v16") consts.forEach((bs, k) => { add(`${id}_${k}`, [], [], `@65 48 ${op.at} ${bs.join(" ")} @253:11`); fns.push({ name: `${id}_${k}`, op, kind: "lane", params: [] }); });
+    else if (op.imm === "mem") for (const off of [0, 7]) {
+      const name = `${id}_${off}`;
+      if (op.push.length) add(name, ["i32"], [], `@65 48 @32 0 ${op.at} ${op.align} ${off} @253:11`);
+      else add(name, ["i32"], [], `@32 0 @65 0 @253:0 ${op.at} 0 ${off}`);
+      fns.push({ name, op, kind: "mem", off, store: !op.push.length });
+    }
+    else if (op.imm === "ml") for (let L = 0; L < op.lanes; L++) {
+      const name = `${id}_${L}`, off = L % 2 ? 9 : 0;
+      if (op.push.length) add(name, ["i32"], [], `@65 48 @32 0 @65 0 @253:0 ${op.at} ${op.align} ${off} ${L} @253:11`);
+      else add(name, ["i32"], [], `@32 0 @65 0 @253:0 ${op.at} ${op.align} ${off} ${L}`);
+      fns.push({ name, op, kind: "mem", off, store: !op.push.length });
+    }
+  }
+  return { src: lines.join("\n") + "\n", fns };
+}
+const VEC = vecSrc();
+function scalarArg(r, t, op) {
+  if (/\.sh[lr]/.test(op.ref)) return BigInt.asUintN(32, BigInt(pick(r, [...VSHIFTS, r()])));
+  if (t === "i64") return BigInt.asUintN(64, r() % 3 ? pick(r, VEDGE[64]) : BigInt(r()) << 32n | BigInt(r()));
+  if (t === "i32" && /^f32/.test(op.ref)) return BigInt(r() % 4 ? pick(r, [0, 0x80000000, 0x7f800000, 0xff800000, 0x7fc00001, 0x7fa00000, 0x3f800000, 1]) : r());
+  return BigInt.asUintN(32, r() % 3 ? pick(r, [...VEDGE[8], ...VEDGE[16], ...VEDGE[32]]) : BigInt(r()));
+}
+const R48 = [["r64", [48]], ["r64", [56]]];
+function vecCalls(seed, trials) {
+  const r = rng(seed), calls = [];
+  for (const f of VEC.fns) {
+    for (let t = 0; t < (f.kind === "mem" ? Math.max(4, trials >> 2) : trials); t++) {
+      if (f.kind === "mem") {
+        const addr = 1024 + r() % 32;
+        for (let k = 0; k < 8; k++) calls.push(["w64", [1024 + 8 * k, vecPair(r, null)[0]]]);
+        vecPair(r, null).forEach((x, k) => calls.push(["w64", [8 * k, x]]));
+        calls.push(["w64", [48, 0xeeeeeeeeeeeeeeeen]], ["w64", [56, 0xeeeeeeeeeeeeeeeen]]);
+        calls.push([f.name, [addr]]);
+        if (f.store) for (let k = 0; k < 8; k++) calls.push(["r64", [1024 + 8 * k]]);
+        else calls.push(...R48);
+        continue;
+      }
+      const src = f.shape && !/swizzle|shuffle/.test(f.op.ref) ? f.shape : null;
+      const vs = [0, 1, 2].map(() => vecPair(r, r() % 5 ? src : pick(r, [null, "i8x16", "i16x8", "i32x4", "i64x2"])));
+      // một phần lần thử: b = a, hoặc b chỉ khác a ở bit dấu của mỗi làn (bắt lỗi so bằng, lấy nhỏ/lớn, bão hoà)
+      if (r() % 4 === 0) vs[1] = r() & 1 ? vs[0].slice() : vs[0].map(x => x ^ 0x8080808080808080n);
+      // nửa vectơ bằng 0 (hay toàn bit 1): bắt lỗi chỉ xét 8 byte thấp hoặc cao (any_true, all_true, bitmask)
+      if (r() % 6 === 0) vs[0][r() & 1] = r() & 1 ? 0n : 0xffffffffffffffffn;
+      if (t === 0) vs[0] = [0n, 0x0000008000000000n]; else if (t === 1) vs[0] = [0x0000000000800000n, 0n];   // ca cố định
+      if (/swizzle/.test(f.op.ref) && r() & 1) vs[1] = [0, 1].map(() => Buffer.from(Array.from({ length: 8 }, () => pick(r, [0, 1, 15, 16, 17, 31, 127, 128, 255, r() % 16]))).readBigUInt64LE(0));
+      vs.forEach(([lo, hi], k) => calls.push(["w64", [32 * k / 2, lo]], ["w64", [32 * k / 2 + 8, hi]]));
+      calls.push([f.name, f.params.map(t => scalarArg(r, t, f.op))]);
+      if (!f.op.push.length || f.op.push[0] !== "i32" && f.op.push[0] !== "i64") calls.push(...R48);
+    }
+  }
+  return calls;
+}
+// địa chỉ sát mép bộ nhớ 1 trang: ea + cỡ = 65536 thì được, lố 1 byte thì bẫy; địa chỉ quay vòng 32 bit cũng bẫy
+function vecEdgeCalls() {
+  const calls = [];
+  for (const f of VEC.fns.filter(f => f.kind === "mem"))
+    for (const s of [0, 1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17]) calls.push([f.name, [65536 - f.off - s]]);
+  for (const f of VEC.fns.filter(f => f.kind === "mem")) for (const a of [0xffffffff, 0xfffffff9, 0x80000000, 65536]) calls.push([f.name, [a]]);
+  return calls;
+}
+const VCTL = () => fs.readFileSync(path.join(__dirname, "arm64", "vecto-khac.lenh"), "utf8");
+
+test("SIMD: 184 lệnh làn số nguyên, logic, nạp/ghi, làn, shuffle, hằng: ARM64 (NEON) khớp Node từng bit, mọi chỉ số làn", { skip: skipLLVM, timeout: 900000 }, (t) => {
+  const b = build(VEC.src);
+  assert.ok(b.wide, "mô-đun có v128 phải dùng ô 16 byte");
+  const covered = new Set(VEC.fns.map(f => f.op.sub));
+  assert.equal(covered.size, 184);
+  assert.equal(SIMDOPS.filter(o => FLOAT_LANE(o.ref)).length, 52);
+  let n = 0;
+  for (const seed of [11, 23, 37]) {
+    const r = compare(b, vecCalls(seed * 7919, 12));
+    assert.deepEqual(r.bad.slice(0, 5), []); n += r.n;
+  }
+  const e = compare(b, vecEdgeCalls());
+  assert.deepEqual(e.bad.slice(0, 5), []);
+  const traps = e.arm.filter(x => x.trap).length;
+  assert.ok(traps > 100 && traps < e.n, `số bẫy ${traps}/${e.n}`);
+  t.diagnostic(`${n} lệnh gọi thường + ${e.n} lệnh gọi sát mép (${traps} bẫy oob)`);
+});
+
+test("SIMD: lệnh làn số thực chưa dịch thì từ chối rõ ràng, nêu tên lệnh; khung quá 16 KiB thì từ chối", () => {
+  assert.throws(() => A.compile(assemble("@0:1 f 127 : 127\n@0:2 " + "123 ".repeat(1100) + "\n@32 0\n@11").bytes), /khung hàm 0 quá lớn/);
+  for (const op of SIMDOPS.filter(o => FLOAT_LANE(o.ref))) {
+    const p = op.pop.map(t => VTC[t]), body = op.pop.map((_, i) => `@32 ${i}`).join(" ") + " " + op.at;
+    assert.throws(() => A.compile(assemble(`@0:1 f ${p.join(" ")} : ${op.push.map(t => VTC[t]).join(" ")}\n${body}\n@11`).bytes),
+      new RegExp(`@253:${op.sub} \\(${op.ref.replace(/\./g, "\\.")}\\) chưa hỗ trợ`));
+  }
+});
+
+test("SIMD: v128 qua tham số, kết quả, biến cục bộ/toàn cục, select, khối, br/br_if/br_table, vòng lặp, gọi trực tiếp/gián tiếp, nhiều kết quả, khung lớn", { skip: skipLLVM, timeout: 300000 }, (t) => {
+  const b = build(VCTL());
+  assert.ok(b.wide);
+  const r = rng(4242), V = () => BigInt(r()) << 32n | BigInt(r()), calls = [];
+  const names = b.funcs.filter(f => f.name && f.name !== "w64" && f.name !== "r64" && !f.import).map(f => f.name);
+  for (let k = 0; k < 400; k++) {
+    for (let a = 0; a < 64; a += 8) calls.push(["w64", [a, V()]]);
+    const name = pick(r, names), f = b.funcs.find(x => x.name === name);
+    calls.push([name, f.params.map(() => BigInt(pick(r, [0, 1, 2, 3, 4, 5, 7, 0xffffffff, r()])))]);
+    for (let a = 48; a < 128; a += 8) calls.push(["r64", [a]]);
+  }
+  const c = compare(b, calls);
+  assert.deepEqual(c.bad.slice(0, 5), []);
+  const k = {}; c.arm.forEach(x => { if (x.trap) k[x.trap] = (k[x.trap] || 0) + 1; });
+  assert.ok(k.stack > 0 && (k.table || 0) + (k.null || 0) + (k.sig || 0) > 0, JSON.stringify(k));
+  t.diagnostic(`${c.n} lệnh gọi, ${names.length} hàm, bẫy ${JSON.stringify(k)}`);
+});
+
+test("SIMD: bài mẫu vi-du/tong-vecto.lenh chạy trên ARM64 như Node", { skip: skipLLVM }, () => {
+  const b = build(fs.readFileSync(path.join(ROOT, "vi-du", "tong-vecto.lenh"), "utf8"));
+  const calls = [];
+  for (let i = 0; i < 37; i++) calls.push(["ghi", [i, i * 7 - 50]]);
+  for (const n of [0, 1, 3, 4, 5, 8, 10, 11, 36, 37]) calls.push(["tong", [n]]);
+  const c = compare(b, calls);
+  assert.deepEqual(c.bad, []);
+  assert.equal(c.arm[c.arm.length - 1].vals[0], BigInt(37 * 36 / 2 * 7 - 37 * 50 >>> 0));
+});
+
+test("SIMD: mô-đun WASI có v128 vẫn gọi đúng hàm WASI (tham số ô 16 byte đổi về 8 byte)", { skip: skipLLVM }, () => {
+  const src = [
+    "@0:3 viet wasi_snapshot_preview1 fd_write 127 127 127 127 : 127",
+    "@0:5 1", "@0:7 2 0 memory",
+    "@0:1 -dem 123 : 123",                                          // hàm nội bộ nhận và trả v128
+    "@32 0 @32 0 @253:110", "@11",
+    "@0:1 _start",
+    "@65 100 @253:12 72 105 33 10 0 0 0 0 0 0 0 0 0 0 0 0 @253:11", // "Hi!\n"
+    "@65 0 @65 100 @54 2 0 @65 4 @65 4 @54 2 0",
+    "@65 1 @65 0 @65 1 @65 8 @16 viet @26",
+    "@65 112 @253:12 33 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 @16 dem @253:11",   // 33 + 33 = 66 = "B"
+    "@65 113 @65 10 @58 0 0",
+    "@65 0 @65 112 @54 2 0 @65 4 @65 2 @54 2 0",
+    "@65 1 @65 0 @65 1 @65 8 @16 viet @26", "@11",
+  ].join("\n");
+  const bytes = assemble(src).bytes, rr = A.compile(bytes);
+  assert.ok(rr.wide);
+  const r = runElf(link(rr.asm));
+  assert.equal(r.code, 0);
+  assert.equal(Buffer.from(r.stdout).toString(), "Hi!\nB\n");
+  const n = nodeWasi(bytes, {}, Buffer.alloc(0));
+  assert.equal(n.stdout.toString(), "Hi!\nB\n");
+});
+
+test("cố ý làm hỏng phần SIMD (9 kiểu lỗi): lần nào bài so với Node cũng phát hiện", { skip: skipLLVM, timeout: 900000 }, () => {
+  const b = build(VEC.src), calls = vecCalls(99991, 4).concat(vecEdgeCalls());
+  const cb = build(VCTL()), r = rng(5), V = () => BigInt(r()) << 32n | BigInt(r()), ccalls = [];
+  for (let k = 0; k < 60; k++) {
+    for (let a = 0; a < 64; a += 8) ccalls.push(["w64", [a, V()]]);
+    for (const f of cb.funcs.filter(f => f.name && !f.import && f.name !== "w64" && f.name !== "r64")) {
+      ccalls.push([f.name, f.params.map(() => BigInt(r() % 6))]);
+      for (let a = 48; a < 128; a += 8) ccalls.push(["r64", [a]]);
+    }
+  }
+  const muts = [
+    ["so lớn hơn có dấu thành không dấu", s => s.replace(/cmgt v0\.(16b|8h|4s|2d), v0/g, "cmhi v0.$1, v0")],
+    ["dịch phải có dấu thành không dấu", s => s.replace(/sshl v0/g, "ushl v0")],
+    ["thu hẹp bão hoà thành cắt bớt", s => s.replace(/sqxtn v0/g, "xtn v0")],
+    ["cộng bão hoà thành cộng thường", s => s.replace(/uqadd v0/g, "add v0")],
+    ["bỏ kiểm biên khi nạp", s => s.replace(/b\.hi __trap_oob/g, "nop")],
+    ["shuffle chỉ tra 16 byte của vectơ đầu", s => s.replace(/tbl v0\.16b, \{v1\.16b, v2\.16b\}/g, "tbl v0.16b, {v1.16b}")],
+    ["any_true chỉ xét 8 byte thấp", s => s.replace(/umaxv b0, v0\.16b/g, "umaxv b0, v0.8b")],
+  ];
+  for (const [name, f] of muts) {
+    const asm = f(b.asm);
+    assert.notEqual(asm, b.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
+    let found; try { found = compare({ ...b, elf: link(asm) }, calls).bad.length > 0; } catch { found = true; }
+    assert.ok(found, `${name}: bài so không phát hiện`);
+  }
+  // hai lỗi ở đường đi của ô 16 byte, thử trên bài điều khiển
+  const ctl = [
+    ["kết quả v128 khi về chỉ chép 8 byte", s => s.replace(/str q9, \[x11, #/g, "str d9, [x11, #")],
+    ["global.get v128 chỉ chép 8 byte", s => s.replace(/ldr q9, \[x26, #/g, "ldr d9, [x26, #")],
+  ];
+  for (const [name, f] of ctl) {
+    const asm = f(cb.asm);
+    assert.notEqual(asm, cb.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
+    let found; try { found = compare({ ...cb, elf: link(asm) }, ccalls).bad.length > 0; } catch { found = true; }
+    assert.ok(found, `${name}: bài so không phát hiện`);
   }
 });
 

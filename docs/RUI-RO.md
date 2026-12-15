@@ -215,16 +215,30 @@ Còn chưa kiểm ở bước này: ổ cắm thật (WASI preview1 không có c
 
 Còn chưa kiểm ở bước này: chip ARM thật; nhập bảng hay biến toàn cục externref từ môi trường (chưa hỗ trợ); externref khác null mang số 0 không đưa vào được qua giao thức gọi.
 
+## 16. SIMD sang NEON cho ARM64 (phần số nguyên)
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| Đổi cỡ ô sang 16 byte làm hỏng mô-đun cũ (bản đang được dùng thử) | Mô-đun không có v128 vẫn dùng ô 8 byte. Dịch mọi tệp `.lenh` trong repo bằng bản cũ và bản mới, so hợp ngữ: 22/22 giống hệt từng chữ; cả 97 bài thử cũ qua. Mã @ không đổi | Không đổi |
+| Chỗ nào chỉ chép 8 byte của v128 (biến, biến toàn cục, kết quả, tham số, khối) | Bài điều khiển đưa v128 qua mọi đường đó. Đột biến kết quả khi về và `global.get` chỉ chép 8 byte: cả 2 bị bắt | Đủ 16 byte |
+| Lệnh NEON chọn sai (có dấu và không dấu, bão hoà, đảo toán hạng ở lt/le) | So từng bit với Node trên 184 lệnh, mọi chỉ số làn, biên từng làn; 7 đột biến lệnh (cmgt/cmhi, sshl/ushl, sqxtn/xtn, uqadd/add, bỏ kiểm biên, shuffle, any_true): cả 7 bị bắt | Khớp |
+| Bộ giả lập sai cùng kiểu với bộ dịch | Mọi tệp ELF chạy cả trên qemu-aarch64 và bộ giả lập, phải giống hệt. Phần NEON của bộ giả lập chỉ đối chiếu với qemu (chưa có mốc thứ ba) | Giống nhau |
+| Bài so qua vì đầu vào hiếm khi chạm ca khó | Thêm ca nửa vectơ bằng 0 hay toàn bit 1, b = a, b chỉ khác bit dấu; sau khi đột biến any_true lọt ở lần đầu thì thêm ca cố định và bài bắt được | Qua |
+| Khung lớn: độ lệch quá tầm lệnh `add`/`ldr` | Khung 1 000 biến v128 chạy đúng; 1 100 biến thì bộ dịch từ chối rõ (quá 16 368 byte) | Qua |
+| Hàm WASI nhận sai đối số khi mô-đun dùng ô 16 byte | Đoạn đệm chép tham số về ô 8 byte; chương trình WASI có v128 in đúng như Node trên qemu và bộ giả lập | Qua |
+
+Còn chưa kiểm ở bước này: chip ARM thật; 52 lệnh làn số thực (chưa dịch); gọi thẳng một hàm nhập qua giao thức gọi hay qua `call_indirect` trong mô-đun ô rộng (cùng đoạn đệm với lời gọi thường, chưa có bài riêng).
+
 ## Còn mở
 
 - Giao diện trang demo chưa được bấm thử trong trình duyệt thật: máy dựng không có Chromium, và việc cài thêm trình duyệt được để lại.
-- Bản ARM64 (số nguyên, số thực, bảng hàm, bộ nhớ khối, 46 hàm WASI) đã chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. Còn thiếu SIMD sang NEON. WASI trên ARM64 mới so với Node; ổ cắm chưa chạy trên ổ cắm thật.
-- Bộ giả lập ARM64 có số nguyên, số thực vô hướng và 41 lời gọi hệ thống; phần số nguyên đối chiếu với x86-64 thật, phần số thực chỉ đối chiếu với qemu (chưa có mốc thứ ba).
+- Bản ARM64 (số nguyên, số thực, bảng hàm, bộ nhớ khối, 46 hàm WASI) đã chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. SIMD sang NEON mới có phần số nguyên (184 lệnh), còn thiếu 52 lệnh làn số thực. WASI trên ARM64 mới so với Node; ổ cắm chưa chạy trên ổ cắm thật.
+- Bộ giả lập ARM64 có số nguyên, số thực vô hướng, NEON số nguyên và 41 lời gọi hệ thống; phần NEON chỉ đối chiếu với qemu; phần số nguyên đối chiếu với x86-64 thật, phần số thực chỉ đối chiếu với qemu (chưa có mốc thứ ba).
 - Chưa đối chiếu chéo với WABT (`wat2wasm`, `wasm-validate`): việc cài WABT trên máy dựng bị chặn. Đối chiếu hiện dựa vào đặc tả và bộ kiểm của V8.
 - Tệp `.wasm` lạ (không do `ghep.js` sinh) khi tách rồi ghép lại có thể gộp biến cục bộ khác nhóm: đúng nghĩa nhưng không chắc giống từng byte.
 - Phép so `f32.convert_i64` tránh ca làm tròn hai lần trong cách tính tham chiếu; ca đó chưa có phép so riêng.
 - Các đề xuất mới hơn 2.0 (SIMD nới lỏng, ngoại lệ, gọi đuôi, GC, nhiều bộ nhớ) chưa có.
-- SIMD mới chạy thật trên V8 của Node và JavaScriptCore của Bun (x86-64). Trên ARM64 (NEON) và trên máy ảo cho vi điều khiển chưa chạy thử; WAMR, wasm3 hỗ trợ SIMD khác nhau theo bản.
+- SIMD mới chạy thật trên V8 của Node và JavaScriptCore của Bun (x86-64). Trên ARM64 (NEON) mới chạy phần số nguyên trên qemu và bộ giả lập; trên máy ảo cho vi điều khiển chưa chạy thử; WAMR, wasm3 hỗ trợ SIMD khác nhau theo bản.
 - Phép so SIMD dùng đầu vào ngẫu nhiên có hạt giống cố định cộng biên; không phải thử hết mọi giá trị.
 - Độ lệch của đoạn chỉ nhận hằng `i32.const`; độ lệch bằng `global.get` (hợp lệ trong đặc tả) chưa viết được.
 - Chưa nhập được bảng, bộ nhớ, biến toàn cục từ môi trường; chỉ nhập hàm.

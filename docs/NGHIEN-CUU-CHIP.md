@@ -94,7 +94,7 @@ Trên trình duyệt hay Node, hàm đó là JavaScript. Trên Linux hay Android
 2. Thêm các bản mở rộng của WebAssembly 2.0 trừ SIMD: nới dấu (192–196), tiền tố 252 (cắt bão hòa, bộ nhớ khối, bảng), tham chiếu, nhiều giá trị trả về (đã xong, 201 mã, đối chiếu với đặc tả 2.0). Lệnh có tiền tố viết `@252:k`; không viết `@252.k` vì dấu chấm đã có nghĩa là toán hạng.
    SIMD 128-bit, tiền tố 253 (đã xong, 236 mã, tổng 437, đối chiếu với đặc tả 2.0, chạy thật từng làn). Trên chip, mỗi lệnh v128 ứng với lệnh vectơ của máy: NEON trên ARM64, SSE trên x86-64; vi điều khiển không có khối vectơ thì máy ảo tự chia ra từng làn.
 3. Nối WASI preview1 làm cổng hệ điều hành (đã xong: 46 hàm đối chiếu với witx, 41 hàm chạy thật trên `node:wasi`, bài mẫu chạy giống nhau trên Node và Bun).
-4. Bộ hạ một lượt theo khuôn ra hợp ngữ ARM64 (201 mã: mọi lệnh 2.0 trừ SIMD, xem `docs/ARM64.md`). Kết quả so với bản `.wasm` trên Node qua hơn 98 000 lệnh gọi, chạy trên qemu-aarch64 và bộ giả lập; đủ 46 hàm WASI preview1 (đối số, đồng hồ, tệp, thư mục, liên kết, poll, tín hiệu, ổ cắm) dịch thành lời gọi hệ thống Linux, so với `node:wasi`. Còn phải chạy trên chip ARM64 thật.
+4. Bộ hạ một lượt theo khuôn ra hợp ngữ ARM64 (385 mã: mọi lệnh 2.0 trừ 52 lệnh SIMD làn số thực; SIMD số nguyên ra NEON; xem `docs/ARM64.md`). Kết quả so với bản `.wasm` trên Node qua hơn 200 000 lệnh gọi, chạy trên qemu-aarch64 và bộ giả lập; đủ 46 hàm WASI preview1 (đối số, đồng hồ, tệp, thư mục, liên kết, poll, tín hiệu, ổ cắm) dịch thành lời gọi hệ thống Linux, so với `node:wasi`. Còn phải chạy trên chip ARM64 thật.
 
 ## Nguồn tham khảo
 

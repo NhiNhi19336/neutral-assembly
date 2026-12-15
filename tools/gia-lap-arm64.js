@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Bộ giả lập ARM64 (AArch64) nhỏ để chạy tệp ELF tĩnh do LLVM (clang + ld.lld) dịch ra, trên máy không phải ARM.
-// Chỉ có chế độ người dùng Linux: nạp ELF, chạy lệnh số nguyên, số thực vô hướng (thanh ghi s, d), nạp/ghi bộ nhớ, rẽ nhánh,
+// Chỉ có chế độ người dùng Linux: nạp ELF, chạy lệnh số nguyên, số thực vô hướng (thanh ghi s, d), các lệnh NEON số nguyên mà
+// bộ dịch dùng (thanh ghi q đủ 128 bit; phần này chỉ đối chiếu với qemu), nạp/ghi bộ nhớ, rẽ nhánh,
 // và các lời gọi hệ thống mà bộ dịch dùng (lớp Os ở dưới): đọc/ghi (kể cả theo vị trí và nhiều iovec), mở/đóng, thư mục
 // (getdents64, mkdirat, unlinkat, renameat2, linkat, symlinkat, readlinkat), stat, utimensat, ftruncate, fsync, fcntl,
 // lseek, fadvise64, ppoll, kill/getpid, ổ cắm (sendmsg, recvmsg, shutdown, accept4, getsockopt, getsockname), đồng hồ,
@@ -37,6 +38,8 @@ const sext = (v, n) => (v & (1 << (n - 1))) ? v - (1 << n) : v;              // 
 const mask = n => n === 64 ? M64 : (1n << BigInt(n)) - 1n;
 const sint = (v, n) => BigInt.asIntN(n, v);
 const ones = n => (1n << BigInt(n)) - 1n;
+const lane = (v, e, k) => (v >> BigInt(e * k)) & mask(e);                       // làn k (cỡ e bit) của vectơ v
+const fromLanes = (ls, e) => ls.reduce((a, x, k) => a | ((x & mask(e)) << BigInt(e * k)), 0n);
 function ror(v, r, n) { r %= n; if (!r) return v & mask(n); return ((v >> BigInt(r)) | (v << BigInt(n - r))) & mask(n); }
 function replicate(v, e, n) { let o = 0n; for (let i = 0; i < n; i += e) o |= v << BigInt(i); return o & mask(n); }
 function highestSetBit(x, n) { for (let i = n - 1; i >= 0; i--) if ((x >> i) & 1) return i; return -1; }
@@ -94,7 +97,8 @@ class Cpu {
   constructor(elf, opts = {}) {
     this.mem = new Mem();
     this.x = new Array(31).fill(0n); this.sp = 0n; this.pc = 0;
-    this.f = new Array(32).fill(0n);                                           // 64 bit thấp của v0..v31 (chỉ dùng s, d)
+    this.f = new Array(32).fill(0n);                                           // 64 bit thấp của v0..v31 (s, d là phần thấp của chúng)
+    this.fh = new Array(32).fill(0n);                                          // 64 bit cao của v0..v31 (lệnh NEON); ghi s, d thì xoá về 0
     this.n = this.z = this.c = this.v = false;
     this.stdin = opts.stdin || new Uint8Array(0); this.inPos = 0;
     this.out = []; this.err = []; this.steps = 0; this.maxSteps = opts.maxSteps || 2e8;
@@ -236,11 +240,17 @@ class Cpu {
     }
     // ---- nạp, ghi ----
     if ((op0 & 0b0101) === 0b0100) {
-      if ((i >>> 26) & 1) {                                                     // LDR/STR thanh ghi s, d (độ lệch không dấu)
+      if ((i >>> 26) & 1) {                                                     // LDR/STR thanh ghi s, d, q (độ lệch không dấu)
         const size = bits(i, 31, 30), opc = bits(i, 23, 22), Rt = i & 31;
-        if (bits(i, 29, 24) !== 0b111101 || size < 2 || opc > 1) this.bad(i, pc);
+        if (bits(i, 29, 24) !== 0b111101) this.bad(i, pc);
+        if (size === 0 && opc >= 2) {                                           // q: 16 byte
+          const a = Number(this.get(Rn, true, true)) + bits(i, 21, 10) * 16;
+          if (opc === 3) this.setV(Rt, this.mem.read(a, 16)); else this.mem.write(a, 16, this.V(Rt));
+          return;
+        }
+        if (size < 2 || opc > 1) this.bad(i, pc);
         const bytes = 1 << size, a = Number(this.get(Rn, true, true)) + bits(i, 21, 10) * bytes;
-        if (opc) this.f[Rt] = this.mem.read(a, bytes);                          // ghi s xoá phần trên
+        if (opc) { this.f[Rt] = this.mem.read(a, bytes); this.fh[Rt] = 0n; }    // ghi s, d xoá phần trên
         else this.mem.write(a, bytes, this.f[Rt] & mask(8 * bytes));
         return;
       }
@@ -380,6 +390,153 @@ class Cpu {
     }
     // ---- số thực vô hướng ----
     if ((i & 0x7f200000) === 0x1e200000) { this.fp(i, pc); return; }
+    // ---- NEON (Advanced SIMD, dạng vectơ) ----
+    if ((i >>> 31) === 0 && bits(i, 28, 25) === 0b0111) { this.simd(i, pc); return; }
+    this.bad(i, pc);
+  }
+  V(r) { return (this.fh[r] << 64n) | this.f[r]; }
+  setV(r, v, q = true) { this.f[r] = v & M64; this.fh[r] = q ? (v >> 64n) & M64 : 0n; }      // Q = 0: ghi 64 bit thấp, xoá phần cao
+  // Lệnh NEON mà bộ dịch dùng, theo mã giả trong sách Arm (phần C7 Advanced SIMD). Lệnh khác dừng lại, không đoán.
+  simd(i, pc) {
+    const Q = (i >>> 30) & 1, U = (i >>> 29) & 1, size = bits(i, 23, 22), Rd = i & 31, Rn = (i >>> 5) & 31, Rm = (i >>> 16) & 31;
+    const W = Q ? 128 : 64;
+    const out = v => this.setV(Rd, v & mask(W), Q === 1);
+    if (bits(i, 28, 24) === 0b01110 && (i >>> 21) & 1) {
+      if ((i >>> 10) & 1) return this.simd3(i, pc, Q, U, size, Rd, Rn, Rm, W, out);
+      const o = bits(i, 11, 10), mid = bits(i, 20, 17);
+      if (o === 2 && mid === 0) return this.simd2(i, pc, Q, U, size, Rd, Rn, W, out);
+      if (o === 2 && mid === 0b1000) {                                          // theo cả vectơ: SMAXV, UMAXV, SMINV, UMINV
+        const op = bits(i, 16, 12), e = 8 << size;
+        if (size === 3 || (size === 2 && !Q) || (op !== 10 && op !== 26)) this.bad(i, pc);
+        const a = this.V(Rn); let r = null;
+        for (let k = 0; k < W / e; k++) {
+          const x = U ? lane(a, e, k) : sint(lane(a, e, k), e);
+          if (r === null || (op === 10 ? x > r : x < r)) r = x;
+        }
+        this.setV(Rd, BigInt.asUintN(e, r), false); return;
+      }
+      if (o === 0 && bits(i, 15, 12) === 0b1100 && size < 3) {                  // SMULL, UMULL (Q = 1: SMULL2, UMULL2 lấy nửa cao)
+        const e = 8 << size, a = this.V(Rn), b = this.V(Rm), base = Q ? 64 / e : 0, r = [];
+        for (let k = 0; k < 64 / e; k++) {
+          const x = lane(a, e, base + k), y = lane(b, e, base + k);
+          r.push(U ? x * y : sint(x, e) * sint(y, e));
+        }
+        this.setV(Rd, fromLanes(r, 2 * e)); return;
+      }
+      this.bad(i, pc);
+    }
+    if (bits(i, 28, 21) === 0b01110000 && !((i >>> 15) & 1) && (i >>> 10) & 1) {   // chép làn: DUP, INS, SMOV, UMOV
+      const imm5 = bits(i, 20, 16), imm4 = bits(i, 14, 11);
+      if (!(imm5 & 15)) this.bad(i, pc);
+      const sz = imm5 & 1 ? 0 : imm5 & 2 ? 1 : imm5 & 4 ? 2 : 3, e = 8 << sz, idx = imm5 >> (sz + 1);
+      const put = (v, k, x) => (v & ~(mask(e) << BigInt(e * k))) | ((x & mask(e)) << BigInt(e * k));
+      if (U) {                                                                  // INS (phần tử): Vd.T[idx] = Vn.T[imm4 >> sz]
+        if (!Q) this.bad(i, pc);
+        this.setV(Rd, put(this.V(Rd), idx, lane(this.V(Rn), e, imm4 >> sz))); return;
+      }
+      if (imm4 === 0 || imm4 === 1) {                                           // DUP (phần tử), DUP (thanh ghi thường)
+        if (sz === 3 && !Q) this.bad(i, pc);
+        const x = imm4 === 0 ? lane(this.V(Rn), e, idx) : this.get(Rn, true) & mask(e);
+        out(fromLanes(Array(W / e).fill(x), e)); return;
+      }
+      if (imm4 === 3) { if (!Q) this.bad(i, pc); this.setV(Rd, put(this.V(Rd), idx, this.get(Rn, true))); return; }   // INS (thanh ghi thường)
+      if (imm4 === 5 || imm4 === 7) {                                           // SMOV, UMOV: Q chọn đích w hay x
+        const x = lane(this.V(Rn), e, idx);
+        if (imm4 === 7 && (Q ? sz !== 3 : sz === 3)) this.bad(i, pc);
+        if (imm4 === 5 && (Q ? sz > 2 : sz > 1)) this.bad(i, pc);
+        this.set(Rd, Q === 1, imm4 === 7 ? x : BigInt.asUintN(64, sint(x, e))); return;
+      }
+      this.bad(i, pc);
+    }
+    if (!U && bits(i, 28, 21) === 0b01110000 && !((i >>> 15) & 1) && bits(i, 12, 10) === 0) {   // TBL (TBX chưa dùng)
+      const regs = bits(i, 14, 13) + 1, idx = this.V(Rm);
+      let tab = 0n; for (let k = 0; k < regs; k++) tab |= this.V((Rn + k) % 32) << BigInt(128 * k);
+      const r = [];
+      for (let k = 0; k < W / 8; k++) { const j = Number(lane(idx, 8, k)); r.push(j < 16 * regs ? lane(tab, 8, j) : 0n); }
+      out(fromLanes(r, 8)); return;
+    }
+    if (bits(i, 28, 23) === 0b011110 && bits(i, 22, 19) && bits(i, 15, 10) === 0b101001) {   // SSHLL, USHLL (SXTL, UXTL là độ dịch 0)
+      const immh = bits(i, 22, 19), e = immh === 1 ? 8 : immh >> 1 === 1 ? 16 : immh >> 2 === 1 ? 32 : 0;
+      if (!e) this.bad(i, pc);
+      const sh = BigInt(((immh << 3) | bits(i, 18, 16)) - e), a = this.V(Rn), base = Q ? 64 / e : 0, r = [];
+      for (let k = 0; k < 64 / e; k++) { const x = lane(a, e, base + k); r.push((U ? x : sint(x, e)) << sh); }
+      this.setV(Rd, fromLanes(r, 2 * e)); return;
+    }
+    this.bad(i, pc);
+  }
+  // ba thanh ghi cùng cỡ làn
+  simd3(i, pc, Q, U, size, Rd, Rn, Rm, W, out) {
+    const op = bits(i, 15, 11), a = this.V(Rn) & mask(W), b = this.V(Rm) & mask(W);
+    if (op === 3) {                                                             // AND BIC ORR ORN / EOR BSL BIT BIF (size chọn lệnh)
+      const d = this.V(Rd) & mask(W), nb = ~b & mask(W);
+      const r = U ? [a ^ b, (d & a) | (~d & mask(W) & b), (d & ~b & mask(W)) | (a & b), (d & b) | (a & nb)][size] : [a & b, a & nb, a | b, a | nb][size];
+      return out(r);
+    }
+    if (op >= 24) this.bad(i, pc);                                              // số thực vectơ: chưa dùng
+    const e = 8 << size, L = W / e;
+    if (size === 3 && !Q) this.bad(i, pc);
+    const lo = -(1n << BigInt(e - 1)), hi = (1n << BigInt(e - 1)) - 1n, uhi = mask(e);
+    const sat = (x, l, h) => x < l ? l : x > h ? h : x;
+    const S = x => sint(x, e);
+    let f;
+    switch (op) {
+      case 1: f = U ? (x, y) => sat(x + y, 0n, uhi) : (x, y) => sat(S(x) + S(y), lo, hi); break;                  // SQADD, UQADD
+      case 2: f = U ? (x, y) => (x + y + 1n) >> 1n : (x, y) => (S(x) + S(y) + 1n) >> 1n; break;                    // SRHADD, URHADD
+      case 5: f = U ? (x, y) => sat(x - y, 0n, uhi) : (x, y) => sat(S(x) - S(y), lo, hi); break;                  // SQSUB, UQSUB
+      case 6: f = U ? (x, y) => x > y ? -1n : 0n : (x, y) => S(x) > S(y) ? -1n : 0n; break;                      // CMGT, CMHI
+      case 7: f = U ? (x, y) => x >= y ? -1n : 0n : (x, y) => S(x) >= S(y) ? -1n : 0n; break;                    // CMGE, CMHS
+      case 8: f = (x, y) => {                                                   // SSHL, USHL: độ dịch là byte thấp có dấu của làn y
+        const s = Number(sint(y & 0xffn, 8)), v = U ? x : S(x);
+        if (s >= 0) return s >= e ? 0n : v << BigInt(s);
+        return -s >= e ? (U ? 0n : (v < 0n ? -1n : 0n)) : v >> BigInt(-s);
+      }; break;
+      case 12: f = U ? (x, y) => x > y ? x : y : (x, y) => S(x) > S(y) ? x : y; break;                             // SMAX, UMAX
+      case 13: f = U ? (x, y) => x < y ? x : y : (x, y) => S(x) < S(y) ? x : y; break;                             // SMIN, UMIN
+      case 16: f = U ? (x, y) => x - y : (x, y) => x + y; break;                                                   // ADD, SUB
+      case 17: f = U ? (x, y) => x === y ? -1n : 0n : (x, y) => (x & y) ? -1n : 0n; break;                         // CMTST, CMEQ
+      case 19: if (U || size === 3) this.bad(i, pc); f = (x, y) => x * y; break;                                   // MUL
+      case 22: if (size === 0 || size === 3) this.bad(i, pc);                                                      // SQDMULH, SQRDMULH
+        f = (x, y) => sat((2n * S(x) * S(y) + (U ? 1n << BigInt(e - 1) : 0n)) >> BigInt(e), lo, hi); break;
+      case 23: {                                                                // ADDP: cộng từng cặp của Vn rồi của Vm
+        if (U) this.bad(i, pc);
+        const r = []; for (let k = 0; k < L; k++) { const src = k < L / 2 ? a : b, j = 2 * (k % (L / 2)); r.push(lane(src, e, j) + lane(src, e, j + 1)); }
+        return out(fromLanes(r, e));
+      }
+      default: this.bad(i, pc);
+    }
+    const r = []; for (let k = 0; k < L; k++) r.push(f(lane(a, e, k), lane(b, e, k)));
+    out(fromLanes(r, e));
+  }
+  // hai thanh ghi, các lệnh một ngôi
+  simd2(i, pc, Q, U, size, Rd, Rn, W, out) {
+    const op = bits(i, 16, 12), a = this.V(Rn) & mask(W), e = 8 << size;
+    if (op === 2) {                                                             // SADDLP, UADDLP
+      if (size === 3) this.bad(i, pc);
+      const r = []; for (let k = 0; k < W / (2 * e); k++) { const x = lane(a, e, 2 * k), y = lane(a, e, 2 * k + 1); r.push(U ? x + y : sint(x, e) + sint(y, e)); }
+      return out(fromLanes(r, 2 * e));
+    }
+    if (op === 5 && size === 0) {                                               // CNT, NOT
+      if (U) return out(~a & mask(W));
+      const r = []; for (let k = 0; k < W / 8; k++) { let x = lane(a, 8, k), c = 0n; while (x) { c += x & 1n; x >>= 1n; } r.push(c); }
+      return out(fromLanes(r, 8));
+    }
+    if (op === 11) {                                                            // ABS, NEG (quấn vòng, không bão hoà)
+      if (size === 3 && !Q) this.bad(i, pc);
+      const r = []; for (let k = 0; k < W / e; k++) { const x = sint(lane(a, e, k), e); r.push(U ? -x : x < 0n ? -x : x); }
+      return out(fromLanes(r, e));
+    }
+    if (op === 18 || op === 20) {                                               // XTN, SQXTUN, SQXTN, UQXTN (Q = 1: ghi nửa cao, giữ nửa thấp)
+      if (size === 3) this.bad(i, pc);
+      const src = this.V(Rn), r = [], e2 = 2 * e;
+      const lo = -(1n << BigInt(e - 1)), hi = (1n << BigInt(e - 1)) - 1n, uhi = mask(e);
+      for (let k = 0; k < 64 / e; k++) {
+        const x = lane(src, e2, k), s = sint(x, e2);
+        r.push(op === 18 ? (U ? (s < 0n ? 0n : s > uhi ? uhi : s) : x) : U ? (x > uhi ? uhi : x) : (s < lo ? lo : s > hi ? hi : s));
+      }
+      const v = fromLanes(r, e);
+      if (Q) this.setV(Rd, (this.V(Rd) & M64) | (v << 64n)); else this.setV(Rd, v, false);
+      return;
+    }
     this.bad(i, pc);
   }
   // Lệnh số thực vô hướng (s = f32, d = f64), theo mã giả FPAdd, FPMin, FPRoundInt, FPCompare, FPToFixed, FixedToFP
@@ -388,7 +545,7 @@ class Cpu {
     const t = bits(i, 23, 22), Rd = i & 31, Rn = (i >>> 5) & 31, Rm = (i >>> 16) & 31;
     if (t > 1) this.bad(i, pc);
     const W = t ? 64 : 32, F = t ? FD : FS;
-    const rd = r => this.f[r] & mask(W), wr = v => { this.f[Rd] = v & mask(W); };
+    const rd = r => this.f[r] & mask(W), wr = v => { this.f[Rd] = v & mask(W); this.fh[Rd] = 0n; };
     if (bits(i, 15, 10) === 0) {                                                // đổi giữa số thực và số nguyên
       const sf = i >>> 31, rmode = bits(i, 20, 19), op = bits(i, 18, 16), N = sf ? 64 : 32;
       if (bits(i, 30, 29)) this.bad(i, pc);
@@ -424,7 +581,7 @@ class Cpu {
           const f2 = to === FD ? frac << 29n : frac >> 29n;
           r = (sign ? to.SIGN : 0n) | to.EXP | to.QUIET | f2;
         } else r = to.bits(F.num(a));                                           // f32 -> f64 đúng; f64 -> f32 làm tròn một lần
-        this.f[Rd] = r; return;
+        this.f[Rd] = r; this.fh[Rd] = 0n; return;
       }
       if (F.isNaN(a)) return wr(F.quiet(a));
       const x = F.num(a);
