@@ -242,10 +242,22 @@ Còn chưa kiểm ở bước này: chip ARM thật; 52 lệnh làn số thực 
 
 Còn chưa kiểm ở bước này: chip ARM thật (FPCR có thể khác, ví dụ bật xả số dưới chuẩn); gọi thẳng một hàm nhập trong mô-đun ô rộng.
 
+## Chuẩn bị chạy trên chip ARM64 thật (15/12/2026)
+
+`tools/thu-chip-that.js` cho người có máy Linux ARM64 tự kiểm; `tests/arm64.test.js` chạy thẳng tệp ELF trên chip khi máy là Linux ARM64 (thay chỗ qemu); `.github/workflows/arm64-chip.yml` chạy trên máy ARM64 của GitHub.
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| Mã dùng lệnh chip cũ không có (qemu mặc định giả lõi đời mới nhất, nên lệnh ARMv8.1 trở lên vẫn chạy) | Trọn 104 bài với `QEMU_CPU=cortex-a53` (ARMv8.0). Đối chứng: lệnh LSE `ldadd` chạy được với mô hình mặc định, bị SIGILL với Cortex-A53 | 104/104 qua: chỉ dùng ARMv8.0 + NEON |
+| Nhân trang 16 KiB, 64 KiB không nạp được tệp ELF | Đoạn LOAD canh 64 KiB (`ld.lld` mặc định cho AArch64), bộ nhớ trong `.bss` canh 64 KiB, không `mmap`; tự kiểm đọc cỡ trang qua `/proc/self/auxv` và so | Đủ trên lý thuyết; chưa chạy trên nhân 16K, 64K |
+| Lối chạy thẳng trên chip trong bài thử viết sai (argv0, stdin đóng, ống đóng, thư mục làm việc) | Đăng ký qemu-aarch64 qua `binfmt_misc` (cờ `PF`), chạy `ATX_ARM=chip`: tệp ELF chạy thẳng như trên máy ARM64 | Trọn bài thử qua; thiếu cờ `P` thì bài đối số bắt được argv0 sai |
+| Android chặn lời gọi hệ thống (seccomp, chết vì SIGSYS), `/sdcard` không cho chạy, Termux bản Google Play chặn chạy tệp tự dịch | Tự kiểm ghi rõ tín hiệu và mã lỗi, chuyển thư mục tạm khi `noexec`; hướng dẫn ghi cách tránh | Chưa thử trên Android thật |
+| FPCR của chip thật khác (xả số dưới chuẩn, NaN mặc định) | Linux để mặc định tắt cả hai; bài so chip với bộ giả lập đòi giống từng bit nên khác là thấy | Chờ kết quả chip thật |
+
 ## Còn mở
 
 - Trang demo `atx-demo.html` đã chạy trên trình duyệt thật trên Windows (ảnh chụp ngày 15/12/2026): mã và bảng byte hiện đúng, bài `xin-chao-wasi.lenh` bấm chạy in "Xin chào, @_x!" và báo `_start` kết thúc, mã thoát 0. Các bài khác trên trình duyệt thật chưa xác nhận. Máy dựng không có trình duyệt nên không tự kiểm được.
-- Bản ARM64 (số nguyên, số thực, bảng hàm, bộ nhớ khối, 46 hàm WASI) đã chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. SIMD sang NEON có đủ 236 lệnh. WASI trên ARM64 mới so với Node; ổ cắm chưa chạy trên ổ cắm thật.
+- Bản ARM64 (số nguyên, số thực, bảng hàm, bộ nhớ khối, 46 hàm WASI) đã chạy trên qemu-aarch64 (cả mô hình Cortex-A53) và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. Đã có tự kiểm `tools/thu-chip-that.js` và workflow `.github/workflows/arm64-chip.yml` cho máy ARM64 của GitHub; Android thật (seccomp, Termux) chưa thử. SIMD sang NEON có đủ 236 lệnh. WASI trên ARM64 mới so với Node; ổ cắm chưa chạy trên ổ cắm thật.
 - Bộ giả lập ARM64 có số nguyên, số thực vô hướng, NEON số nguyên và số thực, và 41 lời gọi hệ thống; phần NEON chỉ đối chiếu với qemu; phần số nguyên đối chiếu với x86-64 thật, phần số thực chỉ đối chiếu với qemu (chưa có mốc thứ ba).
 - Chưa đối chiếu chéo với WABT (`wat2wasm`, `wasm-validate`): việc cài WABT trên máy dựng bị chặn. Đối chiếu hiện dựa vào đặc tả và bộ kiểm của V8.
 - Tệp `.wasm` lạ (không do `ghep.js` sinh) khi tách rồi ghép lại có thể gộp biến cục bộ khác nhóm: đúng nghĩa nhưng không chắc giống từng byte.

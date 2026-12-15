@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Bộ dịch ARM64 (src/arm64.js): dịch .lenh ra hợp ngữ AArch64, LLVM (clang + ld.lld) ghép thành tệp ELF,
-// chạy trong bộ giả lập tools/gia-lap-arm64.js và (nếu máy có) trên qemu-aarch64, rồi so từng kết quả với cùng
+// chạy trong bộ giả lập tools/gia-lap-arm64.js và trên qemu-aarch64 hoặc thẳng trên chip ARM64 thật, rồi so từng kết quả với cùng
 // mô-đun chạy bằng WebAssembly trên Node. Bộ giả lập tự viết nên được kiểm thêm bằng hai cách độc lập:
 //   1. chương trình C dịch cho ARM64 chạy trong bộ giả lập phải in giống hệt bản dịch cho x86-64 chạy thật;
 //   2. vài tính chất ghi rõ trong sách kiến trúc Arm (chia cho 0 ra 0, độ dịch lấy theo mô-đun độ rộng...).
@@ -23,18 +23,29 @@ const has = c => { try { cp.execFileSync(c, ["--version"], { stdio: "ignore" });
 const LLVM = has("clang") && has("ld.lld");
 
 const skipLLVM = LLVM ? false : "thiếu clang hoặc ld.lld";
-// qemu-aarch64 (chế độ người dùng) chạy mã ARM64 thật trên máy x86-64. Có thì mọi tệp ELF chạy cả trên qemu
-// lẫn bộ giả lập, và hai bên phải ra giống hệt nhau (stdout, stderr, mã thoát).
-const QEMU = ["qemu-aarch64-static", "qemu-aarch64"].find(has) || null;
+// Bên ARM64 "thật": trên máy Linux ARM64 (Raspberry Pi, máy chủ ARM, Android qua Termux) mọi tệp ELF chạy thẳng
+// trên chip; máy khác thì qua qemu-aarch64 (chế độ người dùng) nếu có. Có bên thật thì mọi tệp ELF chạy cả ở đó lẫn
+// trong bộ giả lập, và hai bên phải ra giống hệt nhau (stdout, stderr, mã thoát). Biến ATX_ARM=chip|qemu|khong ép chọn.
+const ARM_MAY = (process.platform === "linux" || process.platform === "android") && process.arch === "arm64";
+const ARM_CHE_DO = process.env.ATX_ARM || (ARM_MAY ? "chip" : "qemu");
+const QEMU = ARM_CHE_DO === "qemu" ? ["qemu-aarch64-static", "qemu-aarch64"].find(has) || null : null;
+const THAT = ARM_CHE_DO === "chip" ? "chip ARM64" : QEMU;      // tên bên thật, null nếu không có
+const skipThat = THAT ? false : "không có qemu-aarch64 và máy không phải Linux ARM64";
+// lệnh để chạy tệp ELF f trên bên thật: [chương trình, đối số]; argv0 đặt đối số 0 cho chương trình ARM64
+function thatCmd(f, args = [], argv0) {
+  if (ARM_CHE_DO === "chip") return [f, args, argv0 === undefined ? {} : { argv0 }];
+  return [QEMU, (argv0 === undefined ? [] : ["-0", argv0]).concat([f], args), {}];
+}
+function spawnThat(f, args, opts, argv0) { const [c, a, o] = thatCmd(f, args, argv0); return cp.spawnSync(c, a, { ...opts, ...o }); }
 let nQemu = 0;
 function runElf(elf, stdin, maxSteps) {
   const r = G.run(elf, { stdin, maxSteps });
-  if (QEMU) {
+  if (THAT) {
     const f = path.join(TMP, "q" + nTmp++); fs.writeFileSync(f, elf, { mode: 0o755 });
-    const q = cp.spawnSync(QEMU, [f], { input: stdin || Buffer.alloc(0), maxBuffer: 1 << 26 });
-    assert.equal(q.status, r.code, "qemu và bộ giả lập khác mã thoát");
-    assert.equal(Buffer.compare(q.stdout, Buffer.from(r.stdout)), 0, "qemu và bộ giả lập khác stdout");
-    assert.equal(Buffer.compare(q.stderr, Buffer.from(r.stderr)), 0, "qemu và bộ giả lập khác stderr");
+    const q = spawnThat(f, [], { input: stdin || Buffer.alloc(0), maxBuffer: 1 << 26 });
+    assert.equal(q.status, r.code, `${THAT} và bộ giả lập khác mã thoát${q.signal ? " (bị tín hiệu " + q.signal + ")" : ""}${q.error ? " (" + q.error.code + ")" : ""}`);
+    assert.equal(Buffer.compare(q.stdout, Buffer.from(r.stdout)), 0, THAT + " và bộ giả lập khác stdout");
+    assert.equal(Buffer.compare(q.stderr, Buffer.from(r.stderr)), 0, THAT + " và bộ giả lập khác stderr");
     nQemu++;
   }
   return r;
@@ -751,7 +762,7 @@ function fcompare(b, list) {
 let FB = null;
 const fbuild = () => FB || (FB = build(fopsSrc(FOPS)));
 
-test("bộ giả lập: mọi lệnh số thực bộ dịch dùng, trên NaN, ±0, vô cực, số dưới chuẩn, biên đổi kiểu: giống hệt qemu từng bit", { skip: skipLLVM || (QEMU ? false : "máy không có qemu-aarch64"), timeout: 120000 }, (t) => {
+test("bộ giả lập: mọi lệnh số thực bộ dịch dùng, trên NaN, ±0, vô cực, số dưới chuẩn, biên đổi kiểu: giống hệt qemu hoặc chip thật từng bit", { skip: skipLLVM || skipThat, timeout: 120000 }, (t) => {
   const g = Q.generate();
   const r = runElf(link(g.asm), null, 5e8);                     // runElf tự so với qemu
   assert.equal(r.code, 0);
@@ -855,10 +866,10 @@ function armWasi(elf, args, env, stdin, cmpEmu = true) {
   const envList = Object.entries(env).map(([k, v]) => k + "=" + v);
   const e = G.run(elf, { args, env: envList, stdin: stdin || Buffer.alloc(0) });
   const emu = { code: e.code, stdout: Buffer.from(e.stdout), stderr: Buffer.from(e.stderr) };
-  if (!QEMU) return emu;
-  const q = cp.spawnSync(QEMU, ["-0", args[0], f, ...args.slice(1)], { input: stdin || Buffer.alloc(0), env, maxBuffer: 1 << 26 });
+  if (!THAT) return emu;
+  const q = spawnThat(f, args.slice(1), { input: stdin || Buffer.alloc(0), env, maxBuffer: 1 << 26 }, args[0]);
   const qe = { code: q.status, stdout: q.stdout, stderr: q.stderr };
-  if (cmpEmu) assert.deepEqual(qe, emu, "qemu và bộ giả lập khác nhau");
+  if (cmpEmu) assert.deepEqual(qe, emu, THAT + " và bộ giả lập khác nhau");
   nQemu++;
   return qe;
 }
@@ -987,12 +998,12 @@ test("WASI: hai bài mẫu và chương trình thử chạy thẳng (đối số
   t.diagnostic(`${cases.length} lần chạy, mỗi lần so mã thoát, stdout, stderr`);
 });
 
-test("WASI trên qemu: đồng hồ thật lệch Date.now dưới 10 giây, đồng hồ đơn điệu không lùi, độ phân giải đồng hồ 0..2 bằng Node", { skip: skipLLVM || (QEMU ? false : "máy không có qemu-aarch64") }, (t) => {
+test("WASI trên qemu hoặc chip thật: đồng hồ thật lệch Date.now dưới 10 giây, đồng hồ đơn điệu không lùi, độ phân giải đồng hồ 0..2 bằng Node", { skip: skipLLVM || skipThat }, (t) => {
   const b = wgoi(), f = path.join(TMP, "c" + nTmp++); fs.writeFileSync(f, b.elf, { mode: 0o755 });
   const calls = [["w_clock", [0, "0", 1000]], ["doc32", [1000]], ["doc32", [1004]], ["w_clock", [1, "0", 1008]], ["w_yield", []], ["w_clock", [1, "0", 1016]],
     ["doc32", [1008]], ["doc32", [1012]], ["doc32", [1016]], ["doc32", [1020]], ...[0, 1, 2, 3].flatMap(i => [["w_res", [i, 1024 + 8 * i]], ["doc32", [1024 + 8 * i]], ["doc32", [1028 + 8 * i]]])];
   const parts = calls.map(([name, args]) => { const fn = b.funcs.find(x => x.name === name), buf = Buffer.alloc(8 * (1 + args.length)); buf.writeBigUInt64LE(BigInt(fn.index), 0); args.forEach((x, j) => buf.writeBigUInt64LE(u64(x), 8 + 8 * j)); return buf; });
-  const q = cp.spawnSync(QEMU, [f], { input: Buffer.concat(parts) }), so = q.stdout, v = [];
+  const q = spawnThat(f, [], { input: Buffer.concat(parts) }), so = q.stdout, v = [];
   for (let pos = 0; pos < so.length; pos += 8) { const cnt = so.readBigUInt64LE(pos); if (cnt) { pos += 8; v.push(so.readBigUInt64LE(pos)); } else v.push(null); }
   const w64 = (lo, hi) => (v[hi] << 32n) | v[lo];
   assert.equal(v[0], 0n);
@@ -1005,7 +1016,7 @@ test("WASI trên qemu: đồng hồ thật lệch Date.now dưới 10 giây, đ�
   t.diagnostic(`lệch ${drift} ms; độ phân giải đồng hồ 3 (luồng): ARM64 ${res[3][1]} ns, Node ${node[7]} (Node không theo clock_getres ở đồng hồ này)`);
 });
 
-test("WASI: ghi vào ống đã đóng trả lỗi pipe (64) như Node, không bị tín hiệu SIGPIPE giết", { skip: skipLLVM || (QEMU ? false : "máy không có qemu-aarch64"), timeout: 60000 }, async () => {
+test("WASI: ghi vào ống đã đóng trả lỗi pipe (64) như Node, không bị tín hiệu SIGPIPE giết", { skip: skipLLVM || skipThat, timeout: 60000 }, async () => {
   const src = `@0:3 doc wasi_snapshot_preview1 fd_read 127 127 127 127 : 127
 @0:3 viet wasi_snapshot_preview1 fd_write 127 127 127 127 : 127
 @0:3 thoat wasi_snapshot_preview1 proc_exit 127 :
@@ -1026,10 +1037,10 @@ test("WASI: ghi vào ống đã đóng trả lỗi pipe (64) như Node, không b
     setTimeout(() => ch.stdin.end(), 500);
     ch.on("exit", (code, sig) => res({ code, sig }));
   });
-  const arm = await runClosed(QEMU, [f]);
+  const arm = await runClosed(...thatCmd(f).slice(0, 2));
   const node = await runClosed(process.execPath, ["--no-warnings", "-e", WASI_CHILD, wf, cfgF, wf + ".out"]);
   assert.deepEqual(node, { code: 64, sig: null }, "Node");
-  assert.deepEqual(arm, { code: 64, sig: null }, "ARM64 trên qemu");
+  assert.deepEqual(arm, { code: 64, sig: null }, "ARM64 trên " + THAT);
 });
 
 // stdin đóng thật (không phải /dev/null): lúc khởi động fstat(0) lỗi nên ô fd 0 để trống, fd_read trả 8 (badf).
@@ -1043,7 +1054,7 @@ const NOENT_SRC = `@0:3 mo wasi_snapshot_preview1 path_open 127 127 127 127 127 
 @0:1 _start
 @65 3 @65 0 @65 100 @65 8 @65 0 @66 0 @66 0 @65 0 @65 200 @16 mo @16 thoat
 @11`;
-const noentRun = elf => { const f = path.join(TMP, "e" + nTmp++); fs.writeFileSync(f, elf, { mode: 0o755 }); return cp.spawnSync(QEMU, [f]).status; };
+const noentRun = elf => { const f = path.join(TMP, "e" + nTmp++); fs.writeFileSync(f, elf, { mode: 0o755 }); return spawnThat(f, []).status; };
 const CLOSED_SRC = `@0:3 doc wasi_snapshot_preview1 fd_read 127 127 127 127 : 127
 @0:3 thoat wasi_snapshot_preview1 proc_exit 127 :
 @0:5 1
@@ -1055,9 +1066,9 @@ const CLOSED_SRC = `@0:3 doc wasi_snapshot_preview1 fd_read 127 127 127 127 : 12
 let CLOSED = null;
 function closedStdin(elf) {
   const f = path.join(TMP, "s" + nTmp++); fs.writeFileSync(f, elf, { mode: 0o755 });
-  return cp.spawnSync("sh", ["-c", 'exec <&- "$0" "$1"', QEMU, f]).status;
+  return cp.spawnSync("sh", ["-c", 'exec <&- "$0" "$@"', ...[].concat(...thatCmd(f).slice(0, 2))]).status;
 }
-test("WASI trên qemu: đọc stdin đã đóng thật trả 8 (badf) qua bảng errno", { skip: skipLLVM || (QEMU ? false : "máy không có qemu-aarch64") }, () => {
+test("WASI trên qemu hoặc chip thật: đọc stdin đã đóng thật trả 8 (badf) qua bảng errno", { skip: skipLLVM || skipThat }, () => {
   CLOSED = build(CLOSED_SRC);
   assert.equal(closedStdin(CLOSED.elf), 8);
 });
@@ -1314,9 +1325,9 @@ function duRun(b, calls, elf) {
     return res; };
   const e = G.run(elf, { stdin, cwd: roots[1], maxSteps: 2e9 });
   const out = { n, e: parse(e.stdout), eCode: e.code, roots };
-  if (QEMU) {
+  if (THAT) {
     const f = path.join(TMP, "q" + nTmp++); fs.writeFileSync(f, elf, { mode: 0o755 });
-    const q = cp.spawnSync(QEMU, [f], { input: stdin, cwd: roots[2], maxBuffer: 1 << 26, timeout: 120000 });
+    const q = spawnThat(f, [], { input: stdin, cwd: roots[2], maxBuffer: 1 << 26, timeout: 120000 });
     out.q = parse(q.stdout); out.qCode = q.status; nQemu++;
   }
   out.trees = roots.map(r => duTree(r));
@@ -1325,9 +1336,9 @@ function duRun(b, calls, elf) {
 // so: trả danh sách chỗ khác (rỗng là khớp); arm = kết quả ARM64 (bộ giả lập và qemu phải giống nhau)
 function duCompare(b, r) {
   const bad = [], known = [];
-  const sides = [["bộ giả lập", r.e]].concat(r.q ? [["qemu", r.q]] : []);
+  const sides = [["bộ giả lập", r.e]].concat(r.q ? [[THAT, r.q]] : []);
   if (r.eCode !== 0) bad.push(`bộ giả lập thoát mã ${r.eCode}`);
-  if (r.q && r.qCode !== 0) bad.push(`qemu thoát mã ${r.qCode}`);
+  if (r.q && r.qCode !== 0) bad.push(`${THAT} thoát mã ${r.qCode}`);
   const groups = {};
   b.c.forEach((c, i) => {
     const t = b.tag[i], vals = sides.map(([, v]) => v[i]);
@@ -1348,7 +1359,7 @@ function duCompare(b, r) {
     if (r.n && get(r.n) !== ref) bad.push(`fd_readdir nhóm ${g}: ARM64 ${ref.slice(0, 120)}, Node ${get(r.n).slice(0, 120)}`);
   }
   // cây tệp: hai bên ARM64 giống hệt nhau; Node có thêm đúng tệp rỗng sb/a.txt, tạo qua liên kết treo s1 khi không theo liên kết
-  for (let k = 2; k < r.trees.length; k++) if (r.trees[k].join("\n") !== r.trees[1].join("\n")) bad.push("cây tệp qemu khác bộ giả lập");
+  for (let k = 2; k < r.trees.length; k++) if (r.trees[k].join("\n") !== r.trees[1].join("\n")) bad.push("cây tệp " + THAT + " khác bộ giả lập");
   const nodeTree = r.trees[0].filter(x => x !== "sb/a.txt 0 ");
   if (r.n && nodeTree.length !== r.trees[0].length - 1) bad.push("Node không tạo sb/a.txt như đã biết");
   if (nodeTree.join("\n") !== r.trees[1].join("\n")) bad.push(`cây tệp ARM64 khác Node: ${r.trees[1].filter(x => !nodeTree.includes(x)).concat(nodeTree.filter(x => !r.trees[1].includes(x))).join(" | ")}`);
@@ -1377,10 +1388,10 @@ function duArm(b, elf) {
     return res; };
   const e = G.run(elf, { stdin, cwd: roots[0], maxSteps: 2e9 }), res = parse(e.stdout);
   assert.equal(e.code, 0, "bộ giả lập");
-  if (QEMU) {
+  if (THAT) {
     const f = path.join(TMP, "q" + nTmp++); fs.writeFileSync(f, elf, { mode: 0o755 });
-    const q = cp.spawnSync(QEMU, [f], { input: stdin, cwd: roots[1], timeout: 60000 }); nQemu++;
-    assert.equal(q.status, 0, "qemu"); assert.deepEqual(parse(q.stdout), res, "qemu khác bộ giả lập");
+    const q = spawnThat(f, [], { input: stdin, cwd: roots[1], timeout: 60000 }); nQemu++;
+    assert.equal(q.status, 0, THAT); assert.deepEqual(parse(q.stdout), res, THAT + " khác bộ giả lập");
   }
   return res;
 }
@@ -1408,16 +1419,16 @@ test("WASI: ca làm Node treo hoặc sập (mốc tuyệt đối đã qua, fd sa
   for (const [i, v] of want) assert.equal(res[i], v, `${i} ${b.c[i][0]}(${b.c[i][1].join(", ")})`);
 });
 
-test("WASI: proc_raise với tín hiệu làm chết tiến trình: ARM64 chết đúng tín hiệu đó như Node; tín hiệu Linux không có thì 52", { skip: skipLLVM || (QEMU ? false : "máy không có qemu-aarch64"), timeout: 120000 }, () => {
+test("WASI: proc_raise với tín hiệu làm chết tiến trình: ARM64 chết đúng tín hiệu đó như Node; tín hiệu Linux không có thì 52", { skip: skipLLVM || skipThat, timeout: 120000 }, () => {
   const w = wdu();
   const one = s => { const buf = Buffer.alloc(16); buf.writeBigUInt64LE(BigInt(w.funcs.find(f => f.name === "w_proc_raise").index), 0); buf.writeBigUInt64LE(BigInt(s), 8); return buf; };
   const f = path.join(TMP, "r" + nTmp++); fs.writeFileSync(f, w.elf, { mode: 0o755 });
   for (const [s, sig] of [[1, "SIGHUP"], [2, "SIGINT"], [6, "SIGABRT"], [9, "SIGKILL"], [15, "SIGTERM"], [30, "SIGSYS"]]) {
-    const box = duBox(), q = cp.spawnSync(QEMU, [f], { input: one(s), cwd: box }), e = G.run(w.elf, { stdin: one(s), cwd: box });
+    const box = duBox(), q = spawnThat(f, [], { input: one(s), cwd: box }), e = G.run(w.elf, { stdin: one(s), cwd: box });
     const d = path.join(TMP, "n" + nTmp++); fs.mkdirSync(d); fs.writeFileSync(path.join(d, "m.wasm"), w.bytes);
     fs.writeFileSync(path.join(d, "c.json"), JSON.stringify({ preopens: {}, calls: [["w_proc_raise", [s]]] }));
     const n = cp.spawnSync(process.execPath, ["--no-warnings", "-e", DU_CHILD, path.join(d, "m.wasm"), path.join(d, "c.json"), path.join(d, "o.json")]);
-    assert.equal(n.signal, sig, `Node, tín hiệu WASI ${s}`); assert.equal(q.signal, sig, `qemu, tín hiệu WASI ${s}`); assert.equal(e.signal, sig, `bộ giả lập, tín hiệu WASI ${s}`);
+    assert.equal(n.signal, sig, `Node, tín hiệu WASI ${s}`); assert.equal(q.signal, sig, `${THAT}, tín hiệu WASI ${s}`); assert.equal(e.signal, sig, `bộ giả lập, tín hiệu WASI ${s}`);
   }
   const b = new DuGoi(); for (const s of [26, 27, 28, 29]) b.call("proc_raise", s);
   assert.deepEqual(duArm(b, w.elf), ["52", "52", "52", "52"]);
@@ -1807,7 +1818,7 @@ test("cố ý làm hỏng phần SIMD (16 kiểu lỗi): lần nào bài so vớ
   }
 });
 
-test("qemu-aarch64: mọi tệp ELF ở trên cũng chạy trên qemu và ra giống hệt bộ giả lập", { skip: QEMU ? false : "máy không có qemu-aarch64" }, (t) => {
-  t.diagnostic(`số lần chạy trên qemu: ${nQemu}`);
-  assert.ok(nQemu > 100, `mới chạy ${nQemu} lần trên qemu`);
+test("qemu-aarch64 hoặc chip ARM64 thật: mọi tệp ELF ở trên cũng chạy ở đó và ra giống hệt bộ giả lập", { skip: skipThat }, (t) => {
+  t.diagnostic(`số lần chạy trên ${THAT}: ${nQemu}`);
+  assert.ok(nQemu > 100, `mới chạy ${nQemu} lần trên ${THAT}`);
 });

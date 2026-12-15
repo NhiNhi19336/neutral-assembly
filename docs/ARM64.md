@@ -149,11 +149,54 @@ Sau đó bộ dịch được so với Node: cùng mô-đun chạy bằng WebAss
 - Ca làm Node treo hoặc sập (mốc tuyệt đối đã qua với 4 đồng hồ, fd sai cùng fd khác, cờ giờ mâu thuẫn rồi dùng lại fd, `sock_accept` trên stdio): kiểm ARM64 theo đặc tả, bộ giả lập và qemu giống nhau. `proc_raise` với 1, 2, 6, 9, 15, 30: Node, qemu, bộ giả lập cùng chết đúng tín hiệu; 26..29 trả 52.
 - Cố ý làm hỏng phần WASI mới 7 kiểu (không chặn liên kết tuyệt đối, không chặn `..`, ENOTEMPTY thành io, poll ghi loại sự kiện 0, `fd_allocate` không nới tệp, cookie đọc thư mục lệch một, đặt giờ bỏ bước stat): cả 7 bị bắt bởi chỗ lệch thật trong bài so, bản chưa làm hỏng thì không bị báo. Cố ý làm hỏng 5 kiểu (kiểm biên `b.hs` thành `b.hi`, gộp 2048 iovec, ENOENT thành io, bỏ chặn đồng hồ > 3, argv lệch một ô): cả 5 bị bắt, và bản chưa làm hỏng thì không bị báo.
 
-Bài thử cần `clang` và `ld.lld`; thiếu thì bỏ qua và ghi lý do. Không có qemu thì chỉ chạy trên bộ giả lập.
+Bài thử cần `clang` và `ld.lld`; thiếu thì bỏ qua và ghi lý do. Trên máy Linux ARM64 mọi tệp ELF chạy thẳng trên chip; máy khác chạy qua qemu-aarch64 nếu có, không có thì chỉ chạy trên bộ giả lập. Biến `ATX_ARM=chip|qemu|khong` ép chọn.
+
+## Thử trên chip ARM64 thật
+
+Ai có máy Linux ARM64 đều thử được: Raspberry Pi 3, 4, 5 (hệ điều hành 64 bit), máy chủ ARM (AWS Graviton, Ampere, Oracle Cloud), điện thoại Android qua Termux, Linux trong máy ảo trên Mac chip M, WSL2 trên Windows ARM. Cần Node 18 trở lên, `clang`, `ld.lld`, `git`. Không cần `npm install`, không tải thư viện nào.
+
+Android (Termux), từng dòng một:
+
+```
+pkg install git nodejs clang lld
+cd ~
+git clone https://github.com/NhiNhi19336/neutral-assembly
+cd neutral-assembly
+node tools/thu-chip-that.js --nhanh
+node tools/thu-chip-that.js
+```
+
+Debian, Ubuntu, Raspberry Pi OS: `sudo apt install git nodejs clang lld`, rồi ba dòng cuối như trên.
+
+`--nhanh` chạy dưới một phút: in thông tin máy (kiến trúc, nhân, lõi CPU, tính năng, cỡ trang), dịch và chạy thẳng trên chip 7 bài (số nguyên, vòng lặp, số thực có NaN và số dưới chuẩn, bẫy chia 0 và tràn, SIMD sang NEON, hai chương trình WASI) rồi so với WebAssembly của Node. Không có `--nhanh` thì chạy thêm trọn `tests/arm64.test.js` với `ATX_ARM=chip`: mọi tệp ELF trong bộ thử (hơn 11 000 lần chạy) chạy thẳng trên chip và trong bộ giả lập, hai bên phải giống hệt từng byte, và kết quả phải khớp Node. Máy chậm có thể mất 10 đến 30 phút.
+
+Kết quả ghi vào `bao-cao-chip-arm64.txt` ở thư mục đang đứng. Tệp không ghi tên máy, tên người dùng hay đường dẫn thư mục nhà. Gửi tệp này cho chủ repo (ví dụ mở issue trên GitHub) là đủ.
+
+Đọc kết quả hỏng:
+
+- `bị tín hiệu SIGILL`: chip không có lệnh đó. Không nên xảy ra, vì bộ dịch chỉ dùng lệnh ARMv8.0 (xem dưới).
+- `bị tín hiệu SIGSYS`: Android chặn một lời gọi hệ thống (seccomp). Ghi lại tên bài và bản Android.
+- `EACCES` khi chạy tệp ELF: thư mục không cho chạy chương trình. Tự kiểm tự chuyển sang `~/.cache` nếu `/tmp` gắn `noexec`; trên Android thì để repo trong `~` của Termux, không để trong `/sdcard`.
+- `chip ARM64 và bộ giả lập khác ...`: chip thật làm khác bộ giả lập (và khác qemu). Đây là kết quả đáng gửi nhất.
+
+Những chỗ chip thật có thể khác qemu, đã xét trước:
+
+- Tập lệnh: mã sinh ra chỉ dùng lệnh ARMv8.0-A và NEON (NEON bắt buộc có trên Linux ARM64), không dùng LSE, CSSC hay lệnh của bản sau. Kiểm: trọn bộ thử (104 bài) qua trên qemu đặt mô hình Cortex-A53 (`QEMU_CPU=cortex-a53`, lõi ARMv8.0 của Raspberry Pi 3 và nhiều điện thoại cũ); đối chứng một lệnh LSE (ARMv8.1) trên mô hình đó thì bị SIGILL, nên cách kiểm này bắt được lệnh mới.
+- Cỡ trang: `ld.lld` canh các đoạn của ELF theo 64 KiB, bộ nhớ WebAssembly nằm trong `.bss` canh 64 KiB, mã không gọi `mmap` và không giả định trang 4 KiB. Nên chạy được trên nhân trang 4 KiB, 16 KiB (Asahi Linux trên chip Apple, vài máy Android mới) và 64 KiB (một số máy chủ). Tự kiểm đọc cỡ trang của nhân và so với độ canh của tệp ELF.
+- Căn lề: nạp ghi lệch địa chỉ (`ldr`, `ldr q`) được phép trên bộ nhớ thường của Linux; mã không dùng lệnh nguyên tử hay độc quyền (là loại đòi căn lề).
+- Bộ đệm lệnh và W^X: tệp ELF tĩnh, mã có sẵn trong tệp, không sinh hay sửa mã lúc chạy (không JIT), nên không cần xả bộ đệm lệnh và không cần trang vừa ghi vừa chạy.
+- FPCR: Linux và Android để mặc định làm tròn gần nhất chẵn, tắt xả số dưới chuẩn, tắt NaN mặc định; chương trình không đổi FPCR. Bài so với Node xét NaN theo đặc tả, còn bài so chip với bộ giả lập đòi giống từng bit, nên nếu chip ra NaN khác qemu thì thấy ngay.
+- Android: (1) seccomp chỉ cho ứng dụng dùng một danh sách lời gọi hệ thống; các lời gọi bộ dịch dùng (`read`, `write`, `openat`, `renameat2`, `getrandom`, `ppoll`, `clock_gettime`...) đều là loại thư viện C của Android dùng, nhưng chưa thử trên máy thật, nhất là Android 8 và 9. (2) Bộ nhớ chung `/sdcard` không cho chạy chương trình. (3) Termux bản Google Play có thể bị Android chặn chạy tệp tự dịch trong thư mục của ứng dụng; bản F-Droid hay GitHub thì không. (4) Node trên Termux báo hệ là `android`; tự kiểm và bài thử đều nhận.
+- Bộ nhớ: mô-đun khai trần bộ nhớ lớn (tới 65 536 trang, 4 GiB) thì `.bss` lớn tương ứng, máy ít RAM có thể không nạp được tệp ELF. Không khai trần thì 256 trang (16 MiB).
+- macOS trên chip Apple M không chạy được ELF của Linux. Dùng Linux trong máy ảo (UTM, Lima, Docker Desktop, OrbStack): lệnh trong máy ảo chạy thẳng trên chip M.
+
+Máy chủ ARM64 của GitHub: `.github/workflows/arm64-chip.yml` chạy mỗi lần đẩy lên `main` (và mỗi yêu cầu kéo) trên `ubuntu-24.04-arm`, miễn phí cho repo công khai: các bài thử không cần ARM64, rồi `tools/thu-chip-that.js`. Không dùng action của bên thứ ba, không đọc secret, chỉ có quyền đọc repo. Kết quả ở tab Actions.
+
+Trên máy x86-64 không có chip ARM: `QEMU_CPU=cortex-a53 npm test` chạy mọi tệp ELF qua qemu với lõi ARMv8.0. Máy đã đăng ký qemu-aarch64 qua `binfmt_misc` (cờ `PF`) thì `ATX_ARM=chip node tools/thu-chip-that.js` chạy được chính tệp tự kiểm, để thử tệp này; đó vẫn là qemu, không phải chip thật.
 
 ## Chưa có
 
-- Chạy trên chip ARM64 thật (điện thoại, Raspberry Pi, máy chủ ARM). qemu và bộ giả lập đều là phần mềm mô phỏng chạy trên x86-64.
+- Kết quả trên chip ARM64 thật. Đã có tự kiểm (`tools/thu-chip-that.js`) và workflow cho máy ARM64 của GitHub (mục trên), chưa có lần chạy nào trên chip thật. qemu và bộ giả lập đều là phần mềm mô phỏng chạy trên x86-64.
 - Hàm nhập ngoài 46 hàm WASI preview1; nhập bảng, biến toàn cục externref từ môi trường.
 - Ổ cắm thật: bốn hàm `sock_*` mới chạy tới mức trả lỗi (fd sai, fd không phải ổ cắm, stdio là socketpair); `accept4`, `recvmsg`, `sendmsg` trên ổ cắm đang nghe hay đang nối chưa chạy, vì WASI preview1 không có cách mở ổ cắm và Node cũng không đưa vào được.
 - WASI trên ARM64 mới so với Node; chưa so với Wasmtime hay WAMR.

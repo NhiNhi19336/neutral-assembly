@@ -9,7 +9,7 @@ Hy vọng sau này nó có thể giúp người học hiểu máy chạy thế n
 > **Trạng thái: đang phát triển, chưa xong.** Đây là dự án thử nghiệm, vẫn đang được làm tiếp và chưa được kiểm đủ. Không nên coi là đúng tuyệt đối hay dùng cho việc quan trọng.
 >
 > - Đã kiểm trên máy: bảng mã so với đặc tả WebAssembly 2.0, mọi mã ghép ra `.wasm` hợp lệ, bài thử chạy trên Node và Bun.
-> - Bộ dịch ARM64 còn là thử nghiệm: mới chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. SIMD trên ARM64 có đủ 236 lệnh (NEON). WASI trên ARM64 có đủ 46 hàm, mới so với `node:wasi`; ổ cắm chưa chạy trên ổ cắm thật.
+> - Bộ dịch ARM64 còn là thử nghiệm: mới chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. Ai có máy ARM64 (Raspberry Pi, máy chủ ARM, điện thoại Android qua Termux) tự thử được bằng `node tools/thu-chip-that.js`, xem mục "Thử trên chip ARM64 thật" trong `docs/ARM64.md`. SIMD trên ARM64 có đủ 236 lệnh (NEON). WASI trên ARM64 có đủ 46 hàm, mới so với `node:wasi`; ổ cắm chưa chạy trên ổ cắm thật.
 > - Trang demo `atx-demo.html` đã chạy trên trình duyệt thật trên Windows một bài: `xin-chao-wasi.lenh` in "Xin chào, @_x!", mã thoát 0. Các bài khác trên trình duyệt thật chưa xác nhận.
 > - Còn thiếu và chưa kiểm: xem mục "Còn mở" trong `docs/RUI-RO.md`.
 
@@ -47,6 +47,7 @@ node lenh.js arm64 vi-du/doi-so-wasi.lenh --elf ds  # chương trình WASI dịc
 qemu-aarch64-static ds mot hai                      # in từng đối số, mã thoát = số đối số
 node lenh.js arm64 tep.lenh --elf t --dir ./du-lieu:/dl  # cấp thư mục ./du-lieu cho chương trình, bên trong gọi là /dl
 npm test
+node tools/thu-chip-that.js                       # trên máy Linux ARM64: chạy thẳng trên chip, so với Node
 ```
 
 App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`, chạy không cần mạng.
@@ -82,14 +83,14 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 - Các bài thử cũ cũng qua trên Bun (JavaScriptCore), máy ảo khác V8.
 - 17 bài mẫu chạy ra đúng kết quả. `vi-du/cong.lenh` ra đúng 44 byte giống bản viết tay của repo cũ.
 - Một phần bản hạ tay sang x86-64 đã chạy thật.
-- Bộ dịch ARM64 được so với Node qua hơn 480 000 lệnh gọi (trong đó hơn 380 000 cho 236 lệnh SIMD dịch ra NEON), kể cả bẫy chia 0, tràn, vượt bộ nhớ, NaN khi cắt số thực, vượt bảng, ô bảng rỗng, sai chữ ký khi gọi gián tiếp; NaN so theo đặc tả, còn lại khớp từng bit. Mã chạy trên qemu-aarch64 và trên bộ giả lập tự viết, hai bên ra giống hệt nhau. Chưa chạy trên chip ARM64 thật.
+- Bộ dịch ARM64 được so với Node qua hơn 480 000 lệnh gọi (trong đó hơn 380 000 cho 236 lệnh SIMD dịch ra NEON), kể cả bẫy chia 0, tràn, vượt bộ nhớ, NaN khi cắt số thực, vượt bảng, ô bảng rỗng, sai chữ ký khi gọi gián tiếp; NaN so theo đặc tả, còn lại khớp từng bit. Mã chạy trên qemu-aarch64 và trên bộ giả lập tự viết, hai bên ra giống hệt nhau. Trọn bộ thử cũng qua trên qemu đặt lõi Cortex-A53 (ARMv8.0), nên mã không cần lệnh của chip mới. Chưa chạy trên chip ARM64 thật; đã có tự kiểm và workflow cho máy ARM64 của GitHub.
 - Chương trình WASI dịch ra ARM64 (đủ 46 hàm) chạy thẳng trên qemu. 11 hàm cơ bản: 2 805 lệnh gọi và 15 lần chạy cả chương trình so với `node:wasi`. 35 hàm tệp, thư mục, poll, tín hiệu, ổ cắm: 4 662 lệnh gọi trên ba hộp cát giống hệt (Node, qemu, bộ giả lập), kể cả quét biên mọi con trỏ, rồi so cây thư mục sau khi chạy; qemu và bộ giả lập giống hệt, Node giống trừ các chỗ đã ghi. Những chỗ khác Node phần lớn là lỗi của Node (liên kết mềm ra được ngoài hộp cát, vài ca làm Node treo hoặc sập), ghi trong `docs/WASI.md` và `docs/ARM64.md`. Không hàm nào phải bỏ.
 
 Chi tiết và các điểm còn mở ở `docs/RUI-RO.md`.
 
 ## English
 
-@_x is a neutral low-level notation: each `@N` is exactly one WebAssembly opcode byte in decimal (prefixed ops as `@252:k` / `@253:k` = prefix byte then LEB128 k; full WebAssembly 2.0 including 128-bit SIMD, 437 opcodes), and `.lenh` files assemble straight to `.wasm`. Programs can call WASI preview1 (46 imports checked against the witx spec). Status: work in progress, experimental, not fully verified. All 437 opcodes (WebAssembly 2.0 including SIMD, which goes to NEON) also compile straight to AArch64 assembly, and all 46 WASI preview1 imports are translated to Linux syscalls (files, directories, symlinks with sandbox checks, poll, signals, sockets); it is differentially tested against Node on qemu-aarch64 and on a small AArch64 emulator (both agree), not yet on physical ARM64 hardware. Human-language names live in separate name packs that map 1-1 to the numbers and never change the output bytes. The opcode table is checked mechanically against the spec source, every opcode is validated and round-tripped, and numeric ops are tested against an independent reference.
+@_x is a neutral low-level notation: each `@N` is exactly one WebAssembly opcode byte in decimal (prefixed ops as `@252:k` / `@253:k` = prefix byte then LEB128 k; full WebAssembly 2.0 including 128-bit SIMD, 437 opcodes), and `.lenh` files assemble straight to `.wasm`. Programs can call WASI preview1 (46 imports checked against the witx spec). Status: work in progress, experimental, not fully verified. All 437 opcodes (WebAssembly 2.0 including SIMD, which goes to NEON) also compile straight to AArch64 assembly, and all 46 WASI preview1 imports are translated to Linux syscalls (files, directories, symlinks with sandbox checks, poll, signals, sockets); it is differentially tested against Node on qemu-aarch64 and on a small AArch64 emulator (both agree), not yet on physical ARM64 hardware (the whole suite also passes on qemu set to a Cortex-A53, ARMv8.0 only). To try it on a real ARM64 Linux machine, Raspberry Pi or Android/Termux: `pkg install git nodejs clang lld` (or apt), clone, then `node tools/thu-chip-that.js`; it writes `bao-cao-chip-arm64.txt` to send back. Human-language names live in separate name packs that map 1-1 to the numbers and never change the output bytes. The opcode table is checked mechanically against the spec source, every opcode is validated and round-tripped, and numeric ops are tested against an independent reference.
 
 ## Ghi công
 

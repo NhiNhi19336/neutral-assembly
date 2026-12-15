@@ -1,3 +1,4 @@
 node_modules/
 *.wasm
 *.o
+bao-cao-chip-arm64.txt
