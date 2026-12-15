@@ -13,6 +13,22 @@ Hy vọng sau này nó có thể giúp người học hiểu máy chạy thế n
 > - Trang demo `atx-demo.html` đã chạy trên trình duyệt thật trên Windows một bài: `xin-chao-wasi.lenh` in "Xin chào, @_x!", mã thoát 0. Các bài khác trên trình duyệt thật chưa xác nhận.
 > - Còn thiếu và chưa kiểm: xem mục "Còn mở" trong `docs/RUI-RO.md`.
 
+@_x là một cách viết khác của WebAssembly, không phải tập lệnh mới. Cùng một hàm cộng a + b:
+
+```
+WebAssembly (WAT)                    @_x (số)       @_x + gói tiếng Việt
+(func (export "cong")                @0:1 cong 2    hàm cong 2
+      (param i32 i32) (result i32)
+  local.get 0                        @32 0          lấy 0
+  local.get 1                        @32 1          lấy 1
+  i32.add)                           @106           cộng
+                                     @11            hết
+```
+
+Giống nhau: cùng lệnh, cùng thứ tự, ghép ra cùng byte máy. Khác nhau: WAT dùng chữ tiếng Anh cố định, @_x dùng số để gói tiếng nào cũng gắn tên lên được. Cột thứ hai và thứ ba ghép ra cùng một tệp `.wasm` 42 byte (gói tiếng Việt mẫu là `goi/vi-mau.json`).
+
+@_x is another way of writing WebAssembly, not a new instruction set: same instructions, same order, same bytes; only the names are numbers, so any language can put its own words on top.
+
 Tầng thấp của ngôn ngữ trung lập @_x. Mỗi `@N` là đúng một byte lệnh WebAssembly, viết bằng số thập phân: `@32` là `local.get`, `@65` là `i32.const`, `@106` là `i32.add`. Lệnh có tiền tố viết `@252:k` hoặc `@253:k`: byte tiền tố rồi k mã hóa LEB128, ví dụ `@252:10` là `memory.copy` (`FC 0A`), `@253:174` là `i32x4.add` (`FD AE 01`). Bảng phủ trọn WebAssembly 2.0, cả SIMD 128-bit. Tệp `.lenh` được ghép thẳng ra `.wasm`, không qua WAT.
 
 Lõi chỉ có số. Tên bằng tiếng nào cũng là một gói tên đặt bên trên, đổi qua lại 1-1 và không đổi một bit nào của tệp `.wasm`.
