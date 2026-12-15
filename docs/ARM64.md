@@ -192,15 +192,23 @@ Những chỗ chip thật có thể khác qemu, đã xét trước:
 
 Máy chủ ARM64 của GitHub: `.github/workflows/arm64-chip.yml` chạy mỗi lần đẩy lên `main` (và mỗi yêu cầu kéo) trên `ubuntu-24.04-arm`, miễn phí cho repo công khai: các bài thử không cần ARM64, rồi `tools/thu-chip-that.js`. Không dùng action của bên thứ ba, không đọc secret, chỉ có quyền đọc repo. Kết quả ở tab Actions.
 
+Kết quả đã có (ghi bằng chữ, không kèm ảnh):
+
+| Ngày | Máy | Kết quả |
+|---|---|---|
+| 15/12/2026 | Máy chủ ARM64 của GitHub (`ubuntu-24.04-arm`), lõi Arm Neoverse N2 (mã 0xd49), 4 lõi, Linux 7.0 aarch64, trang 4 KiB, commit `95ef541` | 61/61 bài không cần ARM64; 7/7 bài nhanh; `tests/arm64.test.js` 42 qua, 0 hỏng, 1 bỏ qua (bài đối chiếu C cần máy x86-64); 11 942 lần chạy tệp ELF thẳng trên chip, giống hệt bộ giả lập và khớp Node. [Lần chạy](https://github.com/NhiNhi19336/neutral-assembly/actions/runs/49595833594) |
+
+Mới một loại chip, trên máy chủ. Điện thoại Android (Termux), Raspberry Pi, nhân trang 16 KiB hay 64 KiB chưa có kết quả; ai chạy thì gửi `bao-cao-chip-arm64.txt` để ghi thêm vào bảng.
+
 Trên máy x86-64 không có chip ARM: `QEMU_CPU=cortex-a53 npm test` chạy mọi tệp ELF qua qemu với lõi ARMv8.0. Máy đã đăng ký qemu-aarch64 qua `binfmt_misc` (cờ `PF`) thì `ATX_ARM=chip node tools/thu-chip-that.js` chạy được chính tệp tự kiểm, để thử tệp này; đó vẫn là qemu, không phải chip thật.
 
 ## Chưa có
 
-- Kết quả trên chip ARM64 thật. Đã có tự kiểm (`tools/thu-chip-that.js`) và workflow cho máy ARM64 của GitHub (mục trên), chưa có lần chạy nào trên chip thật. qemu và bộ giả lập đều là phần mềm mô phỏng chạy trên x86-64.
+- Kết quả trên nhiều loại chip ARM64. Mới chạy trên một loại (Arm Neoverse N2, máy chủ của GitHub, mục trên); chưa có điện thoại Android, Raspberry Pi (Cortex-A53, A72, A76), chip Apple qua máy ảo, nhân trang 16 KiB hay 64 KiB.
 - Hàm nhập ngoài 46 hàm WASI preview1; nhập bảng, biến toàn cục externref từ môi trường.
 - Ổ cắm thật: bốn hàm `sock_*` mới chạy tới mức trả lỗi (fd sai, fd không phải ổ cắm, stdio là socketpair); `accept4`, `recvmsg`, `sendmsg` trên ổ cắm đang nghe hay đang nối chưa chạy, vì WASI preview1 không có cách mở ổ cắm và Node cũng không đưa vào được.
 - WASI trên ARM64 mới so với Node; chưa so với Wasmtime hay WAMR.
 - Bảng không khai tối đa chỉ lớn tới 65536 ô (V8 cho tới 10 triệu).
-- Số thực chưa chạy trên chip ARM thật: chip thật có thể đặt FPCR khác (xả số dưới chuẩn, NaN mặc định); Linux mặc định để tắt cả hai, qemu cũng vậy.
+- Số thực mới chạy trên một loại chip thật (Neoverse N2), ra giống từng bit bộ giả lập, kể cả NaN và số dưới chuẩn. Chip và hệ khác có thể đặt FPCR khác (xả số dưới chuẩn, NaN mặc định); Linux mặc định để tắt cả hai.
 - Tối ưu: mỗi giá trị đi qua bộ nhớ khung, chưa giữ trong thanh ghi.
 - Ngắt vòng lặp vô tận: chương trình không tự dừng, chỉ bộ giả lập có giới hạn số bước.

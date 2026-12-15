@@ -152,5 +152,5 @@ Lỗi của Node 22 (uvwasi 0.0.23) tìm thấy khi so, các ca này không so v
 
 - Chưa chạy trên Wasmtime, WAMR, wasm3 hay trình duyệt thật. Việc cài Wasmtime trên máy dựng bị chặn. Tệp `.wasm` theo chuẩn nên về nguyên tắc chạy được, nhưng chưa thử.
 - Các hàm ổ cắm chưa chạy trên ổ cắm thật (cả Node lẫn ARM64): WASI preview1 không có cách mở ổ cắm. ARM64 mới chạy chúng tới mức trả lỗi.
-- Bản ARM64 chưa chạy trên chip ARM64 thật, chưa so với Wasmtime hay WAMR.
+- Bản ARM64 mới chạy trên một loại chip ARM64 thật (Arm Neoverse N2, máy chủ của GitHub, 15/12/2026, các bài WASI qua); chưa chạy trên Android thật, chưa so với Wasmtime hay WAMR.
 - WASI preview2 (mô hình thành phần) khác hẳn và chưa có.
