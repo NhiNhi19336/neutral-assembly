@@ -382,7 +382,8 @@ test("bộ dịch từ chối rõ ràng phần chưa hỗ trợ thay vì sinh m�
   bad(fs.readFileSync(path.join(ROOT, "vi-du", "bang-tham-chieu.lenh"), "utf8"), /externref chưa hỗ trợ/);
   bad("@0:4 1 - 111", /chỉ hỗ trợ bảng funcref/);
   assert.throws(() => A.compile(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 1, 4, 1, 0x60, 0, 0, 3, 2, 1, 0, 10, 5, 1, 3, 0, 0x6a, 0x0b])), /không hợp lệ/);  // i32.add trên ngăn rỗng
-  bad("@0:3 dong wasi_snapshot_preview1 fd_close 127 : 127\n@0:5 1\n@0:7 2 0 memory", /fd_close chưa hỗ trợ/);   // hàm WASI chưa làm
+  const wn = Buffer.from("wasi_snapshot_preview1"), kn = Buffer.from("khong_co");              // bộ ghép đã chặn tên lạ, nên viết thẳng byte
+  assert.throws(() => A.compile(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 1, 4, 1, 0x60, 0, 0, 2, 35, 1, wn.length, ...wn, kn.length, ...kn, 0, 0])), /khong_co chưa hỗ trợ/);
   bad("@0:3 in moi in_so 127 :", /moi\.in_so chưa hỗ trợ/);                                    // mô-đun nhập khác WASI
   assert.throws(() => A.compile(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 2, 8, 1, 1, 0x61, 1, 0x62, 2, 0, 1])), /chỉ nhập được hàm/);  // nhập bộ nhớ a.b
   bad(fs.readFileSync(path.join(ROOT, "vi-du", "tong-vecto.lenh"), "utf8"), /v128 chưa hỗ trợ/);
@@ -819,6 +820,13 @@ test("WASI: bảng errno Linux trong bộ dịch đúng số với tệp tiêu �
   for (const [name, num] of found) assert.equal(A.LINUX_ERRNO[num], name, `E${name.toUpperCase()}`);
   const W = require("../src/wasi.js");
   for (let i = 1; i <= 34; i++) assert.equal(W.ERRNO[A.ERRMAP[i]], A.LINUX_ERRNO[i] === "notblk" ? "io" : A.LINUX_ERRNO[i]);
+  // phần còn lại trong errno.h (35..133, không có 41 và 58); tên bí danh (EWOULDBLOCK, EDEADLOCK) không khớp mẫu số nên tự bỏ qua
+  const g = fs.readFileSync("/usr/include/asm-generic/errno.h", "utf8");
+  const more = [...g.matchAll(/#define\s+E([A-Z0-9]+)\s+(\d+)/g)].map(m => [m[1].toLowerCase(), +m[2]]);
+  assert.equal(more.length, 97);
+  for (const [name, num] of more) assert.equal(A.LINUX_ERRNO[num], name, `E${name.toUpperCase()}`);
+  assert.equal(A.ERRMAP.length, 134);
+  for (let i = 1; i < 134; i++) assert.ok(A.ERRMAP[i] > 0 && A.ERRMAP[i] <= 76, `errno ${i}`);
 });
 
 test("WASI: hai bài mẫu và chương trình thử chạy thẳng (đối số, biến môi trường, stdin, stderr, mã thoát): ARM64 khớp Node", { skip: skipLLVM, timeout: 600000 }, (t) => {
@@ -896,8 +904,18 @@ test("WASI: ghi vào ống đã đóng trả lỗi pipe (64) như Node, không b
   assert.deepEqual(arm, { code: 64, sig: null }, "ARM64 trên qemu");
 });
 
-// stdin đóng thật (không phải /dev/null): Linux trả EBADF, bộ dịch phải đổi thành 8 (badf). Node mở lại fd 0 bằng
-// /dev/null khi khởi động nên không so được với Node ở ca này; chỉ kiểm trên qemu.
+// stdin đóng thật (không phải /dev/null): lúc khởi động fstat(0) lỗi nên ô fd 0 để trống, fd_read trả 8 (badf).
+// Node mở lại fd 0 bằng /dev/null khi khởi động nên không so được với Node ở ca này; chỉ kiểm trên qemu.
+// mở tệp không có trong thư mục mở sẵn: Linux trả ENOENT, qua bảng errno phải ra 44 (noent), làm mã thoát
+const NOENT_SRC = `@0:3 mo wasi_snapshot_preview1 path_open 127 127 127 127 127 126 126 127 127 : 127
+@0:3 thoat wasi_snapshot_preview1 proc_exit 127 :
+@0:5 1
+@0:7 2 0 memory
+@0:11 100 "khong-co"
+@0:1 _start
+@65 3 @65 0 @65 100 @65 8 @65 0 @66 0 @66 0 @65 0 @65 200 @16 mo @16 thoat
+@11`;
+const noentRun = elf => { const f = path.join(TMP, "e" + nTmp++); fs.writeFileSync(f, elf, { mode: 0o755 }); return cp.spawnSync(QEMU, [f]).status; };
 const CLOSED_SRC = `@0:3 doc wasi_snapshot_preview1 fd_read 127 127 127 127 : 127
 @0:3 thoat wasi_snapshot_preview1 proc_exit 127 :
 @0:5 1
@@ -917,13 +935,14 @@ test("WASI trên qemu: đọc stdin đã đóng thật trả 8 (badf) qua bảng
 });
 
 test("cố ý làm hỏng phần WASI (5 kiểu lỗi): lần nào bài so với Node cũng phát hiện", { skip: skipLLVM, timeout: 600000 }, () => {
+  const NOENT = build(NOENT_SRC, { dirs: [{ host: TMP, guest: "/t" }] });
   const b = wgoi(), doi = build(fs.readFileSync(path.join(ROOT, "vi-du", "doi-so-wasi.lenh"), "utf8"));
   const calls = wasiCalls(1, 40);
   const fuzzBad = asm => { try { return wasiCompare({ ...b, elf: link(asm) }, calls).bad.length > 0; } catch { return true; } };   // qemu khác bộ giả lập cũng là phát hiện
   const muts = [
     ["kiểm biên cho địa chỉ đúng bằng cỡ bộ nhớ khi độ dài 0", b.asm, s => s.replace(/cmp x(\d+), x27\n(\s+)b\.hs (\.Lw\d+_oob)/g, "cmp x$1, x27\n$2b.hi $3"), fuzzBad],
-    ["gộp 2048 iovec một lần (vượt IOV_MAX của Linux)", b.asm, s => s.replace(/cmp x3, #1024/g, "cmp x3, #2048"), fuzzBad],
-    ["bảng errno: EBADF thành io", CLOSED.asm, s => s.replace(/(__errmap:\n\s+\.byte (?:\d+, ){9})8,/, "$129,"), asm => closedStdin(link(asm)) !== 8],
+    ["gộp 2048 iovec một lần (vượt IOV_MAX của Linux)", b.asm, s => s.replace(/cmp x5, #1024/g, "cmp x5, #2048"), fuzzBad],
+    ["bảng errno: ENOENT thành io", NOENT.asm, s => s.replace(/(__errmap:\n\s+\.byte \d+, \d+, )44,/, "$129,"), asm => noentRun(link(asm)) !== 44],
     ["không chặn số đồng hồ > 3 (Linux có đồng hồ 4)", b.asm, s => s.replace(/cmp x9, #3\n(\s+)b\.hi (\.Lw\d+_inval)/g, "cmp x9, #3\n$1nop"), fuzzBad],
     ["argv bắt đầu lệch một ô (mất đối số 0)", doi.asm, s => s.replace(/add x14, x12, #8/g, "add x14, x12, #16"), asm => {
       const e = link(asm), args = ["doi-so-wasi", "mot", "hai"];
@@ -935,6 +954,364 @@ test("cố ý làm hỏng phần WASI (5 kiểu lỗi): lần nào bài so với
     const asm = f(base);
     assert.notEqual(asm, base, `${name}: không tìm thấy chỗ để làm hỏng`);
     assert.ok(!detect(base), `${name}: bản chưa làm hỏng cũng bị coi là sai (phép đối chứng hỏng)`);
+    assert.ok(detect(asm), `${name}: bài so không phát hiện`);
+  }
+});
+
+// ---------------- 3e. WASI đủ 46 hàm: tệp, thư mục, liên kết, poll, tín hiệu, ổ cắm ----------------
+// Ba bên chạy cùng dãy lệnh gọi, mỗi bên trên một bản sao hộp cát dựng giống hệt: Node (thư mục mở sẵn /sb), ARM64
+// trên bộ giả lập và trên qemu (ELF mở "sb" tương đối với thư mục làm việc). So mọi giá trị trả về và mọi byte đọc
+// lại, trừ số inode và các mốc giờ "bây giờ" (khác nhau giữa hai bản sao), rồi so cả cây tệp sau khi chạy.
+// Những chỗ ARM64 cố ý khác Node được đánh dấu từng lệnh gọi kèm giá trị ARM64 phải trả (xem docs/WASI.md).
+const DU_RW = require("../src/arm64-wasi.js").RIGHTS;
+let WD = null;
+const wdu = () => WD || (WD = build(WREAD("wasi-du.lenh"), { mode: "goi", dirs: [{ host: "sb", guest: "/sb" }] }));
+function duBox() {
+  const root = path.join(TMP, "h" + nTmp++), sb = path.join(root, "sb");
+  fs.mkdirSync(path.join(sb, "d1", "d2"), { recursive: true }); fs.mkdirSync(path.join(sb, "e"));
+  fs.writeFileSync(path.join(root, "out.txt"), "outside!!\n");
+  fs.writeFileSync(path.join(sb, "a.txt"), "hello world\n");
+  fs.writeFileSync(path.join(sb, "d1", "d2", "c.txt"), "12345");
+  fs.writeFileSync(path.join(sb, "big.bin"), Buffer.alloc(70000, 7));
+  for (const [l, t] of [["ln_in", "a.txt"], ["ln_out", "../out.txt"], ["ln_abs", "/khong-co-o-dau"], ["ln_loop", "ln_loop"], ["lnd", "d1"],
+    ["d1/ln_up", "../a.txt"], ["ln_dang", "nothing"], ["ln_abs_sb", "/sb/a.txt"], ["lne", "e"]]) fs.symlinkSync(t, path.join(sb, l));
+  for (const f of ["a.txt", "d1/d2/c.txt", "big.bin"]) fs.utimesSync(path.join(sb, f), 1000000000.5, 1100000000.25);
+  return root;
+}
+function duTree(dir) {
+  const o = [];
+  const walk = (d, rel) => {
+    for (const n of fs.readdirSync(d).sort()) {
+      const p = path.join(d, n), st = fs.lstatSync(p), r = rel + n;
+      if (st.isSymbolicLink()) o.push(r + " -> " + fs.readlinkSync(p));
+      else if (st.isDirectory()) { o.push(r + "/"); walk(p, r + "/"); }
+      else o.push(r + " " + st.size + " " + fs.readFileSync(p).toString("hex").slice(0, 40) + (st.mtimeMs < 1.5e12 ? " m" + st.mtimeMs : ""));
+    }
+  };
+  walk(dir, ""); return o;
+}
+// Dựng dãy lệnh gọi. Chuỗi đặt từ 4096 trở đi. tag: "bo" = bỏ qua khi so (giờ hiện tại); { arm } = ARM64 cố ý
+// khác Node, phải trả đúng giá trị này; { dirent } = byte trong vùng fd_readdir (so sau khi che số inode);
+// "fl" = byte thấp của fs_flags: Node ghi nguyên cờ F_GETFL của Linux, có cả 2 bit chế độ mở (O_RDONLY/O_WRONLY/O_RDWR)
+// vốn không phải cờ fdflags; ARM64 chỉ ghi cờ theo đặc tả, nên so với giá trị của Node đã bỏ 2 bit đó.
+class DuGoi {
+  constructor() { this.c = []; this.tag = []; this.off = 4096; this.nd = 0; }
+  push(c, t) { this.c.push(c); this.tag.push(t || null); }
+  str(s) { const b = Buffer.from(s, "latin1"), a = this.off; b.forEach((x, i) => this.push(["ghi8", [a + i, x]])); this.off += b.length + 16; return [a, b.length]; }
+  bytes(a, buf) { buf.forEach((x, i) => this.push(["ghi8", [a + i, x]])); }
+  w32(a, v) { this.push(["ghi32", [a, v | 0]]); }
+  w64(a, v) { v = u64(v); this.w32(a, Number(v & 0xffffffffn)); this.w32(a + 4, Number(v >> 32n)); }
+  zero(a, n) { for (let i = 0; i < n; i += 4) this.w32(a + i, 0); }
+  r8(a, t) { this.push(["doc8", [a]], t); } r32(a, t) { this.push(["doc32", [a]], t); } r64(a, t) { this.push(["doc64", [a]], t); }
+  rd(a, n) { for (let i = 0; i < n; i++) this.r8(a + i); }
+  dirents(a, n) { const g = this.nd++; for (let i = 0; i < n; i++) this.push(["doc8", [a + i]], { dirent: g, k: i }); }
+  call(n, ...a) { const W = require("../src/wasi.js"), t = W.FUNCS[n][0]; const last = a.length > t.length ? a.pop() : null;
+    this.push(["w_" + n, a.map((v, i) => t[i] === 126 ? String(v) : Number(v))], last); }
+}
+function duCalls() {
+  const b = new DuGoi(), FB = String(DU_RW.FILE_BASE), DB = String(DU_RW.DIR_BASE), DI = String(DU_RW.DIR_INH);
+  const P = s => b.str(s), FDP = 200;
+  const fst = (a, times) => { b.r8(a + 16); b.r64(a + 24); b.r64(a + 32); if (times) b.r64(a + 48); };   // loại, nlink, cỡ, mtim (atim đổi khi đọc tệp nên không so)
+  // --- nhóm fd: mở, đọc, dời, quyền, cỡ, giờ, cờ, đổi số ---
+  const [pa, pl] = P("a.txt"), [pn, pnl] = P("new.txt"), [pd, pdl] = P("d1");
+  b.call("path_open", 3, 0, pa, pl, 0, DI, DI, 0, FDP); b.r32(FDP);
+  b.call("fd_fdstat_get", 4, 300); b.r8(300); b.r8(302, "fl"); b.r64(308); b.r64(316);
+  b.w32(400, 1000); b.w32(404, 5); b.w32(408, 1010); b.w32(412, 100);
+  b.call("fd_read", 4, 400, 2, 420); b.r32(420); b.rd(1000, 14);
+  b.call("fd_tell", 4, 430); b.r64(430);
+  b.call("fd_seek", 4, "-3", 2, 430); b.r64(430);
+  b.call("fd_seek", 4, "-100", 1, 430); b.r64(430);
+  b.call("fd_seek", 4, 0, 3, 430); b.call("fd_seek", 4, 0, 256 + 2, 430); b.r64(430); b.call("fd_seek", 4, 1, 256, 430); b.r64(430);
+  b.call("fd_pread", 4, 400, 2, "6", 420); b.r32(420); b.rd(1000, 14);
+  b.call("fd_pread", 4, 400, 2, "-1", 420); b.call("fd_pread", 4, 400, 0, "0", 420); b.r32(420);
+  b.call("fd_filestat_get", 4, 500); fst(500, true);
+  b.call("fd_advise", 4, 0, 10, 1); b.call("fd_advise", 4, 0, 10, 6); b.call("fd_advise", 4, 0, 10, 256 + 6); b.call("fd_advise", 4, "0", "-1", 0);
+  b.call("fd_sync", 4); b.call("fd_datasync", 4);
+  b.call("fd_fdstat_set_rights", 4, 2, 0); b.call("fd_fdstat_get", 4, 300); b.r64(308);
+  b.call("fd_read", 4, 400, 1, 420); b.call("fd_write", 4, 400, 1, 420); b.call("fd_fdstat_set_rights", 4, 6, 0);
+  b.call("path_open", 3, 0, pn, pnl, 1 | 4, DI, "0", 0, FDP); b.r32(FDP);
+  b.call("path_open", 3, 0, pn, pnl, 1 | 4, DI, "0", 0, FDP);                                     // EXCL: đã có
+  b.call("fd_fdstat_get", 5, 300); b.r64(308); b.r64(316);
+  b.bytes(1000, Buffer.from("ABCDEFGHIJ"));
+  b.call("fd_write", 5, 400, 2, 420); b.r32(420); b.call("fd_pwrite", 5, 400, 1, "20", 420); b.r32(420);
+  b.call("fd_tell", 5, 430); b.r64(430); b.call("fd_filestat_get", 5, 500); b.r64(532);
+  b.call("fd_allocate", 5, 100, 50); b.call("fd_filestat_get", 5, 500); b.r64(532);
+  b.call("fd_allocate", 5, 0, 0); b.call("fd_allocate", 5, "-1", 1); b.call("fd_allocate", 4, 0, 10);
+  b.call("fd_filestat_set_size", 5, 7); b.call("fd_filestat_get", 5, 500); b.r64(532); b.call("fd_filestat_set_size", 5, "-1");
+  b.call("fd_filestat_set_times", 5, "1200000000000000000", "1300000000000000000", 5); b.call("fd_filestat_get", 5, 500); b.r64(540); b.r64(548);
+  b.call("fd_filestat_set_times", 5, 0, 0, 3); b.call("fd_filestat_set_times", 5, 0, 0, 16); b.call("fd_filestat_set_times", 5, 0, 0, 65536 + 4);
+  b.call("fd_fdstat_set_flags", 5, 1); b.call("fd_write", 5, 400, 1, 420); b.call("fd_filestat_get", 5, 500); b.r64(532);
+  b.call("fd_renumber", 5, 9); b.call("fd_renumber", 5, 4); b.call("fd_renumber", 9, 9); b.call("fd_renumber", 4, 4);
+  b.call("fd_tell", 4, 430); b.r64(430); b.call("fd_tell", 5, 430);
+  b.call("path_open", 3, 0, pd, pdl, 2, DI, DI, 0, FDP); b.r32(FDP);
+  b.call("fd_fdstat_get", 5, 300); b.r8(300); b.r64(308); b.r64(316);
+  b.call("fd_advise", 5, 0, 0, 0); b.call("fd_read", 5, 400, 1, 420); b.call("fd_seek", 5, 0, 0, 430);
+  b.call("fd_prestat_get", 3, 600); b.r8(600); b.r32(604); b.call("fd_prestat_get", 4, 600); b.call("fd_prestat_get", 99, 600);
+  b.call("fd_prestat_dir_name", 3, 700, 3); b.rd(700, 4); b.call("fd_prestat_dir_name", 3, 700, 2); b.call("fd_prestat_dir_name", 4, 700, 3);
+  b.call("fd_close", 5); b.call("fd_close", 5); b.call("fd_close", 4);
+  b.call("fd_fdstat_get", 0, 131070); b.call("fd_filestat_get", 0, 131070); b.call("fd_tell", 0, 131070); b.call("fd_read", 0, 400, 1, 131070);
+  // --- path_filestat_get trên đủ kiểu đường, có và không theo liên kết ---
+  for (const p of ["a.txt", "", ".", "..", "d1/..", "d1/../..", "./a.txt", "a.txt/", "d1/", "d1//d2/c.txt", "/a.txt", "/sb/a.txt", "ln_in", "ln_loop",
+    "lnd/d2/c.txt", "d1/ln_up", "ln_dang", "lnd/../a.txt", "d1/d2/../../a.txt", "nope", "a.txt/x", "ln_in/", "lnd/", "a\0b"])
+    for (const fl of [0, 1]) { const [a, l] = P(p); b.zero(800, 64); b.call("path_filestat_get", 3, fl, a, l, 800); fst(800); }
+  // Liên kết tuyệt đối hoặc dẫn ra ngoài /sb: ARM64 luôn từ chối (76). Node cũng từ chối khi liên kết ở cuối đường, nhưng
+  // ln_abs_sb ("/sb/a.txt") thì Node đọc như đường trong hộp cát, còn liên kết ra ngoài nằm giữa đường thì Node đi theo
+  // ra tận ngoài rồi mới báo lỗi (54: out.txt không phải thư mục).
+  for (const [p, fl, arm] of [["ln_out", 1, null], ["ln_abs_sb", 1, 76], ["ln_out/x", 0, 76], ["ln_out/x", 1, 76], ["ln_abs", 1, null]]) {
+    const [a, l] = P(p); b.call("path_filestat_get", 3, fl, a, l, 800, arm === null ? null : { arm });
+  }
+  { const [a, l] = P("ln_out/q"); b.call("path_create_directory", 3, a, l, { arm: 76 }); }
+  // rmdir("."): uvwasi đổi "." thành chính thư mục mở sẵn nên Linux báo ENOTEMPTY (55); ARM64 gọi thẳng nên Linux báo EINVAL (28)
+  { const [a, l] = P("."); b.call("path_remove_directory", 3, a, l, { arm: 28 }); b.call("path_unlink_file", 3, a, l); }
+  // --- nhóm thư mục ---
+  for (const p of ["nd", "nd", "nd/", "nd/x/y", "a.txt", "e", "ln_dang", "lnd", "lne/", "..", "", "nd2/", "d1/../nd3"]) { const [a, l] = P(p); b.call("path_create_directory", 3, a, l); }
+  for (const p of ["nd", "nd2", "e", "a.txt", "d1", "nope", "lne", "nd3/", "lnd/", "ln_in"]) { const [a, l] = P(p); b.call("path_remove_directory", 3, a, l); }
+  for (const p of ["ln_in", "d1", "nope", "a.txt/", "ln_loop", "d1/ln_up", "lne/"]) { const [a, l] = P(p); b.call("path_unlink_file", 3, a, l); }
+  for (const [x, y] of [["a.txt", "a2.txt"], ["a2.txt", "d1/a3.txt"], ["nope", "z"], ["d1/a3.txt", "e"], ["d1", "d1/d2/x"], ["ln_dang", "ln_dang2"],
+    ["big.bin", "lnd/big.bin"], ["lne", "lne2/"]]) { const [a, l] = P(x), [c, m] = P(y); b.call("path_rename", 3, a, l, 3, c, m); }
+  for (const [fl, x, y] of [[0, "d1/a3.txt", "hl"], [0, "hl", "hl"], [0, "ln_dang2", "hl2"], [1, "lne2", "hl3"], [0, "lnd", "hl4"], [1, "lnd", "hl5"],
+    [0, "nope", "x"], [0, "d1/d2", "dirlink"]]) { const [a, l] = P(x), [c, m] = P(y); b.call("path_link", 3, fl, a, l, 3, c, m); }
+  for (const [t, y] of [["a.txt", "s1"], ["/etc/passwd", "s2"], ["../x", "s3"], ["d1/../a.txt", "s4"], ["x", "s1"], ["", "s5"], ["d1/../../x", "s6"],
+    ["ok", "d1/s7"], ["ok", "nope/s8"]]) { const [a, l] = P(t), [c, m] = P(y); b.call("path_symlink", a, l, 3, c, m); }
+  for (const [p, n] of [["s1", 100], ["s1", 5], ["s1", 6], ["lnd", 2], ["lnd", 3], ["a2.txt", 100], ["nope", 10], ["s1/", 100], ["lnd/", 100]]) {
+    const [a, l] = P(p); b.zero(800, 8); b.call("path_readlink", 3, a, l, 800, n, 900); b.r32(900); b.rd(800, 7);
+  }
+  for (const [p, of, base, inh, fdf] of [["d1", 2, DB, DI, 0], ["hl", 0, FB, "0", 0], ["lnd", 2, DB, DI, 0], ["d1/", 0, "2", "0", 0], ["hl/", 0, "2", "0", 0],
+    ["cr.txt", 1, FB, "0", 0], ["cr.txt", 1 | 4, FB, "0", 0], ["cr2/", 1, FB, "0", 0], ["d1/d2/c.txt", 8, "2", "0", 0], ["d1/d2/c.txt", 8, String(2 + 2 ** 19), "0", 0],
+    ["ln_dang2", 1, FB, "0", 0], ["d1", 0, "64", "0", 0], ["hl", 0, "64", "0", 1], ["hl", 0, "64", "0", 16], ["hl", 0, "2", "0", 65536 + 1],
+    ["hl", 65536 + 2, DB, "0", 0], ["ln_abs", 0, "2", "0", 0], ["ln_loop2", 0, "2", "0", 0], [".", 2, DB, DI, 0], ["", 0, "2", "0", 0],
+    ["d1/big.bin", 0, "0", "0", 0], ["hl", 0, String(2 ** 29), "0", 0], ["hl", 0, "2", String(2 ** 29), 0], ["hl", 0, String(2 ** 30), "0", 0]]) {
+    const [a, l] = P(p); b.w32(FDP, 0); b.call("path_open", 3, 1, a, l, of, base, inh, fdf, FDP); b.r32(FDP);
+    b.call("fd_fdstat_get", 4, 300); b.r8(300); b.r8(302, "fl"); b.r64(308); b.r64(316); b.call("fd_close", 4);
+  }
+  { const [a, l] = P("d1"); b.call("path_open", 3, 0, a, l, 2, String(2 ** 13 + 2 ** 18), "2", 0, FDP); b.r32(FDP);     // thư mục chỉ có quyền mở và stat
+    const [c, m] = P("d2/c.txt"); b.call("path_open", 4, 0, c, m, 0, "2", "0", 0, FDP); b.r32(FDP); b.call("path_open", 4, 0, c, m, 0, "64", "0", 0, FDP);
+    b.call("path_filestat_get", 4, 0, c, m, 800); b.r64(832); b.call("path_create_directory", 4, c, m);
+    const [u, v] = P("../hl"); b.call("path_filestat_get", 4, 1, u, v, 800); b.call("fd_close", 5); b.call("fd_close", 4); }
+  for (const [fl, p, f] of [[1, "d1/big.bin", 5], [0, "hl", 1], [1, "hl", 4], [1, "nope", 5], [1, "d1/big.bin", 0], [1, "nope", 0]]) {
+    const [a, l] = P(p); b.call("path_filestat_set_times", 3, fl, a, l, "1500000000000000000", "1600000000000000000", f);
+    b.call("path_filestat_get", 3, 0, a, l, 800); b.r64(840, f & 6 ? "bo" : null); b.r64(848, f & 6 ? "bo" : null);
+  }
+  { const [a, l] = P("d1"); b.call("path_open", 3, 0, a, l, 2, DB, DI, 0, FDP); b.r32(FDP);
+    for (const [n, ck] of [[4096, 0], [4096, 1], [4096, 2], [30, 0], [24, 0], [23, 0], [0, 0], [4096, 99]]) { b.zero(2000, 128); b.call("fd_readdir", 4, 2000, n, String(ck), 900); b.r32(900); b.dirents(2000, 128); }
+    b.call("fd_close", 4); }
+  // --- liên kết ở cuối đường khi không có cờ theo liên kết ---
+  // Node vẫn đi theo liên kết (kể cả ra ngoài /sb, và tạo tệp qua liên kết treo s1); ARM64 trả 32 như O_NOFOLLOW
+  for (const p of ["s1", "s4", "ln_out", "ln_abs", "ln_dang2", "lnd", "ln_abs_sb"]) for (const of of [0, 1]) {
+    const [a, l] = P(p); b.w32(FDP, 0); b.call("path_open", 3, 0, a, l, of, FB, "0", 0, FDP, { arm: 32 }); b.r32(FDP, { arm: 0 }); b.call("fd_close", 4, { arm: 8 });
+  }
+  // --- poll_oneoff, proc_raise, ổ cắm ---
+  { const [a, l] = P("hl"); b.call("path_open", 3, 0, a, l, 0, FB, "0", 0, FDP); }
+  const IN = 8000, EV = 9000, NE = 7996;
+  const sub = (k, ud, tag, f) => { const o = IN + 48 * k; b.zero(o, 48); b.w64(o, ud); b.w32(o + 8, tag); f(o); };
+  const clock = (id, t, flags) => o => { b.w32(o + 16, id); b.w64(o + 24, t); b.w32(o + 40, flags); };
+  const fdrw = fd => o => b.w32(o + 16, fd);
+  const run = (n, ns = n) => { b.zero(EV, 32 * Math.max(ns, 1) + 32); b.w32(NE, 777); b.call("poll_oneoff", IN, EV, n, NE); b.r32(NE);
+    for (let i = 0; i < ns; i++) { b.r64(EV + 32 * i); b.r32(EV + 32 * i + 8); b.r64(EV + 32 * i + 16); b.r32(EV + 32 * i + 24); } };
+  run(0);
+  sub(0, 11, 0, clock(1, 0, 0)); run(1);
+  sub(0, 14, 0, clock(2, 1000, 0)); run(1);
+  sub(0, 15, 0, clock(3, 1000, 0)); run(1);
+  sub(0, 17, 0, clock(1, 1000, 2)); run(1);
+  sub(0, 23, 2, fdrw(1)); run(1);
+  sub(0, 26, 3, fdrw(1)); run(1);
+  sub(0, 27, 2 + 256, fdrw(1)); run(1);
+  sub(0, 31, 0, clock(1, 5e6, 0)); sub(1, 32, 2, fdrw(1)); run(2);
+  sub(0, 35, 0, clock(1, 0, 0)); sub(1, 36, 0, clock(1, 0, 0)); run(2);
+  b.call("poll_oneoff", IN, EV, 1, 70000 * 4); b.call("poll_oneoff", 131072 - 20, EV, 1, NE); b.call("poll_oneoff", IN, 131072 - 20, 1, NE);
+  for (const s of [0, 13, 16, 17, 22, 27, 99, 256 + 16, 31]) b.call("proc_raise", s);
+  for (const [fd, h] of [[0, 0], [0, 4], [9, 2], [3, 2], [4, 2], [1, 256 + 1], [2, 3]]) b.call("sock_shutdown", fd, h);
+  for (const [fd, f] of [[9, 0], [3, 0], [4, 0], [4, 65536 + 4]]) b.call("sock_accept", fd, f, 100);
+  b.w32(400, 1000); b.w32(404, 4);
+  for (const [fd, fl] of [[9, 0], [3, 0], [4, 0]]) b.call("sock_recv", fd, 400, 1, fl, 420, 424);
+  for (const [fd, fl] of [[9, 0], [3, 0], [4, 0]]) b.call("sock_send", fd, 400, 1, fl, 420);
+  // --- quét biên: mỗi con trỏ của 35 hàm mới đặt ở mép bộ nhớ (2 trang), fd 99 để không làm gì ngoài kiểm biên ---
+  const M = 131072, E = s => [M - s, M - s + 1, M, 4294967295, 4294967296 - s];   // vừa khít, lố 1 byte, đúng mép, 0xffffffff, quay vòng
+  const [ga, gl] = P("a.txt"), [gs, gsl] = P("s1"), X = 99;
+  const sweep = (n, args, k, s) => { for (const v of E(s)) { const a = args.slice(); a[k] = v; b.call(n, ...a); } };
+  const pair = (n, args, kp, kl) => { for (const [p, l] of [[M - 3, 3], [M - 2, 3], [M, 0], [M + 5, 0], [4294967295, 1], [4294967294, 2], [10, 4294967295]]) { const a = args.slice(); a[kp] = p; a[kl] = l; b.call(n, ...a); } };
+  for (const fd of [X, 3]) { sweep("fd_fdstat_get", [fd, 0], 1, 24); sweep("fd_filestat_get", [fd, 0], 1, 64); sweep("fd_prestat_get", [fd, 0], 1, 8); pair("fd_prestat_dir_name", [fd, 0, 0], 1, 2); }
+  sweep("fd_tell", [X, 0], 1, 8); sweep("fd_seek", [X, 0, 0, 0], 3, 8);
+  for (const n of ["fd_pread", "fd_pwrite"]) { sweep(n, [X, 0, 1, 0, 420], 1, 8); sweep(n, [X, 400, 1, 0, 0], 4, 4); sweep(n, [X, 400, 3, 0, 420], 1, 24); }
+  for (const [p, l] of [[M - 4, 4], [M - 3, 4], [M, 0], [M + 1, 0], [4294967295, 1], [4294967293, 4]]) { b.w32(400, p); b.w32(404, l);
+    b.call("fd_pread", X, 400, 1, 0, 420); b.call("fd_pwrite", X, 400, 1, 0, 420); b.call("sock_recv", X, 400, 1, 0, 420, 424); b.call("sock_send", X, 400, 1, 0, 420); }
+  b.w32(400, 1000); b.w32(404, 4);
+  for (const fd of [X, 3]) { pair("fd_readdir", [fd, 0, 0, 0, 420], 1, 2); sweep("fd_readdir", [fd, 1000, 64, 0, 0], 4, 4); }
+  for (const n of ["path_create_directory", "path_remove_directory", "path_unlink_file"]) pair(n, [X, 0, 0], 1, 2);
+  pair("path_filestat_get", [X, 0, 0, 0, 500], 2, 3); sweep("path_filestat_get", [X, 0, ga, gl, 0], 4, 64); { const [da, dl] = P("."); sweep("path_filestat_get", [3, 0, da, dl, 0], 4, 64); }   // ".": tới đây a.txt chỉ còn bên Node (Node tạo lại qua liên kết treo s1)
+  pair("path_filestat_set_times", [X, 0, 0, 0, 0, 0, 0], 2, 3);
+  pair("path_link", [X, 0, 0, 0, X, ga, gl], 2, 3); pair("path_link", [X, 0, ga, gl, X, 0, 0], 5, 6);
+  pair("path_open", [X, 0, 0, 0, 0, 0, 0, 0, FDP], 2, 3); sweep("path_open", [X, 0, ga, gl, 0, 0, 0, 0, 0], 8, 4);
+  pair("path_readlink", [X, 0, 0, 1000, 10, 420], 1, 2); pair("path_readlink", [X, gs, gsl, 0, 0, 420], 3, 4); sweep("path_readlink", [X, gs, gsl, 1000, 10, 0], 5, 4);
+  pair("path_readlink", [3, gs, gsl, 0, 0, 420], 3, 4); sweep("path_readlink", [3, gs, gsl, 1000, 10, 0], 5, 4);
+  pair("path_rename", [X, 0, 0, X, ga, gl], 1, 2); pair("path_rename", [X, ga, gl, X, 0, 0], 4, 5);
+  pair("path_symlink", [0, 0, X, ga, gl], 0, 1); pair("path_symlink", [ga, gl, X, 0, 0], 3, 4);
+  b.zero(M - 64, 64);                                                    // mép vừa bị filestat ghi (inode, giờ khác nhau giữa các hộp): xoá trước khi đọc làm subscription
+  sweep("poll_oneoff", [0, EV, 1, NE], 0, 48); sweep("poll_oneoff", [IN, 0, 1, NE], 1, 32); sweep("poll_oneoff", [IN, EV, 1, 0], 3, 4);
+  sweep("sock_accept", [X, 0, 0], 2, 4); sweep("sock_send", [X, 400, 1, 0, 0], 4, 4);
+  sweep("sock_recv", [X, 400, 1, 0, 0, 424], 4, 4); sweep("sock_recv", [X, 400, 1, 0, 420, 0], 5, 2);
+  return b;
+}
+const DU_CHILD = `
+const fs = require("fs"), { WASI } = require("node:wasi");
+const [wasmF, cfgF, outF] = process.argv.slice(1);
+const cfg = JSON.parse(fs.readFileSync(cfgF, "utf8"));
+const w = new WASI({ version: "preview1", args: [], env: {}, preopens: cfg.preopens, returnOnExit: true });
+const inst = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(wasmF)), w.getImportObject());
+w.initialize(inst);
+const res = cfg.calls.map(([n, a]) => {
+  try { const r = inst.exports[n](...a.map(x => typeof x === "string" ? BigInt(x) : x));
+    return r === undefined ? "" : typeof r === "bigint" ? String(BigInt.asUintN(64, r)) : String(r >>> 0); }
+  catch (e) { return "bẫy " + e.message; }
+});
+fs.writeFileSync(outF, JSON.stringify(res));`;
+// chạy dãy lệnh gọi trên 3 bản sao hộp cát; elf có thể là bản đã làm hỏng
+function duRun(b, calls, elf) {
+  const roots = [duBox(), duBox(), duBox()];
+  let n = null;
+  {
+    const d = path.join(TMP, "n" + nTmp++); fs.mkdirSync(d);
+    fs.writeFileSync(path.join(d, "m.wasm"), b.bytes); fs.writeFileSync(path.join(d, "c.json"), JSON.stringify({ preopens: { "/sb": path.join(roots[0], "sb") }, calls }));
+    const r = cp.spawnSync(process.execPath, ["--no-warnings", "-e", DU_CHILD, path.join(d, "m.wasm"), path.join(d, "c.json"), path.join(d, "o.json")], { timeout: 120000 });
+    assert.equal(r.status, 0, "Node: " + String(r.stderr));
+    n = JSON.parse(fs.readFileSync(path.join(d, "o.json"), "utf8"));
+  }
+  const stdin = Buffer.concat(calls.map(([name, args]) => {
+    const f = b.funcs.find(f => f.name === name), buf = Buffer.alloc(8 * (1 + args.length));
+    buf.writeBigUInt64LE(BigInt(f.index), 0); args.forEach((x, j) => buf.writeBigUInt64LE(u64(x), 8 + 8 * j)); return buf;
+  }));
+  const parse = out => { const so = Buffer.from(out), res = []; let pos = 0;
+    for (const [name] of calls) { if (pos + 8 > so.length) break; const k = Number(so.readBigUInt64LE(pos)); pos += 8;
+      res.push(k ? String(so.readBigUInt64LE(pos) & (b.funcs.find(f => f.name === name).results[0] === 127 ? 0xffffffffn : 0xffffffffffffffffn)) : ""); pos += 8 * k; }
+    return res; };
+  const e = G.run(elf, { stdin, cwd: roots[1], maxSteps: 2e9 });
+  const out = { n, e: parse(e.stdout), eCode: e.code, roots };
+  if (QEMU) {
+    const f = path.join(TMP, "q" + nTmp++); fs.writeFileSync(f, elf, { mode: 0o755 });
+    const q = cp.spawnSync(QEMU, [f], { input: stdin, cwd: roots[2], maxBuffer: 1 << 26, timeout: 120000 });
+    out.q = parse(q.stdout); out.qCode = q.status; nQemu++;
+  }
+  out.trees = roots.map(r => duTree(r));
+  return out;
+}
+// so: trả danh sách chỗ khác (rỗng là khớp); arm = kết quả ARM64 (bộ giả lập và qemu phải giống nhau)
+function duCompare(b, r) {
+  const bad = [], known = [];
+  const sides = [["bộ giả lập", r.e]].concat(r.q ? [["qemu", r.q]] : []);
+  if (r.eCode !== 0) bad.push(`bộ giả lập thoát mã ${r.eCode}`);
+  if (r.q && r.qCode !== 0) bad.push(`qemu thoát mã ${r.qCode}`);
+  const groups = {};
+  b.c.forEach((c, i) => {
+    const t = b.tag[i], vals = sides.map(([, v]) => v[i]);
+    if (t === "bo") return;
+    if (t && t.dirent !== undefined) { (groups[t.dirent] = groups[t.dirent] || []).push(i); return; }
+    for (const [name, v] of sides) if (v[i] !== r.e[i]) bad.push(`${i} ${c[0]}(${c[1].join(", ")}): ${name} ${v[i]}, bộ giả lập ${r.e[i]}`);
+    if (t === "fl") { if (r.n && String(Number(r.n[i]) & ~3) !== vals[0]) bad.push(`${i} fs_flags: ARM64 ${vals[0]}, Node ${r.n[i]} (bỏ 2 bit chế độ mở)`); else if (r.n && r.n[i] !== vals[0]) known.push([i, r.n[i], vals[0]]); return; }
+    if (t && t.arm !== undefined) { if (vals[0] !== String(t.arm)) bad.push(`${i} ${c[0]}(${c[1].join(", ")}): ARM64 ${vals[0]}, phải ${t.arm}`); else if (r.n) known.push([i, r.n[i], vals[0]]); return; }
+    if (r.n && r.n[i] !== vals[0]) bad.push(`${i} ${c[0]}(${c[1].join(", ")}): ARM64 ${vals[0]}, Node ${r.n[i]}`);
+  });
+  // vùng fd_readdir: che 8 byte inode của từng mục (Node ghi 0, Linux ghi số thật) rồi so
+  const mask = bytes => { const o = bytes.slice(); let p = 0;
+    while (p + 24 <= o.length) { const nl = o[p + 16] | o[p + 17] << 8; for (let k = 8; k < 16; k++) o[p + k] = "-"; p += 24 + nl; } return o.join(","); };
+  for (const [g, idx] of Object.entries(groups)) {
+    const get = v => mask(idx.map(i => v[i]));
+    const ref = get(r.e);
+    for (const [name, v] of sides) if (get(v) !== ref) bad.push(`fd_readdir nhóm ${g}: ${name} khác bộ giả lập`);
+    if (r.n && get(r.n) !== ref) bad.push(`fd_readdir nhóm ${g}: ARM64 ${ref.slice(0, 120)}, Node ${get(r.n).slice(0, 120)}`);
+  }
+  // cây tệp: hai bên ARM64 giống hệt nhau; Node có thêm đúng tệp rỗng sb/a.txt, tạo qua liên kết treo s1 khi không theo liên kết
+  for (let k = 2; k < r.trees.length; k++) if (r.trees[k].join("\n") !== r.trees[1].join("\n")) bad.push("cây tệp qemu khác bộ giả lập");
+  const nodeTree = r.trees[0].filter(x => x !== "sb/a.txt 0 ");
+  if (r.n && nodeTree.length !== r.trees[0].length - 1) bad.push("Node không tạo sb/a.txt như đã biết");
+  if (nodeTree.join("\n") !== r.trees[1].join("\n")) bad.push(`cây tệp ARM64 khác Node: ${r.trees[1].filter(x => !nodeTree.includes(x)).concat(nodeTree.filter(x => !r.trees[1].includes(x))).join(" | ")}`);
+  return { bad, known };
+}
+test("WASI đủ 46 hàm (tệp, thư mục, liên kết, poll, tín hiệu, ổ cắm) trên hộp cát giống hệt: ARM64 khớp Node, chỗ cố ý khác đúng như ghi", { skip: skipLLVM, timeout: 900000 }, (t) => {
+  const b = duCalls(), w = wdu(), r = duRun(w, b.c, w.elf), { bad, known } = duCompare(b, r);
+  t.diagnostic(`${b.c.length} lệnh gọi, ${new Set(b.c.filter(c => c[0].startsWith("w_")).map(c => c[0])).size} hàm WASI được gọi; ${known.length} chỗ cố ý khác Node`);
+  assert.deepEqual(bad.slice(0, 40), []);
+});
+
+// Các ca làm Node treo hoặc sập nên không so với Node được; kiểm ARM64 (bộ giả lập và qemu giống nhau) theo đặc tả:
+// - poll_oneoff với mốc tuyệt đối đã qua: uvwasi lấy mốc trừ giờ thật theo số không dấu, ra số khổng lồ và chờ mãi;
+// - poll_oneoff có fd sai cùng một fd khác: Node sập (SIGSEGV); một fd sai một mình thì Node ghi sự kiện toàn số 0;
+// - path_filestat_set_times với cờ mâu thuẫn (ATIM|ATIM_NOW): uvwasi trả 28 nhưng quên nhả khoá fd, lần dùng fd sau treo;
+// - sock_accept trên fd 0..2: Node sập.
+function duArm(b, elf) {
+  const roots = [duBox(), duBox()];
+  const stdin = Buffer.concat(b.c.map(([name, args]) => {
+    const f = WD.funcs.find(f => f.name === name), buf = Buffer.alloc(8 * (1 + args.length));
+    buf.writeBigUInt64LE(BigInt(f.index), 0); args.forEach((x, j) => buf.writeBigUInt64LE(u64(x), 8 + 8 * j)); return buf;
+  }));
+  const parse = out => { const so = Buffer.from(out), res = []; let pos = 0;
+    for (const [name] of b.c) { if (pos + 8 > so.length) break; const k = Number(so.readBigUInt64LE(pos)); pos += 8;
+      res.push(k ? String(so.readBigUInt64LE(pos) & (WD.funcs.find(f => f.name === name).results[0] === 127 ? 0xffffffffn : 0xffffffffffffffffn)) : ""); pos += 8 * k; }
+    return res; };
+  const e = G.run(elf, { stdin, cwd: roots[0], maxSteps: 2e9 }), res = parse(e.stdout);
+  assert.equal(e.code, 0, "bộ giả lập");
+  if (QEMU) {
+    const f = path.join(TMP, "q" + nTmp++); fs.writeFileSync(f, elf, { mode: 0o755 });
+    const q = cp.spawnSync(QEMU, [f], { input: stdin, cwd: roots[1], timeout: 60000 }); nQemu++;
+    assert.equal(q.status, 0, "qemu"); assert.deepEqual(parse(q.stdout), res, "qemu khác bộ giả lập");
+  }
+  return res;
+}
+test("WASI: ca làm Node treo hoặc sập (mốc tuyệt đối đã qua, fd sai cùng fd khác, cờ giờ mâu thuẫn, accept trên stdio): ARM64 trả theo đặc tả", { skip: skipLLVM, timeout: 120000 }, () => {
+  const w = wdu(), b = new DuGoi(), want = [];
+  const IN = 8000, EV = 9000, NE = 7996;
+  const expect = v => want.push([b.c.length - 1, String(v)]);
+  const poll = (subs, n) => {
+    b.zero(IN, 48 * subs.length); b.zero(EV, 64); b.w32(NE, 777);
+    subs.forEach(([ud, tag, id, t, fl], k) => { const o = IN + 48 * k; b.w64(o, ud); b.w32(o + 8, tag); b.w32(o + 16, id); if (tag === 0) { b.w64(o + 24, t); b.w32(o + 40, fl); } });
+    b.call("poll_oneoff", IN, EV, n || subs.length, NE); expect(0); b.r32(NE);
+  };
+  for (const id of [0, 1, 2, 3]) {                                           // mốc tuyệt đối 1 ns: đã qua với mọi đồng hồ
+    poll([[50 + id, 0, id, 1, 1]]); expect(1); b.r64(EV); expect(50 + id); b.r32(EV + 8); expect(0);
+  }
+  poll([[60, 0, 1, 1, 3]]); expect(1); b.r64(EV); expect(60);               // cờ 3: bit ABSTIME vẫn được nhận
+  poll([[61, 1, 99], [62, 2, 1]]); expect(2);                               // fd sai rồi fd ghi được: hai sự kiện theo thứ tự đăng ký
+  b.r64(EV); expect(61); b.r32(EV + 8); expect(8 + (1 << 16)); b.r64(EV + 32); expect(62); b.r32(EV + 40); expect(2 << 16);
+  poll([[63, 1, 99]]); expect(1); b.r64(EV); expect(63); b.r32(EV + 8); expect(8 + (1 << 16));
+  const [a, l] = b.str("a.txt");
+  for (const f of [3, 12, 15]) { b.call("path_filestat_set_times", 3, 1, a, l, "1", "1", f); expect(28); }
+  b.call("path_filestat_get", 3, 1, a, l, 800); expect(0);                  // fd 3 vẫn dùng được
+  for (const fd of [0, 1, 2]) { b.call("sock_accept", fd, 0, 100); expect(28); }
+  const res = duArm(b, w.elf);
+  for (const [i, v] of want) assert.equal(res[i], v, `${i} ${b.c[i][0]}(${b.c[i][1].join(", ")})`);
+});
+
+test("WASI: proc_raise với tín hiệu làm chết tiến trình: ARM64 chết đúng tín hiệu đó như Node; tín hiệu Linux không có thì 52", { skip: skipLLVM || (QEMU ? false : "máy không có qemu-aarch64"), timeout: 120000 }, () => {
+  const w = wdu();
+  const one = s => { const buf = Buffer.alloc(16); buf.writeBigUInt64LE(BigInt(w.funcs.find(f => f.name === "w_proc_raise").index), 0); buf.writeBigUInt64LE(BigInt(s), 8); return buf; };
+  const f = path.join(TMP, "r" + nTmp++); fs.writeFileSync(f, w.elf, { mode: 0o755 });
+  for (const [s, sig] of [[1, "SIGHUP"], [2, "SIGINT"], [6, "SIGABRT"], [9, "SIGKILL"], [15, "SIGTERM"], [30, "SIGSYS"]]) {
+    const box = duBox(), q = cp.spawnSync(QEMU, [f], { input: one(s), cwd: box }), e = G.run(w.elf, { stdin: one(s), cwd: box });
+    const d = path.join(TMP, "n" + nTmp++); fs.mkdirSync(d); fs.writeFileSync(path.join(d, "m.wasm"), w.bytes);
+    fs.writeFileSync(path.join(d, "c.json"), JSON.stringify({ preopens: {}, calls: [["w_proc_raise", [s]]] }));
+    const n = cp.spawnSync(process.execPath, ["--no-warnings", "-e", DU_CHILD, path.join(d, "m.wasm"), path.join(d, "c.json"), path.join(d, "o.json")]);
+    assert.equal(n.signal, sig, `Node, tín hiệu WASI ${s}`); assert.equal(q.signal, sig, `qemu, tín hiệu WASI ${s}`); assert.equal(e.signal, sig, `bộ giả lập, tín hiệu WASI ${s}`);
+  }
+  const b = new DuGoi(); for (const s of [26, 27, 28, 29]) b.call("proc_raise", s);
+  assert.deepEqual(duArm(b, w.elf), ["52", "52", "52", "52"]);
+});
+
+test("cố ý làm hỏng phần WASI mới (7 kiểu lỗi): lần nào bài so 3 bên cũng phát hiện", { skip: skipLLVM, timeout: 900000 }, () => {
+  const w = wdu(), b = duCalls();
+  const detect = asm => { try { return duCompare(b, duRun(w, b.c, link(asm))).bad.length > 0; } catch { return true; } };
+  const errmap = (s, i, v) => s.replace(/(__errmap:\n\s+\.byte )([\d, ]+)/, (m, h, list) => { const a = list.split(", "); a[i] = String(v); return h + a.join(", "); });
+  const muts = [
+    ["liên kết tuyệt đối không bị chặn", s => s.replace(/(ldrb w17, \[x2\]\n\s+cmp w17, #47\n\s+)b\.eq __wf76/, "$1nop")],
+    ['đường chuẩn hoá thành ".." không bị chặn', s => s.replace(/(cmp x0, #2\n\s+)b\.eq __wf76/, "$1nop")],
+    ["bảng errno: ENOTEMPTY thành io", s => errmap(s, 39, 29)],
+    ["poll_oneoff ghi loại sự kiện 0", s => s.replace(/strb w13, \[x15, #10\]/, "strb wzr, [x15, #10]")],
+    ["fd_allocate không nới tệp", s => s.replace(/cmp x12, x1\n(\s+)b\.hs (\.Lw\d+_ok)/, "cmp x12, x1\n$1b $2")],
+    ["fd_readdir lệch cookie một mục", s => s.replace(/cmp x10, x11\n(\s+)b\.ls (\.Lw\d+_ent)/, "cmp x10, x11\n$1b.lo $2")],
+    ["path_filestat_set_times bỏ bước stat (Linux không báo lỗi đường khi cả hai mốc OMIT)", s => s.replace(/mov x3, #0x100\n(\s+)mov x8, #79\n\s+svc #0\n\s+cmn x0, #4095\n\s+b\.hs __werr\n(?=(?:.*\n){0,12}?\s+mov x8, #88)/, "mov x3, #0x100\n$1nop\n")],
+  ];
+  assert.ok(!detect(w.asm), "bản chưa làm hỏng cũng bị coi là sai (phép đối chứng hỏng)");
+  for (const [name, f] of muts) {
+    const asm = f(w.asm);
+    assert.notEqual(asm, w.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
     assert.ok(detect(asm), `${name}: bài so không phát hiện`);
   }
 });

@@ -291,7 +291,7 @@ test("chưa chạy được trên node:wasi: proc_raise trả nosys; sock_* cầ
   } finally { s.close(); }
 });
 
-test("lịch: sched_yield, poll_oneoff chờ đồng hồ 1 ms rồi trả đúng sự kiện", () => {
+test("lịch: sched_yield, poll_oneoff chờ đồng hồ 5 ms rồi trả đúng sự kiện", () => {
   const s = session();
   try {
     ok(s.x.w_sched_yield(), "sched_yield");
@@ -300,10 +300,10 @@ test("lịch: sched_yield, poll_oneoff chờ đồng hồ 1 ms rồi trả đún
     s.m().setBigUint64(sub, 0x1234567890ABCDEFn, true);        // userdata
     s.u8()[sub + 8] = 0;                                        // loại: clock
     s.m().setUint32(sub + 16, 1, true);                         // đồng hồ đơn điệu
-    s.m().setBigUint64(sub + 24, 1000000n, true);               // 1 ms, tương đối
+    s.m().setBigUint64(sub + 24, 5000000n, true);               // 5 ms, tương đối (hẹn giờ của Node có lúc trả sớm tới 1 ms)
     const t0 = process.hrtime.bigint();
     ok(s.x.w_poll_oneoff(sub, ev, 1, 180), "poll_oneoff");
-    assert.ok(process.hrtime.bigint() - t0 >= 900000n, "chờ chưa đủ 1 ms");
+    assert.ok(process.hrtime.bigint() - t0 >= 4000000n, "chờ chưa đủ 4 ms");
     assert.equal(s.m().getUint32(180, true), 1);
     assert.equal(s.m().getBigUint64(ev, true), 0x1234567890ABCDEFn);
     assert.equal(s.m().getUint16(ev + 8, true), 0);             // error

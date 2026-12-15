@@ -175,7 +175,7 @@ Chương trình WASI dịch ra ARM64 chạy thẳng trên Linux, không qua máy
 | Con trỏ sát mép: địa chỉ đúng bằng cỡ bộ nhớ khi độ dài 0, địa chỉ + độ dài quay vòng 32 bit | Dò Node trước: Node trả 61 cho vùng độ dài 0 ở đúng mép. Kiểm `địa chỉ < cỡ` rồi `địa chỉ + độ dài ≤ cỡ`, tính 64 bit. 2 805 lệnh gọi so với Node. Đột biến `b.hs` thành `b.hi`: bị bắt | Khớp Node |
 | Ghi dở rồi mới báo lỗi biên | Kiểm hết mọi con trỏ và mọi iovec trước lời gọi hệ thống đầu tiên. Bài so đọc lại ô kết quả sau lệnh lỗi và ghi vùng nhớ ra stderr để so | Khớp Node |
 | Hơn 1024 iovec: Linux trả EINVAL (IOV_MAX), Node thì chạy được | Chia mỗi lần 1024 cái; bộ giả lập trả -22 như Linux khi quá 1024. Bài có 1025 và 1500 iovec. Đột biến gộp 2048: bị bắt | Khớp Node |
-| Mã lỗi Linux đổi sai sang errno WASI | Bảng sinh từ tên lỗi, so với tệp `asm-generic/errno-base.h` của máy (34 mã). Đọc stdin đã đóng thật trên qemu phải ra 8. Đột biến EBADF thành io: bị bắt | Qua |
+| Mã lỗi Linux đổi sai sang errno WASI | Bảng sinh từ tên lỗi, so với tệp `asm-generic/errno-base.h` của máy (34 mã; từ bước 14 thêm `errno.h`). Đọc stdin đã đóng thật trên qemu phải ra 8. Đột biến EBADF thành io: bị bắt (từ bước 14 fd 0 đóng thì ô trống, nên đột biến này đổi thành ENOENT thành io) | Qua |
 | Ghi vào ống đã đóng làm tiến trình chết vì SIGPIPE, trong khi Node trả lỗi | Bỏ qua SIGPIPE lúc khởi động. Bài thử đóng stdout của tiến trình con rồi cho ghi | Cả hai trả 64 |
 | Đồng hồ: số hiệu Linux khác WASI, hay đồng hồ lạ đi tới nhân | Đồng hồ 0–3 cùng số; > 3 trả 28 trước khi gọi Linux. Đồng hồ thật so với `Date.now` của máy, đồng hồ đơn điệu không lùi. Đột biến bỏ chặn: bị bắt | Qua; đồng hồ 3 trả độ phân giải khác Node (ghi ở `docs/ARM64.md`) |
 | Đối số, biến môi trường đọc lệch ô trên ngăn xếp ban đầu | Bộ giả lập dựng ngăn xếp như Linux; qemu dùng ngăn xếp thật. So với Node: không đối số, tiếng Việt và chữ Nhật, chuỗi rỗng, 60 đối số, một đối số 5 000 ký tự, 40 biến. Đột biến argv lệch một ô: bị bắt | Khớp Node |
@@ -185,11 +185,29 @@ Chương trình WASI dịch ra ARM64 chạy thẳng trên Linux, không qua máy
 
 Khác Node, không sửa: `args_get`, `environ_get` với danh sách rỗng Node trả 28 (thấy khi chạy thử, chưa rõ nguyên do), ARM64 trả 0; 70 ca trong bài so được đếm riêng.
 
+## 14. WASI cho ARM64: đủ 46 hàm (`src/arm64-wasi.js`)
+
+Mốc so vẫn là `node:wasi` (uvwasi 0.0.23); mã nguồn uvwasi chỉ đọc để đối chiếu, không đưa vào repo.
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| Liên kết mềm đưa chương trình ra ngoài thư mục được cấp | Đi từng đoạn, đọc đích từng liên kết; đích tuyệt đối hoặc vượt gốc thì 76. Hộp cát có liên kết trỏ ra ngoài, tuyệt đối, vòng, treo, trỏ thư mục, và một tệp ngoài hộp cát; sau khi chạy so cây thư mục. Đột biến bỏ chặn liên kết tuyệt đối, bỏ chặn `..`: cả hai bị bắt | ARM64 không ra ngoài. Tìm ra Node ra ngoài được (đọc `../out.txt`, tạo tệp qua liên kết treo khi không có cờ follow); ghi ở `docs/ARM64.md` |
+| Thứ tự kiểm lỗi khác Node (biên, fd, quyền, cờ) làm mã trả khác | Làm theo thứ tự của uvwasi, dò Node bằng lệnh gọi thử. Quét biên mọi con trỏ của 35 hàm mới (vừa khít, lố 1 byte, đúng mép, 0xffffffff, quay vòng) với fd sai và fd đúng: 254 lệnh trả 61, 101 lệnh trả 8, khớp Node. Quét này tìm ra `sock_accept` kiểm biên trước fd, khác Node; đã đổi lại | Khớp Node |
+| Ghi dở rồi mới báo lỗi, hoặc giữ fd tạm khi lỗi giữa chừng | Kiểm hết biên trước lời gọi hệ thống đầu tiên; lỗi ở mọi độ sâu nhảy về một chỗ đóng các fd tạm còn treo. Bài so đọc lại ô kết quả sau lệnh lỗi | Khớp Node |
+| Bộ giả lập tự viết sai cùng kiểu với bộ dịch | Mọi lần chạy đều so qemu với bộ giả lập từng ô và cây thư mục sau khi chạy. Tìm ra ba chỗ bộ giả lập sai (đường tương đối từ `AT_FDCWD`, `utimensat` khi cả hai mốc là OMIT, đọc atim đổi theo relatime) và đã sửa | qemu và bộ giả lập giống hệt |
+| Linux và uvwasi khác nhau ở ca biên (`utimensat` hai OMIT không tra đường; `posix_fallocate` hay `ftruncate`) | Đọc mã nhân (`fs/utimes.c`) và uvwasi, làm theo cách cho kết quả giống Node: stat trước khi đặt giờ, `fd_allocate` bằng `fstat` + `ftruncate`. Đột biến bỏ bước stat, `fd_allocate` không nới: bị bắt | Khớp Node |
+| Bài so treo hoặc sập vì lỗi của Node | Tìm từng lệnh gọi làm treo bằng cách ghi nhật ký từng lệnh và giết sau hạn giờ. Bốn ca (mốc tuyệt đối đã qua, fd sai cùng fd khác, cờ giờ mâu thuẫn, `sock_accept` trên stdio) tách ra bài riêng chỉ kiểm ARM64 theo đặc tả | Ghi lại; ARM64 trả đúng |
+| Tín hiệu làm chết tiến trình mà bài so tưởng là lỗi dịch | `proc_raise` 1, 2, 6, 9, 15, 30: Node, qemu, bộ giả lập phải chết cùng tín hiệu. Tín hiệu dừng (18..21) và 28 (SIGIO) không đưa vào bài so | Khớp |
+| Bảng errno thiếu số | Bảng 134 ô sinh từ tên lỗi; bài thử đọc `asm-generic/errno-base.h` và `asm-generic/errno.h` của máy, đòi đủ 131 số và mọi ô trong 1..76. Đột biến ENOENT thành io (qua chương trình mở tệp không có): bị bắt | Qua |
+| Bài so "qua" vì không chạy tới phần cần so | Đếm số hàm được gọi (37), số lệnh gọi (4 662); mỗi đột biến được kiểm là bị bắt bởi chỗ lệch thật, không phải bởi lỗi chạy; bản chưa làm hỏng không bị báo | Qua |
+
+Còn chưa kiểm ở bước này: ổ cắm thật (WASI preview1 không có cách mở; Node cũng không), `sock_accept` kiểm biên ô nhận fd trên ổ cắm thật, đổi tệp giữa lúc kiểm liên kết và lúc mở (TOCTOU) khi có tiến trình khác cùng sửa.
+
 ## Còn mở
 
 - Giao diện trang demo chưa được bấm thử trong trình duyệt thật: máy dựng không có Chromium, và việc cài thêm trình duyệt được để lại.
-- Bản ARM64 (số nguyên, số thực, bảng hàm, bộ nhớ khối, 11 hàm WASI) đã chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. Còn thiếu 35 hàm WASI khác, externref, SIMD sang NEON. WASI trên ARM64 mới so với Node.
-- Bộ giả lập ARM64 có số nguyên, số thực vô hướng và 11 lời gọi hệ thống; phần số nguyên đối chiếu với x86-64 thật, phần số thực chỉ đối chiếu với qemu (chưa có mốc thứ ba).
+- Bản ARM64 (số nguyên, số thực, bảng hàm, bộ nhớ khối, 46 hàm WASI) đã chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. Còn thiếu externref, SIMD sang NEON. WASI trên ARM64 mới so với Node; ổ cắm chưa chạy trên ổ cắm thật.
+- Bộ giả lập ARM64 có số nguyên, số thực vô hướng và 41 lời gọi hệ thống; phần số nguyên đối chiếu với x86-64 thật, phần số thực chỉ đối chiếu với qemu (chưa có mốc thứ ba).
 - Chưa đối chiếu chéo với WABT (`wat2wasm`, `wasm-validate`): việc cài WABT trên máy dựng bị chặn. Đối chiếu hiện dựa vào đặc tả và bộ kiểm của V8.
 - Tệp `.wasm` lạ (không do `ghep.js` sinh) khi tách rồi ghép lại có thể gộp biến cục bộ khác nhóm: đúng nghĩa nhưng không chắc giống từng byte.
 - Phép so `f32.convert_i64` tránh ca làm tròn hai lần trong cách tính tham chiếu; ca đó chưa có phép so riêng.
@@ -201,5 +219,5 @@ Khác Node, không sửa: `args_get`, `environ_get` với danh sách rỗng Node
 - Dạng LEB dài hơn cần mới được chặn ở mã con sau 252; với toán hạng (chỉ số biến, hằng số…) trong tệp lạ, tách rồi ghép có thể ngắn lại. Đúng nghĩa nhưng không giống từng byte.
 - Trang demo chưa truyền được giá trị externref từ ô nhập; các bài dùng externref chạy được qua `npm test` hoặc mã JS.
 - Mức hỗ trợ lệnh 2.0 của các máy ảo cho vi điều khiển (WAMR, wasm3…) khác nhau theo bản và cờ dịch; mới kiểm trên V8 (Node) và JavaScriptCore (Bun).
-- Bài WASI `poll_oneoff` chờ 1 ms đo thời gian thật: khi máy bận (bài ARM64 chạy song song), Node đã trả về sớm hơn 0,9 ms một lần trong 6 lần chạy cả bộ thử. Chưa nới ngưỡng; ghi lại để biết đây là lỗi đo giờ, không phải lỗi dịch.
+- Bài WASI `poll_oneoff` đo thời gian thật: với hẹn 1 ms, Node có lúc trả về sớm hơn 0,9 ms (gặp cả khi máy không bận, khoảng 1 trong 6 lần). Có lẽ do hẹn giờ của libuv tính theo ms; chưa đọc mã để chắc. Từ bản 0.9.0 bài thử hẹn 5 ms và đòi ít nhất 4 ms. Đây là chuyện đo giờ của Node, không phải lỗi dịch.
 - WASI mới chạy trên `node:wasi` và Bun; chưa thử Wasmtime (cài bị chặn), WAMR, wasm3. Bốn hàm ổ cắm và `proc_raise` chưa chạy thật. WASI preview2 chưa có.

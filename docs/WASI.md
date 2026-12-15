@@ -126,12 +126,31 @@ Cỡ và độ lệch cũng do `tools/doi-chieu-wasi.js --cau-truc` tính từ w
 - Cả 46 hàm được gọi với đối số rác: hàm nào cũng trả errno hợp lệ, không làm hỏng máy ảo.
 - Hai bài mẫu chạy trên `node:wasi` và trên WASI nhỏ của `src/wasi.js`, kết quả và mã thoát giống nhau. `tools/chay-cheo-wasi.js` chạy lại chúng trên Bun (JavaScriptCore, máy ảo khác V8): kết quả giống Node từng byte.
 
-Trên ARM64: `src/arm64.js` dịch 11 hàm (`args_*`, `environ_*`, `clock_*`, `fd_read`, `fd_write`, `random_get`, `sched_yield`, `proc_exit`) thành lời gọi hệ thống Linux, chạy trên qemu-aarch64 và so với `node:wasi`. Chi tiết và hai chỗ khác Node ở `docs/ARM64.md`.
-
 Điều tìm được khi thử: `fd_fdstat_get` của Node 22 trả cờ mở tệp của Linux thay cho cờ `fdflags` của WASI (mở không cờ vẫn ra 32770). Bài thử kiểm cờ append bằng hành vi ghi thay vì đọc cờ. Bun cung cấp 45 hàm, thiếu `sock_accept`, và bỏ qua tuỳ chọn `stdout`, `returnOnExit` của `node:wasi`, nên bài thử đầy đủ chỉ chạy trên Node.
+
+## Trên ARM64
+
+`src/arm64-wasi.js` dịch đủ 46 hàm thành lời gọi hệ thống Linux aarch64, không qua thư viện C; thư mục mở sẵn đưa vào bằng `--dir máy[:tên]`. Mỗi hàm được chạy trên qemu-aarch64 và trên bộ giả lập tự viết, so với `node:wasi` trên ba hộp cát giống hệt: 4 662 lệnh gọi (658 lệnh gọi 37 hàm WASI, còn lại ghi đối số và đọc lại kết quả), kể cả quét biên mọi con trỏ của 35 hàm mới. Các hàm đối số, biến môi trường, đồng hồ, đọc ghi stdio đã so từ bản 0.8.0 (2 805 lệnh gọi, 15 lần chạy cả chương trình). Cách dịch và danh sách đầy đủ ở `docs/ARM64.md`.
+
+Không hàm nào phải bỏ: cả 46 hàm đều làm được bằng lời gọi hệ thống Linux. Chỗ khác Node, tóm tắt (chi tiết ở `docs/ARM64.md`):
+
+- Liên kết mềm tuyệt đối hoặc trỏ ra ngoài hộp cát: ARM64 trả 76. Node để nhân đi các đoạn giữa nên có lúc ra ngoài; `path_open` không có cờ follow thì Node vẫn theo liên kết cuối, đọc được tệp ngoài hộp cát và tạo được tệp qua liên kết treo. ARM64 trả 32 (hoặc 54 khi mở thư mục).
+- Node ghi cờ `F_GETFL` của Linux vào `fs_flags` và `d_ino` = 0 khi đọc thư mục; ARM64 theo đặc tả và ghi inode thật.
+- `path_remove_directory(".")`: Node 55, ARM64 28. Mã lỗi Linux libuv không biết: Node gộp, ARM64 đổi theo tên.
+- `poll_oneoff`: đồng hồ lạ trả 28; mốc tuyệt đối đo trên đúng đồng hồ và mốc đã qua trả về ngay; fd sai cho sự kiện lỗi 8; tệp thường luôn sẵn sàng.
+- `proc_raise(10)`: Node tự bắt SIGUSR1 nên trả 0, ARM64 chết vì tín hiệu đó.
+- `args_get`, `environ_get` với danh sách rỗng: Node 28, ARM64 0. `clock_res_get` đồng hồ 3: Linux 1 ns, Node một số đổi mỗi lần.
+
+Lỗi của Node 22 (uvwasi 0.0.23) tìm thấy khi so, các ca này không so với Node được nên chỉ kiểm ARM64 theo đặc tả:
+
+- `poll_oneoff` với mốc tuyệt đối đã qua: uvwasi trừ số không dấu, chờ gần như mãi mãi.
+- `poll_oneoff` có fd sai cùng một fd khác: Node sập (SIGSEGV).
+- `path_filestat_set_times` với cờ mâu thuẫn: trả 28 nhưng không nhả khoá fd, lần dùng fd đó sau bị treo.
+- `sock_accept` trên fd 0, 1, 2: Node sập (SIGSEGV).
 
 ## Chưa kiểm
 
 - Chưa chạy trên Wasmtime, WAMR, wasm3 hay trình duyệt thật. Việc cài Wasmtime trên máy dựng bị chặn. Tệp `.wasm` theo chuẩn nên về nguyên tắc chạy được, nhưng chưa thử.
-- Các hàm ổ cắm chưa chạy thật.
+- Các hàm ổ cắm chưa chạy trên ổ cắm thật (cả Node lẫn ARM64): WASI preview1 không có cách mở ổ cắm. ARM64 mới chạy chúng tới mức trả lỗi.
+- Bản ARM64 chưa chạy trên chip ARM64 thật, chưa so với Wasmtime hay WAMR.
 - WASI preview2 (mô hình thành phần) khác hẳn và chưa có.

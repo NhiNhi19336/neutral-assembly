@@ -2,9 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Bộ giả lập ARM64 (AArch64) nhỏ để chạy tệp ELF tĩnh do LLVM (clang + ld.lld) dịch ra, trên máy không phải ARM.
-// Chỉ có chế độ người dùng Linux: nạp ELF, chạy lệnh số nguyên, số thực vô hướng (thanh ghi s, d), nạp/ghi bộ nhớ, rẽ nhánh, và các lời gọi hệ thống
-// read (63), write (64), readv (65), writev (66), exit (93), exit_group (94), clock_gettime (113), clock_getres (114),
-// sched_yield (124), rt_sigaction (134, không làm gì), getrandom (278). Gặp lệnh chưa biết thì dừng và báo rõ mã lệnh, không đoán.
+// Chỉ có chế độ người dùng Linux: nạp ELF, chạy lệnh số nguyên, số thực vô hướng (thanh ghi s, d), nạp/ghi bộ nhớ, rẽ nhánh,
+// và các lời gọi hệ thống mà bộ dịch dùng (lớp Os ở dưới): đọc/ghi (kể cả theo vị trí và nhiều iovec), mở/đóng, thư mục
+// (getdents64, mkdirat, unlinkat, renameat2, linkat, symlinkat, readlinkat), stat, utimensat, ftruncate, fsync, fcntl,
+// lseek, fadvise64, ppoll, kill/getpid, ổ cắm (sendmsg, recvmsg, shutdown, accept4, getsockopt, getsockname), đồng hồ,
+// getrandom, sched_yield, rt_sigaction (không làm gì), exit. Tệp và thư mục là thật (qua fs của Node, đường tương đối
+// tính từ opts.cwd); fd 0..2 giả làm ổ cắm như Node tạo cho tiến trình con. Gặp lệnh chưa biết thì dừng và báo rõ mã lệnh, không đoán.
 // opts.args, opts.env (mảng chuỗi) được đặt ở đỉnh ngăn xếp như Linux (argc, argv, envp) cho chương trình WASI.
 // Ngữ nghĩa từng lệnh viết theo mã giả trong sách Arm Architecture Reference Manual (Armv8-A).
 // Bộ giả lập được kiểm riêng: chương trình C dịch bằng clang cho ARM64 chạy ở đây phải in ra giống hệt
@@ -95,6 +98,7 @@ class Cpu {
     this.n = this.z = this.c = this.v = false;
     this.stdin = opts.stdin || new Uint8Array(0); this.inPos = 0;
     this.out = []; this.err = []; this.steps = 0; this.maxSteps = opts.maxSteps || 2e8;
+    this.os = new Os(this, opts);
     this.load(elf, opts);
   }
   load(e, opts = {}) {
@@ -457,43 +461,237 @@ class Cpu {
     this.bad(i, pc);
   }
   svc() {
-    const nr = Number(this.x[8]), a0 = this.x[0], a1 = Number(this.x[1]), a2 = Number(this.x[2]);
-    if (nr === 64) {                                                            // write(fd, buf, n)
-      const b = this.mem.bytes(a1, a2);
-      if (a0 === 1n) this.out.push(b); else if (a0 === 2n) this.err.push(b); else { this.x[0] = BigInt.asUintN(64, -9n); return; }
-      this.x[0] = BigInt(a2); return;
+    const r = this.os.call(Number(this.x[8]), this.x.slice(0, 6));
+    if (r && r.exit !== undefined) return r.exit;
+    if (r && r.signal) { this.signal = r.signal; return null; }
+    this.x[0] = BigInt.asUintN(64, BigInt(r));
+  }
+}
+
+// ---------------- Lớp hệ điều hành giả lập ----------------
+// Chỉ đủ cho phần chạy WASI của src/arm64-wasi.js. Bảng fd riêng: 0, 1, 2 là ổ cắm luồng UNIX giả (như khi Node
+// chạy chương trình con với stdio "pipe": libuv dùng socketpair); tệp và thư mục mở thật bằng fs của Node (đọc ghi
+// theo vị trí do bộ giả lập giữ), lời gọi *at ghép chuỗi "đường thư mục/đường tương đối" rồi gọi fs (bộ dịch đã
+// tự đi các liên kết mềm, phần cuối có O_NOFOLLOW). Lỗi của fs trả nguyên errno âm của Linux.
+// Giới hạn đã biết (bài thử tránh): đặt giờ qua fs chỉ chính xác tới số thực double; ppoll không chờ thật quá 2 giây;
+// kill chỉ biết tín hiệu bị bỏ qua mặc định (CHLD, CONT, URG, WINCH), SIGPIPE (đã đặt bỏ qua) và tín hiệu kết thúc.
+const fsm = require("fs");
+const OFL = { CREAT: 0x40, EXCL: 0x80, TRUNC: 0x200, APPEND: 0x400, NONBLOCK: 0x800, DSYNC: 0x1000, DIRECTORY: 0x4000, NOFOLLOW: 0x8000, SYNC: 0x101000 };
+const E = n => -n;                                                           // errno âm như lời gọi hệ thống Linux
+const errno = e => (typeof e.errno === "number" && e.errno < 0 ? e.errno : -5);
+const SIGNAME = { 1: "SIGHUP", 2: "SIGINT", 3: "SIGQUIT", 4: "SIGILL", 5: "SIGTRAP", 6: "SIGABRT", 7: "SIGBUS", 8: "SIGFPE", 9: "SIGKILL", 10: "SIGUSR1",
+  11: "SIGSEGV", 12: "SIGUSR2", 13: "SIGPIPE", 14: "SIGALRM", 15: "SIGTERM", 16: "SIGSTKFLT", 24: "SIGXCPU", 25: "SIGXFSZ", 26: "SIGVTALRM", 27: "SIGPROF", 29: "SIGIO", 30: "SIGPWR", 31: "SIGSYS" };
+class Os {
+  constructor(cpu, opts) {
+    this.cpu = cpu; this.mem = cpu.mem; this.cwd = opts.cwd || process.cwd();
+    this.fds = new Map([0, 1, 2].map(n => [n, { kind: "sock", n }]));
+    this.pid = 4242;
+  }
+  cstr(a) { const b = []; for (let k = 0; ; k++) { const c = this.mem.r8(a + k); if (!c) break; b.push(c); if (k > 65536) break; } return Buffer.from(b); }
+  at(dirfd, a) {                                                             // đường máy cho lời gọi *at
+    const p = this.cstr(a);
+    if (!p.length) return { err: E(2) };
+    if (p[0] === 47) return { p };
+    const d = BigInt.asIntN(64, dirfd) === -100n ? { kind: "node", dir: true, path: Buffer.from(this.cwd) } : this.fds.get(Number(dirfd));
+    if (!d || d.kind !== "node") return { err: d ? E(20) : E(9) };
+    if (!d.dir) return { err: E(20) };
+    return { p: Buffer.concat([d.path, Buffer.from("/"), p]) };
+  }
+  newfd(e) { let n = 0; while (this.fds.has(n)) n++; this.fds.set(n, e); return n; }
+  ent(fd) { return this.fds.get(Number(BigInt.asUintN(32, fd))); }
+  iov(a, n) { const o = []; for (let k = 0; k < n; k++) o.push([Number(this.mem.read(a + 16 * k, 8)), Number(this.mem.read(a + 16 * k + 8, 8))]); return o; }
+  stat(a, st) {                                                              // struct stat của aarch64 (128 byte)
+    const w = (o, n, v) => this.mem.write(a + o, n, BigInt.asUintN(n * 8, BigInt(v)));
+    for (let k = 0; k < 128; k++) this.mem.w8(a + k, 0);
+    w(0, 8, st.dev); w(8, 8, st.ino); w(16, 4, st.mode); w(20, 4, st.nlink); w(24, 4, st.uid); w(28, 4, st.gid); w(32, 8, st.rdev);
+    w(48, 8, st.size); w(56, 4, st.blksize); w(64, 8, st.blocks);
+    for (const [o, ns] of [[72, st.atimeNs], [88, st.mtimeNs], [104, st.ctimeNs]]) { w(o, 8, ns / 1000000000n); w(o + 8, 8, ns % 1000000000n); }
+  }
+  sockStat() { return { dev: 8n, ino: 1000n, mode: 0xc1ffn, nlink: 1n, uid: 0n, gid: 0n, rdev: 0n, size: 0n, blksize: 4096n, blocks: 0n, atimeNs: 0n, mtimeNs: 0n, ctimeNs: 0n }; }
+  readStdin(dst, n) { const k = Math.min(n, this.cpu.stdin.length - this.cpu.inPos); this.mem.set(dst, this.cpu.stdin.subarray(this.cpu.inPos, this.cpu.inPos + k)); this.cpu.inPos += k; return k; }
+  sockWrite(e, bytes) { if (e.n === 2) this.cpu.err.push(bytes); else if (e.n === 1) this.cpu.out.push(bytes); return bytes.length; }   // ghi vào fd 0: bên kia không đọc
+  // đọc/ghi tệp theo danh sách iovec; pos = null thì dùng và dời vị trí của fd
+  fileIO(e, list, write, pos) {
+    let total = 0, p = pos === null ? e.pos : pos;
+    if (write && (e.flags & OFL.APPEND)) p = Number(fsm.fstatSync(e.nfd).size);   // O_APPEND: luôn ghi cuối (cả pwritev, như Linux)
+    for (const [base, len] of list) {
+      if (!len) continue;
+      if (write) { const b = Buffer.from(this.mem.bytes(base, len)); const k = fsm.writeSync(e.nfd, b, 0, len, p); total += k; p += k; if (k < len) break; }
+      else { const b = Buffer.alloc(len); const k = fsm.readSync(e.nfd, b, 0, len, p); this.mem.set(base, b.subarray(0, k)); total += k; p += k; if (k < len) break; }
     }
-    if (nr === 63) {                                                            // read(fd, buf, n)
-      if (a0 !== 0n) { this.x[0] = BigInt.asUintN(64, -9n); return; }
-      const k = Math.min(a2, this.stdin.length - this.inPos);
-      this.mem.set(a1, this.stdin.subarray(this.inPos, this.inPos + k)); this.inPos += k; this.x[0] = BigInt(k); return;
-    }
-    if (nr === 65 || nr === 66) {                                              // readv/writev(fd, iov, n): iovec 16 byte
-      if (a2 > 1024) { this.x[0] = BigInt.asUintN(64, -22n); return; }
-      let total = 0;
-      for (let k = 0; k < a2; k++) {
-        const base = Number(this.mem.read(a1 + 16 * k, 8)), len = Number(this.mem.read(a1 + 16 * k + 8, 8));
-        if (nr === 66) {
-          if (a0 !== 1n && a0 !== 2n) { this.x[0] = BigInt.asUintN(64, -9n); return; }
-          (a0 === 1n ? this.out : this.err).push(this.mem.bytes(base, len)); total += len;
-        } else {
-          if (a0 !== 0n) { this.x[0] = BigInt.asUintN(64, -9n); return; }
-          const n = Math.min(len, this.stdin.length - this.inPos);
-          this.mem.set(base, this.stdin.subarray(this.inPos, this.inPos + n)); this.inPos += n; total += n;
-          if (n < len) break;
+    if (pos === null) e.pos = p;
+    return total;
+  }
+  call(nr, x) {
+    const a = k => x[k], n = k => Number(x[k]), s64 = k => BigInt.asIntN(64, x[k]);
+    try {
+      switch (nr) {
+        case 63: case 64: case 65: case 66: case 69: case 70: {               // read, write, readv, writev, preadv, pwritev
+          const e = this.ent(a(0));
+          if (!e) return E(9);
+          const write = nr === 64 || nr === 66 || nr === 70;
+          let list = nr <= 64 ? [[n(1), n(2)]] : (n(2) > 1024 ? null : this.iov(n(1), n(2)));
+          if (!list) return E(22);
+          if (e.kind === "sock") {
+            if (nr >= 69) return E(29);
+            let t = 0;
+            for (const [b, l] of list) {
+              if (write) t += this.sockWrite(e, this.mem.bytes(b, l));
+              else { const k = this.readStdin(b, l); t += k; if (k < l) break; }
+            }
+            return t;
+          }
+          if (nr >= 69 && s64(3) < 0n) return E(22);
+          return this.fileIO(e, list, write, nr >= 69 ? n(3) : null);
         }
+        case 25: {                                                            // fcntl: F_GETFL 3, F_SETFL 4
+          const e = this.ent(a(0)); if (!e) return E(9);
+          if (n(1) === 3) return e.kind === "sock" ? 2 : (e.flags & ~(OFL.CREAT | OFL.EXCL | OFL.TRUNC | OFL.NOFOLLOW | 0x80000)) | 0x20000;
+          if (n(1) === 4) { const ch = OFL.APPEND | OFL.NONBLOCK; e.flags = (e.flags & ~ch) | (n(2) & ch); return 0; }
+          return E(22);
+        }
+        case 29: return this.ent(a(0)) ? E(25) : E(9);                        // ioctl: không có tty
+        case 34: { const r = this.at(a(0), n(1)); if (r.err) return r.err; fsm.mkdirSync(r.p, n(2) & 0o7777); return 0; }
+        case 35: { const r = this.at(a(0), n(1)); if (r.err) return r.err; if (n(2) & 0x200) fsm.rmdirSync(r.p); else fsm.unlinkSync(r.p); return 0; }
+        case 36: { const t = this.cstr(n(0)); const r = this.at(a(1), n(2)); if (r.err) return r.err; fsm.symlinkSync(t, r.p); return 0; }
+        case 37: { const o = this.at(a(0), n(1)); if (o.err) return o.err; const w = this.at(a(2), n(3)); if (w.err) return w.err; fsm.linkSync(o.p, w.p); return 0; }
+        case 276: { if (n(4)) return E(22); const o = this.at(a(0), n(1)); if (o.err) return o.err; const w = this.at(a(2), n(3)); if (w.err) return w.err; fsm.renameSync(o.p, w.p); return 0; }
+        case 46: { const e = this.ent(a(0)); if (!e) return E(9); if (e.kind === "sock") return E(22); if (s64(1) < 0n) return E(22); fsm.ftruncateSync(e.nfd, n(1)); return 0; }
+        case 56: {                                                            // openat(dirfd, đường, cờ, quyền)
+          const r = this.at(a(0), n(1)); if (r.err) return r.err;
+          const f = n(2), C = fsm.constants;
+          let hf = (f & 3) | (f & OFL.CREAT ? C.O_CREAT : 0) | (f & OFL.EXCL ? C.O_EXCL : 0) | (f & OFL.TRUNC ? C.O_TRUNC : 0) |
+            (f & OFL.DIRECTORY ? C.O_DIRECTORY : 0) | (f & OFL.NOFOLLOW ? C.O_NOFOLLOW : 0) | ((f & OFL.SYNC) === OFL.SYNC ? C.O_SYNC : f & OFL.DSYNC ? C.O_DSYNC : 0);
+          const nfd = fsm.openSync(r.p, hf, n(3) & 0o7777);
+          const dir = fsm.fstatSync(nfd).isDirectory();
+          return this.newfd({ kind: "node", nfd, path: r.p, dir, flags: f, pos: 0 });
+        }
+        case 57: { const e = this.ent(a(0)); if (!e) return E(9); this.fds.delete(Number(BigInt.asUintN(32, a(0)))); if (e.kind === "node") fsm.closeSync(e.nfd); return 0; }
+        case 61: {                                                            // getdents64(fd, buf, n)
+          const e = this.ent(a(0)); if (!e) return E(9);
+          if (e.kind !== "node" || !e.dir) return E(20);
+          if (!e.dents) {
+            const DT = st => st.isFIFO() ? 1 : st.isCharacterDevice() ? 2 : st.isDirectory() ? 4 : st.isBlockDevice() ? 6 : st.isFile() ? 8 : st.isSymbolicLink() ? 10 : st.isSocket() ? 12 : 0;
+            const one = name => { const st = fsm.lstatSync(Buffer.concat([e.path, Buffer.from("/"), name]), { bigint: true }); return { name, ino: st.ino, type: DT(st) }; };
+            e.dents = [one(Buffer.from(".")), one(Buffer.from(".."))];
+            const d = fsm.opendirSync(e.path, { encoding: "buffer" }); let de;
+            while ((de = d.readSync()) !== null) e.dents.push(one(de.name));
+            d.closeSync(); e.dpos = 0;
+          }
+          let off = 0;
+          while (e.dpos < e.dents.length) {
+            const d = e.dents[e.dpos], rl = (19 + d.name.length + 1 + 7) & ~7;
+            if (off + rl > n(2)) break;
+            const b = n(1) + off;
+            for (let k = 0; k < rl; k++) this.mem.w8(b + k, 0);
+            this.mem.write(b, 8, d.ino); this.mem.write(b + 8, 8, BigInt(e.dpos + 1)); this.mem.write(b + 16, 2, BigInt(rl)); this.mem.w8(b + 18, d.type);
+            this.mem.set(b + 19, d.name); off += rl; e.dpos++;
+          }
+          if (!off && e.dpos < e.dents.length) return E(22);
+          return off;
+        }
+        case 62: {                                                            // lseek
+          const e = this.ent(a(0)); if (!e) return E(9);
+          if (e.kind === "sock") return E(29);
+          if (e.dir) { if (n(2) === 0 && s64(1) === 0n) { e.dents = null; e.pos = 0; return 0; } return E(22); }
+          const w = n(2), base = w === 0 ? 0n : w === 1 ? BigInt(e.pos) : w === 2 ? fsm.fstatSync(e.nfd, { bigint: true }).size : null;
+          if (base === null) return E(22);
+          const np = base + s64(1); if (np < 0n) return E(22);
+          e.pos = Number(np); return np;
+        }
+        case 73: {                                                            // ppoll(fds, n, tmo, mask, cỡ)
+          const fds = n(0), cnt = n(1); let ready = 0;
+          for (let k = 0; k < cnt; k++) {
+            const p = fds + 8 * k, fd = BigInt.asIntN(32, this.mem.read(p, 4)), ev = Number(this.mem.read(p + 4, 2));
+            let re = 0;
+            if (fd >= 0n) {
+              const e = this.ent(fd);
+              if (!e) re = 0x20;
+              else if (e.kind === "sock") re = ev & (e.n === 0 ? 1 : 4);
+              else re = ev & 5;
+            }
+            this.mem.write(p + 6, 2, BigInt(re)); if (re) ready++;
+          }
+          if (!ready && n(2)) {
+            const ms = Number(this.mem.read(n(2), 8)) * 1000 + Number(this.mem.read(n(2) + 8, 8)) / 1e6;
+            if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(ms, 2000));
+          }
+          return ready;
+        }
+        case 78: {                                                            // readlinkat
+          const r = this.at(a(0), n(1)); if (r.err) return r.err;
+          if (BigInt.asIntN(64, a(3)) <= 0n) return E(22);
+          const t = fsm.readlinkSync(r.p, { encoding: "buffer" }), k = Math.min(t.length, n(3));
+          this.mem.set(n(2), t.subarray(0, k)); return k;
+        }
+        case 79: { const r = this.at(a(0), n(1)); if (r.err) return r.err; this.stat(n(2), (n(3) & 0x100 ? fsm.lstatSync : fsm.statSync)(r.p, { bigint: true })); return 0; }
+        case 80: { const e = this.ent(a(0)); if (!e) return E(9); this.stat(n(1), e.kind === "sock" ? this.sockStat() : fsm.fstatSync(e.nfd, { bigint: true })); return 0; }
+        case 82: case 83: { const e = this.ent(a(0)); if (!e) return E(9); if (e.kind === "sock") return E(22); (nr === 82 ? fsm.fsyncSync : fsm.fdatasyncSync)(e.nfd); return 0; }
+        case 88: {                                                            // utimensat(dirfd, đường|0, giờ, cờ)
+          let st, set;
+          const t = [0, 1].map(k => [this.mem.read(n(2) + 16 * k, 8), this.mem.read(n(2) + 16 * k + 8, 8)]);
+          if (t[0][1] === 0x3ffffffen && t[1][1] === 0x3ffffffen) return 0;     // fs/utimes.c: cả hai UTIME_OMIT thì không tra đường, không xét fd
+          if (n(1) === 0) {
+            const e = this.ent(a(0)); if (!e) return E(9);
+            if (e.kind === "sock") return E(9);
+            st = fsm.fstatSync(e.nfd, { bigint: true }); set = (x, y) => fsm.futimesSync(e.nfd, x, y);
+          } else {
+            const r = this.at(a(0), n(1)); if (r.err) return r.err;
+            const nf = n(3) & 0x100;
+            st = (nf ? fsm.lstatSync : fsm.statSync)(r.p, { bigint: true }); set = (x, y) => (nf ? fsm.lutimesSync : fsm.utimesSync)(r.p, x, y);
+          }
+          for (const [, ns] of t) if (ns >= 1000000000n && ns !== 0x3fffffffn && ns !== 0x3ffffffen) return E(22);
+          const sec = ([sc, ns], old) => ns === 0x3fffffffn ? Date.now() / 1000 : ns === 0x3ffffffen ? Number(old) / 1e9 : Number(sc) + Number(ns) / 1e9;
+          set(sec(t[0], st.atimeNs), sec(t[1], st.mtimeNs)); return 0;
+        }
+        case 129: {                                                           // kill(pid, sig)
+          if (n(0) !== this.pid) return E(3);
+          const sg = n(1);
+          if (sg === 0 || sg === 13 || sg === 17 || sg === 18 || sg === 23 || sg === 28) return 0;
+          if (sg >= 19 && sg <= 22) throw new Error("bộ giả lập không có tín hiệu dừng tiến trình");
+          if (!SIGNAME[sg]) return E(22);
+          return { signal: SIGNAME[sg] };
+        }
+        case 172: return this.pid;
+        case 209: {                                                           // getsockopt(fd, SOL_SOCKET, SO_TYPE, val, len)
+          const e = this.ent(a(0)); if (!e) return E(9); if (e.kind !== "sock") return E(88);
+          if (n(1) !== 1 || n(2) !== 3) return E(92);
+          this.mem.write(n(3), 4, 1n); this.mem.write(n(4), 4, 4n); return 0;
+        }
+        case 204: { const e = this.ent(a(0)); if (!e) return E(9); if (e.kind !== "sock") return E(88); this.mem.write(n(1), 2, 1n); this.mem.write(n(2), 4, 2n); return 0; }
+        case 210: { const e = this.ent(a(0)); if (!e) return E(9); if (e.kind !== "sock") return E(88); return n(1) > 2 ? E(22) : 0; }
+        case 242: { const e = this.ent(a(0)); if (!e) return E(9); return e.kind !== "sock" ? E(88) : E(22); }
+        case 211: case 212: {                                                 // sendmsg / recvmsg(fd, msghdr, cờ)
+          const e = this.ent(a(0)); if (!e) return E(9); if (e.kind !== "sock") return E(88);
+          const h = n(1), list = this.iov(Number(this.mem.read(h + 16, 8)), Number(this.mem.read(h + 24, 8)));
+          let t = 0;
+          for (const [b, l] of list) {
+            if (nr === 211) t += this.sockWrite(e, this.mem.bytes(b, l));
+            else { if (e.n !== 0) break; const k = this.readStdin(b, l); t += k; if (k < l) break; }
+          }
+          if (nr === 212) this.mem.write(h + 48, 4, 0n);
+          return t;
+        }
+        case 223: {                                                           // fadvise64(fd, off, len, advice)
+          const e = this.ent(a(0)); if (!e) return E(9);
+          if (e.kind === "sock") return E(29);
+          if (n(3) > 5 || s64(2) < 0n) return E(22);
+          return 0;
+        }
+        case 113: case 114: {                                                 // clock_gettime / clock_getres(id, ts)
+          if (a(0) > 3n) return E(22);
+          let ns = 1n;
+          if (nr === 113) ns = a(0) === 0n ? BigInt(Date.now()) * 1000000n : a(0) === 1n ? process.hrtime.bigint() : BigInt(process.cpuUsage().user) * 1000n;
+          this.mem.write(n(1), 8, ns / 1000000000n); this.mem.write(n(1) + 8, 8, ns % 1000000000n); return 0;
+        }
+        case 278: { const b = new Uint8Array(n(1)); require("crypto").randomFillSync(b); this.mem.set(n(0), b); return n(1); }   // getrandom
+        case 124: case 134: return 0;                                         // sched_yield; rt_sigaction (bộ giả lập không có tín hiệu)
+        case 93: case 94: return { exit: Number(a(0) & 0xffn) };
       }
-      this.x[0] = BigInt(total); return;
+    } catch (e) {
+      if (e && typeof e.errno === "number") return errno(e);
+      throw e;
     }
-    if (nr === 113 || nr === 114) {                                            // clock_gettime / clock_getres(id, ts)
-      if (a0 > 3n) { this.x[0] = BigInt.asUintN(64, -22n); return; }
-      let ns = 1n;
-      if (nr === 113) ns = a0 === 0n ? BigInt(Date.now()) * 1000000n : a0 === 1n ? process.hrtime.bigint() : BigInt(process.cpuUsage().user) * 1000n;
-      this.mem.write(a1, 8, ns / 1000000000n); this.mem.write(a1 + 8, 8, ns % 1000000000n); this.x[0] = 0n; return;
-    }
-    if (nr === 278) { const b = new Uint8Array(a1); require("crypto").randomFillSync(b); this.mem.set(Number(a0), b); this.x[0] = BigInt(a1); return; }  // getrandom
-    if (nr === 124 || nr === 134) { this.x[0] = 0n; return; }                  // sched_yield; rt_sigaction (bộ giả lập không có tín hiệu)
-    if (nr === 93 || nr === 94) return Number(a0 & 0xffn);
     throw new Error(`lời gọi hệ thống ${nr} chưa hỗ trợ`);
   }
 }
@@ -502,7 +700,7 @@ const cat = arr => { const n = arr.reduce((s, b) => s + b.length, 0), o = new Ui
 function run(elf, opts = {}) {
   const cpu = new Cpu(elf instanceof Uint8Array ? elf : new Uint8Array(elf), opts);
   const code = cpu.run();
-  return { code, stdout: cat(cpu.out), stderr: cat(cpu.err), steps: cpu.steps };
+  return { code, signal: cpu.signal || null, stdout: cat(cpu.out), stderr: cat(cpu.err), steps: cpu.steps };
 }
 
 module.exports = { run, Cpu, decodeBitMasks };

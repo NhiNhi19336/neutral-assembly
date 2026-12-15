@@ -4,8 +4,8 @@
 // Dịch thẳng mô-đun WebAssembly (tệp .wasm do ghep.js sinh từ .lenh) ra hợp ngữ ARM64 (AArch64, Linux),
 // một lượt, theo khuôn cố định cho từng mã @N. Không tối ưu: đúng trước, nhanh sau.
 //
-// Có: mọi mã WebAssembly 1.0 và 2.0 trừ SIMD (bảng chỉ funcref); 11 hàm nhập WASI preview1 dịch thẳng ra lời gọi
-// hệ thống Linux (xem WASI_DONE). Gặp mã hay hàm nhập ngoài tập này thì báo lỗi rõ tên, không dịch đại.
+// Có: mọi mã WebAssembly 1.0 và 2.0 trừ SIMD (bảng chỉ funcref); đủ 46 hàm nhập WASI preview1 dịch thẳng ra lời gọi
+// hệ thống Linux (src/arm64-wasi.js). Gặp mã hay hàm nhập ngoài tập này thì báo lỗi rõ tên, không dịch đại.
 //
 // Cách đặt giá trị (xem docs/ARM64.md):
 //   - Mỗi ô ngăn xếp WebAssembly và mỗi biến cục bộ là một ô 8 byte trong khung hàm, vị trí biết lúc dịch.
@@ -31,14 +31,9 @@ const TABLE_CAP = 65536;
 // WASI preview1 dịch thẳng ra lời gọi hệ thống Linux aarch64. Chữ ký lấy từ bảng chung src/wasi.js.
 const WASI = require("./wasi.js");
 const WASI_MODULE = WASI.MODULE;
-const WASI_DONE = Object.fromEntries(["args_get", "args_sizes_get", "environ_get", "environ_sizes_get", "clock_res_get", "clock_time_get",
-  "fd_read", "fd_write", "proc_exit", "random_get", "sched_yield"].map(n => [n, WASI.FUNCS[n]]));
-// errno Linux (asm-generic/errno-base.h, 1..34) -> errno WASI theo tên; bài thử so lại với tệp tiêu đề của máy.
-// Số Linux ngoài bảng này, hoặc tên không có bên WASI (notblk), thì trả 29 (io).
-const LINUX_ERRNO = ["", "perm", "noent", "srch", "intr", "io", "nxio", "2big", "noexec", "badf", "child", "again", "nomem", "acces", "fault",
-  "notblk", "busy", "exist", "xdev", "nodev", "notdir", "isdir", "inval", "nfile", "mfile", "notty", "txtbsy", "fbig", "nospc", "spipe",
-  "rofs", "mlink", "pipe", "dom", "range"];
-const ERRMAP = Array.from({ length: 128 }, (_, i) => { const k = WASI.ERRNO.indexOf(LINUX_ERRNO[i]); return i === 0 ? 0 : k < 0 ? 29 : k; });
+const AW = require("./arm64-wasi.js");
+const WASI_DONE = { ...WASI.FUNCS };                // đủ 46 hàm; chỗ khác Node ghi trong docs/WASI.md
+const { LINUX_ERRNO, ERRMAP } = AW;
 const PAGE = 65536;
 
 class Arm64Error extends Error { constructor(msg) { super(msg); this.name = "Arm64Error"; } }
@@ -214,7 +209,7 @@ function compile(bytes, opts = {}) {
   }
   // hàm nhập: chỉ nhận các hàm WASI preview1 đã làm (WASI_DONE); hàm khác báo lỗi rõ, không trả bừa
   for (const im of m.imports) {
-    if (im.module !== WASI_MODULE || !WASI_DONE[im.name]) throw new Arm64Error(`hàm nhập ${im.module}.${im.name} chưa hỗ trợ (ARM64 mới có WASI: ${Object.keys(WASI_DONE).join(", ")})`);
+    if (im.module !== WASI_MODULE || !WASI_DONE[im.name]) throw new Arm64Error(`hàm nhập ${im.module}.${im.name} chưa hỗ trợ (ARM64 chỉ nhận WASI preview1)`);
     const t = m.types[im.type], want = WASI_DONE[im.name];
     if (t.params.join() !== want[0].join() || t.results.join() !== want[1].join()) throw new Arm64Error(`hàm nhập ${im.name} sai chữ ký WASI`);
   }
@@ -603,14 +598,14 @@ function emitRuntime(m, out, capPages, opts) {
   const maxArgs = Math.max(1, ...m.types.map(t => Math.max(t.params.length, t.results.length)));
   out.push("", "    .globl _start", "_start:");
   if (m.mode === "wasi") {
-    // giữ địa chỉ argc/argv/envp mà Linux đặt ở đỉnh ngăn xếp; bỏ qua SIGPIPE để ghi vào ống đã đóng trả lỗi pipe (64)
+    // giữ địa chỉ argc/argv/envp mà Linux đặt ở đỉnh ngăn xếp
     P("mov x9, sp"); P("adrp x10, __sp0"); P("str x9, [x10, :lo12:__sp0]");
-    P("mov x0, #13"); P("adrp x1, __sigign"); P("add x1, x1, :lo12:__sigign"); P("mov x2, #0"); P("mov x3, #8"); P("mov x8, #134"); P("svc #0");
   }
   P("adrp x28, __mem"); P("add x28, x28, :lo12:__mem");
   movImm(27, (m.memory ? m.memory.min : 0) * PAGE, 64).forEach(P);
   P("adrp x26, __globals"); P("add x26, x26, :lo12:__globals");
   P("mov x9, sp"); movImm(10, opts.stackBytes || 1 << 20, 64).forEach(P); P("sub x25, x9, x10");   // cho phép 1 MiB ngăn xếp
+  if (m.imports.length) P("bl __winit");                           // bảng fd WASI, thư mục mở sẵn, bỏ qua SIGPIPE
   const A = (r, sym) => { P(`adrp x${r}, ${sym}`); P(`add x${r}, x${r}, :lo12:${sym}`); };
   // Thứ tự như WebAssembly: đoạn phần tử chủ động trước, rồi đoạn dữ liệu chủ động; chép xong thì bỏ (độ dài = 0).
   // Biên đã kiểm lúc dịch nên ở đây không bẫy.
@@ -700,7 +695,7 @@ function emitRuntime(m, out, capPages, opts) {
   P("add x10, x3, x0, lsl #3");
   out.push(".Ltf:"); P("cbz x2, .Ltfd"); P("str x1, [x10], #8"); P("sub x2, x2, #1"); P("b .Ltf");
   out.push(".Ltfd:"); P("ret");
-  emitWasi(m, out);
+  AW.emitWasi(m, out, movImm, { dirs: opts.dirs, Err: Arm64Error });
   for (const [k, n] of Object.entries(TRAPS)) {
     out.push(`__trap_${k}:`); P(`mov x0, #${n}`); P("b __trap");
   }
@@ -720,8 +715,7 @@ function emitRuntime(m, out, capPages, opts) {
   out.push("__tmsg:"); msgs.forEach(s => { P(`.ascii "${s.slice(0, -1)}\\n"`); P(`.zero ${64 - s.length}`); });
   // ở chế độ "goi", đối số và biến môi trường WASI là rỗng (như WASI({ args: [], env: {} }) bên Node)
   out.push("__nostack:", "    .quad 0, 0, 0", "__sp0:", "    .quad __nostack");
-  out.push("__sigign:", "    .quad 1, 0, 0, 0");                 // struct sigaction: sa_handler = SIG_IGN, còn lại 0
-  out.push("__errmap:"); P(`.byte ${ERRMAP.join(", ")}`); out.push("    .p2align 3");
+  if (m.imports.length) out.push(...AW.wasiData(m, { dirs: opts.dirs, Err: Arm64Error }));   // __sigign, __errmap, tên thư mục
   out.push("__globals:");
   m.globals.forEach(g => P(`.quad ${g.init.v}`));
   if (!m.globals.length) P(".quad 0");
@@ -734,104 +728,8 @@ function emitRuntime(m, out, capPages, opts) {
   m.data.forEach((d, i) => { out.push(`__data${i}:`); if (d.bytes.length) P(`.byte ${[...d.bytes].join(", ")}`); });
   out.push("", "    .bss", "    .p2align 4", "__iov:", `    .zero ${m.imports.length ? 16 * 1024 : 16}`, "__ts:", "    .zero 16", "__hdr:", "    .zero 8", "__args:", `    .zero ${8 * (maxArgs + 1)}`);
   m.tables.forEach((t, i) => out.push("    .p2align 3", `__tab${i}:`, `    .zero ${8 * Math.max(t.cap, 1)}`));
+  if (m.imports.length) out.push(...AW.wasiBss());
   out.push("    .p2align 16", "__mem:", `    .zero ${Math.max(capPages * PAGE, 16)}`);
-}
-
-// Hàm nhập WASI: mỗi hàm f{i} theo cùng cách gọi như hàm thường (x0 trỏ ô tham số, kết quả ghi đè ô đầu).
-// Chỉ dùng x0..x17 (không đụng x19..x28 mà phần chạy và mã dịch giữ), không gọi bl nên x30 giữ nguyên.
-// Kiểm biên như Node: vùng [địa chỉ, địa chỉ + độ dài) phải có địa chỉ < cỡ bộ nhớ và hết vùng <= cỡ bộ nhớ,
-// kể cả khi độ dài 0; sai thì trả 61 (overflow). Kiểm hết mọi vùng trước, rồi mới đọc ghi hay gọi hệ thống.
-function emitWasi(m, out) {
-  const P = s => out.push("    " + s);
-  m.imports.forEach((im, i) => {
-    const l = s => `.Lw${i}_${s}`;
-    const ret = v => { P(`mov w9, #${v}`); P("str x9, [x5]"); P("ret"); };
-    const inMem = (a, lenOp) => { P(`cmp x${a}, x27`); P(`b.hs ${l("oob")}`); P(`add x7, x${a}, ${lenOp}`); P("cmp x7, x27"); P(`b.hi ${l("oob")}`); };
-    // x14 = đầu mảng con trỏ (argv hoặc envp), x13 = số chuỗi, x6 = tổng byte kể cả byte 0 cuối mỗi chuỗi
-    const strList = env => {
-      P("adrp x12, __sp0"); P("ldr x12, [x12, :lo12:__sp0]"); P("add x14, x12, #8");
-      if (env) { out.push(l("skip") + ":"); P("ldr x15, [x14], #8"); P(`cbnz x15, ${l("skip")}`); }
-      P("mov x13, #0"); P("mov x6, #0");
-      out.push(l("cnt") + ":"); P("ldr x15, [x14, x13, lsl #3]"); P(`cbz x15, ${l("cntd")}`);
-      out.push(l("len") + ":"); P("ldrb w17, [x15], #1"); P("add x6, x6, #1"); P(`cbnz w17, ${l("len")}`);
-      P("add x13, x13, #1"); P(`b ${l("cnt")}`);
-      out.push(l("cntd") + ":");
-    };
-    out.push(`f${i}:`, `    // nhập ${im.module}.${im.name}`);
-    P("mov x5, x0");
-    switch (im.name) {
-      case "fd_write": case "fd_read": {
-        // (fd, iovs, số iovec, nơi ghi số byte). Gom iovec 32 bit thành iovec 64 bit của Linux, mỗi lần tối đa 1024
-        // (IOV_MAX), gọi writev/readv; lần nào làm ít hơn đã xin thì dừng. Chỉ fd 0, 1, 2 (không có thư mục mở sẵn).
-        P("ldr w9, [x5]"); P("ldr w10, [x5, #8]"); P("ldr w11, [x5, #16]"); P("ldr w12, [x5, #24]");
-        inMem(10, "x11, lsl #3"); inMem(12, "#4");
-        P("mov x13, #0");
-        out.push(l("chk") + ":"); P("cmp x13, x11"); P(`b.hs ${l("chkd")}`);
-        P("add x16, x28, x10"); P("add x16, x16, x13, lsl #3"); P("ldp w17, w14, [x16]");
-        inMem(17, "x14"); P("add x13, x13, #1"); P(`b ${l("chk")}`);
-        out.push(l("chkd") + ":"); P("cmp x9, #2"); P(`b.hi ${l("badf")}`);
-        P("mov x4, #0"); P("mov x13, #0"); P("adrp x15, __iov"); P("add x15, x15, :lo12:__iov");
-        out.push(l("chunk") + ":"); P("cmp x13, x11"); P(`b.hs ${l("done")}`); P("mov x3, #0"); P("mov x6, #0");
-        out.push(l("fill") + ":"); P("cmp x13, x11"); P(`b.hs ${l("go")}`); P("cmp x3, #1024"); P(`b.hs ${l("go")}`);
-        P("add x16, x28, x10"); P("add x16, x16, x13, lsl #3"); P("ldp w17, w14, [x16]");
-        P("add x7, x15, x3, lsl #4"); P("add x16, x28, x17"); P("stp x16, x14, [x7]");
-        P("add x6, x6, x14"); P("add x3, x3, #1"); P("add x13, x13, #1"); P(`b ${l("fill")}`);
-        out.push(l("go") + ":"); P("mov x0, x9"); P("mov x1, x15"); P("mov x2, x3"); P(`mov x8, #${im.name === "fd_write" ? 66 : 65}`); P("svc #0");
-        P(`tbnz x0, #63, ${l("err")}`); P("add x4, x4, x0"); P("cmp x0, x6"); P(`b.lo ${l("done")}`); P(`b ${l("chunk")}`);
-        out.push(l("done") + ":"); P("add x7, x28, x12"); P("str w4, [x7]"); ret(0);
-        out.push(l("badf") + ":"); ret(8);
-        break;
-      }
-      case "args_sizes_get": case "environ_sizes_get":            // (nơi ghi số chuỗi, nơi ghi tổng byte)
-        P("ldr w10, [x5]"); P("ldr w11, [x5, #8]"); inMem(10, "#4"); inMem(11, "#4");
-        strList(im.name[0] === "e");
-        P("add x7, x28, x10"); P("str w13, [x7]"); P("add x7, x28, x11"); P("str w6, [x7]"); ret(0);
-        break;
-      case "args_get": case "environ_get":                        // (mảng con trỏ u32, vùng chuỗi)
-        P("ldr w10, [x5]"); P("ldr w11, [x5, #8]");
-        strList(im.name[0] === "e");
-        inMem(10, "x13, lsl #2"); inMem(11, "x6");
-        P("mov x13, #0"); P("mov x16, x11");
-        out.push(l("cp") + ":"); P("ldr x15, [x14, x13, lsl #3]"); P(`cbz x15, ${l("ok")}`);
-        P("add x7, x28, x10"); P("add x7, x7, x13, lsl #2"); P("str w16, [x7]"); P("add x7, x28, x16");
-        out.push(l("cpb") + ":"); P("ldrb w17, [x15], #1"); P("strb w17, [x7], #1"); P("add x16, x16, #1"); P(`cbnz w17, ${l("cpb")}`);
-        P("add x13, x13, #1"); P(`b ${l("cp")}`);
-        out.push(l("ok") + ":"); ret(0);
-        break;
-      case "clock_time_get": case "clock_res_get": {              // id 0..3 trùng số đồng hồ Linux; kết quả u64 nano giây
-        const po = im.name === "clock_time_get" ? 16 : 8;
-        P("ldr w9, [x5]"); P(`ldr w12, [x5, #${po}]`); inMem(12, "#8");
-        P("cmp x9, #3"); P(`b.hi ${l("inval")}`);
-        P("mov x0, x9"); P("adrp x1, __ts"); P("add x1, x1, :lo12:__ts"); P(`mov x8, #${im.name === "clock_time_get" ? 113 : 114}`); P("svc #0");
-        P(`tbnz x0, #63, ${l("err")}`);
-        P("ldp x9, x10, [x1]"); movImm(11, 1000000000, 64).forEach(P); P("madd x9, x9, x11, x10");
-        P("add x7, x28, x12"); P("str x9, [x7]"); ret(0);
-        out.push(l("inval") + ":"); ret(28);
-        break;
-      }
-      case "random_get":                                           // (vùng, độ dài): getrandom tới khi đủ, bị ngắt (EINTR) thì gọi lại
-        P("ldr w10, [x5]"); P("ldr w11, [x5, #8]"); inMem(10, "x11");
-        P("add x12, x28, x10");
-        out.push(l("rnd") + ":"); P(`cbz x11, ${l("ok")}`);
-        P("mov x0, x12"); P("mov x1, x11"); P("mov x2, #0"); P("mov x8, #278"); P("svc #0");
-        P("cmn x0, #4"); P(`b.eq ${l("rnd")}`); P(`tbnz x0, #63, ${l("err")}`);
-        P("add x12, x12, x0"); P("sub x11, x11, x0"); P(`b ${l("rnd")}`);
-        out.push(l("ok") + ":"); ret(0);
-        break;
-      case "sched_yield": P("mov x8, #124"); P("svc #0"); ret(0); break;
-      case "proc_exit": P("ldr w0, [x5]"); P("mov x8, #94"); P("svc #0"); break;   // exit_group: không trở về
-      default: throw new Arm64Error(`hàm nhập ${im.name} chưa hỗ trợ`);
-    }
-    if (im.name !== "proc_exit" && im.name !== "sched_yield") {
-      out.push(l("oob") + ":"); ret(61);
-      if (!im.name.startsWith("args") && !im.name.startsWith("environ")) {
-        out.push(l("err") + ":");                                  // x0 = -errno của Linux
-        P("neg x9, x0"); P("cmp x9, #127"); P(`b.hi ${l("io")}`);
-        P("adrp x10, __errmap"); P("add x10, x10, :lo12:__errmap"); P("ldrb w9, [x10, x9]"); P("str x9, [x5]"); P("ret");
-        out.push(l("io") + ":"); ret(29);
-      }
-    }
-  });
 }
 
 module.exports = { compile, parse, TRAPS, TRAP_MSG, Arm64Error, WASI_DONE, LINUX_ERRNO, ERRMAP };

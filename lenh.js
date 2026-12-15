@@ -5,8 +5,8 @@
 // Dòng lệnh:
 //   node lenh.js ghep  tep.lenh [-o tep.wasm] [--goi goi/x.json]   ghép ra .wasm (kiểm tra hợp lệ nếu máy có WebAssembly)
 //   node lenh.js chay  tep.lenh <hàm> [số...] [--goi ...]          ghép rồi chạy một hàm đã xuất
-//   node lenh.js wasi  tep.lenh [đối số...] [--goi ...]            ghép rồi chạy như chương trình WASI (gọi _start)
-//   node lenh.js arm64 tep.lenh [-o tep.s] [--elf tep]             dịch thẳng ra hợp ngữ ARM64 (mọi lệnh 2.0 trừ SIMD, 11 hàm WASI), --elf ghép bằng clang + ld.lld
+//   node lenh.js wasi  tep.lenh [đối số...] [--goi ...] [--dir máy[:tên]]   ghép rồi chạy như chương trình WASI (gọi _start)
+//   node lenh.js arm64 tep.lenh [-o tep.s] [--elf tep] [--dir ...]  dịch thẳng ra hợp ngữ ARM64 (mọi lệnh 2.0 trừ SIMD, đủ 46 hàm WASI), --elf ghép bằng clang + ld.lld
 //   node lenh.js chay-arm64 tep.lenh <hàm> [số...]                 dịch ra ARM64, ghép, chạy trong bộ giả lập tools/gia-lap-arm64.js
 //   node lenh.js wasi-arm64 tep.lenh [đối số...]                   chương trình WASI dịch ra ARM64, chạy trong bộ giả lập
 //   node lenh.js tach  tep.wasm [--goi ...] [--gon]                 đọc ngược .wasm ra .lenh
@@ -22,6 +22,8 @@ const G = require("./src/goi.js");
 const argv = process.argv.slice(2);
 const opt = (flag) => { const i = argv.indexOf(flag); if (i < 0) return null; const v = argv[i + 1]; argv.splice(i, 2); return v; };
 const has = (flag) => { const i = argv.indexOf(flag); if (i < 0) return false; argv.splice(i, 1); return true; };
+// --dir máy[:tên] (lặp được): thư mục mở sẵn cho WASI, như preopens của Node; thiếu tên thì tên = đường dẫn máy
+const dirs = () => { const r = []; let v; while ((v = opt("--dir")) !== null) { const k = v.lastIndexOf(":"); r.push(k > 0 ? { host: v.slice(0, k), guest: v.slice(k + 1) } : { host: v, guest: v }); } return r; };
 const pack = f => f ? G.loadPack(fs.readFileSync(f, "utf8")) : null;
 
 function read(file, packFile) {
@@ -58,19 +60,19 @@ try {
     const res = f(...args);
     if (res !== undefined) console.log(Array.isArray(res) ? res.map(String).join(" ") : String(res));  // nhiều kết quả: cách nhau bằng dấu cách
   } else if (cmd === "wasi") {
-    const g = opt("--goi");
+    const g = opt("--goi"), ds = dirs();
     const [file, ...rest] = argv;
     const r = assemble(read(file, g));
     process.emitWarning = () => {};                          // Node ghi WASI là thử nghiệm; tắt dòng cảnh báo
     const { WASI } = require("node:wasi");
-    const wasi = new WASI({ version: "preview1", args: [file, ...rest], env: {}, returnOnExit: true });
+    const wasi = new WASI({ version: "preview1", args: [file, ...rest], env: {}, preopens: Object.fromEntries(ds.map(d => [d.guest, d.host])), returnOnExit: true });
     const inst = new WebAssembly.Instance(new WebAssembly.Module(r.bytes), wasi.getImportObject());
     process.exitCode = wasi.start(inst);
   } else if (cmd === "arm64" || cmd === "chay-arm64" || cmd === "wasi-arm64") {
     const A = require("./src/arm64.js");
-    const out = opt("-o"), elfOut = opt("--elf"), g = opt("--goi");
+    const out = opt("-o"), elfOut = opt("--elf"), g = opt("--goi"), ds = dirs();
     const [file, fn, ...nums] = argv;
-    const r = A.compile(assemble(read(file, g)).bytes, cmd === "chay-arm64" ? { mode: "goi" } : cmd === "wasi-arm64" ? { mode: "wasi" } : {});
+    const r = A.compile(assemble(read(file, g)).bytes, { ...(cmd === "chay-arm64" ? { mode: "goi" } : cmd === "wasi-arm64" ? { mode: "wasi" } : {}), dirs: ds });
     const linkElf = (dest) => {
       const cp = require("child_process"), os = require("os"), path = require("path");
       const d = fs.mkdtempSync(path.join(os.tmpdir(), "lenh-arm64-"));

@@ -3,7 +3,7 @@
 > **Trạng thái: đang phát triển, chưa xong.** Đây là dự án thử nghiệm, vẫn đang được làm tiếp và chưa được kiểm đủ. Không nên coi là đúng tuyệt đối hay dùng cho việc quan trọng.
 >
 > - Đã kiểm trên máy: bảng mã so với đặc tả WebAssembly 2.0, mọi mã ghép ra `.wasm` hợp lệ, bài thử chạy trên Node và Bun.
-> - Bộ dịch ARM64 còn là thử nghiệm: mới chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật.
+> - Bộ dịch ARM64 còn là thử nghiệm: mới chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. WASI trên ARM64 có đủ 46 hàm, mới so với `node:wasi`; ổ cắm chưa chạy trên ổ cắm thật.
 > - Trang demo chưa được bấm thử trên trình duyệt thật.
 > - Còn thiếu và chưa kiểm: xem mục "Còn mở" trong `docs/RUI-RO.md`.
 
@@ -39,6 +39,7 @@ node lenh.js chay-arm64 vi-du/giai-thua.lenh giai_thua 20  # cần clang, ld.lld
 qemu-aarch64-static fib < /dev/null                 # tệp ELF ở trên chạy được trên qemu hoặc máy Linux ARM64
 node lenh.js arm64 vi-du/doi-so-wasi.lenh --elf ds  # chương trình WASI dịch ra ARM64, gọi thẳng syscall Linux
 qemu-aarch64-static ds mot hai                      # in từng đối số, mã thoát = số đối số
+node lenh.js arm64 tep.lenh --elf t --dir ./du-lieu:/dl  # cấp thư mục ./du-lieu cho chương trình, bên trong gọi là /dl
 npm test
 ```
 
@@ -50,7 +51,8 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 - `giai-thich/vi.json`: lời giải thích nghĩa từng mã bằng tiếng Việt, dùng để sinh `docs/BANG-MA.md`
 - `src/ghep.js`, `src/tach.js`, `src/leb.js`: ghép và tách
 - `src/goi.js`: nạp gói tên, đổi qua lại
-- `src/arm64.js`: dịch 201 mã (mọi lệnh 2.0 trừ SIMD: số nguyên, số thực, bảng hàm, bộ nhớ khối) thẳng ra hợp ngữ ARM64; 11 hàm WASI preview1 dịch thành lời gọi hệ thống Linux
+- `src/arm64.js`: dịch 201 mã (mọi lệnh 2.0 trừ SIMD: số nguyên, số thực, bảng hàm, bộ nhớ khối) thẳng ra hợp ngữ ARM64
+- `src/arm64-wasi.js`: đủ 46 hàm WASI preview1 cho ARM64, mỗi hàm dịch thành lời gọi hệ thống Linux (tệp, thư mục, liên kết, poll, tín hiệu, ổ cắm), có bảng fd và chặn đi ra ngoài thư mục được cấp
 - `tools/gia-lap-arm64.js`: bộ giả lập AArch64 nhỏ để chạy tệp ELF đó trên máy không phải ARM
 - `src/wasi.js`: bảng 46 hàm WASI preview1 để bộ ghép kiểm chữ ký, và một WASI nhỏ cho trang demo
 - `goi/`: gói tham chiếu (tên trong đặc tả) và gói tiếng Việt mẫu
@@ -75,13 +77,13 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 - 17 bài mẫu chạy ra đúng kết quả. `vi-du/cong.lenh` ra đúng 44 byte giống bản viết tay của repo cũ.
 - Một phần bản hạ tay sang x86-64 đã chạy thật.
 - Bộ dịch ARM64 được so với Node qua hơn 98 000 lệnh gọi, kể cả bẫy chia 0, tràn, vượt bộ nhớ, NaN khi cắt số thực, vượt bảng, ô bảng rỗng, sai chữ ký khi gọi gián tiếp; NaN so theo đặc tả, còn lại khớp từng bit. Mã chạy trên qemu-aarch64 và trên bộ giả lập tự viết, hai bên ra giống hệt nhau. Chưa chạy trên chip ARM64 thật.
-- Chương trình WASI dịch ra ARM64 (11 hàm: đối số, biến môi trường, đọc ghi stdin/stdout/stderr, đồng hồ, số ngẫu nhiên, nhường, thoát) chạy thẳng trên qemu: 2 805 lệnh gọi với con trỏ sát mép, ngoài bộ nhớ, fd lạ, đồng hồ lạ, hơn 1024 iovec, và 15 lần chạy cả chương trình, so mã trả, stdout, stderr, mã thoát với `node:wasi`. Khác Node ở hai chỗ đã ghi trong `docs/ARM64.md`.
+- Chương trình WASI dịch ra ARM64 (đủ 46 hàm) chạy thẳng trên qemu. 11 hàm cơ bản: 2 805 lệnh gọi và 15 lần chạy cả chương trình so với `node:wasi`. 35 hàm tệp, thư mục, poll, tín hiệu, ổ cắm: 4 662 lệnh gọi trên ba hộp cát giống hệt (Node, qemu, bộ giả lập), kể cả quét biên mọi con trỏ, rồi so cây thư mục sau khi chạy; qemu và bộ giả lập giống hệt, Node giống trừ các chỗ đã ghi. Những chỗ khác Node phần lớn là lỗi của Node (liên kết mềm ra được ngoài hộp cát, vài ca làm Node treo hoặc sập), ghi trong `docs/WASI.md` và `docs/ARM64.md`. Không hàm nào phải bỏ.
 
 Chi tiết và các điểm còn mở ở `docs/RUI-RO.md`.
 
 ## English
 
-@_x is a neutral low-level notation: each `@N` is exactly one WebAssembly opcode byte in decimal (prefixed ops as `@252:k` / `@253:k` = prefix byte then LEB128 k; full WebAssembly 2.0 including 128-bit SIMD, 437 opcodes), and `.lenh` files assemble straight to `.wasm`. Programs can call WASI preview1 (46 imports checked against the witx spec). Status: work in progress, experimental, not fully verified. A 201-opcode subset (all of WebAssembly 2.0 except SIMD; funcref tables only) also compiles straight to AArch64 assembly, and 11 WASI preview1 imports are translated to Linux syscalls; it is differentially tested against Node on qemu-aarch64 and on a small AArch64 emulator (both agree), not yet on physical ARM64 hardware. Human-language names live in separate name packs that map 1-1 to the numbers and never change the output bytes. The opcode table is checked mechanically against the spec source, every opcode is validated and round-tripped, and numeric ops are tested against an independent reference.
+@_x is a neutral low-level notation: each `@N` is exactly one WebAssembly opcode byte in decimal (prefixed ops as `@252:k` / `@253:k` = prefix byte then LEB128 k; full WebAssembly 2.0 including 128-bit SIMD, 437 opcodes), and `.lenh` files assemble straight to `.wasm`. Programs can call WASI preview1 (46 imports checked against the witx spec). Status: work in progress, experimental, not fully verified. A 201-opcode subset (all of WebAssembly 2.0 except SIMD; funcref tables only) also compiles straight to AArch64 assembly, and all 46 WASI preview1 imports are translated to Linux syscalls (files, directories, symlinks with sandbox checks, poll, signals, sockets); it is differentially tested against Node on qemu-aarch64 and on a small AArch64 emulator (both agree), not yet on physical ARM64 hardware. Human-language names live in separate name packs that map 1-1 to the numbers and never change the output bytes. The opcode table is checked mechanically against the spec source, every opcode is validated and round-tripped, and numeric ops are tested against an independent reference.
 
 ## Ghi công
 

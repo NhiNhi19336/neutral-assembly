@@ -1,6 +1,6 @@
 # Dịch @_x thẳng ra ARM64
 
-`src/arm64.js` dịch một mô-đun (bản `.wasm` do `.lenh` ghép ra) thành hợp ngữ AArch64 dạng chữ. LLVM (`clang --target=aarch64-linux-gnu`, `ld.lld`) ghép thành tệp ELF tĩnh chạy trên Linux ARM64. Có số nguyên (i32, i64), số thực (f32, f64), bảng hàm (funcref), bộ nhớ khối, và 11 hàm WASI preview1 dịch thành lời gọi hệ thống Linux.
+`src/arm64.js` dịch một mô-đun (bản `.wasm` do `.lenh` ghép ra) thành hợp ngữ AArch64 dạng chữ. LLVM (`clang --target=aarch64-linux-gnu`, `ld.lld`) ghép thành tệp ELF tĩnh chạy trên Linux ARM64. Có số nguyên (i32, i64), số thực (f32, f64), bảng hàm (funcref), bộ nhớ khối, và đủ 46 hàm WASI preview1 dịch thành lời gọi hệ thống Linux.
 
 ```
 node lenh.js arm64 vi-du/fibonacci.lenh -o fib.s --elf fib     # ra hợp ngữ, và ELF nếu có clang + ld.lld
@@ -25,7 +25,7 @@ node lenh.js arm64 vi-du/xin-chao-wasi.lenh --elf xc && qemu-aarch64-static xc  
 - bộ nhớ khối: `@252:8`–`@252:11` (memory.init, data.drop, memory.copy, memory.fill); đoạn dữ liệu bị động
 - biến cục bộ, biến toàn cục, kết quả khối, `select` có kiểu: bốn kiểu số và funcref
 
-Mô-đun có v128, externref, lệnh có tiền tố 253, hàm nhập ngoài 11 hàm WASI ở dưới, hay nhập bảng, bộ nhớ, biến toàn cục thì bộ dịch báo lỗi rõ, không sinh mã. Mô-đun không qua `WebAssembly.validate` cũng bị từ chối trước khi dịch.
+Mô-đun có v128, externref, lệnh có tiền tố 253, hàm nhập ngoài 46 hàm WASI ở dưới, hay nhập bảng, bộ nhớ, biến toàn cục thì bộ dịch báo lỗi rõ, không sinh mã. Mô-đun không qua `WebAssembly.validate` cũng bị từ chối trước khi dịch.
 
 ## Cách dịch
 
@@ -71,37 +71,51 @@ Chế độ WASI (tự chọn khi mô-đun có hàm nhập và xuất `_start` k
 
 ## WASI
 
-11 hàm của `wasi_snapshot_preview1`, mỗi hàm là một đoạn mã nhỏ cùng cách gọi với hàm thường, gọi thẳng lời gọi hệ thống Linux aarch64 (`svc #0`), không qua thư viện C:
+Đủ 46 hàm của `wasi_snapshot_preview1`, trong `src/arm64-wasi.js`. Mỗi hàm là một đoạn hợp ngữ cùng cách gọi với hàm thường, gọi thẳng Linux aarch64 (`svc #0`), không qua thư viện C. Cách làm chép theo `node:wasi` (uvwasi): thứ tự kiểm lỗi, quyền (rights), bảng fd.
 
-| Hàm WASI | Làm gì | Lời gọi Linux |
+| Nhóm | Hàm WASI | Lời gọi Linux |
 |---|---|---|
-| `args_sizes_get`, `args_get` | đếm và chép đối số từ ngăn xếp ban đầu | không |
-| `environ_sizes_get`, `environ_get` | đếm và chép biến môi trường | không |
-| `fd_write`, `fd_read` | chỉ fd 0, 1, 2 | `writev` 66, `readv` 65 |
-| `clock_time_get`, `clock_res_get` | đồng hồ 0–3 (thật, đơn điệu, CPU tiến trình, CPU luồng), cùng số với Linux | `clock_gettime` 113, `clock_getres` 114 |
-| `random_get` | lặp tới khi đủ, gặp EINTR thì gọi lại | `getrandom` 278 |
-| `sched_yield` | | 124 |
-| `proc_exit` | | `exit_group` 94 |
+| đối số, biến môi trường | `args_*`, `environ_*` | không (đọc ngăn xếp ban đầu) |
+| đồng hồ, ngẫu nhiên, thoát | `clock_time_get`, `clock_res_get`, `random_get`, `sched_yield`, `proc_exit` | `clock_gettime`, `clock_getres`, `getrandom`, `sched_yield`, `exit_group` |
+| đọc ghi | `fd_read`, `fd_write`, `fd_pread`, `fd_pwrite` | `readv`, `writev`, `preadv`, `pwritev` |
+| fd | `fd_seek`, `fd_tell`, `fd_close`, `fd_sync`, `fd_datasync`, `fd_advise`, `fd_allocate`, `fd_renumber`, `fd_fdstat_*`, `fd_filestat_*`, `fd_prestat_*` | `lseek`, `close`, `fsync`, `fdatasync`, `fadvise64`, `fstat`, `ftruncate`, `fcntl`, `utimensat` |
+| thư mục, đường dẫn | `fd_readdir`, `path_open`, `path_filestat_get`, `path_filestat_set_times`, `path_create_directory`, `path_remove_directory`, `path_unlink_file`, `path_rename`, `path_link`, `path_symlink`, `path_readlink` | `getdents64`, `openat`, `fstatat`, `utimensat`, `mkdirat`, `unlinkat`, `renameat2`, `linkat`, `symlinkat`, `readlinkat` |
+| chờ | `poll_oneoff` | `ppoll` |
+| tín hiệu | `proc_raise` | `getpid`, `kill` |
+| ổ cắm | `sock_accept`, `sock_recv`, `sock_send`, `sock_shutdown` | `accept4`, `recvmsg`, `sendmsg`, `shutdown` |
 
-- Biên: mọi con trỏ và vùng ghi đều kiểm `địa chỉ < cỡ bộ nhớ` và `địa chỉ + độ dài ≤ cỡ bộ nhớ` (tính 64 bit, không quay vòng), kể cả khi độ dài 0, theo đúng cách Node làm; sai thì trả 61 (overflow), không bẫy. Kiểm hết biên rồi mới làm, nên lỗi không để lại gì ghi dở.
-- `fd_write`, `fd_read`: iovec của WebAssembly (2 số 32 bit) được đổi sang iovec Linux (2 số 64 bit, địa chỉ thật) trong vùng đệm tĩnh, mỗi lần tối đa 1024 cái (IOV_MAX của Linux); nhiều hơn thì gọi nhiều lần, dừng khi Linux chép thiếu. fd khác 0–2 trả 8 (badf).
-- Mã lỗi Linux (âm) đổi sang errno WASI qua bảng 128 ô sinh từ tên lỗi (`EBADF` → `badf` → 8...); số không có trong bảng thành 29 (io).
-- Lúc khởi động, chế độ WASI bỏ qua tín hiệu SIGPIPE (`rt_sigaction` 134), như Node: ghi vào ống đã đóng trả 64 (pipe) thay vì bị giết.
-- Hàm WASI khác (`fd_close`, `path_open`, ổ cắm...) chưa có: bộ dịch từ chối và ghi tên hàm.
+- Thư mục mở sẵn: `--dir máy[:tên]` (như `preopens` của Node), ghi vào ELF, mở lúc khởi động thành fd 3, 4...; mở không được thì thoát 71. Loại của fd 0, 1, 2 lấy bằng `fstat` lúc khởi động; fd đã đóng thì ô để trống.
+- Bảng fd riêng 1024 ô, hết thì 33 (mfile). Đường dẫn tối đa 4095 byte, dài hơn thì 37 (nametoolong).
+- Đường dẫn chuẩn hoá như uvwasi; `..` vượt khỏi gốc của fd thì 76 (notcapable). Sau đó đi từng đoạn: đoạn nào là liên kết mềm có đích tuyệt đối hoặc trỏ ra ngoài thì 76. Đoạn cuối mở với `AT_SYMLINK_NOFOLLOW` hoặc `O_NOFOLLOW` khi không có cờ follow.
+- Biên: mọi con trỏ và vùng ghi đều kiểm `địa chỉ < cỡ bộ nhớ` và `địa chỉ + độ dài ≤ cỡ bộ nhớ` (tính 64 bit, kể cả độ dài 0) trước lời gọi hệ thống đầu tiên, như Node; sai trả 61 (overflow), không bẫy, không ghi dở.
+- iovec của WebAssembly (2 số 32 bit) đổi sang iovec Linux (2 số 64 bit) trong vùng đệm tĩnh, mỗi lần tối đa 1024 cái (IOV_MAX); nhiều hơn thì gọi nhiều lần, dừng khi Linux chép thiếu.
+- Mã lỗi Linux 1..133 (`asm-generic/errno-base.h` và `errno.h`) đổi sang errno WASI theo tên, bảng 134 ô; tên không có bên WASI thành 29 (io).
+- Lúc khởi động bỏ qua SIGPIPE như Node: ghi vào ống đã đóng trả 64 (pipe).
 
-Khác Node, đã biết:
+Khác Node, đã biết. Phần lớn là chỗ Node có lỗi hoặc làm theo libuv thay vì đặc tả; ARM64 theo đặc tả:
 
-- `args_get`, `environ_get` khi danh sách rỗng: Node trả 28 (inval) với mọi con trỏ trong bộ nhớ (thấy được khi chạy thử, chưa rõ nguyên do; đặc tả không đòi lỗi ở đây). ARM64 trả 0 vì không có gì để chép. Con trỏ ngoài bộ nhớ thì cả hai trả 61.
-- `clock_res_get` đồng hồ 3 (CPU luồng): Linux trả 1 ns, Node trả một số lớn thay đổi mỗi lần chạy. Đồng hồ 0–2 trả giống Node.
+- Liên kết mềm: Node để nhân hệ điều hành đi các đoạn giữa, nên liên kết trỏ ra ngoài ở giữa đường vẫn đi qua (Node báo 54), và liên kết tuyệt đối `/sb/a.txt` được hiểu là đường trong hộp cát. `path_open` không có cờ follow thì Node vẫn theo liên kết cuối: đọc được tệp ngoài hộp cát và tạo được tệp qua liên kết treo. ARM64 trả 76 cho liên kết tuyệt đối hoặc trỏ ra ngoài; không có cờ follow thì 32 (loop, như `O_NOFOLLOW`), hoặc 54 khi kèm `O_DIRECTORY`.
+- `fd_fdstat_get`: Node ghi cờ `F_GETFL` của Linux vào `fs_flags` (mở đọc ghi ra 2); ARM64 ghi `fdflags` theo đặc tả.
+- `fd_readdir`: Node ghi `d_ino` = 0; ARM64 ghi inode thật. Giờ trong `filestat` giữ đủ nano giây.
+- `path_remove_directory(".")`: Node 55, ARM64 28 (EINVAL của Linux).
+- Mã lỗi: Node chỉ đổi các lỗi libuv biết; ARM64 đổi cả 131 số lỗi của Linux theo tên.
+- `poll_oneoff`: đồng hồ lạ (> 3) thì cả lần gọi trả 28 (Node bỏ qua số đồng hồ). Mốc tuyệt đối đo trên đúng đồng hồ của subscription, mốc đã qua trả về ngay (Node trừ số không dấu nên chờ mãi). fd sai cho sự kiện có lỗi 8 (Node ghi sự kiện toàn số 0, hoặc sập khi có thêm fd khác). Tệp thường luôn sẵn sàng (Node trả 63). `nbytes` bằng 0 như Node.
+- `path_filestat_set_times` với cờ mâu thuẫn trả 28 như Node, nhưng Node quên nhả khoá fd nên lần dùng fd đó sau bị treo; ARM64 dùng tiếp được.
+- `sock_accept` trên fd 0..2: Node sập (SIGSEGV), ARM64 trả 28. Node không kiểm biên ô nhận fd mới; ARM64 kiểm sau cờ và fd (cùng thứ tự lỗi Node trả), trước `accept4`.
+- `proc_raise(10)` (USR1): Node tự bắt tín hiệu này nên trả 0; ARM64 chết vì SIGUSR1 như mọi chương trình không bắt. Tín hiệu dừng tiến trình (18..21) thì dừng thật.
+- `args_get`, `environ_get` khi danh sách rỗng: Node trả 28 với mọi con trỏ trong bộ nhớ (đặc tả không đòi); ARM64 trả 0. Con trỏ ngoài bộ nhớ thì cả hai trả 61.
+- `clock_res_get` đồng hồ 3 (CPU luồng): Linux trả 1 ns, Node trả một số lớn đổi mỗi lần chạy.
+
+Chưa phòng: đổi tệp giữa lúc kiểm liên kết và lúc mở (TOCTOU) khi có tiến trình khác cùng sửa thư mục. Đóng fd 0..2 của máy chủ rồi mở tệp mới có thể làm thông báo bẫy ghi vào tệp đó.
 
 ## Chạy và kiểm
 
 Máy dựng là x86-64, không có máy ARM64. Mã ARM64 chạy bằng hai đường độc lập:
 
 - `qemu-aarch64` 8.2.2 (gói `qemu-user-static` của Ubuntu): máy ảo ARM64 dùng rộng rãi, chạy tệp ELF Linux ARM64 trên máy x86-64.
-- `tools/gia-lap-arm64.js`: bộ giả lập AArch64 tự viết theo mã giả trong sách kiến trúc Arm, số nguyên, số thực vô hướng (s, d), nạp ghi, rẽ nhánh, 11 lời gọi hệ thống (read, write, readv, writev, exit, exit_group, clock_gettime, clock_getres, sched_yield, rt_sigaction, getrandom), và ngăn xếp ban đầu có đối số, biến môi trường như Linux. Gặp lệnh chưa có thì dừng và báo mã lệnh. Dùng được khi máy không có qemu.
+- `tools/gia-lap-arm64.js`: bộ giả lập AArch64 tự viết theo mã giả trong sách kiến trúc Arm, số nguyên, số thực vô hướng (s, d), nạp ghi, rẽ nhánh, 41 lời gọi hệ thống mà bộ dịch dùng (đọc ghi, tệp, thư mục, liên kết, stat, giờ tệp, `ppoll`, tín hiệu, ổ cắm, đồng hồ, getrandom...; tệp và thư mục là thật, qua `fs` của Node), và ngăn xếp ban đầu có đối số, biến môi trường như Linux. Gặp lệnh chưa có thì dừng và báo mã lệnh. Dùng được khi máy không có qemu.
 
-Khi máy có qemu, bài thử chạy mỗi tệp ELF trên cả hai và đòi stdout, stderr, mã thoát giống hệt nhau (5 777 lần chạy, kể cả các bản cố ý làm hỏng).
+Khi máy có qemu, bài thử chạy mỗi tệp ELF trên cả hai và đòi stdout, stderr, mã thoát giống hệt nhau (5 788 lần chạy, kể cả các bản cố ý làm hỏng).
 
 Bộ giả lập tự viết thì có thể sai cùng kiểu với bộ dịch, nên nó còn được kiểm riêng (`tests/arm64.test.js`):
 
@@ -120,14 +134,18 @@ Sau đó bộ dịch được so với Node: cùng mô-đun chạy bằng WebAss
 - hằng NaN báo hiệu, nạp ghi f32/f64 ở sát mép, `select` có kiểu, khối trả f32, biến toàn cục và cục bộ số thực: giữ nguyên từng bit
 - 12 bài mẫu trong `vi-du/` (thêm `goi-gian-tiep.lenh`, `bang-ham.lenh`, `bo-nho-khoi.lenh`)
 - Cố ý làm hỏng mã sinh ra 7 kiểu (dịch phải có dấu thành không dấu, so sánh có dấu thành không dấu, bỏ kiểm tràn, bỏ kiểm chia 0, mở rộng dấu sai, rotl thành rotr, kiểm biên lệch 1 byte): lần nào bài so cũng báo lệch. Phần số thực thêm 6 kiểu (so sánh `lt` thay `mi`, bỏ kiểm NaN trước khi cắt, cận trên lệch một, `frintn` thành `frinta`, `fmin` thành `fminnm`, neg lật nhầm một bit): cả 6 bị bắt. Phần bảng và bộ nhớ khối thêm 6 kiểu (bỏ kiểm chữ ký, bỏ kiểm ô rỗng, kiểm chỉ số bảng lệch một, chép bảng luôn xuôi, chép bộ nhớ luôn xuôi, memory.init không kiểm độ dài đoạn): cả 6 bị bắt; riêng "bỏ kiểm ô rỗng" làm chương trình nhảy tới địa chỉ 0 và dừng, bài thử tính là bắt được.
-- WASI (`tests/arm64/wasi-goi.lenh` gọi thẳng cả 10 hàm không thoát; `tests/arm64/wasi-chuong-trinh.lenh` là một chương trình đầy đủ): 12 dãy giả ngẫu nhiên, 2 805 lệnh gọi với con trỏ ở giữa, sát mép, đúng mép, ngoài bộ nhớ, 0xffffffff, fd lạ, đồng hồ 4, 9, 0xffffffff, 1025 iovec; ARM64 trả 0 ở 482 lệnh, 61 ở 801, 28 ở 62, 8 ở 56, khớp Node trừ 70 ca `args_get`/`environ_get` danh sách rỗng nói ở trên. 15 lần chạy cả chương trình (hai bài mẫu WASI, không đối số, đối số tiếng Việt, 60 đối số, đối số 5 000 ký tự, biến môi trường, 3 000 byte stdin nhị phân, `args_get` sát mép) so mã thoát, stdout, stderr với Node. Bảng errno so với tệp `asm-generic/errno-base.h` của máy. Đồng hồ thật lệch `Date.now` dưới 10 giây, đồng hồ đơn điệu không lùi. Ghi vào ống đã đóng ra 64 như Node; đọc stdin đã đóng thật ra 8. Cố ý làm hỏng 5 kiểu (kiểm biên `b.hs` thành `b.hi`, gộp 2048 iovec, EBADF thành io, bỏ chặn đồng hồ > 3, argv lệch một ô): cả 5 bị bắt, và bản chưa làm hỏng thì không bị báo.
+- WASI (`tests/arm64/wasi-goi.lenh` gọi thẳng cả 10 hàm không thoát; `tests/arm64/wasi-chuong-trinh.lenh` là một chương trình đầy đủ): 12 dãy giả ngẫu nhiên, 2 805 lệnh gọi với con trỏ ở giữa, sát mép, đúng mép, ngoài bộ nhớ, 0xffffffff, fd lạ, đồng hồ 4, 9, 0xffffffff, 1025 iovec; ARM64 trả 0 ở 482 lệnh, 61 ở 801, 28 ở 62, 8 ở 56, khớp Node trừ 70 ca `args_get`/`environ_get` danh sách rỗng nói ở trên. 15 lần chạy cả chương trình (hai bài mẫu WASI, không đối số, đối số tiếng Việt, 60 đối số, đối số 5 000 ký tự, biến môi trường, 3 000 byte stdin nhị phân, `args_get` sát mép) so mã thoát, stdout, stderr với Node. Bảng errno so với tệp `asm-generic/errno-base.h` và `asm-generic/errno.h` của máy (131 số). Đồng hồ thật lệch `Date.now` dưới 10 giây, đồng hồ đơn điệu không lùi. Ghi vào ống đã đóng ra 64 như Node; đọc stdin đã đóng thật ra 8.
+- WASI đủ 46 hàm (`tests/arm64/wasi-du.lenh` nhập cả 46 hàm, mỗi hàm một hàm bọc gọi từ ngoài): một hộp cát giống hệt dựng ba lần (thư mục lồng nhau, tệp 70 000 byte, giờ tệp đặt sẵn, liên kết mềm trỏ trong, trỏ ra ngoài, tuyệt đối, vòng, treo, trỏ thư mục, và một tệp ngoài hộp cát), chạy cùng dãy 4 662 lệnh gọi trên Node, bộ giả lập, qemu. Trong đó 658 lệnh gọi 37 hàm WASI (35 hàm mới cùng `fd_read`, `fd_write`), còn lại ghi đối số và đọc lại từng ô kết quả, tên tệp, vùng đọc được. ARM64 trả 0 ở 161 lệnh, 61 ở 254, 8 ở 101, 76 ở 31, 44 ở 31, còn lại 10 mã lỗi khác. Gồm: mở với đủ cờ và quyền, đọc ghi theo vị trí, dời, cấp chỗ, đổi cỡ, đặt giờ (cả cờ mâu thuẫn, cờ lạ ở bit cao), đổi số fd, quyền bị bớt; tạo, xoá, đổi tên, liên kết cứng và mềm, đọc liên kết; đọc thư mục từ từng cookie với vùng đệm cắt giữa mục; poll đồng hồ và fd; tín hiệu; ổ cắm trên fd sai và fd không phải ổ cắm; và quét biên: mỗi con trỏ của 35 hàm mới đặt vừa khít mép, lố 1 byte, đúng mép, 0xffffffff, quay vòng, với fd sai và fd đúng. Bộ giả lập và qemu phải giống hệt từng ô; Node phải giống trừ 59 ô đã ghi ở trên (bài thử kiểm cả giá trị ARM64 ở các ô đó). Sau khi chạy, cây thư mục (tên, loại, cỡ, đích liên kết) của ba hộp cát phải giống nhau, trừ tệp `sb/a.txt` Node tạo lại qua liên kết treo.
+- Ca làm Node treo hoặc sập (mốc tuyệt đối đã qua với 4 đồng hồ, fd sai cùng fd khác, cờ giờ mâu thuẫn rồi dùng lại fd, `sock_accept` trên stdio): kiểm ARM64 theo đặc tả, bộ giả lập và qemu giống nhau. `proc_raise` với 1, 2, 6, 9, 15, 30: Node, qemu, bộ giả lập cùng chết đúng tín hiệu; 26..29 trả 52.
+- Cố ý làm hỏng phần WASI mới 7 kiểu (không chặn liên kết tuyệt đối, không chặn `..`, ENOTEMPTY thành io, poll ghi loại sự kiện 0, `fd_allocate` không nới tệp, cookie đọc thư mục lệch một, đặt giờ bỏ bước stat): cả 7 bị bắt bởi chỗ lệch thật trong bài so, bản chưa làm hỏng thì không bị báo. Cố ý làm hỏng 5 kiểu (kiểm biên `b.hs` thành `b.hi`, gộp 2048 iovec, ENOENT thành io, bỏ chặn đồng hồ > 3, argv lệch một ô): cả 5 bị bắt, và bản chưa làm hỏng thì không bị báo.
 
 Bài thử cần `clang` và `ld.lld`; thiếu thì bỏ qua và ghi lý do. Không có qemu thì chỉ chạy trên bộ giả lập.
 
 ## Chưa có
 
 - Chạy trên chip ARM64 thật (điện thoại, Raspberry Pi, máy chủ ARM). qemu và bộ giả lập đều là phần mềm mô phỏng chạy trên x86-64.
-- externref, SIMD sang NEON; hàm nhập ngoài 11 hàm WASI; 35 hàm WASI còn lại (tệp, thư mục, ổ cắm, `poll_oneoff`...).
+- externref, SIMD sang NEON; hàm nhập ngoài 46 hàm WASI preview1.
+- Ổ cắm thật: bốn hàm `sock_*` mới chạy tới mức trả lỗi (fd sai, fd không phải ổ cắm, stdio là socketpair); `accept4`, `recvmsg`, `sendmsg` trên ổ cắm đang nghe hay đang nối chưa chạy, vì WASI preview1 không có cách mở ổ cắm và Node cũng không đưa vào được.
 - WASI trên ARM64 mới so với Node; chưa so với Wasmtime hay WAMR.
 - Bảng không khai tối đa chỉ lớn tới 65536 ô (V8 cho tới 10 triệu).
 - Số thực chưa chạy trên chip ARM thật: chip thật có thể đặt FPCR khác (xả số dưới chuẩn, NaN mặc định); Linux mặc định để tắt cả hai, qemu cũng vậy.
