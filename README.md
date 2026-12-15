@@ -28,6 +28,14 @@ Lõi chỉ có số. Tên bằng tiếng nào cũng là một gói tên đặt b
 Or EX R : @0:1 - 2
 @32 0 @32 1 @106 @11
 
+Một điều nhỏ mà mình thấy vui: trước khi chạy, máy đọc hết chương trình @_x
+và kiểm kiểu của từng lệnh. Sai một chỗ là nó nhất quyết không chạy.
+Công này là của bộ kiểm WebAssembly, @_x chỉ được thừa hưởng.
+
+A small thing we enjoy: before anything runs, the whole @_x program is read
+and every instruction is type-checked. One mistake and it simply refuses to run.
+The credit goes to WebAssembly's validator; @_x just inherits it.
+
 ## Chạy thử
 
 Cần Node 18 trở lên, không cần cài thêm gì. Lệnh `wasi` và bài thử WASI đã chạy trên Node 22.
