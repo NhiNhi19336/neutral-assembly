@@ -4,7 +4,7 @@
 // Dịch thẳng mô-đun WebAssembly (tệp .wasm do ghep.js sinh từ .lenh) ra hợp ngữ ARM64 (AArch64, Linux),
 // một lượt, theo khuôn cố định cho từng mã @N. Không tối ưu: đúng trước, nhanh sau.
 //
-// Có: mọi mã WebAssembly 1.0 và 2.0 trừ SIMD (bảng chỉ funcref); đủ 46 hàm nhập WASI preview1 dịch thẳng ra lời gọi
+// Có: mọi mã WebAssembly 1.0 và 2.0 trừ SIMD (bảng funcref và externref); đủ 46 hàm nhập WASI preview1 dịch thẳng ra lời gọi
 // hệ thống Linux (src/arm64-wasi.js). Gặp mã hay hàm nhập ngoài tập này thì báo lỗi rõ tên, không dịch đại.
 //
 // Cách đặt giá trị (xem docs/ARM64.md):
@@ -22,8 +22,11 @@ const B = require("./bang-ma.js");
 
 const I32 = 0x7f, I64 = 0x7e, F32 = 0x7d, F64 = 0x7c;
 const NUM = t => t === I32 || t === I64 || t === F32 || t === F64;
-const FUNCREF = 0x70;
-const VAL = t => NUM(t) || t === FUNCREF;           // funcref cất trong ô 8 byte: 0 = null, hàm f = f + 1
+const FUNCREF = 0x70, EXTERNREF = 0x6f;
+const REF = t => t === FUNCREF || t === EXTERNREF;
+// tham chiếu cất trong ô 8 byte, 0 = null. funcref: hàm f = f + 1. externref: số 64 bit khác 0 do bên ngoài đưa vào
+// (ở chế độ "goi" là đúng số trong đối số); mô-đun chỉ chép, so với null, không đọc được bên trong.
+const VAL = t => NUM(t) || REF(t);
 const TRAPS = { unreachable: 1, div0: 2, overflow: 3, oob: 4, stack: 5, conv: 6, table: 7, null: 8, sig: 9 };
 const TRAP_MSG = { 1: "unreachable", 2: "integer divide by zero", 3: "integer overflow", 4: "out of bounds memory access", 5: "call stack exhausted", 6: "invalid conversion to integer",
   7: "out of bounds table access", 8: "uninitialized element", 9: "indirect call type mismatch" };
@@ -45,7 +48,7 @@ function parse(bytes) {
   if (b[0] !== 0 || b[1] !== 0x61 || b[2] !== 0x73 || b[3] !== 0x6d || b[4] !== 1) throw new Arm64Error("không phải tệp .wasm bản 1");
   let p = 8;
   const u = () => { const [v, q] = readUleb(b, p); p = q; return Number(v); };
-  const vt = () => { const t = b[p++]; if (!VAL(t)) throw new Arm64Error(`kiểu ${B.T[t] || t} chưa hỗ trợ ở bước này (chỉ i32, i64, f32, f64, funcref)`); return t; };
+  const vt = () => { const t = b[p++]; if (!VAL(t)) throw new Arm64Error(`kiểu ${B.T[t] || t} chưa hỗ trợ ở bước này (chỉ i32, i64, f32, f64, funcref, externref)`); return t; };
   const m = { types: [], funcTypes: [], imports: [], nimp: 0, memory: null, tables: [], globals: [], exports: [], start: null, data: [], elems: [], codes: [] };
   const constExpr = () => {
     const op = b[p++]; let v;
@@ -53,7 +56,7 @@ function parse(bytes) {
     else if (op === 0x42) { const [x, q] = readSleb(b, p, 64); p = q; v = BigInt.asUintN(64, x); }
     else if (op === 0x43) { v = BigInt(new DataView(b.buffer, b.byteOffset + p, 4).getUint32(0, true)); p += 4; }       // f32: 4 byte thô
     else if (op === 0x44) { v = new DataView(b.buffer, b.byteOffset + p, 8).getBigUint64(0, true); p += 8; }            // f64: 8 byte thô
-    else if (op === 0xd0) { if (b[p++] !== FUNCREF) throw new Arm64Error("chỉ hỗ trợ ref.null funcref"); v = 0n; }
+    else if (op === 0xd0) { if (!REF(b[p++])) throw new Arm64Error("ref.null kiểu lạ"); v = 0n; }
     else if (op === 0xd2) { v = BigInt(u() + 1); }                                                                    // ref.func f -> f + 1
     else throw new Arm64Error(`biểu thức hằng ${opName(op)} chưa hỗ trợ`);
     if (b[p++] !== 0x0b) throw new Arm64Error("biểu thức hằng thiếu @11");
@@ -77,10 +80,10 @@ function parse(bytes) {
       } m.nimp = m.imports.length; break;
       case 3: for (let n = u(); n--;) m.funcTypes.push(u()); break;
       case 4: for (let n = u(); n--;) {
-        if (b[p++] !== FUNCREF) throw new Arm64Error("chỉ hỗ trợ bảng funcref (bảng externref chưa có)");
+        const type = b[p++]; if (!REF(type)) throw new Arm64Error("bảng chỉ chứa được funcref hoặc externref");
         const f = b[p++]; const min = u(); const max = f & 1 ? u() : null;
         if (f & ~1) throw new Arm64Error("bảng 64 bit chưa hỗ trợ");
-        m.tables.push({ min, max });
+        m.tables.push({ type, min, max });
       } break;
       case 5: {
         const n = u(); if (n > 1) throw new Arm64Error("chỉ một bộ nhớ");
@@ -99,14 +102,16 @@ function parse(bytes) {
           const off = constExpr(); if (off.op !== 0x41) throw new Arm64Error("độ lệch đoạn phần tử phải là i32.const");
           offset = Number(off.v);
         }
-        if (f & 3) { const k = b[p++]; if ((f & 4) ? k !== FUNCREF : k !== 0) throw new Arm64Error("chỉ hỗ trợ đoạn phần tử funcref"); }
+        let type = FUNCREF;
+        if (f & 3) { const k = b[p++]; if ((f & 4) ? !REF(k) : k !== 0) throw new Arm64Error("kiểu đoạn phần tử lạ"); if (f & 4) type = k; }
         const items = [];
         for (let k = u(); k--;) {
           if (!(f & 4)) { items.push(u() + 1); continue; }
           const e = constExpr(); if (e.op !== 0xd0 && e.op !== 0xd2) throw new Arm64Error("phần tử phải là ref.func hoặc ref.null");
+          if (e.op === 0xd2 && type !== FUNCREF) throw new Arm64Error("đoạn externref không chứa được ref.func");
           items.push(Number(e.v));
         }
-        m.elems.push({ mode, table, offset, items });
+        m.elems.push({ mode, table, offset, items, type });
       } break;
       case 10: for (let n = u(); n--;) {
         const len = u(), cend = p + len, locals = [];
@@ -229,6 +234,7 @@ function compile(bytes, opts = {}) {
     for (const it of e.items) if (it > m.funcTypes.length) throw new Arm64Error(`đoạn phần tử trỏ tới hàm ${it - 1} không có`);
     if (e.mode !== "active") continue;
     if (!m.tables[e.table]) throw new Arm64Error(`không có bảng ${e.table}`);
+    if (m.tables[e.table].type !== e.type) throw new Arm64Error(`đoạn phần tử khác kiểu bảng ${e.table}`);
     if (e.offset + e.items.length > m.tables[e.table].min) throw new Arm64Error("đoạn phần tử vượt bảng ban đầu (WebAssembly cũng báo lỗi khi nạp)");
   }
   // chữ ký chuẩn: hai kiểu cùng tham số và kết quả thì cùng số (call_indirect so chữ ký theo cấu trúc, không theo chỉ số)
@@ -376,9 +382,12 @@ function compileFunc(m, fi, code, L, out, newLabel) {
         case 17: {                                              // call_indirect: kiểm chỉ số, ô rỗng, chữ ký rồi mới gọi
           const ti = u(), t = table(u()), ty = m.types[ti];
           if (!ty) throw new Arm64Error(`không có kiểu ${ti}`);
+          if (m.tables[t].type !== FUNCREF) throw new Arm64Error("call_indirect cần bảng funcref");
           ld(9, h - 1, "w"); h--;
           tabIndex(t);
           E("ldr x12, [x10, x9, lsl #3]"); E(`cbz x12, ${trap("null")}`); E("sub x12, x12, #1");
+          // mô-đun hợp lệ không thể để số ngoài khoảng hàm trong bảng funcref; vẫn chặn phòng khi mô-đun lọt qua không được kiểm
+          movImm(15, m.funcTypes.length, 64).forEach(E); E("cmp x12, x15"); E(`b.hs ${trap("sig")}`);
           adr(13, "__fsig"); E("ldr w14, [x13, x12, lsl #2]");
           movImm(15, m.canon[ti], 32).forEach(E); E("cmp w14, w15"); E(`b.ne ${trap("sig")}`);
           adr(13, "__ftab"); E("lsl x12, x12, #4"); E("ldr x16, [x13, x12]");
@@ -390,12 +399,12 @@ function compileFunc(m, fi, code, L, out, newLabel) {
         }
         case 37: { const t = table(u()); ld(9, h - 1, "w"); tabIndex(t); E("ldr x9, [x10, x9, lsl #3]"); st(9, h - 1); break; }      // table.get
         case 38: { const t = table(u()); ld(9, h - 2, "w"); ld(12, h - 1); h -= 2; tabIndex(t); E("str x12, [x10, x9, lsl #3]"); break; } // table.set
-        case 208: { const rt = b[p++]; if (rt !== FUNCREF && rt !== 0x6f) throw new Arm64Error("ref.null kiểu lạ"); E(`str xzr, [sp, #${slot(h)}]`); push(1); break; }
+        case 208: { const rt = b[p++]; if (!REF(rt)) throw new Arm64Error("ref.null kiểu lạ"); E(`str xzr, [sp, #${slot(h)}]`); push(1); break; }
         case 209: ld(9, h - 1); E("cmp x9, #0"); E("cset w9, eq"); st(9, h - 1); break;                          // ref.is_null
         case 210: { const f = u(); if (f >= m.funcTypes.length) throw new Arm64Error(`không có hàm ${f}`); movImm(9, f + 1, 64).forEach(E); st(9, h); push(1); break; }
         case 26: h--; break;
         case 27: case 28: {
-          if (op === 28) { const n = u(); if (n !== 1) throw new Arm64Error("select có kiểu cần đúng 1 kiểu"); const t = b[p++]; if (!VAL(t)) throw new Arm64Error("select chỉ hỗ trợ i32, i64, f32, f64, funcref"); }
+          if (op === 28) { const n = u(); if (n !== 1) throw new Arm64Error("select có kiểu cần đúng 1 kiểu"); const t = b[p++]; if (!VAL(t)) throw new Arm64Error("select chỉ hỗ trợ i32, i64, f32, f64, funcref, externref"); }
           ld(9, h - 3); ld(10, h - 2); ld(11, h - 1, "w"); h -= 2;
           E(`cmp w11, #0`); E(`csel x9, x9, x10, ne`); st(9, h - 1); break;
         }
@@ -472,9 +481,9 @@ function compileFunc(m, fi, code, L, out, newLabel) {
               case 9: { const d = dseg(u()); adr(9, `__dlen${d}`); E("str xzr, [x9]"); break; }
               case 10: { if (b[p++] !== 0 || b[p++] !== 0) throw new Arm64Error("memory.copy cần hai số 0"); needMem(); three(); E("bl __mcopy"); break; }
               case 11: { if (b[p++] !== 0) throw new Arm64Error("memory.fill cần số 0"); needMem(); three(); E("bl __mfill"); break; }
-              case 12: { const e = eseg(u()), t = table(u()); three(); adr(3, `__elem${e}`); lenOf(4, `__elen${e}`); adr(5, `__tab${t}`); lenOf(6, `__tsz${t}`); E("bl __tinit"); break; }
+              case 12: { const e = eseg(u()), t = table(u()); if (m.elems[e].type !== m.tables[t].type) throw new Arm64Error("table.init: đoạn và bảng khác kiểu"); three(); adr(3, `__elem${e}`); lenOf(4, `__elen${e}`); adr(5, `__tab${t}`); lenOf(6, `__tsz${t}`); E("bl __tinit"); break; }
               case 13: { const e = eseg(u()); adr(9, `__elen${e}`); E("str xzr, [x9]"); break; }
-              case 14: { const td = table(u()), ts = table(u()); three(); adr(3, `__tab${td}`); lenOf(4, `__tsz${td}`); adr(5, `__tab${ts}`); lenOf(6, `__tsz${ts}`); E("bl __tcopy"); break; }
+              case 14: { const td = table(u()), ts = table(u()); if (m.tables[td].type !== m.tables[ts].type) throw new Arm64Error("table.copy: hai bảng khác kiểu"); three(); adr(3, `__tab${td}`); lenOf(4, `__tsz${td}`); adr(5, `__tab${ts}`); lenOf(6, `__tsz${ts}`); E("bl __tcopy"); break; }
               case 15: {                                           // table.grow: trả cỡ cũ, hoặc -1 nếu vượt sức chứa
                 const t = table(u()), fail = newLabel(), done = newLabel(), lp = newLabel(), fill = newLabel();
                 ld(9, h - 1, "w"); ld(10, h - 2); h--;

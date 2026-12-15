@@ -203,10 +203,22 @@ Mốc so vẫn là `node:wasi` (uvwasi 0.0.23); mã nguồn uvwasi chỉ đọc 
 
 Còn chưa kiểm ở bước này: ổ cắm thật (WASI preview1 không có cách mở; Node cũng không), `sock_accept` kiểm biên ô nhận fd trên ổ cắm thật, đổi tệp giữa lúc kiểm liên kết và lúc mở (TOCTOU) khi có tiến trình khác cùng sửa.
 
+## 15. externref cho ARM64
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| Chỗ nào chỉ chép 32 bit thấp của externref | Số thử gồm 2^32, 2^63, 2^64 - 1. Đột biến cho `table.set`, `table.fill`, `global.set`, `select` chỉ chép 32 bit: cả 4 bị bắt | Đủ 64 bit |
+| Node và ARM64 hiểu "null" khác nhau | Quy ước 0 là null ở cả hai phía; Node nhận `null` cho 0, đối tượng riêng cho số khác 0, đổi ngược khi nhận kết quả; giá trị lạ thì bài so báo sai. Đột biến `ref.is_null` đảo: bị bắt | Khớp |
+| Gọi hàm bậy khi externref lọt vào bảng funcref | Bộ dịch chặn `call_indirect` trên bảng không phải funcref, `table.copy`/`table.init`/đoạn khác kiểu, `ref.func` trong đoạn externref; thêm kiểm số hàm trong ô < số hàm. Mô-đun viết tay cố ý sai kiểu, dịch khi tạm bỏ `WebAssembly`: bẫy 109; bỏ lớp chặn thì qemu sập | Chặn được |
+| Bài so qua vì chỉ gặp null | 93 lệnh viết tay có giá trị mong đợi ghi sẵn; thử sửa một giá trị mong đợi thì bài thử báo sai; đột biến `table.grow` không điền giá trị: bị bắt | Qua |
+| Bảng không khai trần khác Node khi nới quá 65536 ô | Bài so chỉ nới tới đúng 65536; quá đó ARM64 trả -1, V8 cho tới 10 triệu: đã ghi là chỗ khác | Ghi lại |
+
+Còn chưa kiểm ở bước này: chip ARM thật; nhập bảng hay biến toàn cục externref từ môi trường (chưa hỗ trợ); externref khác null mang số 0 không đưa vào được qua giao thức gọi.
+
 ## Còn mở
 
 - Giao diện trang demo chưa được bấm thử trong trình duyệt thật: máy dựng không có Chromium, và việc cài thêm trình duyệt được để lại.
-- Bản ARM64 (số nguyên, số thực, bảng hàm, bộ nhớ khối, 46 hàm WASI) đã chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. Còn thiếu externref, SIMD sang NEON. WASI trên ARM64 mới so với Node; ổ cắm chưa chạy trên ổ cắm thật.
+- Bản ARM64 (số nguyên, số thực, bảng hàm, bộ nhớ khối, 46 hàm WASI) đã chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. Còn thiếu SIMD sang NEON. WASI trên ARM64 mới so với Node; ổ cắm chưa chạy trên ổ cắm thật.
 - Bộ giả lập ARM64 có số nguyên, số thực vô hướng và 41 lời gọi hệ thống; phần số nguyên đối chiếu với x86-64 thật, phần số thực chỉ đối chiếu với qemu (chưa có mốc thứ ba).
 - Chưa đối chiếu chéo với WABT (`wat2wasm`, `wasm-validate`): việc cài WABT trên máy dựng bị chặn. Đối chiếu hiện dựa vào đặc tả và bộ kiểm của V8.
 - Tệp `.wasm` lạ (không do `ghep.js` sinh) khi tách rồi ghép lại có thể gộp biến cục bộ khác nhóm: đúng nghĩa nhưng không chắc giống từng byte.

@@ -51,7 +51,7 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 - `giai-thich/vi.json`: lời giải thích nghĩa từng mã bằng tiếng Việt, dùng để sinh `docs/BANG-MA.md`
 - `src/ghep.js`, `src/tach.js`, `src/leb.js`: ghép và tách
 - `src/goi.js`: nạp gói tên, đổi qua lại
-- `src/arm64.js`: dịch 201 mã (mọi lệnh 2.0 trừ SIMD: số nguyên, số thực, bảng hàm, bộ nhớ khối) thẳng ra hợp ngữ ARM64
+- `src/arm64.js`: dịch 201 mã (mọi lệnh 2.0 trừ SIMD: số nguyên, số thực, bảng funcref và externref, bộ nhớ khối) thẳng ra hợp ngữ ARM64
 - `src/arm64-wasi.js`: đủ 46 hàm WASI preview1 cho ARM64, mỗi hàm dịch thành lời gọi hệ thống Linux (tệp, thư mục, liên kết, poll, tín hiệu, ổ cắm), có bảng fd và chặn đi ra ngoài thư mục được cấp
 - `tools/gia-lap-arm64.js`: bộ giả lập AArch64 nhỏ để chạy tệp ELF đó trên máy không phải ARM
 - `src/wasi.js`: bảng 46 hàm WASI preview1 để bộ ghép kiểm chữ ký, và một WASI nhỏ cho trang demo

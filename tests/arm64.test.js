@@ -61,9 +61,15 @@ const f32bits = x => { fdv.setFloat32(0, x); return BigInt(fdv.getUint32(0)); };
 const f64bits = x => { fdv.setFloat64(0, x); return fdv.getBigUint64(0); };
 const bitsF32 = b => { fdv.setUint32(0, Number(b & 0xffffffffn)); return fdv.getFloat32(0); };
 const bitsF64 = b => { fdv.setBigUint64(0, BigInt.asUintN(64, BigInt(b))); return fdv.getFloat64(0); };
-const norm = (v, t) => t === 127 ? BigInt(v >>> 0) : t === 125 ? f32bits(v) : t === 124 ? f64bits(v) : u64(v);
+// externref: bên ARM64 là số 64 bit (0 = null); bên Node mỗi số k khác 0 ứng với đúng một đối tượng riêng H(k),
+// nên Node trả về đối tượng nào thì đổi ngược được ra số; giá trị lạ (không do H tạo) thành "?" để bài so báo sai.
+const HOBJ = new Map(), HNUM = new Map();
+const H = k => { if (!HOBJ.has(k)) { const o = { k }; HOBJ.set(k, o); HNUM.set(o, k); } return HOBJ.get(k); };
+const extNorm = v => v === null ? 0n : HNUM.has(v) ? HNUM.get(v) : "?";
+const norm = (v, t) => t === 127 ? BigInt(v >>> 0) : t === 125 ? f32bits(v) : t === 124 ? f64bits(v) : t === 111 ? extNorm(v) : u64(v);
 // đối số (bit) -> giá trị JavaScript theo kiểu tham số
-const arg = (a, t) => t === 126 ? BigInt.asIntN(64, BigInt(a)) : t === 125 ? bitsF32(BigInt(a)) : t === 124 ? bitsF64(BigInt(a)) : Number(BigInt.asIntN(32, BigInt(a)));
+const arg = (a, t) => t === 126 ? BigInt.asIntN(64, BigInt(a)) : t === 125 ? bitsF32(BigInt(a)) : t === 124 ? bitsF64(BigInt(a))
+  : t === 111 ? (u64(a) === 0n ? null : H(u64(a))) : Number(BigInt.asIntN(32, BigInt(a)));
 
 // Phân loại lỗi bẫy của Node theo cùng năm loại bên ARM64 dùng
 function kindOf(e) {
@@ -366,6 +372,8 @@ test("các bài mẫu trong vi-du/ dịch ra ARM64 chạy đúng như Node", { s
     "bang-ham.lenh": [["goi", [0, 5]], ["nap", [1]], ["goi", [1, 5]], ["goi", [2, 5]], ["chep", [0, 1, 2]], ["goi", [0, 5]], ["dat", [3]], ["goi", [3, 5]],
       ["nap", [3]], ["bo", []], ["nap", [0]], ["chep", [3, 2, 2]], ["goi", [4, 5]]],
     "bo-nho-khoi.lenh": [["nap", [0]], ["chep", [1, 0, 9]], ["dien", [0, 65, 1]], ["nap", [65527]], ["nap", [65528]], ["dien", [65535, 1, 2]], ["bo", []], ["nap", [0]]],
+    "bang-tham-chieu.lenh": [["so_o", []], ["rong", [0]], ["dat", [0, 7]], ["lay", [0]], ["rong", [0]], ["dien", [1, 9, 3]], ["lay", [3]], ["lay", [4]],
+      ["noi", [5, 2]], ["so_o", []], ["lay", [5]], ["xoa", [0]], ["lay", [0]], ["dien", [5, 1, 2]], ["noi", [0xffffffffffffffffn, 0xffffffff]]],
     "lon-nhat.lenh": null, "nhieu-ket-qua.lenh": null, "bang-nhay.lenh": null, "do-dai-chuoi.lenh": null,
   };
   for (const [f, given] of Object.entries(cases)) {
@@ -379,8 +387,6 @@ test("các bài mẫu trong vi-du/ dịch ra ARM64 chạy đúng như Node", { s
 
 test("bộ dịch từ chối rõ ràng phần chưa hỗ trợ thay vì sinh mã sai", () => {
   const bad = (src, re) => assert.throws(() => A.compile(assemble(src).bytes), re);
-  bad(fs.readFileSync(path.join(ROOT, "vi-du", "bang-tham-chieu.lenh"), "utf8"), /externref chưa hỗ trợ/);
-  bad("@0:4 1 - 111", /chỉ hỗ trợ bảng funcref/);
   assert.throws(() => A.compile(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 1, 4, 1, 0x60, 0, 0, 3, 2, 1, 0, 10, 5, 1, 3, 0, 0x6a, 0x0b])), /không hợp lệ/);  // i32.add trên ngăn rỗng
   const wn = Buffer.from("wasi_snapshot_preview1"), kn = Buffer.from("khong_co");              // bộ ghép đã chặn tên lạ, nên viết thẳng byte
   assert.throws(() => A.compile(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 1, 4, 1, 0x60, 0, 0, 2, 35, 1, wn.length, ...wn, kn.length, ...kn, 0, 0])), /khong_co chưa hỗ trợ/);
@@ -505,6 +511,122 @@ test("bảng hàm: nới tới đúng trần 65536 ô rồi thêm 1 thì -1; c�
   assert.throws(() => A.compile(assemble("@0:4 65537").bytes), /vượt trần/);
 });
 
+// ---------------- 3d. externref ----------------
+// Bên ARM64 một externref là số 64 bit do bên ngoài đưa vào (0 = null); bên Node là đối tượng H(k). Số 2^63 và
+// 2^64 - 1 có mặt để thấy ngay nếu chỗ nào chỉ chép 32 bit thấp. Bảng 0 trần 8, bảng 2 không trần, bảng 3 đầy sẵn.
+const XREF = () => fs.readFileSync(path.join(__dirname, "arm64", "tham-chieu-ngoai.lenh"), "utf8");
+const XH = [0, 0, 1, 2, 3, 0x7fffffff, 0x100000000, 1n << 63n, (1n << 64n) - 1n];
+const XI = [0, 0, 1, 1, 2, 3, 4, 5, 7, 8, 0x80000000, 0xffffffff];
+function xrefCalls(seed, n) {
+  const r = rng(seed), h = () => pick(r, XH), I = () => pick(r, XI), N = () => pick(r, TN), c = () => pick(r, [0, 0, 1, 2, 0x80000000]);
+  const gen = [
+    () => ["id", [h()]], () => ["la_rong", [h()]], () => ["doi", [h(), h()]], () => ["chon", [h(), h(), c()]], () => ["chon_rong", [h(), c()]],
+    () => ["khoi", [h(), h(), c()]], () => ["neu", [h(), c()]], () => ["cuc_bo", []], () => ["cuc_bo_dat", [h()]],
+    () => ["g_dat", [h()]], () => ["g_lay", []], () => ["g_hang", []], () => ["gian_tiep", [h(), I()]], () => ["gian_tiep_rong", [h(), I()]],
+    () => ["dat", [I(), h()]], () => ["dat", [I(), h()]], () => ["lay", [I()]], () => ["lay", [I()]], () => ["rong", [I()]], () => ["xoa", [I()]],
+    () => ["noi", [h(), N()]], () => ["noi_rong", [N()]], () => ["so_o", []], () => ["dien", [I(), h(), N()]], () => ["chep", [I(), I(), N()]],
+    () => ["nap", [I(), I(), N()]], () => ["bo", []], () => ["nap7", [I(), I(), N()]], () => ["doi_trai", []],
+    () => ["noi2", [h(), N()]], () => ["lay2", [I()]], () => ["so2", []], () => ["dat3", [I(), h()]], () => ["lay3", [I()]], () => ["noi3", [h(), N()]],
+    () => ["chep30", [I(), I(), N()]], () => ["chep03", [I(), I(), N()]], () => ["chep20", [I(), I(), N()]],
+  ];
+  return Array.from({ length: n }, () => pick(r, gen)());
+}
+const BIG = 1n << 63n, ALL1 = (1n << 64n) - 1n;
+// dãy viết tay: mỗi khúc kết thúc bằng một bẫy (bẫy thì phiên bản làm lại từ đầu), giá trị mong đợi ghi bên phải
+const XFIXED = [
+  [["id", [0]], "0"], [["id", [BIG]], String(BIG)], [["id", [ALL1]], String(ALL1)], [["la_rong", [0]], "1"], [["la_rong", [0x100000000]], "0"],
+  [["doi", [1, ALL1]], `${ALL1},1`], [["chon", [1, 2, 1]], "1"], [["chon", [1, 2, 0]], "2"], [["chon", [1, 2, 0x80000000]], "1"],
+  [["chon_rong", [9, 0]], "0"], [["chon_rong", [9, 5]], "9"], [["khoi", [3, 4, 1]], "3"], [["khoi", [3, 4, 0]], "4"], [["neu", [6, 0]], "0"], [["neu", [BIG, 7]], String(BIG)],
+  [["cuc_bo", []], "2"], [["cuc_bo_dat", [8]], "8"], [["g_lay", []], "0"], [["g_dat", [ALL1]], ""], [["g_lay", []], String(ALL1)], [["g_hang", []], "1"],
+  [["gian_tiep", [12, 0]], "12"], [["gian_tiep_rong", [0, 1]], "1"], [["gian_tiep_rong", [BIG, 1]], "0"], [["gian_tiep", [12, 1]], "bẫy sig"],
+  [["g_lay", []], "0"], [["gian_tiep", [12, 2]], "bẫy sig"], [["gian_tiep_rong", [0, 0]], "bẫy sig"], [["gian_tiep", [12, 3]], "bẫy table"],
+  [["gian_tiep", [12, 0xffffffff]], "bẫy table"],
+  [["so_o", []], "4"], [["dat", [3, ALL1]], ""], [["lay", [3]], String(ALL1)], [["rong", [3]], "0"], [["rong", [2]], "1"],
+  [["noi", [BIG, 4]], "4"], [["noi", [5, 1]], "4294967295"], [["noi", [5, 0]], "8"], [["lay", [7]], String(BIG)], [["lay", [4]], String(BIG)],
+  [["dien", [6, 30, 2]], ""], [["lay", [7]], "30"], [["lay", [5]], String(BIG)], [["doi_trai", []], ""], [["lay", [2]], String(ALL1)], [["lay", [7]], "0"], [["lay", [6]], "30"],
+  [["chep", [0, 5, 3]], ""], [["lay", [0]], "30"], [["lay", [1]], "30"], [["lay", [2]], "0"], [["chep", [1, 0, 7]], ""], [["lay", [7]], "30"],
+  [["dien", [8, 1, 0]], ""], [["chep", [8, 0, 0]], ""], [["lay", [8]], "bẫy table"],
+  [["dat", [0, 77]], ""], [["nap", [0, 1, 2]], ""], [["lay", [0]], "0"], [["lay", [2]], "0"], [["nap", [3, 2, 1]], ""], [["nap", [3, 3, 0]], ""], [["bo", []], ""],
+  [["nap", [0, 0, 0]], ""], [["nap7", [4, 0, 0]], ""], [["nap7", [0, 0, 1]], "bẫy table"],
+  [["nap", [0, 3, 1]], "bẫy table"], [["bo", []], ""], [["nap", [0, 0, 1]], "bẫy table"], [["dien", [3, 1, 2]], "bẫy table"],
+  [["lay3", [1]], "0"], [["dat3", [1, BIG]], ""], [["noi3", [1, 1]], "4294967295"], [["noi3", [1, 0]], "2"], [["dat", [0, 9]], ""], [["dat", [1, 10]], ""],
+  [["chep30", [2, 0, 2]], ""], [["lay", [3]], String(BIG)], [["chep03", [0, 0, 2]], ""], [["lay3", [0]], "9"], [["lay3", [1]], "10"], [["chep03", [1, 0, 2]], "bẫy table"],
+  [["so2", []], "0"], [["lay2", [0]], "bẫy table"], [["noi2", [BIG, 3]], "0"], [["noi2", [0, 65533]], "3"], [["so2", []], "65536"], [["lay2", [2]], String(BIG)],
+  [["lay2", [3]], "0"], [["chep20", [0, 1, 2]], ""], [["lay", [0]], String(BIG)], [["lay", [1]], String(BIG)], [["chep20", [0, 65535, 2]], "bẫy table"],
+];
+
+test("externref: tham số, kết quả, select có kiểu, khối, biến cục bộ/toàn cục, gọi gián tiếp, 3 bảng externref và 1 bảng funcref: ARM64 khớp Node", { skip: skipLLVM, timeout: 600000 }, (t) => {
+  const b = build(XREF());
+  const calls = XFIXED.map(x => x[0]);
+  const r = compare(b, calls);
+  assert.deepEqual(r.bad, []);
+  // ngoài khớp Node, từng lệnh còn phải ra đúng giá trị ghi tay ("" = không có kết quả, "0" = null)
+  XFIXED.forEach(([c, w], k) => assert.equal(show(r.arm[k]), w, `${c[0]}(${c[1].join(", ")})`));
+  let n = calls.length, kinds = {};
+  for (let seed = 1; seed <= 30; seed++) {
+    const cs = xrefCalls(seed * 6151, 80);
+    const rr = compare(b, cs);
+    assert.deepEqual(rr.bad, [], `hạt ${seed}`);
+    n += cs.length;
+    rr.arm.forEach(x => { const k = x.trap || "ok"; kinds[k] = (kinds[k] || 0) + 1; });
+  }
+  t.diagnostic(`${n} lệnh gọi; ${JSON.stringify(kinds)}`);
+  for (const k of ["ok", "table", "sig"]) assert.ok(kinds[k] > 20, `quá ít ca ${k}`);
+});
+
+test("externref: mô-đun sai kiểu lọt qua khi máy không có WebAssembly.validate vẫn không gọi được hàm ngoài khoảng; kiểu bảng/đoạn sai thì từ chối", { skip: skipLLVM }, () => {
+  // viết tay, CỐ Ý sai kiểu: đặt i32 5 hoặc i64 -1 vào bảng funcref rồi call_indirect ô đó (chỉ có 1 hàm)
+  const mk = (val) => {
+    const body = [0, 0x41, 0, ...val, 0x26, 0, 0x41, 0, 0x11, 0, 0, 0x0b];
+    return new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 1, 5, 1, 0x60, 0, 1, 0x7f, 3, 2, 1, 0, 4, 4, 1, 0x70, 0, 1,
+      7, 5, 1, 1, 0x61, 0, 0, 10, body.length + 2, 1, body.length, ...body]);
+  };
+  // 5 và -1: số ngoài khoảng hàm; 2^40 + 1: đủ xa để nếu không chặn thì đọc bảng chữ ký ra ngoài vùng nhớ đã cấp
+  for (const [val, far] of [[[0x41, 5], false], [[0x42, 0x7f], false], [[0x42, 0x81, 0x80, 0x80, 0x80, 0x80, 0x20], true]]) {
+    const bytes = mk(val);
+    assert.equal(WebAssembly.validate(bytes), false);
+    assert.throws(() => A.compile(bytes), /không hợp lệ/);
+    const W = globalThis.WebAssembly;
+    let c; delete globalThis.WebAssembly;
+    try { c = A.compile(bytes); } finally { globalThis.WebAssembly = W; }
+    const r = runArm({ elf: link(c.asm), funcs: c.funcs }, [["a", []]]);
+    assert.deepEqual(r, [{ trap: "sig" }]);
+    if (!far) continue;
+    // đối chứng (chỉ với số xa): bỏ lớp chặn đó thì chương trình đọc ra ngoài vùng nhớ, không còn bẫy đúng như vậy.
+    // với số gần, bảng chữ ký đọc lố có khi vẫn khác chữ ký nên vẫn bẫy sig: chỉ là may, không dựa vào được
+    const bad = c.asm.replace(/b\.hs __trap_sig/g, "nop");
+    assert.notEqual(bad, c.asm);
+    let r2; try { r2 = runArm({ elf: link(bad), funcs: c.funcs }, [["a", []]]); } catch (e) { r2 = "sập"; }
+    assert.notDeepEqual(r2, [{ trap: "sig" }]);
+  }
+  const W = globalThis.WebAssembly;
+  const noVal = src => { const bytes = assemble(src).bytes; delete globalThis.WebAssembly; try { return A.compile(bytes); } finally { globalThis.WebAssembly = W; } };
+  // các câu dưới đều hợp lệ; ở đây chỉ thử rằng bộ dịch tự chặn khi kiểu bảng/đoạn không khớp, kể cả không có WebAssembly
+  assert.throws(() => A.compile(assemble("@0:4 1 - 111\n@0:1 f : 127\n@65 0 @17 : 127\n@11").bytes), /không hợp lệ|funcref/);
+  assert.throws(() => A.compile(assemble("@0:4 1 - 111\n@0:4 1\n@0:1 f :\n@65 0 @65 0 @65 0 @252:14 0 1\n@11").bytes), /không hợp lệ|khác kiểu/);
+  noVal("@0:4 1 - 111\n@0:1 f : 127\n@252:16 0\n@11");
+});
+
+test("cố ý làm hỏng phần externref (6 kiểu lỗi): lần nào bài so với Node cũng phát hiện", { skip: skipLLVM, timeout: 600000 }, () => {
+  const b = build(XREF());
+  const calls = [].concat(XFIXED.map(x => x[0]), ...[1, 2, 3].map(s => xrefCalls(s * 6151, 80)));
+  const muts = [
+    ["ref.is_null đảo", s => s.replace(/cmp x9, #0\n    cset w9, eq/g, "cmp x9, #0\n    cset w9, ne")],
+    ["table.set chỉ ghi 32 bit", s => s.replace(/str x12, \[x10, x9, lsl #3\]/g, "str w12, [x10, x9, lsl #3]")],
+    ["table.grow không điền giá trị", s => s.replace(/str x10, \[x15, x16, lsl #3\]/g, "str xzr, [x15, x16, lsl #3]")],
+    ["table.fill chỉ ghi 32 bit", s => s.replace(/str x1, \[x10\], #8/g, "str w1, [x10], #8")],
+    ["global.set chỉ ghi 32 bit", s => s.replace(/str x9, \[x26, #(\d+)\]/g, "str w9, [x26, #$1]")],
+    ["select chỉ chép 32 bit", s => s.replace(/csel x9, x9, x10, ne/g, "csel w9, w9, w10, ne")],
+  ];
+  for (const [name, f] of muts) {
+    const asm = f(b.asm);
+    assert.notEqual(asm, b.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
+    let found;
+    try { found = compare({ ...b, elf: link(asm) }, calls).bad.length > 0; } catch { found = true; }
+    assert.ok(found, `${name}: bài so không phát hiện`);
+  }
+});
+
 test("bộ nhớ khối: fill/copy (chồng lấn hai chiều)/init/data.drop ở giữa, sát mép, lệch 1 byte, n = 0 ở mép: ARM64 khớp Node", { skip: skipLLVM, timeout: 600000 }, (t) => {
   const b = build(BULK());
   const fixed = [
@@ -537,7 +659,8 @@ test("cố ý làm hỏng bảng hàm và bộ nhớ khối (6 kiểu lỗi): l�
     [["nap1", [16, 0, 5]], ["chep", [17, 16, 5]], ["doc8", [16]], ["chep", [16, 17, 4]], ["doc8", [16]], ["dien", [65535, 7, 1]], ["doc", [65532]]]);
   const muts = [
     [tb, tcalls, "bỏ kiểm chữ ký", s => s.replace(/b\.ne __trap_sig/g, "nop")],
-    [tb, tcalls, "bỏ kiểm ô rỗng", s => s.replace(/cbz x12, __trap_null/g, "nop")],
+    // ô rỗng (0) trừ 1 thành số quá lớn nên lớp chặn số ngoài khoảng hàm cũng bẫy; phải bỏ cả hai mới thấy hỏng
+    [tb, tcalls, "bỏ kiểm ô rỗng (cả lớp chặn số ngoài khoảng hàm)", s => s.replace(/cbz x12, __trap_null/g, "nop").replace(/b\.hs __trap_sig/g, "nop")],
     [tb, tcalls, "kiểm chỉ số bảng lệch một (hs thành hi)", s => s.replace(/b\.hs __trap_table/g, "b.hi __trap_table")],
     [tb, tcalls, "chép bảng luôn xuôi chiều", s => s.replace(/b\.hi \.Ltcb\n/g, "nop\n")],
     [bk, bcalls, "chép bộ nhớ luôn xuôi chiều", s => s.replace(/b\.hi \.Lcpb\n/g, "nop\n")],
