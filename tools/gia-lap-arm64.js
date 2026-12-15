@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Bộ giả lập ARM64 (AArch64) nhỏ để chạy tệp ELF tĩnh do LLVM (clang + ld.lld) dịch ra, trên máy không phải ARM.
-// Chỉ có chế độ người dùng Linux: nạp ELF, chạy lệnh số nguyên, số thực vô hướng (thanh ghi s, d), các lệnh NEON số nguyên mà
-// bộ dịch dùng (thanh ghi q đủ 128 bit; phần này chỉ đối chiếu với qemu), nạp/ghi bộ nhớ, rẽ nhánh,
+// Chỉ có chế độ người dùng Linux: nạp ELF, chạy lệnh số nguyên, số thực vô hướng (thanh ghi s, d), các lệnh NEON số nguyên và
+// số thực mà bộ dịch dùng (thanh ghi q đủ 128 bit; phần này chỉ đối chiếu với qemu), nạp/ghi bộ nhớ, rẽ nhánh,
 // và các lời gọi hệ thống mà bộ dịch dùng (lớp Os ở dưới): đọc/ghi (kể cả theo vị trí và nhiều iovec), mở/đóng, thư mục
 // (getdents64, mkdirat, unlinkat, renameat2, linkat, symlinkat, readlinkat), stat, utimensat, ftruncate, fsync, fcntl,
 // lseek, fadvise64, ppoll, kill/getpid, ổ cắm (sendmsg, recvmsg, shutdown, accept4, getsockopt, getsockname), đồng hồ,
@@ -92,6 +92,55 @@ function fpKind(W) {
   return k;
 }
 const FS = fpKind(32), FD = fpKind(64);
+// Phép tính trên bit của một làn, dùng chung cho lệnh vô hướng và lệnh vectơ.
+// hai nguồn: op theo mã lệnh vô hướng (0 FMUL, 1 FDIV, 2 FADD, 3 FSUB, 4 FMAX, 5 FMIN, 6 FMAXNM, 7 FMINNM)
+function fpBin(F, op, a, b) {
+  if (op >= 6) {                                                              // FMAXNM, FMINNM: NaN yên nhường số kia
+    const qa = F.isNaN(a) && !F.isSNaN(a), qb = F.isNaN(b) && !F.isSNaN(b), inf = op === 6 ? F.SIGN | F.EXP : F.EXP;
+    if (qa && !qb) a = inf; else if (qb && !qa) b = inf;
+  }
+  const nan = F.processNaNs(a, b);
+  if (nan !== null) return nan;
+  const x = F.num(a), y = F.num(b);
+  let r;
+  if (op === 0) r = x * y; else if (op === 1) r = x / y; else if (op === 2) r = x + y; else if (op === 3) r = x - y;
+  else r = op === 4 || op === 6 ? Math.max(x, y) : Math.min(x, y);           // Math.max/min coi -0 < +0, như FMAX/FMIN
+  return Number.isNaN(r) ? F.DNAN : F.bits(r);                                // inf-inf, 0*inf, 0/0: NaN mặc định
+}
+// một nguồn: op theo mã lệnh vô hướng (3 FSQRT, 8 FRINTN, 9 FRINTP, 10 FRINTM, 11 FRINTZ, 12 FRINTA); null = không có
+function fpUn(F, op, a) {
+  const rint = { 8: roundEven, 9: Math.ceil, 10: Math.floor, 11: Math.trunc, 12: roundAway }[op];
+  if (op !== 3 && !rint) return null;
+  if (F.isNaN(a)) return F.quiet(a);
+  const x = F.num(a);
+  if (op === 3) return x < 0 ? F.DNAN : F.bits(Math.sqrt(x));                // FSQRT (-0 cho -0)
+  let y = rint(x); if (y === 0) y = (a & F.SIGN) ? -0 : 0;                    // giữ dấu của số không
+  return F.bits(y);
+}
+// đổi độ chính xác f32 <-> f64 (FCVT, FCVTN, FCVTL)
+function fpConv(F, to, a) {
+  if (F.isNaN(a)) {                                                           // giữ dấu và các bit phân số cao nhất, bật bit yên
+    const sign = (a & F.SIGN) !== 0n, frac = a & F.FRAC;
+    const f2 = to === FD ? frac << 29n : frac >> 29n;
+    return (sign ? to.SIGN : 0n) | to.EXP | to.QUIET | f2;
+  }
+  return to.bits(F.num(a));                                                   // f32 -> f64 đúng; f64 -> f32 làm tròn một lần
+}
+// số thực -> số nguyên N bit, cắt về 0, bão hoà, NaN ra 0 (FCVTZS, FCVTZU); trả BigInt có dấu
+function fpToInt(F, b, signed, N) {
+  if (F.isNaN(b)) return 0n;
+  const x = F.num(b);
+  const lo = signed ? -(1n << BigInt(N - 1)) : 0n, hi = signed ? (1n << BigInt(N - 1)) - 1n : (1n << BigInt(N)) - 1n;
+  let v = x === Infinity ? hi : x === -Infinity ? lo : BigInt(Math.trunc(x));
+  if (v < lo) v = lo; if (v > hi) v = hi;
+  return v;
+}
+// so sánh: 0 FCMEQ, 1 FCMGE, 2 FCMGT (NaN cho sai)
+function fpCmp(F, op, a, b) {
+  if (F.isNaN(a) || F.isNaN(b)) return false;
+  const x = F.num(a), y = F.num(b);
+  return op === 0 ? x === y : op === 1 ? x >= y : x > y;
+}
 
 class Cpu {
   constructor(elf, opts = {}) {
@@ -472,7 +521,19 @@ class Cpu {
       const r = U ? [a ^ b, (d & a) | (~d & mask(W) & b), (d & ~b & mask(W)) | (a & b), (d & b) | (a & nb)][size] : [a & b, a & nb, a | b, a | nb][size];
       return out(r);
     }
-    if (op >= 24) this.bad(i, pc);                                              // số thực vectơ: chưa dùng
+    if (op >= 24) {                                                             // số thực vectơ: size<1> chọn lệnh, size<0> chọn f32/f64
+      const sz = size & 1, hiBit = size >> 1, e = sz ? 64 : 32, F = sz ? FD : FS;
+      if (sz && !Q) this.bad(i, pc);
+      const key = `${U}${hiBit}${op}`;
+      const BIN = { "0026": 2, "0126": 3, "1027": 0, "1031": 1, "0030": 4, "0130": 5 };   // FADD FSUB FMUL FDIV FMAX FMIN
+      const CMP = { "0028": 0, "1028": 1, "1128": 2 };                                     // FCMEQ FCMGE FCMGT
+      let f;
+      if (BIN[key] !== undefined) f = (x, y) => fpBin(F, BIN[key], x, y);
+      else if (CMP[key] !== undefined) f = (x, y) => fpCmp(F, CMP[key], x, y) ? mask(e) : 0n;
+      else this.bad(i, pc);
+      const r = []; for (let k = 0; k < W / e; k++) r.push(f(lane(a, e, k), lane(b, e, k)));
+      return out(fromLanes(r, e));
+    }
     const e = 8 << size, L = W / e;
     if (size === 3 && !Q) this.bad(i, pc);
     const lo = -(1n << BigInt(e - 1)), hi = (1n << BigInt(e - 1)) - 1n, uhi = mask(e);
@@ -537,7 +598,32 @@ class Cpu {
       if (Q) this.setV(Rd, (this.V(Rd) & M64) | (v << 64n)); else this.setV(Rd, v, false);
       return;
     }
+    if (op >= 12) return this.simd2f(i, pc, Q, U, size, Rd, Rn, W, out, op);
     this.bad(i, pc);
+  }
+  // hai thanh ghi, số thực: size<1> chọn lệnh, size<0> chọn f32/f64 (chỉ các lệnh bộ dịch dùng)
+  simd2f(i, pc, Q, U, size, Rd, Rn, W, out, op) {
+    const sz = size & 1, hiBit = size >> 1, src = this.V(Rn);
+    if (!hiBit && (op === 22 || op === 23)) {                                   // FCVTN (f64 -> f32, Q = 0 ghi nửa thấp), FCVTL (f32 -> f64)
+      if (U || !sz || Q) this.bad(i, pc);
+      const r = [];
+      if (op === 22) { for (let k = 0; k < 2; k++) r.push(fpConv(FD, FS, lane(src, 64, k))); this.setV(Rd, fromLanes(r, 32), false); }
+      else { for (let k = 0; k < 2; k++) r.push(fpConv(FS, FD, lane(src, 32, k))); this.setV(Rd, fromLanes(r, 64)); }
+      return;
+    }
+    const e = sz ? 64 : 32, F = sz ? FD : FS, a = src & mask(W);
+    if (sz && !Q) this.bad(i, pc);
+    const key = `${U}${hiBit}${op}`;
+    const UN = { "0024": 8, "0124": 9, "0025": 10, "0125": 11, "1131": 3 };     // FRINTN FRINTP FRINTM FRINTZ FSQRT
+    let f;
+    if (UN[key] !== undefined) f = x => fpUn(F, UN[key], x);
+    else if (key === "0115") f = x => x & ~F.SIGN;                              // FABS: chỉ xoá bit dấu, kể cả NaN
+    else if (key === "1115") f = x => x ^ F.SIGN;                               // FNEG
+    else if (key === "0127" || key === "1127") f = x => fpToInt(F, x, !U, e);   // FCVTZS, FCVTZU (bão hoà, NaN ra 0)
+    else if (key === "0029" || key === "1029") f = x => F.fromInt(U ? x : sint(x, e));   // SCVTF, UCVTF
+    else this.bad(i, pc);
+    const r = []; for (let k = 0; k < W / e; k++) r.push(f(lane(a, e, k)) & mask(e));
+    out(fromLanes(r, e));
   }
   // Lệnh số thực vô hướng (s = f32, d = f64), theo mã giả FPAdd, FPMin, FPRoundInt, FPCompare, FPToFixed, FixedToFP
   // trong sách Arm, với FPCR mặc định của Linux: làm tròn gần nhất chẵn, không xả số dưới chuẩn (FZ = 0), DN = 0.
@@ -556,13 +642,7 @@ class Cpu {
         wr(F.fromInt(v)); return;
       }
       if (rmode === 3 && (op === 0 || op === 1)) {                                                  // FCVTZS, FCVTZU
-        const b = rd(Rn);
-        if (F.isNaN(b)) { this.set(Rd, sf === 1, 0n); return; }
-        const x = F.num(b);
-        const lo = op === 0 ? -(1n << BigInt(N - 1)) : 0n, hi = op === 0 ? (1n << BigInt(N - 1)) - 1n : (1n << BigInt(N)) - 1n;
-        let v = x === Infinity ? hi : x === -Infinity ? lo : BigInt(Math.trunc(x));
-        if (v < lo) v = lo; if (v > hi) v = hi;
-        this.set(Rd, sf === 1, BigInt.asUintN(64, v)); return;
+        this.set(Rd, sf === 1, BigInt.asUintN(64, fpToInt(F, rd(Rn), op === 0, N))); return;
       }
       this.bad(i, pc);
     }
@@ -575,21 +655,11 @@ class Cpu {
       if (op === 4 || op === 5) {                                               // FCVT đổi độ chính xác
         const to = op === 4 ? FS : FD;
         if (to === F) this.bad(i, pc);
-        let r;
-        if (F.isNaN(a)) {                                                       // giữ dấu và các bit phân số cao nhất, bật bit yên
-          const sign = (a & F.SIGN) !== 0n, frac = a & F.FRAC;
-          const f2 = to === FD ? frac << 29n : frac >> 29n;
-          r = (sign ? to.SIGN : 0n) | to.EXP | to.QUIET | f2;
-        } else r = to.bits(F.num(a));                                           // f32 -> f64 đúng; f64 -> f32 làm tròn một lần
-        this.f[Rd] = r; this.fh[Rd] = 0n; return;
+        this.f[Rd] = fpConv(F, to, a); this.fh[Rd] = 0n; return;
       }
-      if (F.isNaN(a)) return wr(F.quiet(a));
-      const x = F.num(a);
-      if (op === 3) return wr(x < 0 ? F.DNAN : F.bits(Math.sqrt(x)));            // FSQRT (-0 cho -0)
-      const rint = { 8: roundEven, 9: Math.ceil, 10: Math.floor, 11: Math.trunc, 12: roundAway }[op];
-      if (!rint) this.bad(i, pc);
-      let y = rint(x); if (y === 0) y = (a & F.SIGN) ? -0 : 0;                  // giữ dấu của số không
-      return wr(F.bits(y));
+      const r = fpUn(F, op, a);
+      if (r === null) this.bad(i, pc);
+      return wr(r);
     }
     if (bits(i, 13, 10) === 0b1000 && bits(i, 15, 14) === 0) {                  // FCMP, FCMPE
       const op2 = i & 31; if (op2 & 7) this.bad(i, pc);
@@ -601,19 +671,8 @@ class Cpu {
     }
     if (bits(i, 11, 10) === 0b10) {                                             // hai nguồn
       const op = bits(i, 15, 12);
-      let a = rd(Rn), b = rd(Rm);
       if (op > 7) this.bad(i, pc);
-      if (op >= 6) {                                                            // FMAXNM, FMINNM: NaN yên nhường số kia
-        const qa = F.isNaN(a) && !F.isSNaN(a), qb = F.isNaN(b) && !F.isSNaN(b), inf = op === 6 ? F.SIGN | F.EXP : F.EXP;
-        if (qa && !qb) a = inf; else if (qb && !qa) b = inf;
-      }
-      const nan = F.processNaNs(a, b);
-      if (nan !== null) return wr(nan);
-      const x = F.num(a), y = F.num(b);
-      let r;
-      if (op === 0) r = x * y; else if (op === 1) r = x / y; else if (op === 2) r = x + y; else if (op === 3) r = x - y;
-      else r = op === 4 || op === 6 ? Math.max(x, y) : Math.min(x, y);         // Math.max/min coi -0 < +0, như FMAX/FMIN
-      return wr(Number.isNaN(r) ? F.DNAN : F.bits(r));                          // inf-inf, 0*inf, 0/0: NaN mặc định
+      return wr(fpBin(F, op, rd(Rn), rd(Rm)));
     }
     this.bad(i, pc);
   }

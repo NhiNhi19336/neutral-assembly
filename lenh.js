@@ -6,7 +6,7 @@
 //   node lenh.js ghep  tep.lenh [-o tep.wasm] [--goi goi/x.json]   ghép ra .wasm (kiểm tra hợp lệ nếu máy có WebAssembly)
 //   node lenh.js chay  tep.lenh <hàm> [số...] [--goi ...]          ghép rồi chạy một hàm đã xuất
 //   node lenh.js wasi  tep.lenh [đối số...] [--goi ...] [--dir máy[:tên]]   ghép rồi chạy như chương trình WASI (gọi _start)
-//   node lenh.js arm64 tep.lenh [-o tep.s] [--elf tep] [--dir ...]  dịch thẳng ra hợp ngữ ARM64 (mọi lệnh 2.0 trừ SIMD làn số thực, đủ 46 hàm WASI), --elf ghép bằng clang + ld.lld
+//   node lenh.js arm64 tep.lenh [-o tep.s] [--elf tep] [--dir ...]  dịch thẳng ra hợp ngữ ARM64 (mọi lệnh 2.0 kể cả SIMD, đủ 46 hàm WASI), --elf ghép bằng clang + ld.lld
 //   node lenh.js chay-arm64 tep.lenh <hàm> [số...]                 dịch ra ARM64, ghép, chạy trong bộ giả lập tools/gia-lap-arm64.js
 //   node lenh.js wasi-arm64 tep.lenh [đối số...]                   chương trình WASI dịch ra ARM64, chạy trong bộ giả lập
 //   node lenh.js tach  tep.wasm [--goi ...] [--gon]                 đọc ngược .wasm ra .lenh

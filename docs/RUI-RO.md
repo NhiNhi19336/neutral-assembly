@@ -229,11 +229,24 @@ Còn chưa kiểm ở bước này: chip ARM thật; nhập bảng hay biến to
 
 Còn chưa kiểm ở bước này: chip ARM thật; 52 lệnh làn số thực (chưa dịch); gọi thẳng một hàm nhập qua giao thức gọi hay qua `call_indirect` trong mô-đun ô rộng (cùng đoạn đệm với lời gọi thường, chưa có bài riêng).
 
+## 17. SIMD sang NEON cho ARM64 (phần làn số thực)
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| pmin/pmax dịch nhầm thành `fmin`/`fmax` (khác khi có NaN hay ±0) | Dịch bằng `fcmgt` + `bsl` chọn nguyên bit; so từng bit với Node trên mọi cặp mẫu biên; đột biến chọn ngược bị bắt | Khớp |
+| min/max dùng `fminnm`/`fmaxnm` (NaN nhường số kia, sai với WebAssembly) | Dùng `fmin`/`fmax`; mọi cặp có NaN đều ra NaN như Node | Khớp |
+| Luật NaN: ra NaN không chuẩn khi mọi NaN vào đều chuẩn, hay mất bit yên | Mỗi làn NaN kiểm riêng theo NaN vào ở đúng làn đó (10 467 làn NaN) | Qua |
+| Đổi kiểu bão hoà sai (NaN, vô cực, ngoài khoảng, số âm sang không dấu), `_zero` để rác ở nửa cao | `fcvtzs`/`fcvtzu` rồi `sqxtn`/`uqxtn`; so từng bit cả 4 làn; đột biến `sqxtn` thành `xtn` bị bắt | Khớp |
+| Làm tròn hai lần ở `convert` hay `demote` | `scvtf`/`ucvtf`, `fcvtn` làm tròn một lần; mẫu i32 sát nửa (2^24 + 1, 0x7fffffc0…) và f64 sát nửa của f32 khớp Node từng bit | Khớp |
+| Bộ giả lập sai cùng kiểu với bộ dịch | Chương trình quét chạy mọi lệnh NEON số thực trên mẫu biên, qemu và bộ giả lập giống hệt 170 693 ô; 4 đột biến cố ý trong bộ giả lập đều lệch với qemu. Phần lệnh vô hướng được tách thành hàm dùng chung, các bài cũ vẫn qua | Giống nhau |
+
+Còn chưa kiểm ở bước này: chip ARM thật (FPCR có thể khác, ví dụ bật xả số dưới chuẩn); gọi thẳng một hàm nhập trong mô-đun ô rộng.
+
 ## Còn mở
 
-- Giao diện trang demo chưa được bấm thử trong trình duyệt thật: máy dựng không có Chromium, và việc cài thêm trình duyệt được để lại.
-- Bản ARM64 (số nguyên, số thực, bảng hàm, bộ nhớ khối, 46 hàm WASI) đã chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. SIMD sang NEON mới có phần số nguyên (184 lệnh), còn thiếu 52 lệnh làn số thực. WASI trên ARM64 mới so với Node; ổ cắm chưa chạy trên ổ cắm thật.
-- Bộ giả lập ARM64 có số nguyên, số thực vô hướng, NEON số nguyên và 41 lời gọi hệ thống; phần NEON chỉ đối chiếu với qemu; phần số nguyên đối chiếu với x86-64 thật, phần số thực chỉ đối chiếu với qemu (chưa có mốc thứ ba).
+- Trang demo đã mở được trên trình duyệt thật trên Windows (ảnh chụp ngày 15/12/2026: mã và bảng byte hiện đúng); nút chạy chưa được xác nhận. Máy dựng không có trình duyệt nên không tự kiểm được.
+- Bản ARM64 (số nguyên, số thực, bảng hàm, bộ nhớ khối, 46 hàm WASI) đã chạy trên qemu-aarch64 và bộ giả lập tự viết, chưa chạy trên chip ARM64 thật. SIMD sang NEON có đủ 236 lệnh. WASI trên ARM64 mới so với Node; ổ cắm chưa chạy trên ổ cắm thật.
+- Bộ giả lập ARM64 có số nguyên, số thực vô hướng, NEON số nguyên và số thực, và 41 lời gọi hệ thống; phần NEON chỉ đối chiếu với qemu; phần số nguyên đối chiếu với x86-64 thật, phần số thực chỉ đối chiếu với qemu (chưa có mốc thứ ba).
 - Chưa đối chiếu chéo với WABT (`wat2wasm`, `wasm-validate`): việc cài WABT trên máy dựng bị chặn. Đối chiếu hiện dựa vào đặc tả và bộ kiểm của V8.
 - Tệp `.wasm` lạ (không do `ghep.js` sinh) khi tách rồi ghép lại có thể gộp biến cục bộ khác nhóm: đúng nghĩa nhưng không chắc giống từng byte.
 - Phép so `f32.convert_i64` tránh ca làm tròn hai lần trong cách tính tham chiếu; ca đó chưa có phép so riêng.

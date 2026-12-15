@@ -4,8 +4,7 @@
 // Dịch thẳng mô-đun WebAssembly (tệp .wasm do ghep.js sinh từ .lenh) ra hợp ngữ ARM64 (AArch64, Linux),
 // một lượt, theo khuôn cố định cho từng mã @N. Không tối ưu: đúng trước, nhanh sau.
 //
-// Có: mọi mã WebAssembly 1.0 và 2.0 (bảng funcref và externref) trừ 52 lệnh SIMD tính trên làn số thực; SIMD số nguyên dịch ra
-// NEON. Đủ 46 hàm nhập WASI preview1 dịch thẳng ra lời gọi hệ thống Linux (src/arm64-wasi.js). Gặp mã hay hàm nhập ngoài tập này thì báo lỗi rõ tên, không dịch đại.
+// Có: mọi mã WebAssembly 1.0 và 2.0 (bảng funcref và externref), kể cả trọn 236 lệnh SIMD dịch ra NEON. Đủ 46 hàm nhập WASI preview1 dịch thẳng ra lời gọi hệ thống Linux (src/arm64-wasi.js). Gặp mã hay hàm nhập ngoài tập này thì báo lỗi rõ tên, không dịch đại.
 //
 // Cách đặt giá trị (xem docs/ARM64.md):
 //   - Mỗi ô ngăn xếp WebAssembly và mỗi biến cục bộ là một ô 8 byte trong khung hàm, vị trí biết lúc dịch.
@@ -223,10 +222,24 @@ Object.assign(VBIN, { 214: ["cmeq", "2d"], 215: ["ne", "2d"], 216: ["cmgt", "2d"
   184: ["smax", "4s"], 185: ["umax", "4s"], 206: ["add", "2d"], 209: ["sub", "2d"] });
 [[110, "16b"], [142, "8h"]].forEach(([k0, a]) =>                          // add add_sat_s add_sat_u sub sub_sat_s sub_sat_u . . min_s min_u max_s max_u . avgr_u
   [[0, "add"], [1, "sqadd"], [2, "uqadd"], [3, "sub"], [4, "sqsub"], [5, "uqsub"], [8, "smin"], [9, "umin"], [10, "smax"], [11, "umax"], [13, "urhadd"]].forEach(([j, ins]) => { VBIN[k0 + j] = [ins, a]; }));
-// một ngôi: lệnh trên v0
+// số thực: so sánh (lt, le đổi chỗ hai nguồn; NaN cho sai như WebAssembly), cộng trừ nhân chia, min max
+[[65, "4s"], [71, "2d"]].forEach(([k0, a]) =>                            // eq ne lt gt le ge
+  [["fcmeq"], ["fne"], ["fcmgt", 1], ["fcmgt"], ["fcmge", 1], ["fcmge"]].forEach(([ins, sw], j) => { VBIN[k0 + j] = [ins, a, !!sw]; }));
+[[228, "4s"], [240, "2d"]].forEach(([k0, a]) =>                          // add sub mul div min max: FMIN/FMAX ra NaN khi có NaN, -0 < +0
+  ["fadd", "fsub", "fmul", "fdiv", "fmin", "fmax"].forEach((ins, j) => { VBIN[k0 + j] = [ins, a]; }));
+// một ngôi: lệnh trên v0 (mảng = nhiều lệnh)
 const VUN = { 77: "mvn v0.16b, v0.16b", 96: "abs v0.16b, v0.16b", 97: "neg v0.16b, v0.16b", 98: "cnt v0.16b, v0.16b",
   128: "abs v0.8h, v0.8h", 129: "neg v0.8h, v0.8h", 160: "abs v0.4s, v0.4s", 161: "neg v0.4s, v0.4s", 192: "abs v0.2d, v0.2d", 193: "neg v0.2d, v0.2d",
-  124: "saddlp v0.8h, v0.16b", 125: "uaddlp v0.8h, v0.16b", 126: "saddlp v0.4s, v0.8h", 127: "uaddlp v0.4s, v0.8h" };
+  124: "saddlp v0.8h, v0.16b", 125: "uaddlp v0.8h, v0.16b", 126: "saddlp v0.4s, v0.8h", 127: "uaddlp v0.4s, v0.8h",
+  // số thực: abs, neg chỉ đổi bit dấu (đúng từng bit với NaN); làm tròn: ceil = frintp, floor = frintm, trunc = frintz, nearest = frintn
+  224: "fabs v0.4s, v0.4s", 225: "fneg v0.4s, v0.4s", 227: "fsqrt v0.4s, v0.4s", 236: "fabs v0.2d, v0.2d", 237: "fneg v0.2d, v0.2d", 239: "fsqrt v0.2d, v0.2d",
+  103: "frintp v0.4s, v0.4s", 104: "frintm v0.4s, v0.4s", 105: "frintz v0.4s, v0.4s", 106: "frintn v0.4s, v0.4s",
+  116: "frintp v0.2d, v0.2d", 117: "frintm v0.2d, v0.2d", 122: "frintz v0.2d, v0.2d", 148: "frintn v0.2d, v0.2d",
+  // đổi kiểu: fcvtzs/fcvtzu bão hoà và cho 0 với NaN, đúng trunc_sat; lệnh ghi .2s xoá 64 bit cao, đúng đuôi _zero
+  248: "fcvtzs v0.4s, v0.4s", 249: "fcvtzu v0.4s, v0.4s", 250: "scvtf v0.4s, v0.4s", 251: "ucvtf v0.4s, v0.4s",
+  252: ["fcvtzs v0.2d, v0.2d", "sqxtn v0.2s, v0.2d"], 253: ["fcvtzu v0.2d, v0.2d", "uqxtn v0.2s, v0.2d"],
+  254: ["sxtl v0.2d, v0.2s", "scvtf v0.2d, v0.2d"], 255: ["uxtl v0.2d, v0.2s", "ucvtf v0.2d, v0.2d"],
+  94: "fcvtn v0.2s, v0.2d", 95: "fcvtl v0.2d, v0.2s" };
 [[135, "8h", "8b", "16b"], [167, "4s", "4h", "8h"], [199, "2d", "2s", "4s"]].forEach(([k0, d, lo, hi]) => {   // extend_low_s, extend_high_s, extend_low_u, extend_high_u
   VUN[k0] = `sxtl v0.${d}, v0.${lo}`; VUN[k0 + 1] = `sxtl2 v0.${d}, v0.${hi}`; VUN[k0 + 2] = `uxtl v0.${d}, v0.${lo}`; VUN[k0 + 3] = `uxtl2 v0.${d}, v0.${hi}`;
 });
@@ -234,6 +247,11 @@ const VUN = { 77: "mvn v0.16b, v0.16b", 96: "abs v0.16b, v0.16b", 97: "neg v0.16
 const V2 = { 101: ["sqxtn v0.8b, v0.8h", "sqxtn2 v0.16b, v1.8h"], 102: ["sqxtun v0.8b, v0.8h", "sqxtun2 v0.16b, v1.8h"],
   133: ["sqxtn v0.4h, v0.4s", "sqxtn2 v0.8h, v1.4s"], 134: ["sqxtun v0.4h, v0.4s", "sqxtun2 v0.8h, v1.4s"],
   186: ["smull v2.4s, v0.4h, v1.4h", "smull2 v3.4s, v0.8h, v1.8h", "addp v0.4s, v2.4s, v3.4s"] };            // dot: tích từng cặp rồi cộng đôi một
+// pmin = b < a ? b : a, pmax = a < b ? b : a: chọn nguyên bit bằng mặt nạ so sánh (khác FMIN/FMAX khi có NaN hay ±0)
+[[234, "4s"], [246, "2d"]].forEach(([k, a]) => {
+  V2[k] = [`fcmgt v2.${a}, v0.${a}, v1.${a}`, "bsl v2.16b, v1.16b, v0.16b", "mov v0.16b, v2.16b"];
+  V2[k + 1] = [`fcmgt v2.${a}, v1.${a}, v0.${a}`, "bsl v2.16b, v1.16b, v0.16b", "mov v0.16b, v2.16b"];
+});
 [[156, "8h", "8b", "16b"], [188, "4s", "4h", "8h"], [220, "2d", "2s", "4s"]].forEach(([k0, d, lo, hi]) => {   // extmul low_s, high_s, low_u, high_u
   V2[k0] = [`smull v0.${d}, v0.${lo}, v1.${lo}`]; V2[k0 + 1] = [`smull2 v0.${d}, v0.${hi}, v1.${hi}`];
   V2[k0 + 2] = [`umull v0.${d}, v0.${lo}, v1.${lo}`]; V2[k0 + 3] = [`umull2 v0.${d}, v0.${hi}, v1.${hi}`];
@@ -375,11 +393,11 @@ function compileFunc(m, fi, code, L, out, newLabel) {
       if (emit) E(`// ${SIMD_NAME[k]}`);
       if (VBIN[k]) {
         const [ins, a, sw] = VBIN[k]; vld(0, h - 2); vld(1, h - 1); h--;
-        if (ins === "ne") { E(`cmeq v0.${a}, v0.${a}, v1.${a}`); E("mvn v0.16b, v0.16b"); }
+        if (ins === "ne" || ins === "fne") { E(`${ins === "ne" ? "cmeq" : "fcmeq"} v0.${a}, v0.${a}, v1.${a}`); E("mvn v0.16b, v0.16b"); }
         else E(`${ins} v0.${a}, v${sw ? 1 : 0}.${a}, v${sw ? 0 : 1}.${a}`);
         vst(0, h - 1); return;
       }
-      if (VUN[k]) { vld(0, h - 1); E(VUN[k]); vst(0, h - 1); return; }
+      if (VUN[k]) { vld(0, h - 1); [].concat(VUN[k]).forEach(E); vst(0, h - 1); return; }
       if (V2[k]) { vld(0, h - 2); vld(1, h - 1); h--; V2[k].forEach(E); vst(0, h - 1); return; }
       if (VSHIFT[k]) {
         const [a, w, kind] = VSHIFT[k], x = w === 64 ? "x" : "w";

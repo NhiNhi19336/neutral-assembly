@@ -73,6 +73,41 @@ function generate(opts = {}) {
     for (const g2 of ["w", "x"]) for (const op of ["scvtf", "ucvtf"])
       loop(TI, PI.length, 8, [`ldr x9, [x19]`, `${op} ${r}0, ${g2}9`, out("d0")]);
   }
+  // Lệnh NEON số thực (SIMD làn số thực): mỗi vectơ ghép các mẫu ở vị trí khác nhau, nên mọi cặp mẫu đều gặp nhau ở làn 0
+  // và mỗi làn đều nhận đủ loại mẫu. Ghi cả 16 byte kết quả (hai ô 8 byte).
+  const outQ = reg => [out(`d${reg}`), `umov x9, v${reg}.d[1]`, out("x9")];
+  const vec = (P, W, idx) => {                                              // các làn -> các số 64 bit của bảng
+    const m = (1n << BigInt(W)) - 1n, ls = idx.map(k => P[k % P.length] & m);
+    if (W === 64) return ls;
+    return [ls[0] | (ls[1] << 32n), ls[2] | (ls[3] << 32n)];
+  };
+  for (const [P, a, W] of [[P32, "4s", 32], [P64, "2d", 64]]) {
+    const n = P.length, rows2 = [], rows1 = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++)
+      rows2.push(...vec(P, W, [i, j, i + j, 7 * i + j]), ...vec(P, W, [j, i, i + 3 * j, 5 * i + j]));
+    for (let i = 0; i < n; i++) rows1.push(...vec(P, W, [i, i + 1, i + 5, i + 11]));
+    const T2 = table(rows2), T1 = table(rows1);
+    for (const op of ["fadd", "fsub", "fmul", "fdiv", "fmin", "fmax", "fcmeq", "fcmge", "fcmgt"])
+      loop(T2, n * n, 32, ["ldr q0, [x19]", "ldr q1, [x19, #16]", `${op} v0.${a}, v0.${a}, v1.${a}`, ...outQ(0)]);
+    // pmin/pmax của bộ dịch: so rồi chọn bit
+    loop(T2, n * n, 32, ["ldr q0, [x19]", "ldr q1, [x19, #16]", `fcmgt v2.${a}, v0.${a}, v1.${a}`, "bsl v2.16b, v1.16b, v0.16b", ...outQ(2)]);
+    for (const op of ["fsqrt", "frintn", "frintp", "frintm", "frintz", "fabs", "fneg", "fcvtzs", "fcvtzu"])
+      loop(T1, n, 16, ["ldr q0, [x19]", `${op} v0.${a}, v0.${a}`, ...outQ(0)]);
+  }
+  {
+    // đổi độ chính xác: fcvtn ghi .2s phải xoá nửa cao (nguồn có nửa cao khác 0), fcvtl lấy nửa thấp
+    const n64 = P64.length, n32 = P32.length, rD = [], rS = [], rI = [];
+    for (let i = 0; i < n64; i++) rD.push(...vec(P64, 64, [i, i + 3]));
+    for (let i = 0; i < n32; i++) rS.push(...vec(P32, 32, [i, i + 1, i + 2, i + 7]));
+    for (let i = 0; i < PI.length; i++) rI.push(PI[i], PI[(i + 5) % PI.length]);
+    const TD = table(rD), TS = table(rS), TI = table(rI);
+    loop(TD, n64, 16, ["ldr q0, [x19]", "fcvtn v0.2s, v0.2d", ...outQ(0)]);
+    loop(TS, n32, 16, ["ldr q0, [x19]", "fcvtl v0.2d, v0.2s", ...outQ(0)]);
+    // số nguyên -> số thực theo làn, và các lệnh đi kèm của trunc_sat_zero, convert_low
+    for (const ins of ["scvtf v0.4s, v0.4s", "ucvtf v0.4s, v0.4s", "scvtf v0.2d, v0.2d", "ucvtf v0.2d, v0.2d", "sqxtn v0.2s, v0.2d", "uqxtn v0.2s, v0.2d",
+      "sxtl v0.2d, v0.2s", "uxtl v0.2d, v0.2s"])
+      loop(TI, PI.length, 16, ["ldr q0, [x19]", ins, ...outQ(0)]);
+  }
   const asm = [
     "    .text", "    .globl _start", "_start:",
     "    adrp x21, OUT", "    add x21, x21, :lo12:OUT", "    mov x22, x21",

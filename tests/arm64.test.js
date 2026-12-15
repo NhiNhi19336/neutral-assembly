@@ -398,7 +398,6 @@ test("bộ dịch từ chối rõ ràng phần chưa hỗ trợ thay vì sinh m�
   assert.throws(() => A.compile(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 1, 4, 1, 0x60, 0, 0, 2, 35, 1, wn.length, ...wn, kn.length, ...kn, 0, 0])), /khong_co chưa hỗ trợ/);
   bad("@0:3 in moi in_so 127 :", /moi\.in_so chưa hỗ trợ/);                                    // mô-đun nhập khác WASI
   assert.throws(() => A.compile(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 2, 8, 1, 1, 0x61, 1, 0x62, 2, 0, 1])), /chỉ nhập được hàm/);  // nhập bộ nhớ a.b
-  bad("@0:1 f 123 123 : 123\n@32 0 @32 1 @253:228\n@11", /@253:228 \(f32x4\.add\) chưa hỗ trợ/);  // làn số thực: chưa làm
 });
 
 // ---------------- 3c. bảng hàm, gọi gián tiếp, bộ nhớ khối ----------------
@@ -1449,10 +1448,11 @@ test("cố ý làm hỏng phần WASI mới (7 kiểu lỗi): lần nào bài so
 // Mỗi lệnh SIMD có một hàm bọc như tests/simd.test.js: vectơ vào đặt ở byte 0/16/32, vectơ ra ghi ở byte 48.
 // Số thực vô hướng vào/ra đi qua bit (reinterpret, ghi bộ nhớ) để so được từng bit. Mỗi lần thử là một dãy lệnh
 // gọi: w64 ghi đầu vào, gọi hàm bọc, r64 đọc 16 byte kết quả; cả dãy chạy trên ARM64 (bộ giả lập + qemu) và Node.
-// Bước này làm 184 lệnh làn số nguyên, logic, bộ nhớ, làn; 52 lệnh làn số thực (phép tính, so sánh, đổi kiểu) chưa làm.
+// Phần 1: 184 lệnh làn số nguyên, logic, bộ nhớ, làn (so từng bit). Phần 2: 52 lệnh làn số thực (phép tính, so sánh,
+// đổi kiểu), so từng bit trừ làn NaN: Node ra NaN thì ARM64 cũng phải ra NaN theo luật NaN của WebAssembly.
 const BM = require("../src/bang-ma.js");
 const SIMDOPS = BM.OPS.filter(o => o.code === 253);
-const FLOAT_LANE = r => /f32|f64/.test(r) && !/splat|extract_lane|replace_lane/.test(r);   // phần 2, chưa dịch
+const FLOAT_LANE = r => /f32|f64/.test(r) && !/splat|extract_lane|replace_lane/.test(r);   // phần 2
 const VTC = { i32: 127, i64: 126, f32: 125, f64: 124, v128: 123 };
 const VSHIFTS = [0, 1, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65, -1, -8, -65, 2147483647, -2147483648];
 const VEDGE = {
@@ -1476,7 +1476,7 @@ function vecPair(r, shape) {
   }
   return [b.readBigUInt64LE(0), b.readBigUInt64LE(8)];
 }
-function vecSrc() {
+function vecSrc(want = op => !FLOAT_LANE(op.ref)) {
   const lines = ["@0:5 1", "@0:7 2 0 m",
     "@0:1 w64 127 126", "@32 0 @32 1 @55 3 0", "@11",                 // w64(địa chỉ, giá trị)
     "@0:1 r64 127 : 126", "@32 0 @41 3 0", "@11"];                    // r64(địa chỉ)
@@ -1501,7 +1501,7 @@ function vecSrc() {
     [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3], [5, 29, 12, 18, 0, 31, 7, 23, 16, 2, 27, 9, 14, 20, 1, 30]];
   const consts = [Array(16).fill(0), Array(16).fill(255), [0, 1, 127, 128, 255, 255, 128, 7, 8, 9, 10, 11, 12, 13, 14, 15], [222, 173, 190, 239, 1, 2, 3, 4, 250, 251, 252, 253, 0, 128, 64, 32]];
   for (const op of SIMDOPS) {
-    if (FLOAT_LANE(op.ref)) continue;
+    if (!want(op)) continue;
     const id = `s${op.sub}`;
     const shape = (op.ref.match(/(i8x16|i16x8|i32x4|i64x2|f32x4|f64x2)/g) || []).pop() || null;   // dạng đầu vào (chữ cuối)
     if (!op.imm) fns.push({ name: id, op, kind: "lane", shape, params: lanewise(op, id) });
@@ -1588,13 +1588,117 @@ test("SIMD: 184 lệnh làn số nguyên, logic, nạp/ghi, làn, shuffle, hằn
   t.diagnostic(`${n} lệnh gọi thường + ${e.n} lệnh gọi sát mép (${traps} bẫy oob)`);
 });
 
-test("SIMD: lệnh làn số thực chưa dịch thì từ chối rõ ràng, nêu tên lệnh; khung quá 16 KiB thì từ chối", () => {
+test("SIMD: đủ 236 lệnh đều dịch được khi đứng riêng; khung quá 16 KiB thì từ chối", () => {
   assert.throws(() => A.compile(assemble("@0:1 f 127 : 127\n@0:2 " + "123 ".repeat(1100) + "\n@32 0\n@11").bytes), /khung hàm 0 quá lớn/);
-  for (const op of SIMDOPS.filter(o => FLOAT_LANE(o.ref))) {
+  assert.equal(SIMDOPS.length, 236);
+  for (const op of SIMDOPS.filter(o => !o.imm)) {                    // lệnh không có số đi kèm: một hàm chỉ có lệnh đó
     const p = op.pop.map(t => VTC[t]), body = op.pop.map((_, i) => `@32 ${i}`).join(" ") + " " + op.at;
-    assert.throws(() => A.compile(assemble(`@0:1 f ${p.join(" ")} : ${op.push.map(t => VTC[t]).join(" ")}\n${body}\n@11`).bytes),
-      new RegExp(`@253:${op.sub} \\(${op.ref.replace(/\./g, "\\.")}\\) chưa hỗ trợ`));
+    const r = A.compile(assemble(`@0:1 f ${p.join(" ")} : ${op.push.map(t => VTC[t]).join(" ")}\n${body}\n@11`).bytes);
+    assert.ok(r.wide && r.asm.includes(`// ${op.ref}`), op.ref);
   }
+});
+
+// ---- phần 2: làn số thực ----
+const VECF = vecSrc(op => FLOAT_LANE(op.ref));
+const F32E = [...Q.F32, 0x4b800000n, 0xcb800000n, 0x4b800001n, 0x3f7ffffen, 0x00400000n, 0x80400000n, 0x7fffffffn, 0xffffffffn];
+const F64E = [...Q.F64, 0x4330000000000000n, 0xc330000000000000n, 0x7fffffffffffffffn, 0xffffffffffffffffn, 0x3ff0000000000001n];
+const I32E = [0n, 1n, -1n, 2147483647n, -2147483648n, 16777216n, 16777217n, 16777219n, -16777217n, 0x7fffffc0n, 0x7fffffbfn, 0xffffff80n, 0xffffff7fn, 0x80000080n, 0x80000081n, 33554435n];
+const F_NAN_OK = /\.(add|sub|mul|div|min|max|sqrt|ceil|floor|trunc|nearest|demote_f64x2_zero|promote_low_f32x4)$/;   // kết quả NaN được khác bit
+// một vectơ theo dạng đầu vào: làn số thực lấy từ mẫu biên (NaN có tải, ±0, vô cực, dưới chuẩn, biên đổi kiểu) hay ngẫu nhiên
+function vecPairF(r, shape) {
+  const w = shape === "f64x2" ? 64 : 32, n = 128 / w, ls = [];
+  for (let i = 0; i < n; i++) {
+    let x;
+    if (shape === "f32x4") x = r() % 5 ? pick(r, F32E) : BigInt(r());
+    else if (shape === "f64x2") x = r() % 5 ? pick(r, F64E) : BigInt(r()) << 32n | BigInt(r());
+    else x = r() % 4 ? pick(r, I32E) : BigInt(r());
+    ls.push(BigInt.asUintN(w, x));
+  }
+  return w === 64 ? ls : [ls[0] | ls[1] << 32n, ls[2] | ls[3] << 32n];
+}
+const lanesOf = ([lo, hi], w) => w === 64 ? [lo, hi] : [lo & 0xffffffffn, lo >> 32n, hi & 0xffffffffn, hi >> 32n];
+const fNaN = (v, w) => w === 32 ? isNaNb(v, 125) : isNaNb(v, 124);
+// một lần thử: ghi hai vectơ vào, gọi hàm bọc, đọc 16 byte ra
+function fTrial(f, a, b, calls, meta) {
+  [a, b, [0n, 0n]].forEach(([lo, hi], k) => calls.push(["w64", [16 * k, lo]], ["w64", [16 * k + 8, hi]]));
+  calls.push([f.name, []]);
+  meta.push({ f, a, b, at: calls.length });
+  calls.push(...R48);
+}
+function vecCallsF(seed, trials) {
+  const r = rng(seed), calls = [], meta = [];
+  for (const f of VECF.fns) {
+    const shape = f.shape;
+    for (let t = 0; t < trials; t++) {
+      const a = vecPairF(r, shape); let b = vecPairF(r, shape);
+      const sgn = shape === "f64x2" ? 1n << 63n : 0x80000000n | 0x80000000n << 32n;
+      const k = r() % 6;
+      if (k === 0) b = a.slice(); else if (k === 1) b = a.map(x => x ^ sgn);   // bằng nhau, hay chỉ khác dấu (±0, NaN đổi dấu)
+      fTrial(f, a, b, calls, meta);
+    }
+  }
+  return { calls, meta };
+}
+// quét có hệ thống: mọi cặp mẫu biên gặp nhau ở một làn (lệnh hai ngôi), mọi mẫu ở mọi làn (lệnh một ngôi)
+function vecGridF() {
+  const calls = [], meta = [];
+  for (const f of VECF.fns) {
+    const shape = f.shape, w = shape === "f64x2" ? 64 : 32, n = 128 / w, E = shape === "f32x4" ? F32E : shape === "f64x2" ? F64E : I32E;
+    const pack = ls => w === 64 ? ls : [ls[0] | ls[1] << 32n, ls[2] | ls[3] << 32n];
+    const m = (1n << BigInt(w)) - 1n;
+    if (f.op.pop.length === 2) {
+      const pairs = []; for (const x of E) for (const y of E) pairs.push([x & m, y & m]);
+      for (let i = 0; i < pairs.length; i += n) {
+        const ch = Array.from({ length: n }, (_, j) => pairs[(i + j) % pairs.length]);
+        fTrial(f, pack(ch.map(p => p[0])), pack(ch.map(p => p[1])), calls, meta);
+      }
+    } else for (let i = 0; i < E.length; i++) fTrial(f, pack(Array.from({ length: n }, (_, j) => E[(i + j * 7) % E.length] & m)), [0n, 0n], calls, meta);
+  }
+  return { calls, meta };
+}
+// so: kết quả 16 byte theo làn; làn Node ra NaN (với lệnh tính toán) thì ARM64 phải ra NaN, NaN chuẩn nếu mọi NaN vào đều
+// chuẩn, và luôn có bit yên; còn lại phải giống từng bit
+function compareF(b, { calls, meta }) {
+  const A_ = runArm(b, calls), N_ = runNode(b, calls), bad = [], st = { nan: 0, lanes: 0 };
+  for (const { f, a, b: bv, at } of meta) {
+    const ref = f.op.ref, av = [A_[at].vals[0], A_[at + 1].vals[0]], nv = [N_[at].vals[0], N_[at + 1].vals[0]];
+    if (A_[at].trap || N_[at].trap) { bad.push(`${ref}: bẫy lạ`); continue; }
+    const ow = /^f64x2/.test(ref) ? 64 : 32, iw = f.shape === "f64x2" ? 64 : 32, tag = `${ref}(${[...a, ...bv].map(x => x.toString(16)).join(",")})`;
+    const al = lanesOf(av, ow), nl = lanesOf(nv, ow), ia = lanesOf(a, iw), ib = lanesOf(bv, iw);
+    const tol = F_NAN_OK.test(ref) && /^f/.test(ref);
+    for (let k = 0; k < al.length; k++) {
+      st.lanes++;
+      const hasIn = /demote/.test(ref) ? k < 2 : true;
+      if (tol && hasIn && fNaN(nl[k], ow)) {
+        st.nan++;
+        const QU = ow === 64 ? 1n << 51n : 1n << 22n, FR = ow === 64 ? (1n << 52n) - 1n : (1n << 23n) - 1n;
+        const IQ = iw === 64 ? 1n << 51n : 1n << 22n, IF = iw === 64 ? (1n << 52n) - 1n : (1n << 23n) - 1n;
+        const ins = (f.op.pop.length === 2 ? [ia[k], ib[k]] : [ia[k]]).filter(x => fNaN(x, iw));
+        if (!fNaN(al[k], ow)) { bad.push(`${tag} làn ${k}: Node ra NaN, ARM64 0x${al[k].toString(16)}`); continue; }
+        if (ins.every(x => (x & IF) === IQ) && (al[k] & FR) !== QU) bad.push(`${tag} làn ${k}: NaN ra phải chuẩn, ARM64 0x${al[k].toString(16)}`);
+        if (!(al[k] & QU)) bad.push(`${tag} làn ${k}: NaN thiếu bit yên`);
+        continue;
+      }
+      if (al[k] !== nl[k]) bad.push(`${tag} làn ${k}: ARM64 0x${al[k].toString(16)}, Node 0x${nl[k].toString(16)}`);
+    }
+  }
+  return { bad, n: calls.length, trials: meta.length, st };
+}
+
+test("SIMD: 52 lệnh làn số thực (tính, so sánh, min/max/pmin/pmax, làm tròn, đổi kiểu): ARM64 (NEON) khớp Node, NaN theo luật WebAssembly", { skip: skipLLVM, timeout: 900000 }, (t) => {
+  const b = build(VECF.src);
+  assert.ok(b.wide);
+  assert.equal(new Set(VECF.fns.map(f => f.op.sub)).size, 52);
+  assert.equal(new Set([...VEC.fns, ...VECF.fns].map(f => f.op.sub)).size, 236);
+  const g = compareF(b, vecGridF());
+  assert.deepEqual(g.bad.slice(0, 5), []);
+  let n = 0, nan = g.st.nan;
+  for (const seed of [5, 17, 29]) {
+    const r = compareF(b, vecCallsF(seed * 104729, 40));
+    assert.deepEqual(r.bad.slice(0, 5), []); n += r.n; nan += r.st.nan;
+  }
+  assert.ok(nan > 1000, `quá ít làn NaN: ${nan}`);
+  t.diagnostic(`${g.n} lệnh gọi quét mẫu biên (${g.trials} lần thử) + ${n} lệnh gọi ngẫu nhiên, ${nan} làn ra NaN`);
 });
 
 test("SIMD: v128 qua tham số, kết quả, biến cục bộ/toàn cục, select, khối, br/br_if/br_table, vòng lặp, gọi trực tiếp/gián tiếp, nhiều kết quả, khung lớn", { skip: skipLLVM, timeout: 300000 }, (t) => {
@@ -1649,7 +1753,7 @@ test("SIMD: mô-đun WASI có v128 vẫn gọi đúng hàm WASI (tham số ô 16
   assert.equal(n.stdout.toString(), "Hi!\nB\n");
 });
 
-test("cố ý làm hỏng phần SIMD (9 kiểu lỗi): lần nào bài so với Node cũng phát hiện", { skip: skipLLVM, timeout: 900000 }, () => {
+test("cố ý làm hỏng phần SIMD (16 kiểu lỗi): lần nào bài so với Node cũng phát hiện", { skip: skipLLVM, timeout: 900000 }, () => {
   const b = build(VEC.src), calls = vecCalls(99991, 4).concat(vecEdgeCalls());
   const cb = build(VCTL()), r = rng(5), V = () => BigInt(r()) << 32n | BigInt(r()), ccalls = [];
   for (let k = 0; k < 60; k++) {
@@ -1684,6 +1788,22 @@ test("cố ý làm hỏng phần SIMD (9 kiểu lỗi): lần nào bài so với
     assert.notEqual(asm, cb.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
     let found; try { found = compare({ ...cb, elf: link(asm) }, ccalls).bad.length > 0; } catch { found = true; }
     assert.ok(found, `${name}: bài so không phát hiện`);
+  }
+  // làn số thực: lệnh thay thế đều là lệnh bộ giả lập có, nên phát hiện là do kết quả sai chứ không do bộ giả lập dừng
+  const fb = build(VECF.src), fcalls = vecCallsF(31337, 6);
+  const fm = [
+    ["lt không đổi chỗ hai nguồn", s => s.replace(/fcmgt v0\.4s, v1\.4s, v0\.4s/g, "fcmgt v0.4s, v0.4s, v1.4s")],
+    ["ge thành gt", s => s.replace(/fcmge v0\.2d/g, "fcmgt v0.2d")],
+    ["pmin chọn ngược", s => s.replace(/bsl v2\.16b, v1\.16b, v0\.16b/g, "bsl v2.16b, v0.16b, v1.16b")],
+    ["trunc_sat không dấu thành có dấu", s => s.replace(/fcvtzu v0\.4s/g, "fcvtzs v0.4s")],
+    ["nearest thành floor", s => s.replace(/frintn v0\.2d/g, "frintm v0.2d")],
+    ["trunc_sat_zero thu hẹp không bão hoà", s => s.replace(/sqxtn v0\.2s, v0\.2d/g, "xtn v0.2s, v0.2d")],
+    ["convert không dấu thành có dấu", s => s.replace(/ucvtf v0\.4s/g, "scvtf v0.4s")],
+  ];
+  for (const [name, f] of fm) {
+    const asm = f(fb.asm);
+    assert.notEqual(asm, fb.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
+    assert.ok(compareF({ ...fb, elf: link(asm) }, fcalls).bad.length > 0, `${name}: bài so không phát hiện`);
   }
 });
 
