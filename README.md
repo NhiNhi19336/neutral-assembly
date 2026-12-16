@@ -53,6 +53,51 @@ A small thing we enjoy: before anything runs, the whole @_x program is read
 and every instruction is type-checked. One mistake and it simply refuses to run.
 The credit goes to WebAssembly's validator; @_x just inherits it.
 
+## Viết tay / By hand
+
+EX:
+
+```
+@0:1 fib 127 : 127
+@0:2 127 127 127
+@65 0 @33 1
+@65 1 @33 2
+@2 64
+  @3 64
+    @32 0 @69 @13 1
+    @32 1 @32 2 @106 @33 3
+    @32 2 @33 1
+    @32 3 @33 2
+    @32 0 @65 1 @107 @33 0
+    @12 0
+  @11
+@11
+@32 1
+@11
+```
+
+```
+$ node lenh.js chay vi-du/fibonacci.lenh fib 10
+55
+```
+
+```
+@32 1 @32 2 @106 @33 3
+```
+
+```
+ldr x9, [sp, #8]
+str x9, [sp, #32]
+ldr x9, [sp, #16]
+str x9, [sp, #40]
+ldr w9, [sp, #32]
+ldr w10, [sp, #40]
+add w9, w9, w10
+str x9, [sp, #32]
+ldr x9, [sp, #32]
+str x9, [sp, #24]
+```
+
 ## Chạy thử
 
 Cần Node 18 trở lên, không cần cài thêm gì. Lệnh `wasi` và bài thử WASI đã chạy trên Node 22.
