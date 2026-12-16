@@ -895,9 +895,13 @@ class Os {
           return 0;
         }
         case 113: case 114: {                                                 // clock_gettime / clock_getres(id, ts)
-          if (a(0) > 3n) return E(22);
-          let ns = 1n;
-          if (nr === 113) ns = a(0) === 0n ? BigInt(Date.now()) * 1000000n : a(0) === 1n ? process.hrtime.bigint() : BigInt(process.cpuUsage().user) * 1000n;
+          // Linux nhận đồng hồ 0..7 và 11 (TAI); 8, 9 tuỳ phần cứng nên coi như không có. Giữ giống Linux để bộ dịch
+          // phải tự chặn số > 3 (WASI chỉ có 0..3), bài so không dựa vào bộ giả lập từ chối hộ.
+          const id = a(0);
+          if (id > 11n || id === 8n || id === 9n || id === 10n) return E(22);
+          const wall = id === 0n || id === 5n || id === 11n, cpu = id === 2n || id === 3n;
+          let ns = id === 5n || id === 6n ? 4000000n : 1n;                    // đồng hồ "coarse": độ phân giải 1 tick (giả sử HZ = 250)
+          if (nr === 113) ns = wall ? BigInt(Date.now()) * 1000000n : cpu ? BigInt(process.cpuUsage().user) * 1000n : process.hrtime.bigint();
           this.mem.write(n(1), 8, ns / 1000000000n); this.mem.write(n(1) + 8, 8, ns % 1000000000n); return 0;
         }
         case 278: { const b = new Uint8Array(n(1)); require("crypto").randomFillSync(b); this.mem.set(n(0), b); return n(1); }   // getrandom

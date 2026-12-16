@@ -1068,7 +1068,7 @@ const NOENT_SRC = `@0:3 mo wasi_snapshot_preview1 path_open 127 127 127 127 127 
 @0:1 _start
 @65 3 @65 0 @65 100 @65 8 @65 0 @66 0 @66 0 @65 0 @65 200 @16 mo @16 thoat
 @11`;
-const noentRun = elf => { const f = path.join(TMP, "e" + nTmp++); fs.writeFileSync(f, elf, { mode: 0o755 }); return spawnThat(f, []).status; };
+const noentRun = elf => runElf(elf).code;          // bộ giả lập, và qemu hoặc chip thật nếu có (runElf đòi hai bên cùng mã thoát)
 const CLOSED_SRC = `@0:3 doc wasi_snapshot_preview1 fd_read 127 127 127 127 : 127
 @0:3 thoat wasi_snapshot_preview1 proc_exit 127 :
 @0:5 1
@@ -1320,7 +1320,7 @@ const res = cfg.calls.map(([n, a]) => {
 fs.writeFileSync(outF, JSON.stringify(res));`;
 // chạy dãy lệnh gọi trên 3 bản sao hộp cát; elf có thể là bản đã làm hỏng
 function duRun(b, calls, elf) {
-  const roots = [duBox(), duBox(), duBox()];
+  const roots = THAT ? [duBox(), duBox(), duBox()] : [duBox(), duBox()];   // bản sao thứ ba chỉ khi có qemu hoặc chip thật
   let n = null;
   {
     const d = path.join(TMP, "n" + nTmp++); fs.mkdirSync(d);
