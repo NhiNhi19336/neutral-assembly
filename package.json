@@ -7,7 +7,7 @@
   "private": true,
   "bin": { "lenh": "lenh.js" },
   "scripts": {
-    "test": "node --test tests/thu.test.js tests/nghia.test.js tests/chay-2.test.js tests/simd.test.js tests/wasi.test.js tests/arm64.test.js tests/x64.test.js",
+    "test": "node --test tests/thu.test.js tests/nghia.test.js tests/chay-2.test.js tests/simd.test.js tests/wasi.test.js tests/arm64.test.js tests/x64.test.js tests/lib.test.js",
     "doi-chieu": "node tools/doi-chieu-dac-ta.js",
     "bang-ma": "node tools/tao-bang-ma.js > docs/BANG-MA.md",
     "demo": "node tools/tao-demo.js",

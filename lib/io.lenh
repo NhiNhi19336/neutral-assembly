@@ -1,0 +1,203 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# lib/io.lenh: vào ra qua WASI preview1 / input and output through WASI preview1
+# Nạp / load:  --lib lib/mem.lenh --lib lib/str.lenh --lib lib/alloc.lenh --lib lib/io.lenh
+# Chương trình phải xuất bộ nhớ tên "memory" (@0:5 1 và @0:7 2 0 memory), như mọi chương trình WASI.
+# The program must export its memory as "memory" (@0:5 1 and @0:7 2 0 memory), like any WASI program.
+# Lần dùng đầu xin một vùng nháp 4160 byte bằng alloc / the first use takes a 4160-byte scratch block from alloc.
+# Hàm ghi trả errno WASI: 0 = được, 48 = không xin được vùng nháp, 29 = ghi được 0 byte.
+# Writers return a WASI errno: 0 = ok, 48 = no scratch block, 29 = wrote 0 bytes.
+# Đọc từ fd 0 qua bộ đệm 4096 byte; io_read_byte, io_read_line, io_read_token dùng chung bộ đệm.
+# Reading uses fd 0 through a 4096-byte buffer shared by io_read_byte, io_read_line and io_read_token.
+# Vùng nháp / scratch: +0 iovec, +8 số byte / byte count, +16..63 chữ số / digits, +64..4159 bộ đệm đọc / read buffer.
+
+@0:3 io_fd_write wasi_snapshot_preview1 fd_write 127 127 127 127 : 127
+@0:3 io_fd_read wasi_snapshot_preview1 fd_read 127 127 127 127 : 127
+@0:3 io_proc_exit wasi_snapshot_preview1 proc_exit 127 :
+
+@0:6 127 1 0 io_buf                 # vùng nháp, 0 = chưa xin / scratch block, 0 = not yet
+@0:6 127 1 0 io_rpos                # vị trí đọc trong bộ đệm / read position in the buffer
+@0:6 127 1 0 io_rlen                # số byte đang có trong bộ đệm / bytes held in the buffer
+@0:6 127 1 0 io_reof                # 1 = đã hết dữ liệu vào hoặc lỗi đọc / 1 = input ended or a read failed
+@0:6 127 1 0 io_errno               # errno của lần đọc hỏng gần nhất / errno of the last failed read
+
+@0:1 -io_scratch : 127              # địa chỉ vùng nháp, 0 nếu không xin được / scratch address, 0 if unavailable
+@35 io_buf @69 @4 64 @65 4160 @16 alloc @36 io_buf @11
+@35 io_buf
+@11
+
+# ---------------- ghi / writing ----------------
+@0:1 -io_write 127 127 127 : 127    # (fd, p, n) ghi hết n byte, ghi thiếu thì ghi tiếp / write all n bytes, retrying short writes
+@0:2 127 127                        # b, r
+@16 io_scratch @34 3 @69 @4 64 @65 48 @15 @11
+@2 64 @3 64
+  @32 2 @69 @13 1
+  @32 3 @32 1 @54 2 0
+  @32 3 @32 2 @54 2 4
+  @32 0 @32 3 @65 1 @32 3 @65 8 @106 @16 io_fd_write @34 4
+  @4 64 @32 4 @15 @11
+  @32 3 @40 2 8 @34 4
+  @69 @4 64 @65 29 @15 @11
+  @32 1 @32 4 @106 @33 1
+  @32 2 @32 4 @107 @33 2
+  @12 0
+@11 @11
+@65 0
+@11
+
+@0:1 -io_print 127 127 : 127        # (p, n) ra màn hình (fd 1) / to standard output (fd 1)
+@65 1 @32 0 @32 1 @16 io_write
+@11
+
+@0:1 -io_eprint 127 127 : 127       # (p, n) ra luồng lỗi (fd 2) / to standard error (fd 2)
+@65 2 @32 0 @32 1 @16 io_write
+@11
+
+@0:1 -io_print_byte 127 : 127       # (b) một byte / one byte
+@0:2 127                            # s
+@16 io_scratch @34 1 @69 @4 64 @65 48 @15 @11
+@32 1 @65 16 @106 @32 0 @58 0 0
+@32 1 @65 16 @106 @65 1 @16 io_print
+@11
+
+@0:1 -io_newline : 127              # "\n"
+@65 10 @16 io_print_byte
+@11
+
+@0:1 -io_println 127 127 : 127      # (p, n) rồi "\n" / then "\n"
+@0:2 127                            # r
+@32 0 @32 1 @16 io_print @34 2 @4 64 @32 2 @15 @11
+@16 io_newline
+@11
+
+@0:1 -io_print_u64 126 : 127        # số thập phân không dấu / unsigned decimal
+@0:2 127                            # s
+@16 io_scratch @34 1 @69 @4 64 @65 48 @15 @11
+@32 1 @65 16 @106
+@32 0 @32 1 @65 16 @106 @16 u64_to_dec
+@16 io_print
+@11
+
+@0:1 -io_print_i64 126 : 127        # số thập phân có dấu / signed decimal
+@0:2 127
+@16 io_scratch @34 1 @69 @4 64 @65 48 @15 @11
+@32 1 @65 16 @106
+@32 0 @32 1 @65 16 @106 @16 i64_to_dec
+@16 io_print
+@11
+
+@0:1 -io_print_u32 127 : 127
+@0:2 127
+@16 io_scratch @34 1 @69 @4 64 @65 48 @15 @11
+@32 1 @65 16 @106
+@32 0 @32 1 @65 16 @106 @16 u32_to_dec
+@16 io_print
+@11
+
+@0:1 -io_print_i32 127 : 127
+@0:2 127
+@16 io_scratch @34 1 @69 @4 64 @65 48 @15 @11
+@32 1 @65 16 @106
+@32 0 @32 1 @65 16 @106 @16 i32_to_dec
+@16 io_print
+@11
+
+@0:1 -io_print_hex64 126 : 127      # đúng 16 chữ số hex thường / exactly 16 lowercase hex digits
+@0:2 127
+@16 io_scratch @34 1 @69 @4 64 @65 48 @15 @11
+@32 1 @65 16 @106
+@32 0 @32 1 @65 16 @106 @16 u64_to_hex
+@16 io_print
+@11
+
+# ---------------- đọc / reading ----------------
+@0:1 -io_fill : 127                 # 1 nếu bộ đệm còn byte (đọc thêm khi cần), 0 nếu hết / 1 if a byte is ready, 0 at the end
+@0:2 127 127                        # b, r
+@35 io_rpos @35 io_rlen @73 @4 64 @65 1 @15 @11
+@35 io_reof @4 64 @65 0 @15 @11
+@16 io_scratch @34 0 @69 @4 64 @65 48 @36 io_errno @65 1 @36 io_reof @65 0 @15 @11
+@32 0 @32 0 @65 64 @106 @54 2 0
+@32 0 @65 4096 @54 2 4
+@65 0 @32 0 @65 1 @32 0 @65 8 @106 @16 io_fd_read @34 1
+@4 64 @32 1 @36 io_errno @65 1 @36 io_reof @65 0 @15 @11
+@32 0 @40 2 8 @34 1
+@69 @4 64 @65 1 @36 io_reof @65 0 @15 @11
+@65 0 @36 io_rpos @32 1 @36 io_rlen
+@65 1
+@11
+
+@0:1 -io_read_byte : 127            # byte kế tiếp, -1 nếu hết hoặc lỗi / next byte, -1 at the end or on error
+@16 io_fill @69 @4 64 @65 -1 @15 @11
+@35 io_buf @65 64 @106 @35 io_rpos @106 @45 0 0
+@35 io_rpos @65 1 @106 @36 io_rpos
+@11
+
+@0:1 -io_read_line 127 127 : 127 127 # (p, cap) -> (độ dài, mã) / (length, code)
+                                    # mã 0: hết dòng, "\n" đã bỏ / line ended, "\n" consumed (a "\r" before it is kept)
+                                    # mã 1: đầy cap, phần còn lại của dòng để lần sau / cap reached, the rest stays for next call
+                                    # (cap = 0 chỉ dùng để bỏ một dòng trống / cap = 0 only skips an empty line)
+                                    # mã 2: hết dữ liệu vào / end of input;  mã 3: lỗi đọc, xem io_last_errno / read error
+@0:2 127 127                        # len, c
+@3 64
+  @32 2 @32 1 @79 @4 64             # đầy: nhìn trước byte kế / full: look at the next byte
+    @16 io_fill @69 @4 64 @32 2 @65 3 @65 2 @35 io_errno @27 @15 @11
+    @35 io_buf @65 64 @106 @35 io_rpos @106 @45 0 0 @65 10 @70 @4 64
+      @35 io_rpos @65 1 @106 @36 io_rpos @32 2 @65 0 @15
+    @11
+    @32 2 @65 1 @15
+  @11
+  @16 io_read_byte @34 3 @65 -1 @70 @4 64 @32 2 @65 3 @65 2 @35 io_errno @27 @15 @11
+  @32 3 @65 10 @70 @4 64 @32 2 @65 0 @15 @11
+  @32 0 @32 2 @106 @32 3 @58 0 0
+  @32 2 @65 1 @106 @33 2
+  @12 0
+@11
+@0
+@11
+
+@0:1 -io_read_token 127 127 : 127 127 # (p, cap) bỏ khoảng trắng ASCII, đọc một cụm / skip ASCII whitespace, read one word
+                                    # mã 0: được / ok;  mã 1: dài hơn cap, phần thừa đã bỏ / longer than cap, the rest is skipped
+                                    # mã 2: hết dữ liệu, không có cụm nào / end of input, no word;  mã 3: lỗi đọc / read error
+                                    # khoảng trắng ngay sau cụm bị lấy đi / the whitespace right after the word is consumed
+@0:2 127 127 127                    # len, c, long
+@3 64
+  @16 io_read_byte @34 3 @65 -1 @70 @4 64 @65 0 @65 3 @65 2 @35 io_errno @27 @15 @11
+  @32 3 @16 ascii_is_space @13 0
+@11
+@3 64
+  @32 2 @32 1 @73 @4 64 @32 0 @32 2 @106 @32 3 @58 0 0 @32 2 @65 1 @106 @33 2
+  @5 @65 1 @33 4 @11
+  @16 io_read_byte @34 3 @65 -1 @70 @4 64 @32 2 @32 4 @15 @11
+  @32 3 @16 ascii_is_space @69 @13 0
+@11
+@32 2 @32 4
+@11
+
+@0:1 -io_read_u64 : 126 127         # đọc một số không dấu / read an unsigned number -> (số, trạng thái)
+                                    # trạng thái 1 = được, 0 = không phải số hoặc tràn, -1 = hết dữ liệu hoặc lỗi
+                                    # status 1 = ok, 0 = not a number or overflow, -1 = end of input or read error
+@0:2 127 127                        # s, mã / code; độ dài nằm tạm trên ngăn xếp / the length waits on the stack
+@16 io_scratch @34 0 @69 @4 64 @66 0 @65 -1 @15 @11
+@32 0 @65 16 @106 @65 40 @16 io_read_token @33 1
+@32 1 @65 2 @79 @4 64 @66 0 @65 -1 @15 @11
+@32 1 @4 64 @66 0 @65 0 @15 @11
+@33 1 @32 0 @65 16 @106 @32 1 @16 dec_to_u64
+@11
+
+@0:1 -io_read_i64 : 126 127         # như io_read_u64, nhận dấu +/- / like io_read_u64, accepts a +/- sign
+@0:2 127 127
+@16 io_scratch @34 0 @69 @4 64 @66 0 @65 -1 @15 @11
+@32 0 @65 16 @106 @65 40 @16 io_read_token @33 1
+@32 1 @65 2 @79 @4 64 @66 0 @65 -1 @15 @11
+@32 1 @4 64 @66 0 @65 0 @15 @11
+@33 1 @32 0 @65 16 @106 @32 1 @16 dec_to_i64
+@11
+
+@0:1 -io_last_errno : 127           # errno của lần đọc hỏng gần nhất, 0 nếu chưa hỏng / last read errno, 0 if none
+@35 io_errno
+@11
+
+@0:1 -io_exit 127                   # (mã) kết thúc chương trình / end the program with this exit code
+@32 0 @16 io_proc_exit
+@11

@@ -1,0 +1,100 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# lib/mem.lenh: vùng nhớ byte / byte ranges in memory
+# Nạp / load:  --lib lib/mem.lenh   (cần chương trình khai bộ nhớ @0:5 / the program must declare memory @0:5)
+# Một vùng nhớ là (địa chỉ, số byte) / a range is (address, byte count).
+# Chép và điền đã có mã riêng: @252:10 memory.copy, @252:11 memory.fill.
+# Copy and fill already have opcodes: @252:10 memory.copy, @252:11 memory.fill.
+# Vùng vượt bộ nhớ thì bẫy như lệnh nạp; n = 0 thì không đọc byte nào.
+# A range past the end of memory traps like a load; n = 0 reads nothing.
+# Không tìm thấy thì ra -1 / not found gives -1.
+
+@0:1 -mem_compare 127 127 127 : 127   # (a, b, n) so từng byte không dấu: -1, 0, 1 / compare unsigned bytes
+@0:2 127 127 127                      # i, x, y
+@2 64 @3 64
+  @32 3 @32 2 @79 @13 1               # i >= n: bằng nhau / equal
+  @32 0 @32 3 @106 @45 0 0 @34 4
+  @32 1 @32 3 @106 @45 0 0 @34 5
+  @71 @4 64 @32 4 @32 5 @75 @32 4 @32 5 @73 @107 @15 @11
+  @32 3 @65 1 @106 @33 3
+  @12 0
+@11 @11
+@65 0
+@11
+
+@0:1 -mem_equal 127 127 127 : 127     # (a, b, n) 1 nếu giống hệt, 0 nếu khác / 1 if identical
+@32 0 @32 1 @32 2 @16 mem_compare @69
+@11
+
+@0:1 -mem_find 127 127 127 : 127      # (p, n, byte) chỉ số đầu tiên / first index
+@0:2 127                              # i
+@2 64 @3 64
+  @32 3 @32 1 @79 @13 1
+  @32 0 @32 3 @106 @45 0 0 @32 2 @65 255 @113 @70 @4 64 @32 3 @15 @11
+  @32 3 @65 1 @106 @33 3
+  @12 0
+@11 @11
+@65 -1
+@11
+
+@0:1 -mem_find_last 127 127 127 : 127 # (p, n, byte) chỉ số cuối cùng / last index
+@2 64 @3 64
+  @32 1 @69 @13 1
+  @32 1 @65 1 @107 @33 1
+  @32 0 @32 1 @106 @45 0 0 @32 2 @65 255 @113 @70 @4 64 @32 1 @15 @11
+  @12 0
+@11 @11
+@65 -1
+@11
+
+@0:1 -mem_count 127 127 127 : 127     # (p, n, byte) số lần xuất hiện / number of occurrences
+@0:2 127 127                          # i, đếm / count
+@2 64 @3 64
+  @32 3 @32 1 @79 @13 1
+  @32 4 @32 0 @32 3 @106 @45 0 0 @32 2 @65 255 @113 @70 @106 @33 4
+  @32 3 @65 1 @106 @33 3
+  @12 0
+@11 @11
+@32 4
+@11
+
+@0:1 -mem_search 127 127 127 127 : 127  # (p, n, q, m) chỗ đầu tiên vùng q dài m nằm trong p; m = 0 ra 0
+                                        # first index where range q (m bytes) occurs inside p; m = 0 gives 0
+@0:2 127                              # i
+@32 3 @32 1 @75 @4 64 @65 -1 @15 @11  # m > n
+@2 64 @3 64
+  @32 4 @32 1 @32 3 @107 @75 @13 1    # i > n - m
+  @32 0 @32 4 @106 @32 2 @32 3 @16 mem_compare @69 @4 64 @32 4 @15 @11
+  @32 4 @65 1 @106 @33 4
+  @12 0
+@11 @11
+@65 -1
+@11
+
+@0:1 -mem_reverse 127 127 :           # (p, n) đảo ngược tại chỗ / reverse in place
+@0:2 127 127                          # cuối / hi, tạm / tmp
+@32 1 @69 @4 64 @15 @11
+@32 0 @32 1 @106 @65 1 @107 @33 2
+@2 64 @3 64
+  @32 0 @32 2 @79 @13 1
+  @32 0 @45 0 0 @33 3
+  @32 0 @32 2 @45 0 0 @58 0 0
+  @32 2 @32 3 @58 0 0
+  @32 0 @65 1 @106 @33 0
+  @32 2 @65 1 @107 @33 2
+  @12 0
+@11 @11
+@11
+
+@0:1 -mem_swap 127 127 127 :          # (a, b, n) đổi chỗ hai vùng không chồng nhau / swap two non-overlapping ranges
+@0:2 127 127                          # i, tạm / tmp
+@2 64 @3 64
+  @32 3 @32 2 @79 @13 1
+  @32 0 @32 3 @106 @45 0 0 @33 4
+  @32 0 @32 3 @106 @32 1 @32 3 @106 @45 0 0 @58 0 0
+  @32 1 @32 3 @106 @32 4 @58 0 0
+  @32 3 @65 1 @106 @33 3
+  @12 0
+@11 @11
+@11

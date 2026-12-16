@@ -15,6 +15,7 @@
 //   node lenh.js doi   tep.lenh --tu goi/a.json --sang goi/b.json  đổi gói hiển thị (bỏ một bên = dạng @)
 //   node lenh.js byte  tep.lenh                                    xem từng dòng sinh ra byte nào
 //   node lenh.js khung-goi [tên]                                   in khung gói trống để điền
+//   node lenh.js <mọi lệnh nhận tep.lenh> ... --lib lib/x.lenh   nạp thư viện (lặp được), xem docs/LIB.md / load a library
 "use strict";
 const fs = require("fs");
 const { assemble } = require("./src/ghep.js");
@@ -28,10 +29,17 @@ const has = (flag) => { const i = argv.indexOf(flag); if (i < 0) return false; a
 const dirs = () => { const r = []; let v; while ((v = opt("--dir")) !== null) { const k = v.lastIndexOf(":"); r.push(k > 0 ? { host: v.slice(0, k), guest: v.slice(k + 1) } : { host: v, guest: v }); } return r; };
 const pack = f => f ? G.loadPack(fs.readFileSync(f, "utf8")) : null;
 
+// --lib tệp.lenh (lặp được): thư viện viết bằng @, nối sau chương trình (src/noi.js); lỗi báo theo tệp và dòng gốc
+const LIBS = (() => { const r = []; let v; while ((v = opt("--lib")) !== null) if (!r.includes(v)) r.push(v); return r; })();
+let where = null;
 function read(file, packFile) {
   let src = fs.readFileSync(file, "utf8");
   const p = pack(packFile);
-  return p ? G.toNeutral(src, p) : src;
+  if (p) src = G.toNeutral(src, p);
+  if (!LIBS.length) return src;
+  const j = require("./src/noi.js").join({ name: file, text: src }, LIBS.filter(f => f !== file).map(f => ({ name: f, text: fs.readFileSync(f, "utf8") })));
+  where = j.where;
+  return j.text;
 }
 function hostImports(info) {                     // cổng gọi ra ngoài mẫu: mô-đun "moi" (môi trường)
   const env = { in_so: x => console.log(String(x)), in_chuoi: () => {} };
@@ -181,6 +189,7 @@ try {
     process.exit(cmd ? 1 : 0);
   }
 } catch (e) {
-  console.error("Lỗi: " + e.message);
+  const w = where && e.line ? where(e.line) : null;     // có --lib: đổi "Dòng n" về tệp và dòng gốc
+  console.error("Lỗi: " + (w ? e.message.replace(/^Dòng \d+:/, `${w.name}:${w.line}:`) : e.message));
   process.exit(1);
 }

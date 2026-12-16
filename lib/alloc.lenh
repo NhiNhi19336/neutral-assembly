@@ -1,0 +1,71 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# lib/alloc.lenh: cấp phát bộ nhớ kiểu dồn (bump) / bump memory allocator
+# Nạp / load:  --lib lib/alloc.lenh
+# Cần chương trình khai báo bộ nhớ (@0:5). Lần cấp đầu bắt đầu ở cuối bộ nhớ hiện có, nên không đè dữ liệu tĩnh;
+# muốn bắt đầu chỗ khác thì gọi alloc_init trước. Hết chỗ thì tự nới bộ nhớ (@64); không nới được thì trả 0.
+# Không trả từng khối; trả cả loạt bằng alloc_mark / alloc_reset (kiểu vùng nhớ tạm).
+# Needs the program to declare memory (@0:5). The first allocation starts at the end of the current memory, so
+# static data is never overwritten; call alloc_init first to start elsewhere. Grows memory (@64) when needed and
+# returns 0 when it cannot. Blocks are not freed one by one; free in bulk with alloc_mark / alloc_reset (arena style).
+# Địa chỉ 0 không bao giờ là khối hợp lệ / address 0 is never a valid block.
+# Biến toàn cục alloc_top: đỉnh hiện tại, 0 = chưa bắt đầu / current top, 0 = not started.
+
+@0:6 127 1 0 alloc_top
+
+@0:1 -alloc_ensure : 127            # bắt đầu nếu chưa; 1 = được, 0 = bộ nhớ đã đầy 4 GiB / start if needed; 1 ok, 0 memory full
+@0:2 126                            # end
+@35 alloc_top @4 64 @65 1 @15 @11
+@63 @173 @66 16 @134 @34 0
+@66 4294967296 @90 @4 64 @65 0 @15 @11
+@32 0 @66 16 @32 0 @66 16 @90 @27 @167 @36 alloc_top
+@65 1
+@11
+
+@0:1 -alloc_aligned 127 127 : 127   # (n, a) n byte, đầu khối chia hết cho a (lũy thừa của 2, 0 coi như 1) -> địa chỉ, 0 nếu không được
+                                    # (n, a) n bytes, start divisible by a (a power of 2, 0 means 1) -> address, 0 on failure
+@0:2 126 126 126                    # p, e, end
+@32 1 @69 @4 64 @65 1 @33 1 @11
+@32 1 @32 1 @65 1 @107 @113 @4 64 @65 0 @15 @11
+@16 alloc_ensure @69 @4 64 @65 0 @15 @11
+@35 alloc_top @173 @32 1 @173 @124 @66 1 @125
+@32 1 @173 @66 1 @125 @66 -1 @133 @131 @34 2
+@32 0 @173 @124 @34 3
+@66 4294967296 @90 @4 64 @65 0 @15 @11
+@63 @173 @66 16 @134 @33 4
+@32 3 @32 4 @86 @4 64                # cần thêm trang / need more pages
+  @32 3 @32 4 @125 @66 65535 @124 @66 16 @136 @167 @64 @65 -1 @70 @4 64 @65 0 @15 @11
+@11
+@32 3 @167 @36 alloc_top
+@32 2 @167
+@11
+
+@0:1 -alloc 127 : 127               # (n) n byte, đầu khối chia hết cho 16 (đủ cho v128) / 16-byte aligned (fits v128)
+@32 0 @65 16 @16 alloc_aligned
+@11
+
+@0:1 -alloc_zeroed 127 : 127        # như alloc, khối đã điền 0 / like alloc, block filled with 0
+@0:2 127                            # p
+@32 0 @16 alloc @34 1 @4 64 @32 1 @65 0 @32 0 @252:11 @11
+@32 1
+@11
+
+@0:1 -alloc_copy 127 127 : 127      # (src, n) cấp khối mới rồi chép n byte từ src / new block holding a copy of n bytes at src
+@0:2 127                            # p
+@32 1 @16 alloc @34 2 @4 64 @32 2 @32 0 @32 1 @252:10 @11
+@32 2
+@11
+
+@0:1 -alloc_init 127                # (base) lần cấp sau bắt đầu từ base; 0 = như lúc đầu / next block starts at base; 0 = reset to start
+@32 0 @36 alloc_top
+@11
+
+@0:1 -alloc_mark : 127              # đỉnh hiện tại để trả về sau, 0 nếu bộ nhớ đầy / current top to return to later, 0 if memory full
+@16 alloc_ensure @69 @4 64 @65 0 @15 @11
+@35 alloc_top
+@11
+
+@0:1 -alloc_reset 127               # (mark) trả mọi khối cấp sau alloc_mark / free every block allocated after alloc_mark
+@32 0 @36 alloc_top
+@11
