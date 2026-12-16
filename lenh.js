@@ -9,6 +9,8 @@
 //   node lenh.js arm64 tep.lenh [-o tep.s] [--elf tep] [--dir ...]  dịch thẳng ra hợp ngữ ARM64 (mọi lệnh 2.0 kể cả SIMD, đủ 46 hàm WASI), --elf ghép bằng clang + ld.lld
 //   node lenh.js chay-arm64 tep.lenh <hàm> [số...]                 dịch ra ARM64, ghép, chạy trong bộ giả lập tools/gia-lap-arm64.js
 //   node lenh.js wasi-arm64 tep.lenh [đối số...]                   chương trình WASI dịch ra ARM64, chạy trong bộ giả lập
+//   node lenh.js x64   tep.lenh [-o tep.s] [--exe tep] [--os windows]  dịch thẳng ra hợp ngữ x86-64 (lệnh 2.0 trừ SIMD, chưa WASI), --exe ghép bằng clang + lld
+//   node lenh.js chay-x64 tep.lenh <hàm> [số...]                   dịch ra x86-64, ghép, chạy thẳng (cần máy Linux x86-64)
 //   node lenh.js tach  tep.wasm [--goi ...] [--gon]                 đọc ngược .wasm ra .lenh
 //   node lenh.js doi   tep.lenh --tu goi/a.json --sang goi/b.json  đổi gói hiển thị (bỏ một bên = dạng @)
 //   node lenh.js byte  tep.lenh                                    xem từng dòng sinh ra byte nào
@@ -120,6 +122,41 @@ try {
       }
       if (vals.length) console.log(vals.join(" "));
       process.exitCode = res.code;
+    }
+  } else if (cmd === "x64" || cmd === "chay-x64") {
+    const X = require("./src/x64.js"), os = require("os"), path = require("path");
+    const out = opt("-o"), exeOut = opt("--exe"), osName = opt("--os") || "linux", g = opt("--goi");
+    const [file, fn, ...nums] = argv;
+    const r = X.compile(assemble(read(file, g)).bytes, { os: cmd === "chay-x64" ? "linux" : osName });
+    const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "lenh-x64-"));
+    if (cmd === "x64") {
+      const dest = out || file.replace(/\.lenh$/, "") + ".s";
+      fs.writeFileSync(dest, r.asm);
+      console.log(`${dest}: ${r.asm.split("\n").length} dòng hợp ngữ x86-64 (${osName}); hàm: ${r.funcs.map(f => f.index + "=" + (f.name || "?")).join(" ")}`);
+      if (exeOut) console.log(`${X.link(r.asm, osName, tmp(), exeOut)}: ${osName === "windows" ? "tệp PE x86-64 (chỉ gọi kernel32)" : "ELF tĩnh x86-64"}`);
+    } else {
+      if (process.platform !== "linux" || process.arch !== "x64") throw new Error("chay-x64 cần máy Linux x86-64 (trên Windows: dùng x64 --os windows --exe rồi chạy tệp .exe)");
+      const f = r.funcs.find(x => x.name === fn);
+      if (!f) throw new Error(`không có hàm xuất "${fn}" (có: ${r.funcs.filter(x => x.name).map(x => x.name).join(", ")})`);
+      const dv = new DataView(new ArrayBuffer(8)), buf = Buffer.alloc(8 + 8 * f.params.length);
+      buf.writeBigUInt64LE(BigInt(f.index), 0);
+      f.params.forEach((t, i) => {                             // số thực: viết số thập phân; i32/i64: số nguyên
+        const s = nums[i] ?? 0;
+        if (t === 125) { dv.setFloat32(0, Number(s)); buf.writeBigUInt64LE(BigInt(dv.getUint32(0)), 8 + 8 * i); }
+        else if (t === 124) { dv.setFloat64(0, Number(s)); buf.writeBigUInt64LE(dv.getBigUint64(0), 8 + 8 * i); }
+        else buf.writeBigUInt64LE(BigInt.asUintN(64, BigInt(s)), 8 + 8 * i);
+      });
+      const res = require("child_process").spawnSync(X.link(r.asm, "linux", tmp()), [], { input: buf });
+      process.stderr.write(res.stderr);
+      const o = res.stdout, vals = [];
+      for (let i = 0; i < f.results.length && 16 + 8 * i <= o.length; i++) {
+        const v = o.readBigUInt64LE(8 + 8 * i), t = f.results[i];
+        if (t === 125) { dv.setUint32(0, Number(v & 0xffffffffn)); vals.push(String(dv.getFloat32(0))); }
+        else if (t === 124) { dv.setBigUint64(0, v); vals.push(String(dv.getFloat64(0))); }
+        else vals.push(String(t === 127 ? BigInt.asIntN(32, v) : t === 126 ? BigInt.asIntN(64, v) : v));   // in có dấu như lệnh chay
+      }
+      if (vals.length) console.log(vals.join(" "));
+      process.exitCode = res.status;
     }
   } else if (cmd === "tach") {
     const g = opt("--goi"), gon = has("--gon");

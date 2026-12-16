@@ -10,6 +10,7 @@ Hy vọng sau này nó có thể giúp người học hiểu máy chạy thế n
 >
 > - Đã kiểm trên máy: bảng mã so với đặc tả WebAssembly 2.0, mọi mã ghép ra `.wasm` hợp lệ, bài thử chạy trên Node và Bun.
 > - Bộ dịch ARM64 còn là thử nghiệm: đã chạy trên qemu-aarch64, bộ giả lập tự viết và một loại chip ARM64 thật (Arm Neoverse N2, máy chủ của GitHub, ngày 15/12/2026, không bài nào hỏng); chưa thử trên điện thoại Android hay Raspberry Pi. Ai có máy ARM64 (Raspberry Pi, máy chủ ARM, điện thoại Android qua Termux) tự thử được bằng `node tools/thu-chip-that.js`, xem mục "Thử trên chip ARM64 thật" trong `docs/ARM64.md`. SIMD trên ARM64 có đủ 236 lệnh (NEON). WASI trên ARM64 có đủ 46 hàm, mới so với `node:wasi`; ổ cắm chưa chạy trên ổ cắm thật.
+> - Bộ dịch x86-64 (mới, thử nghiệm): mọi lệnh trừ SIMD, chưa có WASI; ra tệp chạy được cho Linux và Windows, chỉ dùng lệnh của chip từ đời Intel Ivy Bridge (2012). Đã so với Node trên máy Linux x86-64; bản Windows mới kiểm cấu trúc tệp và chạy với `kernel32` giả, chưa chạy trên Windows thật. Xem `docs/X64.md`.
 > - Trang demo `atx-demo.html` đã chạy trên trình duyệt thật trên Windows một bài: `xin-chao-wasi.lenh` in "Xin chào, @_x!", mã thoát 0. Các bài khác trên trình duyệt thật chưa xác nhận.
 > - Còn thiếu và chưa kiểm: xem mục "Còn mở" trong `docs/RUI-RO.md`.
 
@@ -72,6 +73,8 @@ qemu-aarch64-static ds mot hai                      # in từng đối số, mã
 node lenh.js arm64 tep.lenh --elf t --dir ./du-lieu:/dl  # cấp thư mục ./du-lieu cho chương trình, bên trong gọi là /dl
 npm test
 node tools/thu-chip-that.js                       # trên máy Linux ARM64: chạy thẳng trên chip, so với Node
+node lenh.js chay-x64 vi-du/giai-thua.lenh giai_thua 20   # dịch ra x86-64, chạy thẳng (máy Linux x86-64)
+node lenh.js x64 vi-du/fibonacci.lenh --exe fib.exe --os windows   # tệp .exe cho Windows
 ```
 
 App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`, chạy không cần mạng.
@@ -85,12 +88,15 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 - `src/arm64.js`: dịch 437 mã (mọi lệnh 2.0: số nguyên, số thực, bảng funcref và externref, bộ nhớ khối, SIMD sang NEON) thẳng ra hợp ngữ ARM64
 - `src/arm64-wasi.js`: đủ 46 hàm WASI preview1 cho ARM64, mỗi hàm dịch thành lời gọi hệ thống Linux (tệp, thư mục, liên kết, poll, tín hiệu, ổ cắm), có bảng fd và chặn đi ra ngoài thư mục được cấp
 - `tools/gia-lap-arm64.js`: bộ giả lập AArch64 nhỏ để chạy tệp ELF đó trên máy không phải ARM
+- `src/x64.js`: dịch 201 mã (mọi lệnh 2.0 trừ SIMD) ra hợp ngữ x86-64, ghép thành ELF cho Linux hoặc `.exe` cho Windows (chỉ gọi kernel32)
+- `tools/kiem-x64.js`, `tools/goi-thu-windows.js`: so tệp chạy được với Node; đóng gói bài thử để chạy trên Windows chỉ cần Node
 - `src/wasi.js`: bảng 46 hàm WASI preview1 để bộ ghép kiểm chữ ký, và một WASI nhỏ cho trang demo
 - `goi/`: gói tham chiếu (tên trong đặc tả) và gói tiếng Việt mẫu
 - `vi-du/`: 17 bài mẫu, từ cộng hai số đến bảng nhảy, gọi gián tiếp, hàm nhập từ ngoài, bộ nhớ khối, bảng tham chiếu, nhiều kết quả, cộng mảng bằng SIMD, in chữ và đọc đối số qua WASI
 - `docs/CU-PHAP.md`: cú pháp, vì sao khai báo là `@0:k` chứ không phải `@96`, vì sao `@252:k`, `@253:k` không lẫn với `@0:k`, cách viết hằng 16 byte và chỉ số làn
 - `docs/BANG-MA.md`: bảng mã đầy đủ (sinh tự động)
 - `docs/ARM64.md`: cách dịch ra ARM64, bẫy, giao thức chạy, đã kiểm gì và còn thiếu gì
+- `docs/X64.md`: cách dịch ra x86-64, vì sao chọn tệp PE gọi kernel32 cho Windows, đã kiểm gì và còn thiếu gì
 - `docs/WASI.md`: cách gọi WASI, bảng 46 hàm, cấu trúc trong bộ nhớ, mã lỗi, những gì đã chạy thật
 - `docs/THEM-NGON-NGU.md`: cách thêm một ngôn ngữ, nạp 13 gói cũ
 - `docs/NGHIEN-CUU-CHIP.md`: hạ xuống ARM64/x86-64, bộ nhớ, i64/f64, cổng syscall, chạy trên vi điều khiển
@@ -114,7 +120,7 @@ Chi tiết và các điểm còn mở ở `docs/RUI-RO.md`.
 
 ## English
 
-@_x is a neutral low-level notation: each `@N` is exactly one WebAssembly opcode byte in decimal (prefixed ops as `@252:k` / `@253:k` = prefix byte then LEB128 k; full WebAssembly 2.0 including 128-bit SIMD, 437 opcodes), and `.lenh` files assemble straight to `.wasm`. Programs can call WASI preview1 (46 imports checked against the witx spec). Status: work in progress, experimental, not fully verified. All 437 opcodes (WebAssembly 2.0 including SIMD, which goes to NEON) also compile straight to AArch64 assembly, and all 46 WASI preview1 imports are translated to Linux syscalls (files, directories, symlinks with sandbox checks, poll, signals, sockets); it is differentially tested against Node on qemu-aarch64 and on a small AArch64 emulator (both agree), and on one physical ARM64 chip so far (GitHub's ARM64 runner, Arm Neoverse N2, 15 Dec 2026: no failures, 11,942 native ELF runs identical to the emulator and matching Node; Android phones and Raspberry Pi not tried yet). The whole suite also passes on qemu set to a Cortex-A53, ARMv8.0 only. To try it on a real ARM64 Linux machine, Raspberry Pi or Android/Termux: `pkg install git nodejs clang lld` (or apt), clone, then `node tools/thu-chip-that.js`; it writes `bao-cao-chip-arm64.txt` to send back. Human-language names live in separate name packs that map 1-1 to the numbers and never change the output bytes. The opcode table is checked mechanically against the spec source, every opcode is validated and round-tripped, and numeric ops are tested against an independent reference.
+@_x is a neutral low-level notation: each `@N` is exactly one WebAssembly opcode byte in decimal (prefixed ops as `@252:k` / `@253:k` = prefix byte then LEB128 k; full WebAssembly 2.0 including 128-bit SIMD, 437 opcodes), and `.lenh` files assemble straight to `.wasm`. Programs can call WASI preview1 (46 imports checked against the witx spec). Status: work in progress, experimental, not fully verified. All 437 opcodes (WebAssembly 2.0 including SIMD, which goes to NEON) also compile straight to AArch64 assembly, and all 46 WASI preview1 imports are translated to Linux syscalls (files, directories, symlinks with sandbox checks, poll, signals, sockets); it is differentially tested against Node on qemu-aarch64 and on a small AArch64 emulator (both agree), and on one physical ARM64 chip so far (GitHub's ARM64 runner, Arm Neoverse N2, 15 Dec 2026: no failures, 11,942 native ELF runs identical to the emulator and matching Node; Android phones and Raspberry Pi not tried yet). The whole suite also passes on qemu set to a Cortex-A53, ARMv8.0 only. All opcodes except SIMD also compile to x86-64 (Linux ELF, or a Windows .exe that imports only kernel32; Ivy Bridge-era instructions only), tested against Node on Linux; the Windows build has not yet run on real Windows. To try it on a real ARM64 Linux machine, Raspberry Pi or Android/Termux: `pkg install git nodejs clang lld` (or apt), clone, then `node tools/thu-chip-that.js`; it writes `bao-cao-chip-arm64.txt` to send back. Human-language names live in separate name packs that map 1-1 to the numbers and never change the output bytes. The opcode table is checked mechanically against the spec source, every opcode is validated and round-tripped, and numeric ops are tested against an independent reference.
 
 ## Ghi công
 

@@ -254,8 +254,22 @@ Còn chưa kiểm ở bước này: chip ARM thật (FPCR có thể khác, ví d
 | Android chặn lời gọi hệ thống (seccomp, chết vì SIGSYS), `/sdcard` không cho chạy, Termux bản Google Play chặn chạy tệp tự dịch | Tự kiểm ghi rõ tín hiệu và mã lỗi, chuyển thư mục tạm khi `noexec`; hướng dẫn ghi cách tránh | Chưa thử trên Android thật |
 | FPCR của chip thật khác (xả số dưới chuẩn, NaN mặc định) | Linux để mặc định tắt cả hai; bài so chip với bộ giả lập đòi giống từng bit nên khác là thấy | Neoverse N2 (GitHub, 15/12/2026): giống từng bit; chip khác chưa thử |
 
+## 18. Dịch thẳng ra x86-64 (16/12/2026)
+
+`src/x64.js`: mọi lệnh 2.0 trừ SIMD ra hợp ngữ x86-64; ELF cho Linux, `.exe` cho Windows chỉ gọi `kernel32`.
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| Lỡ dùng lệnh chip mới hơn máy cũ (i5-3230M, Ivy Bridge: không AVX2, BMI, LZCNT, TZCNT), chạy trên máy dựng vẫn được nhưng máy cũ chết vì lệnh lạ | Đọc ngược mọi tệp đã ghép bằng `llvm-objdump`, đòi mọi lệnh nằm trong danh sách được phép; đối chứng tệp có `lzcnt` bị bắt. clz, ctz dùng `bsr`/`bsf` + `cmovz` | Qua; chưa chạy trên chip Ivy Bridge thật |
+| Chỗ x86-64 khác WebAssembly (`idiv` lỗi phần cứng khi chia 0 và `INT_MIN / -1`, `cvtt*2si` ra 0x80…0 thay vì bẫy, `minss` không theo IEEE, `ucomis*` với NaN) | So với Node trên giá trị biên: 23 469 lệnh gọi số nguyên, 70 829 lệnh gọi số thực; 27 đột biến cố ý đều bị bắt | Khớp |
+| Phần Windows sai (cách gọi Win64, ngăn xếp lệch, thanh ghi bị bên được gọi làm hỏng, đọc ghi dở dang, quên xin trang khi `memory.grow`) mà máy dựng không chạy được Windows | Ghép cùng hợp ngữ đích Windows với `kernel32` giả khó tính trên Linux: 94 749 lệnh gọi khớp Node; 3 lỗi cố ý đều bị bắt. Kiểm cấu trúc PE và danh sách hàm nhập | Qua; chưa chạy trên Windows thật, đã làm gói thử chỉ cần Node |
+| Bộ kiểm dùng cho Windows (`tools/kiem-x64.js`) báo khớp sai | Bài thử Linux dùng chính các hàm so trong tệp đó; dựng gói ở dạng ELF, chạy, rồi cố ý làm sai 3 chỗ (đổi tệp, sửa kết quả ghi tay, sửa lệnh gọi): cả 3 bị báo | Qua |
+
+Còn chưa kiểm ở bước này: Windows thật (bộ nạp PE, `kernel32` thật, Defender với tệp chưa ký); SIMD và WASI cho x86-64 chưa làm.
+
 ## Còn mở
 
+- Bản x86-64 (mọi lệnh trừ SIMD, chưa WASI) mới chạy trên một máy Linux x86-64 và trên `kernel32` giả; tệp `.exe` chưa chạy trên Windows thật, chưa chạy trên chip Ivy Bridge thật (mới kiểm bằng danh sách lệnh).
 - Trang demo `atx-demo.html` đã chạy trên trình duyệt thật trên Windows (ảnh chụp ngày 15/12/2026): mã và bảng byte hiện đúng, bài `xin-chao-wasi.lenh` bấm chạy in "Xin chào, @_x!" và báo `_start` kết thúc, mã thoát 0. Các bài khác trên trình duyệt thật chưa xác nhận. Máy dựng không có trình duyệt nên không tự kiểm được.
 - Bản ARM64 (số nguyên, số thực, bảng hàm, bộ nhớ khối, 46 hàm WASI) đã chạy trên qemu-aarch64 (cả mô hình Cortex-A53), bộ giả lập tự viết và một loại chip ARM64 thật: máy chủ ARM64 của GitHub, lõi Arm Neoverse N2, ngày 15/12/2026, 0 hỏng, 11 942 lần chạy tệp ELF khớp ([lần chạy](https://github.com/NhiNhi19336/neutral-assembly/actions/runs/49595833594)). Workflow `.github/workflows/arm64-chip.yml` chạy lại mỗi lần đẩy. Android thật (seccomp, Termux), Raspberry Pi, nhân trang 16K, 64K chưa thử. SIMD sang NEON có đủ 236 lệnh. WASI trên ARM64 mới so với Node; ổ cắm chưa chạy trên ổ cắm thật.
 - Bộ giả lập ARM64 có số nguyên, số thực vô hướng, NEON số nguyên và số thực, và 41 lời gọi hệ thống; phần NEON chỉ đối chiếu với qemu; phần số nguyên đối chiếu với x86-64 thật, phần số thực chỉ đối chiếu với qemu (chưa có mốc thứ ba).

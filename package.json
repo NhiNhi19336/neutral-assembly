@@ -1,18 +1,19 @@
 {
   "name": "neutral-assembly",
-  "version": "0.12.1",
-  "description": "@_x: tầng thấp trung lập, mỗi @N là đúng một byte lệnh WebAssembly (trọn WebAssembly 2.0, cả SIMD); ghép .lenh ra .wasm, chạy được qua WASI preview1; mọi lệnh (cả externref, SIMD sang NEON) và đủ 46 hàm WASI dịch thẳng ra ARM64",
+  "version": "0.13.0",
+  "description": "@_x: tầng thấp trung lập, mỗi @N là đúng một byte lệnh WebAssembly (trọn WebAssembly 2.0, cả SIMD); ghép .lenh ra .wasm, chạy được qua WASI preview1; mọi lệnh (cả externref, SIMD sang NEON) và đủ 46 hàm WASI dịch thẳng ra ARM64; mọi lệnh trừ SIMD dịch ra x86-64 (Linux, Windows)",
   "license": "Apache-2.0",
   "author": "Lê Nguyễn Tuệ Nhi",
   "private": true,
   "bin": { "lenh": "lenh.js" },
   "scripts": {
-    "test": "node --test tests/thu.test.js tests/nghia.test.js tests/chay-2.test.js tests/simd.test.js tests/wasi.test.js tests/arm64.test.js",
+    "test": "node --test tests/thu.test.js tests/nghia.test.js tests/chay-2.test.js tests/simd.test.js tests/wasi.test.js tests/arm64.test.js tests/x64.test.js",
     "doi-chieu": "node tools/doi-chieu-dac-ta.js",
     "bang-ma": "node tools/tao-bang-ma.js > docs/BANG-MA.md",
     "demo": "node tools/tao-demo.js",
     "asm": "sh tools/kiem-asm.sh",
-    "thu-chip": "node tools/thu-chip-that.js"
+    "thu-chip": "node tools/thu-chip-that.js",
+    "goi-windows": "node tools/goi-thu-windows.js"
   },
   "engines": { "node": ">=18" }
 }
