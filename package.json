@@ -1,6 +1,6 @@
 {
   "name": "neutral-assembly",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "@_x: tầng thấp trung lập, mỗi @N là đúng một byte lệnh WebAssembly (trọn WebAssembly 2.0, cả SIMD); ghép .lenh ra .wasm, chạy được qua WASI preview1; mọi lệnh (cả externref, SIMD sang NEON) và đủ 46 hàm WASI dịch thẳng ra ARM64; mọi lệnh trừ SIMD dịch ra x86-64 (Linux, Windows)",
   "license": "Apache-2.0",
   "author": "Lê Nguyễn Tuệ Nhi",

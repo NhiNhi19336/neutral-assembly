@@ -290,3 +290,15 @@ Ba bài WASI của ARM64 hỏng khi máy không có qemu (chỉ có bộ giả l
 - Mức hỗ trợ lệnh 2.0 của các máy ảo cho vi điều khiển (WAMR, wasm3…) khác nhau theo bản và cờ dịch; mới kiểm trên V8 (Node) và JavaScriptCore (Bun).
 - Bài WASI `poll_oneoff` đo thời gian thật: với hẹn 1 ms, Node có lúc trả về sớm hơn 0,9 ms (gặp cả khi máy không bận, khoảng 1 trong 6 lần). Có lẽ do hẹn giờ của libuv tính theo ms; chưa đọc mã để chắc. Từ bản 0.9.0 bài thử hẹn 5 ms và đòi ít nhất 4 ms. Đây là chuyện đo giờ của Node, không phải lỗi dịch.
 - WASI mới chạy trên `node:wasi` và Bun; chưa thử Wasmtime (cài bị chặn), WAMR, wasm3. Bốn hàm ổ cắm và `proc_raise` chưa chạy thật. WASI preview2 chưa có.
+
+## 19. WASI cho x86-64, bước 1 (16/12/2026)
+
+`src/x64-wasi.js`: 11 hàm WASI cho Linux (gọi nhân) và Windows (gọi `kernel32`, `bcrypt`).
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| Kiểm biên con trỏ sai (lệch 1 byte, độ dài 0 đúng mép) | Cùng bộ ca với ARM64 trên cả hai hệ: 2 805 lệnh gọi mỗi hệ khớp Node; đổi `jae` thành `ja` thì bị bắt | Khớp |
+| Tách dòng lệnh Windows sai luật | Bản tham chiếu JS kiểm với 6 ví dụ trong tài liệu Microsoft; bản hợp ngữ so với Node trên 14 dòng lệnh; bỏ luật `""` trong ngoặc thì bị bắt | Khớp; chưa chạy trên Windows thật |
+| Đồng hồ sai mốc hoặc tràn số | Giờ thật lệch Date.now 0 ms trên cả hai hệ; đơn điệu nhân 128 bit rồi chia; quên trừ mốc 1601 thì bị bắt | Khớp |
+| Lỗi đọc/ghi đổi sai errno (ống đóng, stdin đóng) | Ống đóng trả 64, stdin đóng trả 8 trên cả hai hệ; coi lỗi 109 khi đọc là lỗi thì bị bắt; đổi EBADF thành io trong bảng Linux thì bị bắt | Khớp |
+| Bản `kernel32` giả lỏng hơn Windows nên che lỗi | Sửa bản giả giữ `rsi`/`rdi` như Win64 (phát hiện khi viết bước này), đổi lỗi cố ý cũ sang vòng đọc để vẫn bắt được | Qua; vẫn chỉ là bản giả |

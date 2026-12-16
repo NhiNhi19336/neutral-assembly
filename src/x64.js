@@ -25,6 +25,7 @@
 const { readUleb, readSleb } = require("./leb.js");
 const B = require("./bang-ma.js");
 const A = require("./arm64.js");                     // dùng chung phần đọc mô-đun, mã bẫy, câu báo bẫy
+const W = require("./x64-wasi.js");
 
 const I32 = 0x7f, I64 = 0x7e, F32 = 0x7d, F64 = 0x7c, V128 = 0x7b;
 const FUNCREF = 0x70, EXTERNREF = 0x6f;
@@ -39,7 +40,7 @@ const opName = c => (B.BY_CODE.get(c) ? `@${c} (${B.BY_CODE.get(c).ref})` : `@${
 // Lệnh bộ dịch được phép sinh, kèm đời chip cần có. Bài thử dịch tệp ra, đọc ngược bằng llvm-objdump và đòi mọi lệnh nằm
 // trong danh sách này (để không lỡ dùng lệnh của chip mới hơn Ivy Bridge).
 const LENH_DUOC_DUNG = {
-  "x86-64": "add and bsf bsr btc btr call cdq cmove cmp cqo cld dec div idiv imul inc ja jae jb jbe je jle jmp jne jp js lea mov movabs movsb movsq movsx movsxd movzx neg or pop push rep ret rol ror sar seta setae setb setbe sete setg setge setl setle setne setnp setp shl shr std stosb stosq sub syscall test xor",
+  "x86-64": "add and bsf bsr btc btr call cdq cmove cmp cqo cld dec div idiv imul inc ja jae jb jbe je jle jmp jne jp js lea mov movabs movsb movsq movsx movsxd movzx mul neg or pop push rep ret rol ror sar seta setae setb setbe sete setg setge setl setle setne setnp setp shl shr std stosb stosq sub syscall test xor",
   SSE: "addss subss mulss divss sqrtss minss maxss ucomiss movss cvtsi2ss cvttss2si xorps andps orps movd movq",
   SSE2: "addsd subsd mulsd divsd sqrtsd minsd maxsd ucomisd movsd cvtsi2sd cvttsd2si cvtsd2ss cvtss2sd andpd orpd xorpd",
   "SSE4.1": "roundss roundsd",
@@ -106,8 +107,14 @@ function compile(bytes, opts = {}) {
   if (os !== "linux" && os !== "windows") throw new X64Error(`hệ điều hành ${os} chưa hỗ trợ (linux hoặc windows)`);
   const hasV128 = m.types.some(t => t.params.includes(V128) || t.results.includes(V128)) || m.codes.some(c => c.locals.includes(V128)) || m.globals.some(g => g.type === V128);
   if (hasV128) throw new X64Error("v128 (SIMD) chưa hỗ trợ ở bước này của x86-64");
-  if (m.imports.length) throw new X64Error(`hàm nhập ${m.imports[0].module}.${m.imports[0].name} chưa hỗ trợ (x86-64 chưa có WASI)`);
-  if (opts.mode === "wasi") throw new X64Error("chế độ wasi chưa có ở x86-64");
+  W.checkImports(m, X64Error);
+  // chế độ: "wasi" = chương trình WASI (tệp chạy tự gọi _start của mô-đun, đối số và biến môi trường lấy từ hệ điều hành),
+  // "goi" = đọc lệnh gọi từ stdin. Mặc định: có nhập WASI và xuất _start () -> () thì là "wasi" (như ARM64).
+  const startExp = m.exports.find(e => e.kind === 0 && e.name === "_start");
+  const isCmd = !!startExp && m.types[m.funcTypes[startExp.index]].params.length === 0 && m.types[m.funcTypes[startExp.index]].results.length === 0;
+  const mode = opts.mode || (m.imports.length && isCmd ? "wasi" : "goi");
+  if (mode !== "wasi" && mode !== "goi") throw new X64Error(`chế độ ${mode} không có (wasi hoặc goi)`);
+  if (mode === "wasi" && !isCmd) throw new X64Error("chế độ wasi cần hàm xuất _start không tham số, không kết quả");
   const capPages = Math.min(opts.maxPages ?? (m.memory ? (m.memory.max ?? 256) : 0), 65536);
   if (m.memory && m.memory.min > capPages) throw new X64Error(`bộ nhớ cần ${m.memory.min} trang, vượt trần ${capPages}`);
   for (const d of m.data) {
@@ -126,7 +133,7 @@ function compile(bytes, opts = {}) {
     if (e.offset + e.items.length > m.tables[e.table].min) throw new X64Error("đoạn phần tử vượt bảng ban đầu (WebAssembly cũng báo lỗi khi nạp)");
   }
   m.canon = m.types.map(t => m.types.findIndex(x => x.params.join() === t.params.join() && x.results.join() === t.results.join()));
-  m.cap = capPages; m.os = os; m.mode = "goi";
+  m.cap = capPages; m.os = os; m.mode = mode; m.startFn = isCmd ? startExp.index : null;
   const out = [];
   let labelN = 0;
   const newLabel = () => `.L${labelN++}`;
@@ -134,7 +141,8 @@ function compile(bytes, opts = {}) {
   out.unshift(`// Sinh bởi src/x64.js từ một mô-đun @_x. Đích: x86-64 ${os === "linux" ? "Linux, ELF tĩnh, gọi thẳng nhân" : "Windows, PE, chỉ gọi kernel32.dll"}; lệnh tới mức Ivy Bridge.`,
     "    .intel_syntax noprefix", "    .text", "    .p2align 4");
   emitRuntime(m, out, opts);
-  const funcs = m.funcTypes.map((t, i) => ({ index: i, params: m.types[t].params, results: m.types[t].results, name: (m.exports.find(e => e.kind === 0 && e.index === i) || {}).name }));
+  const funcs = m.funcTypes.map((t, i) => ({ index: i, params: m.types[t].params, results: m.types[t].results, name: (m.exports.find(e => e.kind === 0 && e.index === i) || {}).name,
+    ...(i < m.nimp ? { import: m.imports[i].module + "." + m.imports[i].name } : {}) }));
   return { asm: out.join("\n") + "\n", funcs, capPages, module: m, wide: false, os };
 }
 
@@ -529,6 +537,11 @@ function emitRuntime(m, out, opts) {
   const winRet = () => { P("mov rsp, rbx"); P("pop rbx"); };
   out.push("", "    .globl _start", "_start:");
   P("mov qword ptr [rip + __sp0], rsp");
+  if (m.mode === "wasi" && !win) {
+    // giữ địa chỉ argc/argv/envp mà Linux đặt ở đỉnh ngăn xếp; bỏ qua SIGPIPE để ghi vào ống đã đóng trả lỗi pipe (64)
+    P("mov qword ptr [rip + __argp], rsp");
+    P("mov edi, 13"); P("lea rsi, [rip + __sigign]"); P("xor edx, edx"); P("mov r10d, 8"); P(`mov eax, ${W.SYS.rt_sigaction}`); P("syscall");
+  }
   imm("rax", opts.stackBytes || 1 << 20); P("mov r12, rsp"); P("sub r12, rax");     // cho phép 1 MiB ngăn xếp
   P("lea r13, [rip + __globals]");
   imm("r14", minBytes);
@@ -539,6 +552,7 @@ function emitRuntime(m, out, opts) {
       P("test rax, rax"); P("jz __nomem"); P("mov r15, rax");
       if (minBytes) { P("mov rax, r14"); P("call __commit"); P("test rax, rax"); P("jz __nomem"); }
     } else P("lea r15, [rip + __mem]");
+    if (m.mode === "wasi") P("call __wargs");     // đối số, biến môi trường theo kiểu Linux (src/x64-wasi.js)
   } else P("lea r15, [rip + __mem]");
   // Thứ tự như WebAssembly: đoạn phần tử chủ động trước, rồi đoạn dữ liệu chủ động; chép xong thì bỏ. Biên đã kiểm lúc dịch.
   m.elems.forEach((e, j) => {
@@ -553,6 +567,7 @@ function emitRuntime(m, out, opts) {
     P(`lea rcx, [rip + __data${i}]`); P(`mov r8, qword ptr [rip + __dlen${i}]`); P("call __minit"); P(`mov qword ptr [rip + __dlen${i}], 0`);
   });
   if (m.start !== null) { P("lea rdi, [rip + __args]"); P(`call f${m.start}`); }
+  if (m.mode === "wasi") { P("lea rdi, [rip + __args]"); P(`call f${m.startFn}`); P("xor edi, edi"); P("jmp __exit"); }   // _start trở về bình thường: mã thoát 0
   const entry = () => { P("lea rax, [rip + __ftab]"); P("mov rcx, rbx"); P("shl rcx, 4"); P("add rax, rcx"); };
   Lb(".Lloop");
   P("lea rdi, [rip + __args]"); P("mov esi, 8"); P("call __read_exact"); P("test eax, eax"); P("jz .Lexit");
@@ -627,6 +642,7 @@ function emitRuntime(m, out, opts) {
   Lb(".Ltcb"); P("lea rsi, [rsi + rcx*8 - 8]"); P("lea rdi, [rdi + rcx*8 - 8]"); P("std"); P("rep movsq"); P("cld"); P("ret");
   // __tfill(rdi đích, rsi giá trị, rdx số ô, rcx gốc bảng, r8 cỡ bảng)
   Lb("__tfill"); P("lea rax, [rdi + rdx]"); P("cmp rax, r8"); P("ja __trap_table"); P("lea rdi, [rcx + rdi*8]"); P("mov rax, rsi"); P("mov rcx, rdx"); P("rep stosq"); P("ret");
+  W.emitWasi(m, out);
   for (const [k, n] of Object.entries(TRAPS)) { Lb(`__trap_${k}`); P(`mov edi, ${n}`); P("jmp __trap"); }
   // bẫy: trả ngăn xếp về chỗ ban đầu (khung vừa vượt có thể nằm ngoài vùng ngăn xếp), in câu báo, thoát 100 + loại
   Lb("__trap"); P("mov rsp, qword ptr [rip + __sp0]"); P("cld"); P("mov ebx, edi");
@@ -643,6 +659,7 @@ function emitRuntime(m, out, opts) {
   out.push("__tlen:"); msgs.forEach(s => P(`.quad ${s.length}`));
   out.push("__tmsg:"); msgs.forEach(s => { P(`.ascii "${s.slice(0, -1)}\\n"`); P(`.zero ${64 - s.length}`); });
   if (win) out.push("__nomsg:", `    .ascii "${NOMEM.slice(0, -1)}\\n"`);
+  W.wasiData(m, out);
   out.push("    .p2align 3", "__globals:");
   m.globals.forEach(g => P(`.quad ${g.init.v}`));
   if (!m.globals.length) P(".quad 0");
@@ -655,6 +672,7 @@ function emitRuntime(m, out, opts) {
   m.data.forEach((dd, i) => { out.push(`__data${i}:`); if (dd.bytes.length) P(`.byte ${[...dd.bytes].join(", ")}`); });
   out.push("", "    .bss", "    .p2align 4", "__sp0:", "    .zero 8", "__hdr:", "    .zero 8", "__args:", `    .zero ${8 * (maxArgs + 1)}`);
   if (win) out.push("__h0:", "    .zero 8", "__h1:", "    .zero 8", "__h2:", "    .zero 8");
+  W.wasiBss(m, out);
   m.tables.forEach((t, i) => out.push("    .p2align 3", `__tab${i}:`, `    .zero ${8 * Math.max(t.cap, 1)}`));
   // Linux: bộ nhớ tuyến tính nằm sẵn trong .bss (nhân chỉ cấp trang thật khi chạm tới). Windows: xin bằng VirtualAlloc lúc chạy.
   out.push("    .p2align 12", "__mem:", `    .zero ${win || !m.cap ? 16 : capBytes}`);
@@ -663,18 +681,21 @@ const NOMEM = "wasm: không xin được bộ nhớ\n";
 
 // Ghép hợp ngữ ra tệp chạy được bằng LLVM (clang + ld.lld cho Linux; clang + llvm-dlltool + lld-link cho Windows).
 // Trả đường dẫn tệp. dir: thư mục tạm của bên gọi.
-const K32 = ["GetStdHandle", "ReadFile", "WriteFile", "ExitProcess", "VirtualAlloc"];
+const K32 = ["GetStdHandle", "ReadFile", "WriteFile", "ExitProcess", "VirtualAlloc", ...W.K32_WASI];
 function link(asm, os, dir, dest) {
   const cp = require("child_process"), fs = require("fs"), path = require("path");
   const s = path.join(dir, "p.s"); fs.writeFileSync(s, asm);
   if (os === "windows") {
-    const o = path.join(dir, "p.obj"), def = path.join(dir, "k32.def"), lib = path.join(dir, "k32.lib");
-    fs.writeFileSync(def, "LIBRARY kernel32.dll\nEXPORTS\n" + K32.join("\n") + "\n");
+    const o = path.join(dir, "p.obj"), libs = [];
+    for (const [dll, names] of [["kernel32", K32], ["bcrypt", W.BCRYPT]]) {     // chỉ hàm nào mã dùng tới mới vào bảng nhập
+      const def = path.join(dir, dll + ".def"), lib = path.join(dir, dll + ".lib");
+      fs.writeFileSync(def, `LIBRARY ${dll}.dll\nEXPORTS\n` + names.join("\n") + "\n");
+      cp.execFileSync("llvm-dlltool", ["-m", "i386:x86-64", "-d", def, "-l", lib]); libs.push(lib);
+    }
     cp.execFileSync("clang", ["--target=x86_64-pc-windows-msvc", "-c", s, "-o", o]);
-    cp.execFileSync("llvm-dlltool", ["-m", "i386:x86-64", "-d", def, "-l", lib]);
     const exe = dest || path.join(dir, "p.exe");
     // ngăn xếp: xin sẵn 8 MiB (không có trang canh giữa chừng nên khung lớn không cần dò trang); bộ dịch tự bẫy sau 1 MiB
-    cp.execFileSync("lld-link", ["/nologo", "/subsystem:console", "/entry:_start", "/nodefaultlib", "/stack:0x800000,0x800000", o, lib, "/out:" + exe]);
+    cp.execFileSync("lld-link", ["/nologo", "/subsystem:console", "/entry:_start", "/nodefaultlib", "/stack:0x800000,0x800000", o, ...libs, "/out:" + exe]);
     return exe;
   }
   const o = path.join(dir, "p.o"), elf = dest || path.join(dir, "p");

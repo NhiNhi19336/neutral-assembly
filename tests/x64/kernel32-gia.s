@@ -6,11 +6,15 @@
 //   - lúc vào hàm, ngăn xếp phải canh 16 byte (rsp + 8 chia hết cho 16), sai thì thoát 90;
 //   - ghi rác vào 32 byte trống (shadow space) của bên gọi, và xoá rác mọi thanh ghi Win64 cho phép hỏng
 //     (rax, rcx, rdx, r8 - r11, xmm0 - xmm5) trước khi về, nên bên gọi giữ gì ở đó là lộ ngay;
-//   - ReadFile và WriteFile mỗi lần chỉ đọc/ghi tối đa 5 byte, để thử vòng đọc/ghi dở dang;
-//     hết dữ liệu thì ReadFile trả FALSE (như ống bị đóng trên Windows);
+//   - ReadFile mỗi lần chỉ đọc tối đa 5 byte, để thử vòng đọc dở dang; hết dữ liệu thì trả FALSE (như ống bị đóng
+//     trên Windows). WriteFile ghi hết rồi mới về, như Windows với ống và cửa sổ lệnh chặn;
 //   - VirtualAlloc: giữ chỗ (MEM_RESERVE) bằng mmap không quyền, xin dùng (MEM_COMMIT) bằng mprotect, nên chạm
-//     trang chưa xin là chết tín hiệu SIGSEGV. Tham số lạ thì thoát 93.
-// Tay cầm (handle) stdin/stdout/stderr là 0x1000 + số fd Linux.
+//     trang chưa xin là chết tín hiệu SIGSEGV; giữ chỗ và xin dùng một lần (MEM_COMMIT | MEM_RESERVE) bằng mmap
+//     đọc ghi. Tham số lạ thì thoát 93.
+//   - ReadFile/WriteFile hỏng thì đặt mã lỗi cho GetLastError như Windows: hết dữ liệu 109 (ERROR_BROKEN_PIPE),
+//     EBADF 6, EPIPE 232, còn lại 31. Bỏ qua SIGPIPE ngay từ GetStdHandle (Windows không có tín hiệu này).
+// Tay cầm (handle) stdin/stdout/stderr là 0x1000 + số fd Linux. Các hàm cho WASI viết bằng C ở kernel32-gia-wasi.c,
+// gọi qua vỏ BOC bên dưới (vẫn kiểm canh ngăn xếp lúc vào và xoá rác thanh ghi lúc về).
     .intel_syntax noprefix
     .text
 .macro VAO
@@ -48,6 +52,18 @@ k32_la:
 
 k32_GetStdHandle:
     VAO
+    push rsi                      // rsi, rdi: Win64 bắt bên được gọi giữ nguyên
+    push rdi
+    push rcx
+    mov edi, 13                   // rt_sigaction(SIGPIPE, SIG_IGN)
+    lea rsi, [rip + k32_sigign]
+    xor edx, edx
+    mov r10d, 8
+    mov eax, 13
+    syscall
+    pop rcx
+    pop rdi
+    pop rsi
     mov eax, -10
     sub eax, ecx                  // -10 -> 0, -11 -> 1, -12 -> 2
     cmp eax, 2
@@ -61,6 +77,8 @@ k32_ReadFile:
     test r9, r9
     jz k32_la
     mov dword ptr [r9], 0
+    push rsi
+    push rdi
     push r9
     lea rdi, [rcx - 0x1000]       // fd
     mov rsi, rdx
@@ -76,8 +94,10 @@ k32_ReadFile:
     mov dword ptr [r9], eax
     mov eax, 1
     jmp 3f
-2:  xor eax, eax                  // hết dữ liệu hoặc lỗi: FALSE
-3:  VE
+2:  call k32_datloi               // hết dữ liệu hoặc lỗi: FALSE
+3:  pop rdi
+    pop rsi
+    VE
 k32_WriteFile:
     VAO
     cmp qword ptr [rsp + 40], 0
@@ -85,23 +105,46 @@ k32_WriteFile:
     test r9, r9
     jz k32_la
     mov dword ptr [r9], 0
+    push rsi
+    push rdi
     push r9
     lea rdi, [rcx - 0x1000]
     mov rsi, rdx
-    mov edx, r8d
-    cmp edx, 5
-    jbe 1f
-    mov edx, 5
-1:  mov eax, 1                    // write
+    mov edx, r8d                  // rdx = số byte còn phải ghi
+1:  test rdx, rdx
+    jz 2f
+    mov eax, 1                    // write (syscall giữ rdi, rsi, rdx)
     syscall
-    pop r9
     test rax, rax
-    js 2f
-    mov dword ptr [r9], eax
+    js 4f
+    add rsi, rax
+    sub rdx, rax
+    mov r9, qword ptr [rsp]
+    add dword ptr [r9], eax
+    jmp 1b
+2:  pop r9
     mov eax, 1
     jmp 3f
-2:  xor eax, eax
-3:  VE
+4:  pop r9
+    call k32_datloi
+3:  pop rdi
+    pop rsi
+    VE
+// rax = kết quả read/write (0 hoặc -errno) -> k32_loi theo mã Windows; trả rax = 0 (FALSE)
+k32_datloi:
+    mov ecx, 109
+    test rax, rax
+    jz 1f
+    mov ecx, 6
+    cmp rax, -9
+    je 1f
+    mov ecx, 232
+    cmp rax, -32
+    je 1f
+    mov ecx, 31
+1:  mov dword ptr [rip + k32_loi], ecx
+    xor eax, eax
+    ret
 k32_ExitProcess:
     VAO
     mov edi, ecx
@@ -109,6 +152,8 @@ k32_ExitProcess:
     syscall
 k32_VirtualAlloc:
     VAO
+    push rsi
+    push rdi
     cmp r8d, 0x2000               // MEM_RESERVE, địa chỉ 0, PAGE_NOACCESS
     jne 1f
     test rcx, rcx
@@ -127,7 +172,25 @@ k32_VirtualAlloc:
     jbe 4f
     xor eax, eax
     jmp 4f
-1:  cmp r8d, 0x1000               // MEM_COMMIT, PAGE_READWRITE
+1:  cmp r8d, 0x3000               // MEM_COMMIT | MEM_RESERVE, địa chỉ 0, PAGE_READWRITE
+    jne 5f
+    test rcx, rcx
+    jnz k32_la
+    cmp r9d, 4
+    jne k32_la
+    xor edi, edi
+    mov rsi, rdx
+    mov edx, 3
+    mov r10d, 0x22
+    mov r8, -1
+    xor r9d, r9d
+    mov eax, 9
+    syscall
+    cmp rax, -4096
+    jbe 4f
+    xor eax, eax
+    jmp 4f
+5:  cmp r8d, 0x1000               // MEM_COMMIT, PAGE_READWRITE
     jne k32_la
     cmp r9d, 4
     jne k32_la
@@ -143,9 +206,39 @@ k32_VirtualAlloc:
     mov rax, rdi
     jz 4f
     xor eax, eax
-4:  VE
+4:  pop rdi
+    pop rsi
+    VE
+
+// vỏ cho hàm C (ms_abi): cất địa chỉ về ra chỗ riêng để hàm C thấy đúng khung ngăn xếp của bên gọi (đối số thứ 5 trở đi)
+.macro BOC ten
+k32_\ten:
+    VAO
+    pop qword ptr [rip + k32_ve]
+    call c_\ten
+    push qword ptr [rip + k32_ve]
+    VE
+.endm
+    BOC GetCommandLineW
+    BOC GetEnvironmentStringsW
+    BOC WideCharToMultiByte
+    BOC GetLastError
+    BOC GetSystemTimeAsFileTime
+    BOC QueryPerformanceCounter
+    BOC QueryPerformanceFrequency
+    BOC GetCurrentProcess
+    BOC GetCurrentThread
+    BOC GetProcessTimes
+    BOC GetThreadTimes
+    BOC SwitchToThread
+    BOC BCryptGenRandom
 
     .data
+    .p2align 3
+k32_ve: .quad 0
+k32_sigign: .quad 1, 0, 0, 0
+    .globl k32_loi
+k32_loi: .long 0
     .p2align 3
     .globl __imp_GetStdHandle, __imp_ReadFile, __imp_WriteFile, __imp_ExitProcess, __imp_VirtualAlloc
 __imp_GetStdHandle: .quad k32_GetStdHandle
@@ -153,3 +246,29 @@ __imp_ReadFile:     .quad k32_ReadFile
 __imp_WriteFile:    .quad k32_WriteFile
 __imp_ExitProcess:  .quad k32_ExitProcess
 __imp_VirtualAlloc: .quad k32_VirtualAlloc
+    .globl __imp_GetCommandLineW
+__imp_GetCommandLineW: .quad k32_GetCommandLineW
+    .globl __imp_GetEnvironmentStringsW
+__imp_GetEnvironmentStringsW: .quad k32_GetEnvironmentStringsW
+    .globl __imp_WideCharToMultiByte
+__imp_WideCharToMultiByte: .quad k32_WideCharToMultiByte
+    .globl __imp_GetLastError
+__imp_GetLastError: .quad k32_GetLastError
+    .globl __imp_GetSystemTimeAsFileTime
+__imp_GetSystemTimeAsFileTime: .quad k32_GetSystemTimeAsFileTime
+    .globl __imp_QueryPerformanceCounter
+__imp_QueryPerformanceCounter: .quad k32_QueryPerformanceCounter
+    .globl __imp_QueryPerformanceFrequency
+__imp_QueryPerformanceFrequency: .quad k32_QueryPerformanceFrequency
+    .globl __imp_GetCurrentProcess
+__imp_GetCurrentProcess: .quad k32_GetCurrentProcess
+    .globl __imp_GetCurrentThread
+__imp_GetCurrentThread: .quad k32_GetCurrentThread
+    .globl __imp_GetProcessTimes
+__imp_GetProcessTimes: .quad k32_GetProcessTimes
+    .globl __imp_GetThreadTimes
+__imp_GetThreadTimes: .quad k32_GetThreadTimes
+    .globl __imp_SwitchToThread
+__imp_SwitchToThread: .quad k32_SwitchToThread
+    .globl __imp_BCryptGenRandom
+__imp_BCryptGenRandom: .quad k32_BCryptGenRandom

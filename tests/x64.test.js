@@ -5,7 +5,8 @@
 // máy Linux x86-64 rồi so từng kết quả với cùng mô-đun chạy bằng WebAssembly trên Node. Cách so giống bài ARM64
 // (tests/arm64.test.js), dùng lại các mô-đun thử ở tests/arm64/. Thêm hai bước riêng cho x86-64:
 //   1. mọi lệnh máy trong tệp đã ghép phải nằm trong danh sách lệnh chip Ivy Bridge (i5-3230M) có;
-//   2. bản Windows (PE) được ghép và kiểm cấu trúc (chỉ nhập 5 hàm kernel32), nhưng KHÔNG chạy được ở đây.
+//   2. bản Windows (PE) được ghép và kiểm cấu trúc (chỉ nhập kernel32, thêm bcrypt khi có random_get), nhưng KHÔNG chạy
+//      được ở đây; phần riêng của Windows chạy thử bằng kernel32 giả (mục 6, 7).
 // Máy không phải Linux x86-64 hoặc thiếu clang/ld.lld thì các bài cần chạy được bỏ qua và ghi rõ lý do.
 "use strict";
 const test = require("node:test");
@@ -382,6 +383,149 @@ test("mã không tới được có đủ loại số đi kèm vẫn dịch đư
   assert.equal(r.x.filter(x => x.trap === "unreachable").length, 4);
 });
 
+// ---------------- 5. WASI preview1 (bước 1: 11 hàm, Linux) ----------------
+// Cùng bộ ca với ARM64: bên Node chạy node:wasi trong tiến trình con, bên x86-64 chạy thẳng tệp ELF. Đồng hồ và số ngẫu
+// nhiên khác nhau mỗi lần nên chỉ so mã lỗi; giá trị đồng hồ kiểm riêng.
+const WX = require("./x64/wasi.js");
+const WREAD = f => fs.readFileSync(path.join(__dirname, "arm64", f), "utf8");
+let WG = null;
+const wgoi = () => WG || (WG = build(WREAD("wasi-goi.lenh")));
+const wcalls = (b, calls) => { const parts = calls.map(([name, args]) => { const f = b.funcs.find(x => x.name === name), buf = Buffer.alloc(8 * (1 + args.length));
+  buf.writeBigUInt64LE(BigInt(f.index), 0); args.forEach((x, j) => buf.writeBigUInt64LE(WX.u64(x), 8 + 8 * j)); return buf; }); return Buffer.concat(parts); };
+
+test("WASI: 11 hàm gọi trực tiếp với con trỏ giữa, sát mép, đúng mép, ngoài bộ nhớ, fd lạ, đồng hồ lạ, hơn 1024 iovec: x86-64 khớp Node", { skip: skipRun, timeout: 600000 }, (t) => {
+  const b = wgoi();
+  let total = 0, known = 0; const tally = {};
+  for (let seed = 1; seed <= 12; seed++) {
+    const calls = WX.wasiCalls(seed, 120), r = WX.wasiCompare(TMP, b, calls);
+    assert.deepEqual(r.bad.slice(0, 5), [], `hạt ${seed}`); known += r.known;
+    calls.forEach((c, k) => { if (c[0].startsWith("w_")) { const key = r.res[k]; tally[key] = (tally[key] || 0) + 1; } });
+    total += calls.length;
+  }
+  t.diagnostic(`${total} lệnh gọi; mã trả của hàm WASI (bên x86-64): ${Object.entries(tally).map(([k, v]) => k + "×" + v).join(" ")}; ${known} ca args_get/environ_get danh sách rỗng Node trả 28`);
+  for (const e of ["0", "8", "28", "61"]) assert.ok(tally[e] > 5, `ít ca trả ${e}`);
+});
+
+test("WASI: hai bài mẫu và chương trình thử chạy thẳng (đối số, biến môi trường, stdin, stderr, mã thoát): x86-64 khớp Node", { skip: skipRun, timeout: 600000 }, (t) => {
+  const cases = [];
+  const xin = build(fs.readFileSync(path.join(ROOT, "vi-du", "xin-chao-wasi.lenh"), "utf8"));
+  const doi = build(fs.readFileSync(path.join(ROOT, "vi-du", "doi-so-wasi.lenh"), "utf8"));
+  const ct = build(WREAD("wasi-chuong-trinh.lenh"));
+  cases.push([xin, ["xin-chao-wasi"], {}, ""]);
+  for (const args of [[], ["mot", "hai", "ba"], ["xin chào", "", "日本語", "@_x"], Array.from({ length: 60 }, (_, i) => "a" + i), ["x".repeat(5000)]])
+    cases.push([doi, ["doi-so-wasi", ...args], {}, ""]);
+  const bin = Buffer.from(Array.from({ length: 3000 }, (_, i) => (i * 37 + 11) & 255));
+  for (const [env, stdin] of [[{}, ""], [{ A: "1", B: "xin chào" }, "abc"], [{ K: "=", RONG: "" }, bin],
+    [Object.fromEntries(Array.from({ length: 40 }, (_, i) => ["BIEN_" + i, "gia tri " + i])), "dòng 1\ndòng 2\n"]])
+    cases.push([ct, ["chuong-trinh"], env, stdin]);
+  for (const [b, args, env, stdin] of cases) {
+    const a = WX.xWasi(b.elf, args, env, Buffer.from(stdin)), n = WX.nodeWasi(TMP, b.bytes, { args, env }, Buffer.from(stdin));
+    const tag = `${args[0]} ${args.length - 1} đối số, ${Object.keys(env).length} biến`;
+    assert.equal(a.code, n.code, tag + ": mã thoát");
+    assert.equal(a.stdout.toString("latin1"), n.stdout.toString("latin1"), tag + ": stdout");
+    assert.equal(a.stderr.toString("latin1"), n.stderr.toString("latin1"), tag + ": stderr");
+    if (b === ct) assert.match(a.stdout.toString(), /111111\n$/);
+  }
+  // args_get với danh sách không rỗng (argv = ["ab"], 3 byte) ở sát mép: mã thoát = errno
+  for (const [pp, pb] of [[65532, 65533], [65532, 65534], [65533, 0], [0, 65536], [100, 200]]) {
+    const b = build(`@0:3 lay wasi_snapshot_preview1 args_get 127 127 : 127\n@0:3 thoat wasi_snapshot_preview1 proc_exit 127 :\n@0:5 1\n@0:7 2 0 memory\n@0:1 _start\n@65 ${pp} @65 ${pb} @16 lay @16 thoat\n@11`);
+    const a = WX.xWasi(b.elf, ["ab"], {}, Buffer.alloc(0)), n = WX.nodeWasi(TMP, b.bytes, { args: ["ab"], env: {} });
+    assert.equal(a.code, n.code, `args_get(${pp}, ${pb})`);
+    assert.equal(a.stdout.length + a.stderr.length + n.stdout.length + n.stderr.length, 0); cases.push(null);
+  }
+  t.diagnostic(`${cases.length} lần chạy, mỗi lần so mã thoát, stdout, stderr`);
+});
+
+test("WASI: đồng hồ thật lệch Date.now dưới 10 giây, đồng hồ đơn điệu không lùi, độ phân giải đồng hồ 0..2 bằng Node", { skip: skipRun }, (t) => {
+  const b = wgoi();
+  const calls = [["w_clock", [0, "0", 1000]], ["doc32", [1000]], ["doc32", [1004]], ["w_clock", [1, "0", 1008]], ["w_yield", []], ["w_clock", [1, "0", 1016]],
+    ["doc32", [1008]], ["doc32", [1012]], ["doc32", [1016]], ["doc32", [1020]], ...[0, 1, 2, 3].flatMap(i => [["w_res", [i, 1024 + 8 * i]], ["doc32", [1024 + 8 * i]], ["doc32", [1028 + 8 * i]]])];
+  const q = cp.spawnSync(b.elf, [], { input: wcalls(b, calls) }), so = q.stdout, v = [];
+  for (let pos = 0; pos < so.length; pos += 8) { const cnt = so.readBigUInt64LE(pos); if (cnt) { pos += 8; v.push(so.readBigUInt64LE(pos)); } else v.push(null); }
+  const w64 = (lo, hi) => (v[hi] << 32n) | v[lo];
+  assert.equal(v[0], 0n);
+  const drift = Number(w64(1, 2) / 1000000n) - Date.now();
+  assert.ok(Math.abs(drift) < 10000, `lệch ${drift} ms`);
+  assert.ok(w64(8, 9) >= w64(6, 7), "đồng hồ đơn điệu lùi");
+  const res = [0, 1, 2, 3].map(i => [v[10 + 3 * i], w64(11 + 3 * i, 12 + 3 * i)]);
+  const node = WX.nodeWasi(TMP, b.bytes, { args: [], env: {}, calls: [0, 1, 2, 3].flatMap(i => [["w_res", [i, 2000 + 8 * i]], ["doc32", [2000 + 8 * i]]]) }).res;
+  for (const i of [0, 1, 2]) { assert.equal(res[i][0], 0n); assert.equal(String(res[i][1]), node[2 * i + 1], `độ phân giải đồng hồ ${i}`); }
+  t.diagnostic(`lệch ${drift} ms; độ phân giải đồng hồ 3 (luồng): x86-64 ${res[3][1]} ns, Node ${node[7]}`);
+});
+
+const PIPE_SRC = `@0:3 doc wasi_snapshot_preview1 fd_read 127 127 127 127 : 127
+@0:3 viet wasi_snapshot_preview1 fd_write 127 127 127 127 : 127
+@0:3 thoat wasi_snapshot_preview1 proc_exit 127 :
+@0:5 1
+@0:7 2 0 memory
+@0:11 0 16 0 0 0 64 0 0 0
+@0:1 _start
+@2 64 @3 64 @65 0 @65 0 @65 1 @65 8 @16 doc @13 1 @65 8 @40 2 0 @69 @13 1 @12 0 @11 @11
+@65 1 @65 0 @65 1 @65 8 @16 viet @16 thoat
+@11`;
+test("WASI: ghi vào ống đã đóng trả lỗi pipe (64) như Node, không bị tín hiệu SIGPIPE giết", { skip: skipRun, timeout: 60000 }, async () => {
+  const b = build(PIPE_SRC), wf = path.join(newDir(), "p.wasm"); fs.writeFileSync(wf, b.bytes);
+  fs.writeFileSync(wf + ".json", JSON.stringify({ args: ["p"], env: {} }));
+  // đọc stdin tới hết rồi mới ghi: đóng đầu đọc của stdout trước, chờ, rồi mới đóng stdin
+  const runClosed = (cmd, args) => new Promise(res => {
+    const ch = cp.spawn(cmd, args, { stdio: ["pipe", "pipe", "ignore"] });
+    ch.stdout.destroy();
+    setTimeout(() => ch.stdin.end(), 500);
+    ch.on("exit", (code, sig) => res({ code, sig }));
+  });
+  assert.deepEqual(await runClosed(process.execPath, ["--no-warnings", "-e", WX.WASI_CHILD, wf, wf + ".json", wf + ".out"]), { code: 64, sig: null }, "Node");
+  assert.deepEqual(await runClosed(b.elf, []), { code: 64, sig: null }, "x86-64");
+});
+
+// stdin đóng thật: readv trả EBADF, qua bảng errno ra 8 (Node mở lại fd 0 bằng /dev/null nên không so với Node được)
+const CLOSED_SRC = `@0:3 doc wasi_snapshot_preview1 fd_read 127 127 127 127 : 127
+@0:3 thoat wasi_snapshot_preview1 proc_exit 127 :
+@0:5 1
+@0:7 2 0 memory
+@0:11 0 16 0 0 0 4 0 0 0
+@0:1 _start
+@65 0 @65 0 @65 1 @65 8 @16 doc @16 thoat
+@11`;
+const closedStdin = elf => cp.spawnSync("sh", ["-c", 'exec <&- "$0"', elf]).status;
+test("WASI: đọc stdin đã đóng thật trả 8 (badf) qua bảng errno", { skip: skipRun }, () => {
+  assert.equal(closedStdin(build(CLOSED_SRC).elf), 8);
+});
+
+test("WASI: hàm nhập ngoài 11 hàm, sai chữ ký, chế độ wasi thiếu _start, chế độ lạ đều bị từ chối khi dịch, báo rõ", () => {
+  const head = "@0:5 1\n@0:7 2 0 memory\n";
+  const bad = [
+    [`@0:3 dong wasi_snapshot_preview1 fd_close 127 : 127\n${head}`, {}, /fd_close chưa hỗ trợ/],
+    [`@0:3 viet wasi_snapshot_preview2 fd_write 127 127 127 : 127\n${head}`, { fix: true }, /fd_write sai chữ ký WASI/],   // trình ghép chặn sai chữ ký trước, nên đổi tên mô-đun sau khi ghép
+    [`@0:3 nhuong wasi_snapshot_preview1 sched_yield : 127\n${head}@0:1 f : 127\n@16 nhuong @11`, { mode: "wasi" }, /_start/],
+    [`@0:3 nhuong wasi_snapshot_preview1 sched_yield : 127\n${head}@0:1 _start\n@16 nhuong @26 @11`, { mode: "chay" }, /chế độ chay/],
+  ];
+  for (const [src, opts, re] of bad) {
+    const bytes = Buffer.from(assemble(src).bytes);
+    if (opts.fix) bytes.set(Buffer.from("preview1"), bytes.indexOf("preview2"));
+    assert.throws(() => X.compile(bytes, opts), re);
+  }
+});
+
+test("cố ý làm hỏng phần WASI (5 kiểu lỗi): lần nào bài so với Node cũng phát hiện", { skip: skipRun, timeout: 600000 }, () => {
+  const b = wgoi(), doi = build(fs.readFileSync(path.join(ROOT, "vi-du", "doi-so-wasi.lenh"), "utf8")), cl = build(CLOSED_SRC);
+  const calls = WX.wasiCalls(1, 40);
+  const fuzzBad = asm => { try { return WX.wasiCompare(TMP, { ...b, elf: X.link(asm, "linux", newDir()) }, calls).bad.length > 0; } catch { return true; } };
+  const muts = [
+    ["kiểm biên cho địa chỉ đúng bằng cỡ bộ nhớ khi độ dài 0", b.asm, s => s.replace(/cmp (\w+), r14\n(\s+)jae (\.Lw\d+_oob)/g, "cmp $1, r14\n$2ja $3"), fuzzBad],
+    ["gộp 2048 iovec một lần (vượt IOV_MAX của Linux)", b.asm, s => s.replace(/cmp rdx, 1024/g, "cmp rdx, 2048"), fuzzBad],
+    ["bảng errno: EBADF thành io", cl.asm, s => s.replace(/(__errmap:\n\s+\.byte (\d+, ){9})8,/, "$129,"), asm => closedStdin(X.link(asm, "linux", newDir())) !== 8],
+    ["không chặn số đồng hồ > 3 (Linux có đồng hồ 4)", b.asm, s => s.replace(/cmp rdi, 3\n(\s+)ja (\.Lw\d+_inval)/g, "cmp rdi, 3\n$1nop"), fuzzBad],
+    ["argv bắt đầu lệch một ô (mất đối số 0)", doi.asm, s => s.replace(/add r8, 8\n/g, "add r8, 16\n"), asm => {
+      const elf = X.link(asm, "linux", newDir()), args = ["doi", "mot", "hai"];
+      return WX.xWasi(elf, args, {}).stdout.toString() !== WX.nodeWasi(TMP, doi.bytes, { args, env: {} }).stdout.toString(); }],
+  ];
+  for (const [name, asm0, f, found] of muts) {
+    const asm = f(asm0);
+    assert.notEqual(asm, asm0, `${name}: không tìm thấy chỗ để làm hỏng`);
+    assert.ok(found(asm), `${name}: bài so không phát hiện`);
+  }
+});
+
 const ALLOWED = new Set(Object.values(X.LENH_DUOC_DUNG).join(" ").split(" "));
 function mnemonics(file) {
   const txt = cp.execFileSync("llvm-objdump", ["-d", "--no-show-raw-insn", "--no-leading-addr", "-M", "intel", file], { maxBuffer: 1 << 28 }).toString();
@@ -411,14 +555,18 @@ test("tập lệnh: mọi lệnh máy trong các tệp đã ghép đều có tr�
 // Bản Windows chạy thử trên Linux: cùng hợp ngữ đích Windows, ghép thành ELF với kernel32 giả (tests/x64/kernel32-gia.s).
 // Cách này kiểm phần riêng của Windows trong bộ dịch (cách gọi Win64, canh ngăn xếp, vòng đọc/ghi dở dang, VirtualAlloc
 // giữ chỗ rồi xin dần khi memory.grow), không kiểm được bộ nạp PE và kernel32 thật.
-const K32GIA = path.join(__dirname, "x64", "kernel32-gia.s");
-function buildWinOnLinux(src) {
-  const bytes = assemble(src).bytes, r = X.compile(bytes, { os: "windows" }), d = newDir();
-  fs.writeFileSync(path.join(d, "p.s"), r.asm);
-  cp.execFileSync("clang", ["--target=x86_64-linux-gnu", "-c", path.join(d, "p.s"), "-o", path.join(d, "p.o")]);
-  cp.execFileSync("clang", ["--target=x86_64-linux-gnu", "-c", K32GIA, "-o", path.join(d, "k.o")]);
-  cp.execFileSync("ld.lld", ["-static", "-e", "_start", path.join(d, "p.o"), path.join(d, "k.o"), "-o", path.join(d, "p")]);
-  return { bytes, elf: path.join(d, "p"), funcs: r.funcs, asm: r.asm };
+const K32GIA = path.join(__dirname, "x64", "kernel32-gia.s"), K32GIAC = path.join(__dirname, "x64", "kernel32-gia-wasi.c");
+function linkWinOnLinux(asm) {
+  const d = newDir(), o = f => path.join(d, f), cc = a => cp.execFileSync("clang", ["--target=x86_64-linux-gnu", "-c", ...a]);
+  fs.writeFileSync(o("p.s"), asm);
+  cc([o("p.s"), "-o", o("p.o")]); cc([K32GIA, "-o", o("k.o")]);
+  cc(["-O2", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-mgeneral-regs-only", K32GIAC, "-o", o("kc.o")]);
+  cp.execFileSync("ld.lld", ["-static", "-e", "_start", o("p.o"), o("k.o"), o("kc.o"), "-o", o("p")]);
+  return o("p");
+}
+function buildWinOnLinux(src, opts = {}) {
+  const bytes = assemble(src).bytes, r = X.compile(bytes, { ...opts, os: "windows" });
+  return { bytes, elf: linkWinOnLinux(r.asm), funcs: r.funcs, asm: r.asm };
 }
 test("Windows (bản đích Windows chạy với kernel32 giả trên Linux): số nguyên, bộ nhớ, memory.grow, bẫy, bảng hàm, số thực khớp Node", { skip: skipRun, timeout: 900000 }, (t) => {
   let n = 0;
@@ -448,13 +596,10 @@ test("kernel32 giả bắt được lỗi gọi Win64 (3 kiểu lỗi cố ý): 
   const b = buildWinOnLinux(MEM), E = 65536;
   const calls = [["ghi64", [8, 5]], ["nap64", [8]], ["mo_rong", [1]], ["ghi32", [2 * E - 4, 7]], ["nap32", [2 * E - 4]], ["nap32", [2 * E - 3]], ["co", []]];
   assert.deepEqual(compare(b, calls).bad, []);
-  const relink = asm => { const d = newDir(); fs.writeFileSync(path.join(d, "p.s"), asm);
-    cp.execFileSync("clang", ["--target=x86_64-linux-gnu", "-c", path.join(d, "p.s"), "-o", path.join(d, "p.o")]);
-    cp.execFileSync("clang", ["--target=x86_64-linux-gnu", "-c", K32GIA, "-o", path.join(d, "k.o")]);
-    cp.execFileSync("ld.lld", ["-static", "-e", "_start", path.join(d, "p.o"), path.join(d, "k.o"), "-o", path.join(d, "p")]); return path.join(d, "p"); };
+  const relink = linkWinOnLinux;
   const muts = [
     ["không canh ngăn xếp 16 byte", s => s.replace(/and rsp, -16\n    sub rsp, 48/g, "sub rsp, 48")],
-    ["giữ số fd ở r10 (Win64 cho phép bên được gọi làm hỏng) thay vì r12", s => s.replace("mov r12d, edi", "mov r10d, edi").replace("mov edi, r12d", "mov edi, r10d")],
+    ["vòng đọc giữ số byte còn thiếu ở r10 (Win64 cho phép bên được gọi làm hỏng) thay vì rbx", s => s.replace(/__read_exact:[^]*?\.Lrret:/, x => x.replace(/rbx/g, "r10").replace("push r10", "push rbx").replace("pop r10", "pop rbx"))],
     ["memory.grow quên xin trang (bỏ gọi __commit)", s => s.replace(/push rcx\n    push rdx\n    mov rax, rdx\n    shl rax, 16\n    call __commit/, "push rcx\n    push rdx\n    mov rax, rdx\n    shl rax, 16\n    mov eax, 1")],
   ];
   for (const [name, f] of muts) {
@@ -485,5 +630,124 @@ test("Windows: ghép ra tệp PE x86-64, chỉ nhập 5 hàm của kernel32.dll,
     assert.ok(names.length >= 4 && names.every(n => X.K32.includes(n)), names.join(","));
     const bad = [...mnemonics(exe)].filter(m => !ALLOWED.has(m));
     assert.deepEqual(bad, []);
+  }
+});
+
+// ---------------- 7. WASI trên Windows (bước 1), chạy bằng kernel32 giả ----------------
+// Dòng lệnh Windows là một chuỗi; tệp chạy tự tách đối số theo luật của C runtime Microsoft. Hàm tách dưới đây là bản
+// tham chiếu bằng JS, được kiểm với bảng ví dụ trong tài liệu Microsoft ("Parsing C command-line arguments") trước khi
+// dùng để tính đối số đưa cho Node.
+function ucrtArgs(cmd) {
+  const out = []; let i = 0, a = "", q = false;
+  for (; i < cmd.length && (q || (cmd[i] !== " " && cmd[i] !== "\t")); i++) if (cmd[i] === '"') q = !q; else a += cmd[i];
+  out.push(a);
+  for (;;) {
+    while (cmd[i] === " " || cmd[i] === "\t") i++;
+    if (i >= cmd.length) return out;
+    a = ""; q = false;
+    while (i < cmd.length && (q || (cmd[i] !== " " && cmd[i] !== "\t"))) {
+      if (cmd[i] === "\\") {
+        let n = 0; while (cmd[i] === "\\") { n++; i++; }
+        if (cmd[i] === '"') { a += "\\".repeat(n >> 1); if (n & 1) { a += '"'; i++; } } else a += "\\".repeat(n);
+      } else if (cmd[i] === '"') { if (q && cmd[i + 1] === '"') { a += '"'; i += 2; } else { q = !q; i++; } }
+      else a += cmd[i++];
+    }
+    out.push(a);
+  }
+}
+const MS_DOC = [[`"a b c" d e`, ["a b c", "d", "e"]], [`"ab\\"c" "\\\\" d`, ['ab"c', "\\", "d"]], [`a\\\\\\b d"e f"g h`, ["a\\\\\\b", "de fg", "h"]],
+  [`a\\\\\\"b c d`, ['a\\"b', "c", "d"]], [`a\\\\\\\\"b c" d e`, ["a\\\\b c", "d", "e"]], [`a"b"" c d`, ['ab" c d']]];
+test("tách dòng lệnh Windows (bản tham chiếu JS) khớp bảng ví dụ của Microsoft", () => {
+  for (const [cmd, want] of MS_DOC) assert.deepEqual(ucrtArgs("p.exe " + cmd).slice(1), want, cmd);
+  assert.deepEqual(ucrtArgs(`"C:\\Program Files\\p.exe" x`), ["C:\\Program Files\\p.exe", "x"]);
+});
+const xWin = (elf, cmd, env, stdin) => { const r = cp.spawnSync(elf, [cmd], { env, input: stdin || Buffer.alloc(0), maxBuffer: 1 << 26 }); return { code: r.status, stdout: r.stdout, stderr: r.stderr }; };
+const nodeEnv = env => Object.fromEntries(Object.entries(env).filter(([k]) => !k.startsWith("=")));
+let WGW = null;
+const wgoiWin = () => WGW || (WGW = buildWinOnLinux(WREAD("wasi-goi.lenh")));
+
+test("WASI Windows: 11 hàm gọi trực tiếp (cùng bộ ca với Linux) khớp Node", { skip: skipRun, timeout: 600000 }, (t) => {
+  const b = wgoiWin(); let total = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const calls = WX.wasiCalls(seed, 120), r = WX.wasiCompare(TMP, b, calls);
+    assert.deepEqual(r.bad.slice(0, 5), [], `hạt ${seed}`); total += calls.length;
+  }
+  t.diagnostic(`${total} lệnh gọi`);
+});
+
+const WIN_CMDS = ["p.exe", "p.exe mot hai ba", ...MS_DOC.map(([c]) => "p.exe " + c), `"C:\\Program Files\\p.exe"  "xin chào"  ""  日本語 😀 @_x`,
+  "p.exe \t a\tb ", `p.exe "x""y" "" ""`, "p.exe " + Array.from({ length: 60 }, (_, i) => "a" + i).join(" "), "p.exe " + "x".repeat(5000), ""];
+test("WASI Windows: chạy chương trình với dòng lệnh, biến môi trường (có biến =C: bị bỏ), stdin: khớp Node", { skip: skipRun, timeout: 600000 }, (t) => {
+  const doi = buildWinOnLinux(fs.readFileSync(path.join(ROOT, "vi-du", "doi-so-wasi.lenh"), "utf8")), ct = buildWinOnLinux(WREAD("wasi-chuong-trinh.lenh"));
+  const xin = buildWinOnLinux(fs.readFileSync(path.join(ROOT, "vi-du", "xin-chao-wasi.lenh"), "utf8"));
+  const cases = [[xin, "xin-chao.exe", {}, ""], ...WIN_CMDS.map(c => [doi, c, {}, ""])];
+  const bin = Buffer.from(Array.from({ length: 3000 }, (_, i) => (i * 37 + 11) & 255));
+  for (const [env, stdin] of [[{}, ""], [{ A: "1", B: "xin chào", "=C:": "=C:\\thu" }, "abc"], [{ K: "=", RONG: "" }, bin],
+    [Object.fromEntries(Array.from({ length: 40 }, (_, i) => ["BIEN_" + i, "giá trị " + i])), "dòng 1\ndòng 2\n"]])
+    cases.push([ct, "chuong-trinh.exe", env, stdin]);
+  for (const [b, cmd, env, stdin] of cases) {
+    const a = xWin(b.elf, cmd, env, Buffer.from(stdin)), n = WX.nodeWasi(TMP, b.bytes, { args: ucrtArgs(cmd), env: nodeEnv(env) }, Buffer.from(stdin));
+    const tag = `${JSON.stringify(cmd).slice(0, 40)}, ${Object.keys(env).length} biến`;
+    assert.equal(a.code, n.code, tag + ": mã thoát");
+    assert.equal(a.stdout.toString("latin1"), n.stdout.toString("latin1"), tag + ": stdout");
+    assert.equal(a.stderr.toString("latin1"), n.stderr.toString("latin1"), tag + ": stderr");
+  }
+  t.diagnostic(`${cases.length} lần chạy`);
+});
+
+test("WASI Windows: đồng hồ thật lệch Date.now dưới 10 giây, đơn điệu không lùi, độ phân giải 1, 1, 100, 100 như uvwasi", { skip: skipRun }, (t) => {
+  const b = wgoiWin();
+  const calls = [["w_clock", [0, "0", 1000]], ["doc32", [1000]], ["doc32", [1004]], ["w_clock", [1, "0", 1008]], ["w_yield", []], ["w_clock", [1, "0", 1016]],
+    ["doc32", [1008]], ["doc32", [1012]], ["doc32", [1016]], ["doc32", [1020]], ...[0, 1, 2, 3].flatMap(i => [["w_res", [i, 1024 + 8 * i]], ["doc32", [1024 + 8 * i]]]),
+    ["w_clock", [2, "0", 1100]], ["doc32", [1104]], ["w_clock", [3, "0", 1108]], ["doc32", [1112]]];
+  const r = WX.xCalls(b, calls), v = r.res.map(x => x === "" ? null : BigInt(x)), w64 = (lo, hi) => (v[hi] << 32n) | v[lo];
+  assert.equal(r.code, 0);
+  const drift = Number(w64(1, 2) / 1000000n) - Date.now();
+  assert.ok(Math.abs(drift) < 10000, `lệch ${drift} ms`);
+  assert.ok(w64(8, 9) >= w64(6, 7), "đồng hồ đơn điệu lùi");
+  assert.deepEqual([11, 13, 15, 17].map(k => v[k]), [1n, 1n, 100n, 100n]);
+  assert.deepEqual([18, 20].map(k => v[k]), [0n, 0n]);                 // đồng hồ CPU trả 0 (thành công); giá trị < 2^32 ns
+  t.diagnostic(`lệch ${drift} ms`);
+});
+
+test("WASI Windows: stdin đóng trả 8, ghi vào ống đã đóng trả 64 (không có SIGPIPE)", { skip: skipRun, timeout: 60000 }, async () => {
+  assert.equal(closedStdin(buildWinOnLinux(CLOSED_SRC).elf), 8);
+  const elf = buildWinOnLinux(PIPE_SRC).elf;
+  const code = await new Promise(res => {
+    const ch = cp.spawn(elf, [], { stdio: ["pipe", "pipe", "ignore"] });
+    ch.stdout.destroy(); setTimeout(() => ch.stdin.end(), 500); ch.on("exit", c => res(c));
+  });
+  assert.equal(code, 64);
+});
+
+test("cố ý làm hỏng phần WASI riêng của Windows (4 kiểu lỗi): lần nào bài so cũng phát hiện", { skip: skipRun, timeout: 600000 }, () => {
+  const doi = buildWinOnLinux(fs.readFileSync(path.join(ROOT, "vi-du", "doi-so-wasi.lenh"), "utf8")), ct = buildWinOnLinux(WREAD("wasi-chuong-trinh.lenh"));
+  const cl = buildWinOnLinux(CLOSED_SRC);                 // đọc stdin một lần rồi thoát với mã = errno
+  const runDiff = (b, cmd, env, stdin) => asm => { const a = xWin(linkWinOnLinux(asm), cmd, env, Buffer.from(stdin)), n = WX.nodeWasi(TMP, b.bytes, { args: ucrtArgs(cmd), env: nodeEnv(env) }, Buffer.from(stdin));
+    return a.code !== n.code || Buffer.compare(a.stdout, n.stdout) !== 0; };
+  const drift = asm => { const r = WX.xCalls({ ...wgoiWin(), elf: linkWinOnLinux(asm) }, [["w_clock", [0, "0", 1000]], ["doc32", [1004]]]);
+    return Math.abs(Number((BigInt(r.res[1]) << 32n) / 1000000n) - Date.now()) > 10000; };
+  const muts = [
+    ['"" trong ngoặc kép không còn là " thường', doi.asm, s => s.replace(/cmp byte ptr \[rsi \+ 1\], 34\n(\s+)jne \.Lwa_qt/, "jmp .Lwa_qt\n$1nop"), runDiff(doi, `p.exe "x""y" z`, {}, "")],
+    ["không bỏ biến môi trường bắt đầu bằng =", ct.asm, s => s.replace(/cmp eax, 61\n(\s+)je \.Lwa_ev1/, "nop\n$1nop"), runDiff(ct, "p.exe", { A: "1", "=C:": "=C:\\x" }, "")],
+    ["đọc: ống bị đóng (109) coi là lỗi thay vì hết dữ liệu", cl.asm, s => s.replace(/cmp eax, 109\n(\s+)je (\.Lw\d+_done)\n(\s+)cmp eax, 38/, "cmp eax, 38"), runDiff(cl, "p.exe", {}, "")],
+    ["giờ thật quên trừ mốc 1601 -> 1970", wgoiWin().asm, s => s.replace(/movabs rcx, 116444736000000000\n(\s+)sub rax, rcx/, "movabs rcx, 116444736000000000\n$1nop"), drift],
+  ];
+  for (const [name, asm0, f, found] of muts) {
+    const asm = f(asm0);
+    assert.notEqual(asm, asm0, `${name}: không tìm thấy chỗ để làm hỏng`);
+    assert.ok(found(asm), `${name}: bài so không phát hiện`);
+  }
+});
+
+test("WASI Windows: ghép ra PE chỉ nhập kernel32 (thêm bcrypt khi có random_get), đúng tập lệnh Ivy Bridge", { skip: !LLVM || !LINKW ? "thiếu clang, lld-link hoặc llvm-dlltool" : !hasObjdump ? "thiếu llvm-objdump" : false, timeout: 120000 }, () => {
+  for (const [f, dlls] of [["wasi-goi.lenh", ["bcrypt.dll", "kernel32.dll"]], ["wasi-chuong-trinh.lenh", null], ["../../vi-du/doi-so-wasi.lenh", ["kernel32.dll"]]]) {
+    const r = X.compile(assemble(WREAD(f)).bytes, { os: "windows" }), exe = X.link(r.asm, "windows", newDir());
+    const p = cp.execFileSync("llvm-objdump", ["-p", exe]).toString();
+    const got = [...p.matchAll(/DLL Name: (\S+)/g)].map(x => x[1].toLowerCase()).sort();
+    if (dlls) assert.deepEqual(got, dlls, f);
+    const names = [...p.matchAll(/^\s+\d+\s+(\w+)\s*$/gm)].map(x => x[1]);
+    assert.ok(names.every(n => X.K32.includes(n) || n === "BCryptGenRandom"), names.join(","));
+    assert.deepEqual([...mnemonics(exe)].filter(m => !ALLOWED.has(m)), [], f);
   }
 });
