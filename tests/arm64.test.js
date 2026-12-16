@@ -376,6 +376,20 @@ test("rẽ nhánh, br_table, if/else, vòng lặp, đệ quy, nhiều kết qu�
   assert.equal(r.arm.find((x, k) => calls[k][0] === "vo_tan").trap, "stack");
 });
 
+test("mã không tới được có đủ loại số đi kèm (hằng, biến, gọi, nạp/ghi, br_table, bảng, bộ nhớ khối, khối lồng) vẫn dịch được và chạy như Node", { skip: skipLLVM, timeout: 120000 }, () => {
+  const b = build(fs.readFileSync(path.join(__dirname, "arm64", "ma-chet.lenh"), "utf8"));
+  const calls = ["sau_unreachable", "sau_br", "sau_return", "sau_br_table", "sau_khoi_chet"]
+    .flatMap(n => [0, 1, 7, 0x7fffffff, 0xffffffff].map(v => [n, [v]]));
+  const r = compare(b, calls);
+  assert.deepEqual(r.bad, []);
+  assert.equal(r.arm.filter(x => x.trap === "unreachable").length, 4);
+  // có v128 trong đoạn chết thì mô-đun dịch theo ô 16 byte, vẫn phải đọc qua đúng
+  const bs = build(fs.readFileSync(path.join(__dirname, "arm64", "ma-chet-simd.lenh"), "utf8"));
+  const rs = compare(bs, [0, 1, 0xffffffff].map(v => ["sau_unreachable", [v]]));
+  assert.deepEqual(rs.bad, []);
+  assert.equal(rs.arm.filter(x => x.trap === "unreachable").length, 2);
+});
+
 test("các bài mẫu trong vi-du/ dịch ra ARM64 chạy đúng như Node", { skip: skipLLVM, timeout: 120000 }, () => {
   const read = f => fs.readFileSync(path.join(ROOT, "vi-du", f), "utf8");
   const cases = {

@@ -482,7 +482,7 @@ function compileFunc(m, fi, code, L, out, newLabel) {
         if (op === 2 || op === 3 || op === 4) { deadDepth++; blockType(); continue; }
         if (op === 11) { if (deadDepth > 0) { deadDepth--; continue; } }       // @11 của khối đang mở: xử lý bên dưới
         else if (op === 5) { if (deadDepth > 0) continue; }                    // @5 của if đang mở: xử lý bên dưới
-        else { skipImm(op); continue; }
+        else { p = skipImm(op, p); continue; }
       }
       if (emit) E(`// ${opName(op)}`);
       switch (op) {
@@ -732,7 +732,7 @@ function compileFunc(m, fi, code, L, out, newLabel) {
     if (ctrl.length) throw new Arm64Error(`hàm ${fi} thiếu @11`);
     return lines;
   };
-  function skipImm(op) {
+  function skipImm(op, p) {                                // đọc qua phần số đi kèm mã ở đoạn không tới được, trả vị trí mới
     const u = () => { const [, q] = readUleb(b, p); p = q; };
     if (op === 12 || op === 13 || op === 16 || (op >= 32 && op <= 36)) u();
     else if (op === 14) { let [n, q] = readUleb(b, p); p = q; for (n = Number(n) + 1; n--;) u(); }
@@ -757,6 +757,7 @@ function compileFunc(m, fi, code, L, out, newLabel) {
       if (imm === "mem" || imm === "ml") { u(); u(); } if (imm === "ml" || imm === "ln") p++; if (imm === "shf" || imm === "v16") p += 16;
     }
     else if (op > 0xfd) throw new Arm64Error(`mã có tiền tố ${opName(op)} chưa hỗ trợ ở bước này`);
+    return p;
   }
   function capPagesOf() { return m._cap; }
   run(false);                 // lượt đo maxH (nhãn sinh ra ở lượt này bị bỏ, không sao vì chỉ cần duy nhất)

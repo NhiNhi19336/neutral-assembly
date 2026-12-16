@@ -267,6 +267,8 @@ Còn chưa kiểm ở bước này: chip ARM thật (FPCR có thể khác, ví d
 
 Còn chưa kiểm ở bước này: Windows thật (bộ nạp PE, `kernel32` thật, Defender với tệp chưa ký); SIMD và WASI cho x86-64 chưa làm.
 
+Sửa lỗi ARM64 tìm thấy khi làm bước này: mã không tới được (sau `unreachable`, `br`, `return`, `br_table`) có lệnh mang số đi kèm (hằng, chỉ số biến, nạp/ghi…) làm bộ dịch ARM64 dừng với lỗi JavaScript, dù mô-đun hợp lệ. Hàm đọc qua phần số đứng ngoài phạm vi biến vị trí; nay nhận và trả vị trí. Bài thử mới `tests/arm64/ma-chet.lenh` (đủ loại số đi kèm, cả bảng, bộ nhớ khối, khối lồng) và `ma-chet-simd.lenh` (v128) chạy khớp Node trên ARM64 và x86-64; bản cũ chạy bài này thì hỏng.
+
 ## Còn mở
 
 - Bản x86-64 (mọi lệnh trừ SIMD, chưa WASI) mới chạy trên một máy Linux x86-64 và trên `kernel32` giả; tệp `.exe` chưa chạy trên Windows thật, chưa chạy trên chip Ivy Bridge thật (mới kiểm bằng danh sách lệnh).

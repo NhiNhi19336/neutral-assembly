@@ -373,6 +373,15 @@ test("phủ mã: cả 201 mã của WebAssembly 2.0 trừ SIMD đều có trong 
   assert.deepEqual(all.filter(o => !seen.has(o.key)).map(o => o.ref), []);
 });
 
+test("mã không tới được có đủ loại số đi kèm vẫn dịch được và chạy như Node (bài tests/arm64/ma-chet.lenh)", { skip: skipRun }, () => {
+  const b = build(fs.readFileSync(path.join(__dirname, "arm64", "ma-chet.lenh"), "utf8"));
+  const calls = ["sau_unreachable", "sau_br", "sau_return", "sau_br_table", "sau_khoi_chet"]
+    .flatMap(n => [0, 1, 7, 0x7fffffff, 0xffffffff].map(v => [n, [v]]));
+  const r = compare(b, calls);
+  assert.deepEqual(r.bad, []);
+  assert.equal(r.x.filter(x => x.trap === "unreachable").length, 4);
+});
+
 const ALLOWED = new Set(Object.values(X.LENH_DUOC_DUNG).join(" ").split(" "));
 function mnemonics(file) {
   const txt = cp.execFileSync("llvm-objdump", ["-d", "--no-show-raw-insn", "--no-leading-addr", "-M", "intel", file], { maxBuffer: 1 << 28 }).toString();
