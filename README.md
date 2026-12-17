@@ -170,6 +170,19 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 
 Chi tiết và các điểm còn mở ở `docs/RUI-RO.md`.
 
+## Thử dạy model / Teaching a small model
+
+Mình đã thử cho một model nhỏ học viết @_x, và nó viết được thật, dù còn sai:
+
+- Model: Qwen2.5-Coder-0.5B + LoRA, train trên Colab T4.
+- Dữ liệu: 3 000 bài @_x có mô tả tiếng Việt; bài nào cũng được ghép, chạy và khớp đáp số trước khi đưa vào.
+- Xuất GGUF q8_0 (khoảng 506 MB), chạy trên điện thoại Android qua Termux + llama.cpp.
+- Thử 5 bài đặt tên mới: đúng 4, sai 1. Điểm trên bộ bài chưa thấy chưa có.
+
+Mới là chạy thử đường đi, chưa phải model hoàn chỉnh. Model và dữ liệu không nằm trong repo.
+
+We tried teaching a small model to write @_x: Qwen2.5-Coder-0.5B with LoRA, trained on a Colab T4 with 3,000 @_x tasks (Vietnamese descriptions, each one assembled, run and checked before use). Exported to GGUF q8_0 (about 506 MB), it runs on an Android phone via Termux + llama.cpp. On 5 tasks with new names it got 4 right and 1 wrong; no score on the held-out set yet. This is a first end-to-end run, not a finished model, and neither the model nor the data is in this repo.
+
 ## English
 
 @_x is a neutral low-level notation: each `@N` is exactly one WebAssembly opcode byte in decimal (prefixed ops as `@252:k` / `@253:k` = prefix byte then LEB128 k; full WebAssembly 2.0 including 128-bit SIMD, 437 opcodes), and `.lenh` files assemble straight to `.wasm`. Programs can call WASI preview1 (46 imports checked against the witx spec). Status: work in progress, experimental, not fully verified. All 437 opcodes (WebAssembly 2.0 including SIMD, which goes to NEON) also compile straight to AArch64 assembly, and all 46 WASI preview1 imports are translated to Linux syscalls (files, directories, symlinks with sandbox checks, poll, signals, sockets); it is differentially tested against Node on qemu-aarch64 and on a small AArch64 emulator (both agree), and on one physical ARM64 chip so far (GitHub's ARM64 runner, Arm Neoverse N2, 15 Dec 2026: no failures, 11,942 native ELF runs identical to the emulator and matching Node; Android phones and Raspberry Pi not tried yet). The whole suite also passes on qemu set to a Cortex-A53, ARMv8.0 only. All opcodes except SIMD also compile to x86-64 (Linux ELF, or a Windows .exe that imports only kernel32, plus bcrypt for random_get; Ivy Bridge-era instructions only; all 46 WASI imports on Linux, 11 on Windows), tested against Node on Linux; the Windows build has not yet run on real Windows. To try it on a real ARM64 Linux machine, Raspberry Pi or Android/Termux: `pkg install git nodejs clang lld` (or apt), clone, then `node tools/thu-chip-that.js`; it writes `bao-cao-chip-arm64.txt` to send back. Human-language names live in separate name packs that map 1-1 to the numbers and never change the output bytes. The opcode table is checked mechanically against the spec source, every opcode is validated and round-tripped, and numeric ops are tested against an independent reference.
