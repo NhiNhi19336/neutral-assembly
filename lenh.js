@@ -9,7 +9,7 @@
 //   node lenh.js arm64 tep.lenh [-o tep.s] [--elf tep] [--dir ...]  dịch thẳng ra hợp ngữ ARM64 (mọi lệnh 2.0 kể cả SIMD, đủ 46 hàm WASI), --elf ghép bằng clang + ld.lld
 //   node lenh.js chay-arm64 tep.lenh <hàm> [số...]                 dịch ra ARM64, ghép, chạy trong bộ giả lập tools/gia-lap-arm64.js
 //   node lenh.js wasi-arm64 tep.lenh [đối số...]                   chương trình WASI dịch ra ARM64, chạy trong bộ giả lập
-//   node lenh.js x64   tep.lenh [-o tep.s] [--exe tep] [--os windows]  dịch thẳng ra hợp ngữ x86-64 (lệnh 2.0 trừ SIMD, chưa WASI), --exe ghép bằng clang + lld
+//   node lenh.js x64   tep.lenh [-o tep.s] [--exe tep] [--os windows] [--dir ...]  dịch thẳng ra hợp ngữ x86-64 (lệnh 2.0 trừ SIMD; WASI đủ 46 hàm trên Linux, 11 hàm trên Windows), --exe ghép bằng clang + lld
 //   node lenh.js chay-x64 tep.lenh <hàm> [số...]                   dịch ra x86-64, ghép, chạy thẳng (cần máy Linux x86-64)
 //   node lenh.js tach  tep.wasm [--goi ...] [--gon]                 đọc ngược .wasm ra .lenh
 //   node lenh.js doi   tep.lenh --tu goi/a.json --sang goi/b.json  đổi gói hiển thị (bỏ một bên = dạng @)
@@ -133,9 +133,9 @@ try {
     }
   } else if (cmd === "x64" || cmd === "chay-x64") {
     const X = require("./src/x64.js"), os = require("os"), path = require("path");
-    const out = opt("-o"), exeOut = opt("--exe"), osName = opt("--os") || "linux", g = opt("--goi");
+    const out = opt("-o"), exeOut = opt("--exe"), osName = opt("--os") || "linux", g = opt("--goi"), ds = dirs();
     const [file, fn, ...nums] = argv;
-    const r = X.compile(assemble(read(file, g)).bytes, { os: cmd === "chay-x64" ? "linux" : osName });
+    const r = X.compile(assemble(read(file, g)).bytes, { os: cmd === "chay-x64" ? "linux" : osName, dirs: ds });
     const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "lenh-x64-"));
     if (cmd === "x64") {
       const dest = out || file.replace(/\.lenh$/, "") + ".s";

@@ -7,14 +7,15 @@
 //   - Giữ rbx, rbp, rsi, rdi, r12 (tự cất) và r13..r15 (syscall và Win64 đều để yên).
 //   - Kiểm biên như Node: vùng [địa chỉ, địa chỉ + độ dài) cần địa chỉ < cỡ bộ nhớ và hết vùng <= cỡ bộ nhớ, kể cả độ
 //     dài 0; sai thì 61 (overflow). Kiểm hết mọi vùng trước, rồi mới đọc ghi hay gọi hệ thống.
-//   - Chỉ fd 0, 1, 2 (chưa có thư mục mở sẵn); fd khác trả 8 (badf). Đồng hồ 0..3, số khác trả 28.
+//   - Windows: chỉ fd 0, 1, 2, fd khác trả 8 (badf). Linux: bảng fd và thư mục mở sẵn ở src/x64-wasi-linux.js. Đồng hồ 0..3, số khác 28.
 //   - Đọc/ghi đã chuyển được một phần rồi mới gặp lỗi thì báo phần đã chuyển (như libuv), chưa chuyển gì thì báo lỗi.
 //   - Đối số và biến môi trường: hai hệ điều hành dùng chung một đoạn mã, đọc khối kiểu Linux [argc][argv..][0][envp..][0]
 //     do __argp trỏ tới. Linux: chính đỉnh ngăn xếp lúc khởi động. Windows: __wargs dựng khối này lúc khởi động từ
 //     GetCommandLineW và GetEnvironmentStringsW (đổi UTF-16 sang UTF-8, tách đối số theo luật của C runtime Microsoft).
 "use strict";
 const WASI = require("./wasi.js");
-const { ERRMAP } = require("./arm64-wasi.js");
+const { ERRMAP, checkDirs } = require("./arm64-wasi.js");
+const LX = require("./x64-wasi-linux.js");
 
 const BASIC = ["args_get", "args_sizes_get", "environ_get", "environ_sizes_get", "clock_res_get", "clock_time_get",
   "fd_read", "fd_write", "proc_exit", "random_get", "sched_yield"];
@@ -26,10 +27,13 @@ const K32_WASI = ["GetCommandLineW", "GetEnvironmentStringsW", "WideCharToMultiB
 const BCRYPT = ["BCryptGenRandom"];
 
 // kiểm hàm nhập lúc dịch: chỉ 11 hàm trên, đúng chữ ký
-function checkImports(m, Err) {
+// Linux: đủ 46 hàm (bước 2, src/x64-wasi-linux.js); Windows: 11 hàm trên.
+function checkImports(m, Err, os) {
   for (const im of m.imports) {
-    if (im.module !== WASI.MODULE || !FUNCS[im.name]) throw new Err(`hàm nhập ${im.module}.${im.name} chưa hỗ trợ (x86-64 mới có WASI: ${BASIC.join(", ")})`);
-    const t = m.types[im.type], want = FUNCS[im.name];
+    const ok = im.module === WASI.MODULE && (os === "windows" ? FUNCS[im.name] : WASI.FUNCS[im.name]);
+    if (!ok) throw new Err(os === "windows" ? `hàm nhập ${im.module}.${im.name} chưa hỗ trợ trên Windows (x86-64 Windows mới có WASI: ${BASIC.join(", ")})`
+      : `hàm nhập ${im.module}.${im.name} chưa hỗ trợ (chỉ WASI preview1)`);
+    const t = m.types[im.type], want = WASI.FUNCS[im.name];
     if (t.params.join() !== want[0].join() || t.results.join() !== want[1].join()) throw new Err(`hàm nhập ${im.name} sai chữ ký WASI`);
   }
 }
@@ -55,6 +59,7 @@ function emitWasi(m, out) {
       P("inc r9"); P(`jmp ${l("cnt")}`);
       Lb(l("cntd"));
     };
+    if (!win && !LX.LEGACY.includes(im.name)) { LX.emitOne(im, i, out); return; }   // bảng fd, bước 2
     out.push(`f${i}:`, `    // nhập ${im.module}.${im.name}`);
     if (im.name === "proc_exit") { P("mov edi, dword ptr [rdi]"); P("jmp __exit"); return; }   // không trở về
     P("push rbx"); P("push rbp"); P("push rsi"); P("push rdi"); P("push r12"); P("mov rbp, rdi");
@@ -69,20 +74,8 @@ function emitWasi(m, out) {
         P("lea rcx, [r15 + r8]"); P("mov esi, dword ptr [rcx + rbx*8]"); P("mov edx, dword ptr [rcx + rbx*8 + 4]");
         inMem("rsi", "rdx"); P("inc rbx"); P(`jmp ${l("chk")}`);
         Lb(l("chkd")); P("cmp dword ptr [rbp], 2"); P(`ja ${l("badf")}`);
-        if (!win) {
-          // gom iovec 32 bit thành iovec 64 bit của Linux, mỗi lần tối đa 1024 (IOV_MAX), gọi writev/readv;
-          // lần nào làm ít hơn đã xin thì dừng
-          P("xor r10d, r10d"); P("xor ebx, ebx"); P("lea rsi, [rip + __iov]");     // r10 = tổng byte, rbx = iovec kế tiếp
-          Lb(l("chunk")); P("cmp rbx, r9"); P(`jae ${l("done")}`); P("xor edx, edx"); P("xor eax, eax");   // rdx = số iovec, rax = số byte xin
-          Lb(l("fill")); P("cmp rbx, r9"); P(`jae ${l("go")}`); P("cmp rdx, 1024"); P(`jae ${l("go")}`);
-          P("lea rcx, [r15 + r8]"); P("mov edi, dword ptr [rcx + rbx*8]"); P("mov r11d, dword ptr [rcx + rbx*8 + 4]"); P("add rdi, r15");
-          P("mov rcx, rdx"); P("shl rcx, 4"); P("add rcx, rsi"); P("mov qword ptr [rcx], rdi"); P("mov qword ptr [rcx + 8], r11");
-          P("add rax, r11"); P("inc rdx"); P("inc rbx"); P(`jmp ${l("fill")}`);
-          Lb(l("go")); P("push rax"); P("mov edi, dword ptr [rbp]"); sys(wr ? SYS.writev : SYS.readv); P("pop rcx");
-          P("test rax, rax"); P(`js ${l("fail")}`); P("add r10, rax"); P("cmp rax, rcx"); P(`jb ${l("done")}`); P(`jmp ${l("chunk")}`);
-          Lb(l("fail")); P("test r10, r10"); P(`jnz ${l("done")}`); P(`jmp ${l("err")}`);
-          Lb(l("done")); P("mov ecx, dword ptr [rbp + 24]"); P("mov dword ptr [r15 + rcx], r10d"); ret(0);
-        } else {
+        {
+          // Windows (Linux dùng bảng fd ở src/x64-wasi-linux.js)
           // mỗi iovec một lần ReadFile/WriteFile (bỏ qua iovec rỗng); r12 = tay cầm, rsi = tổng byte, rdi = iovec kế tiếp
           P("lea rax, [rip + __h0]"); P("mov ecx, dword ptr [rbp]"); P("mov r12, qword ptr [rax + rcx*8]");
           P("xor esi, esi"); P("xor edi, edi");
@@ -185,6 +178,7 @@ function emitWasi(m, out) {
     Lb(l("io")); P("mov eax, 29");
     Lb(l("ret")); P("mov qword ptr [rbp], rax"); P("pop r12"); P("pop rdi"); P("pop rsi"); P("pop rbp"); P("pop rbx"); P("ret");
   });
+  if (!win && m.imports.length) LX.emitHelpers(out, m.dirs);
   if (win && m.mode === "wasi") emitWinArgs(P, Lb, wc);
 }
 
@@ -261,11 +255,12 @@ function wasiData(m, out) {
   if (m.os === "windows") { out.push("__wenv0:", "    .short 0, 0"); return; }
   out.push("__sigign:", "    .quad 1, 0, 0, 0");                // sa_handler = SIG_IGN, còn lại 0
   out.push("__errmap:", `    .byte ${ERRMAP.join(", ")}`);
+  LX.wasiData(out, m.dirs);
 }
 function wasiBss(m, out) {
   if (!m.imports.length) return;
   if (m.os === "windows") out.push("    .p2align 4", "__wts:", "    .zero 32", "__wn:", "    .zero 4", "__wlen:", "    .zero 4");
-  else out.push("    .p2align 4", "__iov:", `    .zero ${16 * 1024}`, "__ts:", "    .zero 16");
+  else { out.push("    .p2align 4", "__iov:", `    .zero ${16 * 1024}`, "__ts:", "    .zero 16"); LX.wasiBss(out); }
 }
 
 module.exports = { checkImports, emitWasi, wasiData, wasiBss, FUNCS, SYS, K32_WASI, BCRYPT };

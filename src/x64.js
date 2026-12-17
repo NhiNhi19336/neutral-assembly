@@ -26,6 +26,7 @@ const { readUleb, readSleb } = require("./leb.js");
 const B = require("./bang-ma.js");
 const A = require("./arm64.js");                     // dùng chung phần đọc mô-đun, mã bẫy, câu báo bẫy
 const W = require("./x64-wasi.js");
+const AW = require("./arm64-wasi.js");
 
 const I32 = 0x7f, I64 = 0x7e, F32 = 0x7d, F64 = 0x7c, V128 = 0x7b;
 const FUNCREF = 0x70, EXTERNREF = 0x6f;
@@ -107,7 +108,9 @@ function compile(bytes, opts = {}) {
   if (os !== "linux" && os !== "windows") throw new X64Error(`hệ điều hành ${os} chưa hỗ trợ (linux hoặc windows)`);
   const hasV128 = m.types.some(t => t.params.includes(V128) || t.results.includes(V128)) || m.codes.some(c => c.locals.includes(V128)) || m.globals.some(g => g.type === V128);
   if (hasV128) throw new X64Error("v128 (SIMD) chưa hỗ trợ ở bước này của x86-64");
-  W.checkImports(m, X64Error);
+  W.checkImports(m, X64Error, os);
+  m.dirs = AW.checkDirs(opts.dirs, X64Error);          // thư mục mở sẵn (chỉ Linux), như ARM64
+  if (m.dirs.length && os === "windows") throw new X64Error("thư mục mở sẵn chưa hỗ trợ trên Windows");
   // chế độ: "wasi" = chương trình WASI (tệp chạy tự gọi _start của mô-đun, đối số và biến môi trường lấy từ hệ điều hành),
   // "goi" = đọc lệnh gọi từ stdin. Mặc định: có nhập WASI và xuất _start () -> () thì là "wasi" (như ARM64).
   const startExp = m.exports.find(e => e.kind === 0 && e.name === "_start");
@@ -553,7 +556,10 @@ function emitRuntime(m, out, opts) {
       if (minBytes) { P("mov rax, r14"); P("call __commit"); P("test rax, rax"); P("jz __nomem"); }
     } else P("lea r15, [rip + __mem]");
     if (m.mode === "wasi") P("call __wargs");     // đối số, biến môi trường theo kiểu Linux (src/x64-wasi.js)
-  } else P("lea r15, [rip + __mem]");
+  } else {
+    P("lea r15, [rip + __mem]");
+    if (m.imports.length) P("call __winit");       // bảng fd, thư mục mở sẵn, bỏ qua SIGPIPE (src/x64-wasi-linux.js)
+  }
   // Thứ tự như WebAssembly: đoạn phần tử chủ động trước, rồi đoạn dữ liệu chủ động; chép xong thì bỏ. Biên đã kiểm lúc dịch.
   m.elems.forEach((e, j) => {
     if (e.mode !== "active") return;

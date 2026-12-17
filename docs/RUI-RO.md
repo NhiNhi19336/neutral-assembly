@@ -302,3 +302,19 @@ Ba bài WASI của ARM64 hỏng khi máy không có qemu (chỉ có bộ giả l
 | Đồng hồ sai mốc hoặc tràn số | Giờ thật lệch Date.now 0 ms trên cả hai hệ; đơn điệu nhân 128 bit rồi chia; quên trừ mốc 1601 thì bị bắt | Khớp |
 | Lỗi đọc/ghi đổi sai errno (ống đóng, stdin đóng) | Ống đóng trả 64, stdin đóng trả 8 trên cả hai hệ; coi lỗi 109 khi đọc là lỗi thì bị bắt; đổi EBADF thành io trong bảng Linux thì bị bắt | Khớp |
 | Bản `kernel32` giả lỏng hơn Windows nên che lỗi | Sửa bản giả giữ `rsi`/`rdi` như Win64 (phát hiện khi viết bước này), đổi lỗi cố ý cũ sang vòng đọc để vẫn bắt được | Qua; vẫn chỉ là bản giả |
+
+## 20. WASI cho x86-64, bước 2: đủ 46 hàm trên Linux (17/12/2026)
+
+`src/x64-wasi-linux.js`: 35 hàm dùng bảng fd, chép theo bản ARM64 0.9.0. Windows vẫn 11 hàm.
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| Chép từ ARM64 sai khi đổi kiến trúc (số lời gọi hệ thống, cờ `open`, chỗ các trường trong `struct stat`) | Cùng 4 662 lệnh gọi với ARM64 trên hai hộp cát giống hệt, so với Node từng giá trị và cả cây tệp; đọc `st_mode` ở chỗ của aarch64, hoặc dùng số `O_NOFOLLOW` của aarch64, thì bị bắt | Khớp |
+| Thoát khỏi hộp cát qua liên kết mềm hoặc `..` | Cùng các ca như ARM64 (liên kết tuyệt đối, ra ngoài, giữa đường, vòng); bỏ chặn liên kết tuyệt đối hoặc bỏ chặn `..` thì bị bắt | Khớp, x86-64 từ chối như ARM64 (Node 22 để lọt vài ca, ghi ở `docs/WASI.md`) |
+| Thanh ghi bị lời gọi hệ thống hoặc hàm phụ làm hỏng, lỗi giữa chừng để rò fd | Hàm phụ giữ rbx, rbp, r12, r13; fd mới mở nằm ở ô tự đóng tới khi vào bảng; 7 lỗi cố ý chung với ARM64 (errno, poll, `fd_allocate`, cookie `fd_readdir`, bỏ bước stat) đều bị bắt | Khớp |
+| Lệnh máy ngoài đời Ivy Bridge | Đọc ngược tệp đã ghép, mọi lệnh trong danh sách | Qua |
+
+Đổi nhỏ khi làm bước này: bộ ca WASI đủ 46 hàm tách khỏi bài ARM64 sang `tests/wasi-du.js` để hai bộ dịch dùng chung đúng một bộ ca; bài ARM64 không đổi nội dung.
+
+Chưa kiểm: chip Ivy Bridge thật; ổ cắm thật (như ARM64, mới thử với fd không phải ổ cắm); WASI đủ hàm trên Windows chưa làm.
+

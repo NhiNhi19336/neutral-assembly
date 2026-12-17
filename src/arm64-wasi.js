@@ -837,4 +837,4 @@ function wasiBss() {
     ...z("__wdents", 8192), ...z("__wpfd", NPOLL * 8)];
 }
 
-module.exports = { emitWasi, wasiData, wasiBss, LINUX_ERRNO, ERRMAP, RIGHTS, RB, SIGMAP, NFD, NPOLL };
+module.exports = { emitWasi, checkDirs, wasiData, wasiBss, LINUX_ERRNO, ERRMAP, RIGHTS, RB, SIGMAP, NFD, NPOLL };

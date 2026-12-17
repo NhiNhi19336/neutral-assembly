@@ -477,7 +477,7 @@ test("WASI: ghi vào ống đã đóng trả lỗi pipe (64) như Node, không b
   assert.deepEqual(await runClosed(b.elf, []), { code: 64, sig: null }, "x86-64");
 });
 
-// stdin đóng thật: readv trả EBADF, qua bảng errno ra 8 (Node mở lại fd 0 bằng /dev/null nên không so với Node được)
+// stdin đóng thật: fstat lúc khởi động lỗi nên fd 0 không vào bảng, đọc ra 8 (Node mở lại fd 0 bằng /dev/null nên không so với Node được)
 const CLOSED_SRC = `@0:3 doc wasi_snapshot_preview1 fd_read 127 127 127 127 : 127
 @0:3 thoat wasi_snapshot_preview1 proc_exit 127 :
 @0:5 1
@@ -487,14 +487,18 @@ const CLOSED_SRC = `@0:3 doc wasi_snapshot_preview1 fd_read 127 127 127 127 : 12
 @65 0 @65 0 @65 1 @65 8 @16 doc @16 thoat
 @11`;
 const closedStdin = elf => cp.spawnSync("sh", ["-c", 'exec <&- "$0"', elf]).status;
-test("WASI: đọc stdin đã đóng thật trả 8 (badf) qua bảng errno", { skip: skipRun }, () => {
+// đầu đọc stdout đóng trước khi chương trình ghi (stdin chờ 0,3 giây mới hết): trả mã thoát của chương trình
+const pipeCode = elf => Number(cp.spawnSync("sh", ["-c", '(sleep 0.3) | ("$0"; echo $? >&2) | true', elf]).stderr.toString().trim());
+test("WASI: đọc stdin đã đóng thật trả 8 (badf): fd 0 không vào bảng fd lúc khởi động", { skip: skipRun }, () => {
   assert.equal(closedStdin(build(CLOSED_SRC).elf), 8);
 });
 
 test("WASI: hàm nhập ngoài 11 hàm, sai chữ ký, chế độ wasi thiếu _start, chế độ lạ đều bị từ chối khi dịch, báo rõ", () => {
   const head = "@0:5 1\n@0:7 2 0 memory\n";
   const bad = [
-    [`@0:3 dong wasi_snapshot_preview1 fd_close 127 : 127\n${head}`, {}, /fd_close chưa hỗ trợ/],
+    [`@0:3 dong wasi_snapshot_preview1 fd_close 127 : 127\n${head}`, { os: "windows" }, /fd_close chưa hỗ trợ trên Windows/],
+    [`@0:3 dong wasi_snapshot_preview1 fd_close 127 : 127\n${head}`, { os: "windows", dirs: [{ host: "a", guest: "/a" }] }, /chưa hỗ trợ trên Windows/],
+    [`@0:3 dong wasi_unstable fd_close 127 : 127\n${head}`, {}, /chưa hỗ trợ \(chỉ WASI preview1\)/],
     [`@0:3 viet wasi_snapshot_preview2 fd_write 127 127 127 : 127\n${head}`, { fix: true }, /fd_write sai chữ ký WASI/],   // trình ghép chặn sai chữ ký trước, nên đổi tên mô-đun sau khi ghép
     [`@0:3 nhuong wasi_snapshot_preview1 sched_yield : 127\n${head}@0:1 f : 127\n@16 nhuong @11`, { mode: "wasi" }, /_start/],
     [`@0:3 nhuong wasi_snapshot_preview1 sched_yield : 127\n${head}@0:1 _start\n@16 nhuong @26 @11`, { mode: "chay" }, /chế độ chay/],
@@ -507,13 +511,15 @@ test("WASI: hàm nhập ngoài 11 hàm, sai chữ ký, chế độ wasi thiếu 
 });
 
 test("cố ý làm hỏng phần WASI (5 kiểu lỗi): lần nào bài so với Node cũng phát hiện", { skip: skipRun, timeout: 600000 }, () => {
-  const b = wgoi(), doi = build(fs.readFileSync(path.join(ROOT, "vi-du", "doi-so-wasi.lenh"), "utf8")), cl = build(CLOSED_SRC);
+  const b = wgoi(), doi = build(fs.readFileSync(path.join(ROOT, "vi-du", "doi-so-wasi.lenh"), "utf8")), pp = build(PIPE_SRC);
+  assert.equal(pipeCode(pp.elf), 64, "bản chưa làm hỏng");
   const calls = WX.wasiCalls(1, 40);
   const fuzzBad = asm => { try { return WX.wasiCompare(TMP, { ...b, elf: X.link(asm, "linux", newDir()) }, calls).bad.length > 0; } catch { return true; } };
   const muts = [
     ["kiểm biên cho địa chỉ đúng bằng cỡ bộ nhớ khi độ dài 0", b.asm, s => s.replace(/cmp (\w+), r14\n(\s+)jae (\.Lw\d+_oob)/g, "cmp $1, r14\n$2ja $3"), fuzzBad],
     ["gộp 2048 iovec một lần (vượt IOV_MAX của Linux)", b.asm, s => s.replace(/cmp rdx, 1024/g, "cmp rdx, 2048"), fuzzBad],
-    ["bảng errno: EBADF thành io", cl.asm, s => s.replace(/(__errmap:\n\s+\.byte (\d+, ){9})8,/, "$129,"), asm => closedStdin(X.link(asm, "linux", newDir())) !== 8],
+    // stdin đóng giờ bị bảng fd chặn trước (8) nên lỗi bảng errno thử bằng ống đã đóng: EPIPE phải ra 64
+    ["bảng errno: EPIPE thành io", pp.asm, s => s.replace(/(__errmap:\n\s+\.byte (\d+, ){32})64,/, "$129,"), asm => pipeCode(X.link(asm, "linux", newDir())) !== 64],
     ["không chặn số đồng hồ > 3 (Linux có đồng hồ 4)", b.asm, s => s.replace(/cmp rdi, 3\n(\s+)ja (\.Lw\d+_inval)/g, "cmp rdi, 3\n$1nop"), fuzzBad],
     ["argv bắt đầu lệch một ô (mất đối số 0)", doi.asm, s => s.replace(/add r8, 8\n/g, "add r8, 16\n"), asm => {
       const elf = X.link(asm, "linux", newDir()), args = ["doi", "mot", "hai"];
@@ -526,6 +532,109 @@ test("cố ý làm hỏng phần WASI (5 kiểu lỗi): lần nào bài so với
   }
 });
 
+// ---------------- 5b. WASI đủ 46 hàm trên Linux: tệp, thư mục, liên kết, poll, tín hiệu, ổ cắm ----------------
+// Cùng bộ ca với ARM64 (tests/wasi-du.js): Node (thư mục mở sẵn /sb) và tệp ELF x86-64 (mở "sb" tương đối với thư mục
+// làm việc) chạy cùng dãy lệnh gọi, mỗi bên trên một bản sao hộp cát dựng giống hệt. So mọi giá trị trả về, mọi byte đọc
+// lại (trừ số inode và mốc giờ "bây giờ"), rồi cả cây tệp. Chỗ cố ý khác Node đánh dấu theo từng lệnh gọi; x86-64 phải
+// trả đúng giá trị ARM64 trả (docs/WASI.md).
+const DU = require("./wasi-du.js");
+let XD = null;
+const xdu = () => XD || (XD = build(fs.readFileSync(path.join(__dirname, "arm64", "wasi-du.lenh"), "utf8"), { mode: "goi", dirs: [{ host: "sb", guest: "/sb" }] }));
+const duBox = () => DU.duBox(newDir());
+function duNode(b, calls, preopens) {
+  const d = newDir(), f = n => path.join(d, n);
+  fs.writeFileSync(f("m.wasm"), b.bytes); fs.writeFileSync(f("c.json"), JSON.stringify({ preopens, calls }));
+  const r = cp.spawnSync(process.execPath, ["--no-warnings", "-e", DU.DU_CHILD, f("m.wasm"), f("c.json"), f("o.json")], { timeout: 120000 });
+  return { code: r.status, signal: r.signal, stderr: String(r.stderr), res: fs.existsSync(f("o.json")) ? JSON.parse(fs.readFileSync(f("o.json"), "utf8")) : null };
+}
+// chạy dãy lệnh gọi bằng tệp ELF trong thư mục root: kết quả từng lệnh (chuỗi như bên Node), mã thoát, tín hiệu
+function duX(b, calls, elf, root) {
+  const fn = name => b.funcs.find(f => f.name === name);
+  const input = Buffer.concat(calls.map(([name, args]) => {
+    const buf = Buffer.alloc(8 * (1 + args.length)); buf.writeBigUInt64LE(BigInt(fn(name).index), 0);
+    args.forEach((x, j) => buf.writeBigUInt64LE(u64(x), 8 + 8 * j)); return buf;
+  }));
+  const q = cp.spawnSync(elf, [], { input, cwd: root, maxBuffer: 1 << 26, timeout: 120000 }), so = q.stdout, res = [];
+  for (let i = 0, pos = 0; i < calls.length && pos + 8 <= so.length; i++) {
+    const k = Number(so.readBigUInt64LE(pos)); pos += 8;
+    res.push(k ? String(so.readBigUInt64LE(pos) & (fn(calls[i][0]).results[0] === 127 ? 0xffffffffn : 0xffffffffffffffffn)) : ""); pos += 8 * k;
+  }
+  return { res, code: q.status, signal: q.signal };
+}
+function duRun(b, calls, elf) {
+  const roots = [duBox(), duBox()], n = duNode(b, calls, { "/sb": path.join(roots[0], "sb") });
+  assert.equal(n.code, 0, "Node: " + n.stderr);
+  return { n: n.res, x: duX(b, calls, elf, roots[1]), trees: roots.map(DU.duTree) };
+}
+// so (cách che và nhãn như bài ARM64): trả chỗ khác và các chỗ cố ý khác Node
+function duCompare(g, r) {
+  const bad = [], known = [], groups = {}, x = r.x.res;
+  if (r.x.code !== 0) bad.push(`x86-64 thoát mã ${r.x.code} ${r.x.signal || ""}`);
+  g.c.forEach((c, i) => {
+    const t = g.tag[i], at = `${i} ${c[0]}(${c[1].join(", ")})`;
+    if (t === "bo") return;
+    if (t && t.dirent !== undefined) { (groups[t.dirent] = groups[t.dirent] || []).push(i); return; }
+    if (t === "fl") { if (String(Number(r.n[i]) & ~3) !== x[i]) bad.push(`${at} fs_flags: x86-64 ${x[i]}, Node ${r.n[i]} (bỏ 2 bit chế độ mở)`); else if (r.n[i] !== x[i]) known.push(i); return; }
+    if (t && t.arm !== undefined) { if (x[i] !== String(t.arm)) bad.push(`${at}: x86-64 ${x[i]}, phải ${t.arm}`); else known.push(i); return; }
+    if (r.n[i] !== x[i]) bad.push(`${at}: x86-64 ${x[i]}, Node ${r.n[i]}`);
+  });
+  // vùng fd_readdir: che 8 byte inode của từng mục (Node ghi 0, Linux ghi số thật) rồi so
+  const mask = bytes => { const o = bytes.slice(); let p = 0;
+    while (p + 24 <= o.length) { const nl = Number(o[p + 16]) | Number(o[p + 17]) << 8; for (let k = 8; k < 16; k++) o[p + k] = "-"; p += 24 + nl; } return o.join(","); };
+  for (const [k, idx] of Object.entries(groups)) {
+    const get = v => mask(idx.map(i => v[i]));
+    if (get(r.n) !== get(x)) bad.push(`fd_readdir nhóm ${k}: x86-64 ${get(x).slice(0, 120)}, Node ${get(r.n).slice(0, 120)}`);
+  }
+  // cây tệp: Node có thêm đúng tệp rỗng sb/a.txt, tạo qua liên kết treo s1 khi không theo liên kết
+  const nodeTree = r.trees[0].filter(e => e !== "sb/a.txt 0 ");
+  if (nodeTree.length !== r.trees[0].length - 1) bad.push("Node không tạo sb/a.txt như đã biết");
+  if (nodeTree.join("\n") !== r.trees[1].join("\n")) bad.push(`cây tệp x86-64 khác Node: ${r.trees[1].filter(e => !nodeTree.includes(e)).concat(nodeTree.filter(e => !r.trees[1].includes(e))).join(" | ")}`);
+  return { bad, known };
+}
+test("WASI đủ 46 hàm (tệp, thư mục, liên kết, poll, tín hiệu, ổ cắm) trên hộp cát giống hệt: x86-64 khớp Node, chỗ cố ý khác đúng như ARM64", { skip: skipRun, timeout: 600000 }, (t) => {
+  const g = DU.duCalls(), w = xdu(), { bad, known } = duCompare(g, duRun(w, g.c, w.elf));
+  t.diagnostic(`${g.c.length} lệnh gọi, ${new Set(g.c.filter(c => c[0].startsWith("w_")).map(c => c[0])).size} hàm WASI được gọi; ${known.length} chỗ cố ý khác Node`);
+  assert.deepEqual(bad.slice(0, 40), []);
+});
+test("WASI: ca làm Node treo hoặc sập (mốc tuyệt đối đã qua, fd sai cùng fd khác, cờ giờ mâu thuẫn, accept trên stdio): x86-64 trả theo đặc tả", { skip: skipRun, timeout: 120000 }, () => {
+  const w = xdu(), { b, want } = DU.duHang(), r = duX(w, b.c, w.elf, duBox());
+  assert.equal(r.code, 0);
+  for (const [i, v] of want) assert.equal(r.res[i], v, `${i} ${b.c[i][0]}(${b.c[i][1].join(", ")})`);
+});
+test("WASI: proc_raise với tín hiệu làm chết tiến trình: x86-64 chết đúng tín hiệu đó như Node; tín hiệu Linux không có thì 52", { skip: skipRun, timeout: 120000 }, () => {
+  const w = xdu();
+  for (const [s, sig] of [[1, "SIGHUP"], [2, "SIGINT"], [6, "SIGABRT"], [9, "SIGKILL"], [15, "SIGTERM"], [30, "SIGSYS"]]) {
+    const calls = [["w_proc_raise", [s]]];
+    assert.equal(duNode(w, calls, {}).signal, sig, `Node, tín hiệu WASI ${s}`);
+    assert.equal(duX(w, calls, w.elf, duBox()).signal, sig, `x86-64, tín hiệu WASI ${s}`);
+  }
+  const b = new DU.DuGoi(); for (const s of [26, 27, 28, 29]) b.call("proc_raise", s);
+  assert.deepEqual(duX(w, b.c, w.elf, duBox()).res, ["52", "52", "52", "52"]);
+});
+
+test("cố ý làm hỏng phần WASI đủ 46 hàm (9 kiểu lỗi, 2 kiểu riêng của x86-64): lần nào bài so với Node cũng phát hiện", { skip: skipRun, timeout: 600000 }, () => {
+  const w = xdu(), g = DU.duCalls();
+  const detect = asm => { try { return duCompare(g, duRun(w, g.c, X.link(asm, "linux", newDir()))).bad.length > 0; } catch { return true; } };
+  const errmap = (s, i, v) => s.replace(/(__errmap:\n\s+\.byte )([\d, ]+)/, (m, h, list) => { const a = list.split(", "); a[i] = String(v); return h + a.join(", "); });
+  const muts = [
+    ["liên kết tuyệt đối không bị chặn", s => s.replace(/(cmp byte ptr \[rdx\], 47\n\s+)je __wf76/, "$1nop")],
+    ['đường chuẩn hoá thành ".." không bị chặn', s => s.replace(/(cmp rax, 2\n\s+)je __wf76/, "$1nop")],
+    ["bảng errno: ENOTEMPTY thành io", s => errmap(s, 39, 29)],
+    ["poll_oneoff ghi loại sự kiện 0", s => s.replace("mov byte ptr [rcx + 10], dil", "mov byte ptr [rcx + 10], 0")],
+    ["fd_allocate không nới tệp", s => s.replace(/(cmp qword ptr \[rip \+ __wst \+ 48\], rsi\n\s+)jae/, "$1jmp")],
+    ["fd_readdir lệch cookie một mục", s => s.replace(/(cmp rax, rcx\n\s+)jbe (\.Lw\d+_ent)/, "$1jb $2")],
+    ["path_filestat_set_times bỏ bước stat (Linux không báo lỗi đường khi cả hai mốc OMIT)",
+      s => s.replace(/(mov r10d, 0x100\n\s+)mov eax, 262\n\s+syscall\n\s+cmp rax, -4095\n\s+jae __werr\n(?=(?:.*\n){0,4}?\s+call __wtimes)/, "$1nop\n")],
+    ["đọc st_mode ở chỗ của aarch64 (+16 thay vì +24)", s => s.replace(/(__wfst:\n(?:.*\n)*?\s+)mov eax, dword ptr \[rsi \+ 24\]/, "$1mov eax, dword ptr [rsi + 16]")],
+    ["O_NOFOLLOW theo số của aarch64 (0x8000)", s => s.replace(`or edx, ${0x20000 | 0x80000}`, `or edx, ${0x8000 | 0x80000}`)],
+  ];
+  assert.ok(!detect(w.asm), "bản chưa làm hỏng cũng bị coi là sai (phép đối chứng hỏng)");
+  for (const [name, f] of muts) {
+    const asm = f(w.asm);
+    assert.notEqual(asm, w.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
+    assert.ok(detect(asm), `${name}: bài so không phát hiện`);
+  }
+});
 const ALLOWED = new Set(Object.values(X.LENH_DUOC_DUNG).join(" ").split(" "));
 function mnemonics(file) {
   const txt = cp.execFileSync("llvm-objdump", ["-d", "--no-show-raw-insn", "--no-leading-addr", "-M", "intel", file], { maxBuffer: 1 << 28 }).toString();
