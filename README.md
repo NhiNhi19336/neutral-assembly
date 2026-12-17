@@ -98,6 +98,13 @@ ldr x9, [sp, #32]
 str x9, [sp, #24]
 ```
 
+```
+local.get 1   20 01   00100000 00000001   @32 1
+local.get 2   20 02   00100000 00000010   @32 2
+i32.add       6A      01101010            @106
+local.set 3   21 03   00100001 00000011   @33 3
+```
+
 ## Chạy thử
 
 Cần Node 18 trở lên, không cần cài thêm gì. Lệnh `wasi` và bài thử WASI đã chạy trên Node 22.
