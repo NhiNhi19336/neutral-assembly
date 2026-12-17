@@ -51,15 +51,15 @@ const need = (ok, msg) => { if (!ok) throw new Error(msg); };
 // Chạy dãy lệnh gọi trên tệp chạy được b.elf. Gặp bẫy thì chương trình dừng: ghi bẫy cho lệnh gọi đó rồi chạy lại từ đầu
 // cho các lệnh gọi sau, giống bên Node tạo phiên bản mới.
 function runX(b, calls) {
-  const out = [];
+  const out = [], S = b.wide ? 16 : 8;                // mô-đun có v128: ô 16 byte cho mỗi đối số và kết quả (số hàm, số kết quả vẫn 8)
   let i = 0;
   while (i < calls.length) {
     const parts = [];
     for (let k = i; k < calls.length; k++) {
       const [name, args] = calls[k], f = b.funcs.find(f => f.name === name);
-      const buf = Buffer.alloc(8 + 8 * args.length);
+      const buf = Buffer.alloc(8 + S * args.length);
       buf.writeBigUInt64LE(BigInt(f.index), 0);
-      args.forEach((a, j) => buf.writeBigUInt64LE(u64(a), 8 + 8 * j));
+      args.forEach((a, j) => buf.writeBigUInt64LE(u64(a), 8 + S * j));
       parts.push(buf);
     }
     const r = cp.spawnSync(b.elf, [], { input: Buffer.concat(parts), maxBuffer: 1 << 28 });
@@ -70,10 +70,13 @@ function runX(b, calls) {
     let pos = 0;
     for (; i < calls.length; i++) {
       const f = b.funcs.find(f => f.name === calls[i][0]);
-      if (pos + 8 + 8 * f.results.length > so.length) break;
+      if (pos + 8 + S * f.results.length > so.length) break;
       need(so.readBigUInt64LE(pos) === BigInt(f.results.length), "ô số kết quả sai"); pos += 8;
       const vals = [];
-      for (let k = 0; k < f.results.length; k++, pos += 8) vals.push(so.readBigUInt64LE(pos));
+      for (let k = 0; k < f.results.length; k++, pos += S) {
+        vals.push(so.readBigUInt64LE(pos));
+        if (S === 16) need(f.results[k] === 0x7b || so.readBigUInt64LE(pos + 8) === 0n, "8 byte cao của kết quả vô hướng khác 0");
+      }
       out.push({ vals });
     }
     if (r.status === 0) { need(i === calls.length, "chương trình thoát sớm"); need(pos === so.length, "thừa byte ra"); break; }

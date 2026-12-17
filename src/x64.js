@@ -5,15 +5,16 @@
 // theo khuôn cố định cho từng mã @N, như src/arm64.js. Hai đích: Linux (ELF tĩnh, gọi thẳng nhân) và Windows
 // (PE, gọi kernel32.dll). Không tối ưu: đúng trước, nhanh sau.
 //
-// Có: mọi mã WebAssembly 1.0 và 2.0 trừ SIMD (bảng funcref và externref, bộ nhớ khối). Chưa có: SIMD (@253), hàm nhập
-// (WASI). Gặp mã hay hàm nhập ngoài tập này thì báo lỗi rõ tên, không dịch đại.
+// Có: mọi mã WebAssembly 1.0 và 2.0 (bảng funcref và externref, bộ nhớ khối, 236 lệnh SIMD qua bảng ở x64-simd.js),
+// hàm nhập WASI (x64-wasi.js). Gặp mã hay hàm nhập ngoài tập này thì báo lỗi rõ tên, không dịch đại.
 //
-// Tập lệnh: chỉ dùng lệnh có trên chip Intel Ivy Bridge (2012) và AMD đời tương đương: x86-64 gốc, SSE2, SSE4.1
-// (roundss/roundsd), POPCNT. Không dùng LZCNT, TZCNT, BMI, AVX2 (clz/ctz làm bằng bsr/bsf). Danh sách lệnh được phép
-// ở LENH_DUOC_DUNG, bài thử đọc lại tệp đã ghép để kiểm.
+// Tập lệnh: chỉ dùng lệnh có trên chip Intel Ivy Bridge (2012) và AMD đời tương đương: x86-64 gốc, SSE tới SSE4.2
+// (SIMD), POPCNT. Không dùng mã VEX (AVX), LZCNT, TZCNT, BMI, AVX2 (clz/ctz làm bằng bsr/bsf). Danh sách lệnh được
+// phép ở LENH_DUOC_DUNG, bài thử đọc lại tệp đã ghép để kiểm.
 //
 // Cách đặt giá trị (xem docs/X64.md):
 //   - Mỗi ô ngăn xếp WebAssembly và mỗi biến cục bộ là một ô 8 byte trong khung hàm, vị trí [rsp + độ lệch] biết lúc dịch.
+//     Mô-đun có v128 (hay thân hàm dùng SIMD) dịch với ô 16 byte ("ô rộng"), như ARM64; giá trị vô hướng để 8 byte cao bằng 0.
 //     i32 luôn giữ ở 32 bit thấp, 32 bit cao bằng 0 (lệnh x86-64 ghi thanh ghi 32 bit tự xoá 32 bit cao).
 //   - r15 = gốc bộ nhớ tuyến tính, r14 = cỡ bộ nhớ hiện tại (byte), r13 = gốc vùng biến toàn cục,
 //     r12 = đáy ngăn xếp cho phép (vượt là bẫy "call stack exhausted"). Bốn thanh ghi này Linux và Windows đều để yên
@@ -27,6 +28,7 @@ const B = require("./bang-ma.js");
 const A = require("./arm64.js");                     // dùng chung phần đọc mô-đun, mã bẫy, câu báo bẫy
 const W = require("./x64-wasi.js");
 const AW = require("./arm64-wasi.js");
+const XS = require("./x64-simd.js");                  // bảng SIMD @253 ↔ lệnh SSE
 
 const I32 = 0x7f, I64 = 0x7e, F32 = 0x7d, F64 = 0x7c, V128 = 0x7b;
 const FUNCREF = 0x70, EXTERNREF = 0x6f;
@@ -35,6 +37,7 @@ const VAL = t => t === I32 || t === I64 || t === F32 || t === F64 || REF(t);
 const { TRAPS, TRAP_MSG } = A;
 const TABLE_CAP = 65536, PAGE = 65536;
 
+const NEED_WIDE = { needWide: true };                  // ném khi gặp SIMD lúc đang dịch với ô 8 byte
 class X64Error extends Error { constructor(msg) { super(msg); this.name = "X64Error"; } }
 const opName = c => (B.BY_CODE.get(c) ? `@${c} (${B.BY_CODE.get(c).ref})` : `@${c}`);
 
@@ -46,6 +49,15 @@ const LENH_DUOC_DUNG = {
   SSE2: "addsd subsd mulsd divsd sqrtsd minsd maxsd ucomisd movsd cvtsi2sd cvttsd2si cvtsd2ss cvtss2sd andpd orpd xorpd",
   "SSE4.1": "roundss roundsd",
   POPCNT: "popcnt",
+  // SIMD (@253, bảng ở src/x64-simd.js)
+  "SSE (SIMD)": "movups movaps addps subps mulps divps sqrtps minps maxps andnps cmpeqps cmpneqps cmpltps cmpleps cmpunordps movmskps shufps unpcklps",
+  "SSE2 (SIMD)": "addpd subpd mulpd divpd sqrtpd minpd maxpd andnpd cmpeqpd cmpneqpd cmpltpd cmplepd cmpunordpd movmskpd cvtdq2ps cvttps2dq " +
+    "cvtdq2pd cvtpd2ps cvtps2pd cvttpd2dq paddb paddw paddd paddq paddsb paddsw paddusb paddusw psubb psubw psubd psubq psubsb psubsw psubusb psubusw " +
+    "pmullw pmulhw pmulhuw pmuludq pmaddwd pminsw pmaxsw pminub pmaxub pavgb pavgw pcmpeqb pcmpeqw pcmpeqd pcmpgtb pcmpgtw pcmpgtd pand pandn por pxor " +
+    "psllw pslld psllq psrlw psrld psrlq psraw psrad psrldq pshufd pshuflw punpcklbw punpckhbw punpcklwd punpckhwd punpcklqdq packsswb packuswb packssdw pmovmskb",
+  SSSE3: "pshufb pabsb pabsw pabsd pmaddubsw pmulhrsw",
+  "SSE4.1 (SIMD)": "pminsb pmaxsb pminuw pmaxuw pminsd pmaxsd pminud pmaxud pmulld pmuldq pcmpeqq packusdw pmovsxbw pmovsxwd pmovsxdq pmovzxbw pmovzxwd pmovzxdq pblendw ptest roundps roundpd",
+  "SSE4.2": "pcmpgtq",
 };
 
 // ---------------- Bảng lệnh ----------------
@@ -106,8 +118,8 @@ function compile(bytes, opts = {}) {
   try { m = A.parse(bytes); } catch (e) { throw e instanceof A.Arm64Error ? new X64Error(e.message) : e; }
   const os = opts.os || "linux";
   if (os !== "linux" && os !== "windows") throw new X64Error(`hệ điều hành ${os} chưa hỗ trợ (linux hoặc windows)`);
-  const hasV128 = m.types.some(t => t.params.includes(V128) || t.results.includes(V128)) || m.codes.some(c => c.locals.includes(V128)) || m.globals.some(g => g.type === V128);
-  if (hasV128) throw new X64Error("v128 (SIMD) chưa hỗ trợ ở bước này của x86-64");
+  // ô rộng 16 byte khi mô-đun có v128 (như ARM64); chỉ thấy SIMD trong thân hàm thì dịch lại với ô rộng (NEED_WIDE)
+  m.wide = m.types.some(t => t.params.includes(V128) || t.results.includes(V128)) || m.codes.some(c => c.locals.includes(V128)) || m.globals.some(g => g.type === V128);
   W.checkImports(m, X64Error, os);
   m.dirs = AW.checkDirs(opts.dirs, X64Error);          // thư mục mở sẵn (chỉ Linux), như ARM64
   if (m.dirs.length && os === "windows") throw new X64Error("thư mục mở sẵn chưa hỗ trợ trên Windows");
@@ -137,29 +149,38 @@ function compile(bytes, opts = {}) {
   }
   m.canon = m.types.map(t => m.types.findIndex(x => x.params.join() === t.params.join() && x.results.join() === t.results.join()));
   m.cap = capPages; m.os = os; m.mode = mode; m.startFn = isCmd ? startExp.index : null;
-  const out = [];
-  let labelN = 0;
-  const newLabel = () => `.L${labelN++}`;
-  m.codes.forEach((code, ci) => compileFunc(m, ci, code, out, newLabel));
+  let out;
+  for (;;) {
+    out = []; m.vk = new Map();                         // m.vk: hằng 16 byte mà mã SIMD dùng
+    let labelN = 0;
+    const newLabel = () => `.L${labelN++}`;
+    try { m.codes.forEach((code, ci) => compileFunc(m, ci, code, out, newLabel)); break; }
+    catch (e) { if (e !== NEED_WIDE || m.wide) throw e; m.wide = true; }
+  }
   out.unshift(`// Sinh bởi src/x64.js từ một mô-đun @_x. Đích: x86-64 ${os === "linux" ? "Linux, ELF tĩnh, gọi thẳng nhân" : "Windows, PE, chỉ gọi kernel32.dll"}; lệnh tới mức Ivy Bridge.`,
     "    .intel_syntax noprefix", "    .text", "    .p2align 4");
   emitRuntime(m, out, opts);
   const funcs = m.funcTypes.map((t, i) => ({ index: i, params: m.types[t].params, results: m.types[t].results, name: (m.exports.find(e => e.kind === 0 && e.index === i) || {}).name,
     ...(i < m.nimp ? { import: m.imports[i].module + "." + m.imports[i].name } : {}) }));
-  return { asm: out.join("\n") + "\n", funcs, capPages, module: m, wide: false, os };
+  return { asm: out.join("\n") + "\n", funcs, capPages, module: m, wide: m.wide, os };
 }
 
 function compileFunc(m, ci, code, out, newLabel) {
   const fi = m.nimp + ci, type = m.types[m.funcTypes[fi]], b = m.bytes;
   const locals = [...type.params, ...code.locals], NL = locals.length;
+  const S = m.wide ? 16 : 8;                            // cỡ một ô (biến cục bộ, ngăn xếp, tham số, kết quả)
   let maxH = 0;
   const run = (emit) => {
     const lines = [];
     const E = emit ? s => lines.push("    " + s) : () => {};
     const Lb = l => lines.push(l + ":");
-    const off = k => 8 * (NL + k);                      // độ lệch so với rsp của ô ngăn xếp thứ k
+    const off = k => S * (NL + k);                      // độ lệch so với rsp của ô ngăn xếp thứ k
     const q = k => `qword ptr [rsp + ${off(k)}]`, d = k => `dword ptr [rsp + ${off(k)}]`;
-    const lq = i => `qword ptr [rsp + ${8 * i}]`;
+    const lq = i => `qword ptr [rsp + ${S * i}]`;
+    const x = a => `xmmword ptr [${a}]`;
+    // chép nguyên một ô: 8 byte qua rax, ô rộng thì 16 byte qua xmm0 (giữ cả v128)
+    const cp = (from, to) => { if (S === 8) { E(`mov rax, qword ptr [${from}]`); E(`mov qword ptr [${to}], rax`); } else { E(`movups xmm0, ${x(from)}`); E(`movups ${x(to)}, xmm0`); } };
+    const sa = k => `rsp + ${off(k)}`, la = i => `rsp + ${S * i}`;   // địa chỉ ô ngăn xếp k, biến cục bộ i
     let h = 0, p = code.start, dead = false, deadDepth = 0;
     const push = n => { h += n; if (h > maxH) maxH = h; };
     const u = () => { const [v, q2] = readUleb(b, p); p = q2; return Number(v); };
@@ -169,6 +190,7 @@ function compileFunc(m, ci, code, out, newLabel) {
       const t = b[p];
       if (t === 0x40) { p++; return { params: [], results: [] }; }
       if (VAL(t)) { p++; return { params: [], results: [t] }; }
+      if (t === V128) { if (!m.wide) throw NEED_WIDE; p++; return { params: [], results: [t] }; }
       if (t >= 0x6f && t <= 0x7d) throw new X64Error(`kiểu khối ${B.T[t] || t} chưa hỗ trợ`);
       const [v, q2] = readSleb(b, p, 33); p = q2; return m.types[Number(v)];
     };
@@ -185,7 +207,7 @@ function compileFunc(m, ci, code, out, newLabel) {
     const tabIndex = t => { E(`cmp rax, qword ptr [rip + __tsz${t}]`); E(`jae ${trap("table")}`); E(`lea r10, [rip + __tab${t}]`); };
     const moveTo = target => {                          // chép giá trị mang theo khi nhảy tới nhãn
       const ar = target.kind === "loop" ? target.params.length : target.results.length;
-      for (let i = 0; i < ar; i++) if (target.height + i !== h - ar + i) { E(`mov rax, ${q(h - ar + i)}`); E(`mov ${q(target.height + i)}, rax`); }
+      for (let i = 0; i < ar; i++) if (target.height + i !== h - ar + i) cp(sa(h - ar + i), sa(target.height + i));
       return target.kind === "loop" ? target.start : target.label;
     };
     const branch = dd => { const t = ctrl[ctrl.length - 1 - dd]; if (!t) throw new X64Error("nhảy quá số khối"); E(`jmp ${moveTo(t)}`); };
@@ -199,6 +221,10 @@ function compileFunc(m, ci, code, out, newLabel) {
     const fld = (x, k, t) => E(`mov${t} ${x}, ${t === "ss" ? d(k) : q(k)}`);
     const fst = (x, k, t) => { if (t === "ss") { E(`movd eax, ${x}`); E(`mov ${q(k)}, rax`); } else E(`movsd ${q(k)}, ${x}`); };
     const fconst = (x, v, t) => { imm("rax", fbits(v, t)); E(t === "ss" ? `movd ${x}, eax` : `movq ${x}, rax`); };
+    const ctx = { E, Lb, newLabel, q, d, sa, ea, needMem, imm, memarg: () => memarg(), push,
+      byte: () => b[p++], bytes: n => { const r = b.subarray(p, p + n); p += n; return r; },
+      konst: (nm, val) => { m.vk.set(nm, val); return `__vk_${nm}`; },
+      get h() { return h; }, set h(v) { h = v; } };
     if (emit) E(`// hàm ${fi}: ${type.params.map(t => B.T[t]).join(" ")} : ${type.results.map(t => B.T[t]).join(" ")}, ${NL} biến cục bộ, ngăn xếp tối đa ${maxH} ô`);
     while (p < code.end) {
       const at = p, op = b[p++];
@@ -237,8 +263,12 @@ function compileFunc(m, ci, code, out, newLabel) {
           Lb(c.label);
           h = c.height + c.results.length; dead = false;
           if (c.kind === "func") {                       // về: chép kết quả tới chỗ bên gọi chỉ (rdi đã cất ở ô argp)
-            E(`mov rdi, qword ptr [rsp + ${8 * (NL + maxH)}]`);
-            for (let i = 0; i < c.results.length; i++) { E(`mov rax, ${q(i)}`); E(`mov qword ptr [rdi + ${8 * i}], rax`); }
+            E(`mov rdi, qword ptr [rsp + ${S * (NL + maxH)}]`);
+            // ô rộng: kết quả vô hướng ghi kèm 8 byte cao bằng 0 (như ARM64), v128 chép đủ 16 byte
+            for (let i = 0; i < c.results.length; i++) {
+              if (c.results[i] === V128) cp(sa(i), `rdi + ${S * i}`);
+              else { E(`mov rax, ${q(i)}`); E(`mov qword ptr [rdi + ${S * i}], rax`); if (S === 16) E(`mov qword ptr [rdi + ${S * i + 8}], 0`); }
+            }
             E("mov rsp, rbp"); E("pop rbp"); E("ret");
             if (p !== code.end) throw new X64Error("thân hàm còn mã sau @11 cuối");
           }
@@ -257,7 +287,7 @@ function compileFunc(m, ci, code, out, newLabel) {
           const f = u(); const t = m.types[m.funcTypes[f]];
           if (!t) throw new X64Error(`không có hàm số ${f}`);
           const base = h - t.params.length;
-          E(`lea rdi, [rsp + ${off(base)}]`); E(`call f${f}`);
+          E(`lea rdi, [rsp + ${off(base)}]`); E(`call ${m.wide && f < m.nimp ? "fw" : "f"}${f}`);
           h = base; push(t.results.length);
           if (base + t.params.length > maxH) maxH = base + t.params.length;
           break;
@@ -285,14 +315,20 @@ function compileFunc(m, ci, code, out, newLabel) {
         case 210: { const f = u(); if (f >= m.funcTypes.length) throw new X64Error(`không có hàm ${f}`); E(`mov ${q(h)}, ${f + 1}`); push(1); break; }
         case 26: h--; break;
         case 27: case 28: {
-          if (op === 28) { const n = u(); if (n !== 1) throw new X64Error("select có kiểu cần đúng 1 kiểu"); const t = b[p++]; if (!VAL(t)) throw new X64Error("select chỉ hỗ trợ i32, i64, f32, f64, funcref, externref"); }
-          E(`mov rax, ${q(h - 3)}`); E(`mov rcx, ${q(h - 2)}`); E(`cmp ${d(h - 1)}, 0`); E("cmove rax, rcx"); h -= 2; E(`mov ${q(h - 1)}, rax`); break;
+          if (op === 28) {
+            const n = u(); if (n !== 1) throw new X64Error("select có kiểu cần đúng 1 kiểu"); const t = b[p++];
+            if (t === V128 && !m.wide) throw NEED_WIDE;
+            if (!VAL(t) && t !== V128) throw new X64Error("select có kiểu lạ");
+          }
+          if (S === 8) { E(`mov rax, ${q(h - 3)}`); E(`mov rcx, ${q(h - 2)}`); E(`cmp ${d(h - 1)}, 0`); E("cmove rax, rcx"); h -= 2; E(`mov ${q(h - 1)}, rax`); }
+          else { const keep = newLabel(); E(`cmp ${d(h - 1)}, 0`); E(`jne ${keep}`); cp(sa(h - 2), sa(h - 3)); Lb(keep); h -= 2; }
+          break;
         }
-        case 32: { const i = u(); E(`mov rax, ${lq(i)}`); E(`mov ${q(h)}, rax`); push(1); break; }
-        case 33: { const i = u(); h--; E(`mov rax, ${q(h)}`); E(`mov ${lq(i)}, rax`); break; }
-        case 34: { const i = u(); E(`mov rax, ${q(h - 1)}`); E(`mov ${lq(i)}, rax`); break; }
-        case 35: { const i = u(); if (i >= m.globals.length) throw new X64Error(`không có biến toàn cục ${i}`); E(`mov rax, qword ptr [r13 + ${8 * i}]`); E(`mov ${q(h)}, rax`); push(1); break; }
-        case 36: { const i = u(); if (i >= m.globals.length) throw new X64Error(`không có biến toàn cục ${i}`); h--; E(`mov rax, ${q(h)}`); E(`mov qword ptr [r13 + ${8 * i}], rax`); break; }
+        case 32: { const i = u(); cp(la(i), sa(h)); push(1); break; }
+        case 33: { const i = u(); h--; cp(sa(h), la(i)); break; }
+        case 34: { const i = u(); cp(sa(h - 1), la(i)); break; }
+        case 35: { const i = u(); if (i >= m.globals.length) throw new X64Error(`không có biến toàn cục ${i}`); cp(`r13 + ${S * i}`, sa(h)); push(1); break; }
+        case 36: { const i = u(); if (i >= m.globals.length) throw new X64Error(`không có biến toàn cục ${i}`); h--; cp(sa(h), `r13 + ${S * i}`); break; }
         case 63: { if (b[p++] !== 0) throw new X64Error("memory.size cần số 0"); needMem(); E("mov rax, r14"); E("shr rax, 16"); E(`mov ${q(h)}, rax`); push(1); break; }
         case 64: {                                      // memory.grow: đoạn chạy chung __grow (Windows còn phải xin thêm trang)
           if (b[p++] !== 0) throw new X64Error("memory.grow cần số 0"); needMem();
@@ -381,7 +417,7 @@ function compileFunc(m, ci, code, out, newLabel) {
           }
           satTrunc(...FSAT[sub]); break;
         }
-        case 0xfd: throw new X64Error("SIMD (@253) chưa hỗ trợ ở bước này của x86-64");
+        case 0xfd: { if (!m.wide) throw NEED_WIDE; try { XS.simd(u(), ctx); } catch (e) { throw e instanceof X64Error ? e : new X64Error(e.message); } break; }
         default:
           if (BIN[op]) {
             const [w, ins] = BIN[op], r = w === 32 ? "eax" : "rax", S = w === 32 ? d : q;
@@ -481,7 +517,12 @@ function compileFunc(m, ci, code, out, newLabel) {
       else if (op === 208 || op === 63 || op === 64) p++;
       else if (op === 28) { su(); p++; }
       else if (op >= 40 && op <= 62) { su(); su(); }
-      else if (op >= 0xfd) throw new X64Error(`mã có tiền tố ${opName(op)} chưa hỗ trợ ở bước này`);
+      else if (op === 0xfd) {
+        const [v, q2] = readUleb(b, p); p = q2; const im = XS.SIMD_IMM[Number(v)];
+        if (im === undefined) throw new X64Error(`không có mã @253:${v}`);
+        if (im === "mem" || im === "ml") { su(); su(); } if (im === "ml" || im === "ln") p++; if (im === "shf" || im === "v16") p += 16;
+      }
+      else if (op > 0xfd) throw new X64Error(`mã có tiền tố ${opName(op)} chưa hỗ trợ ở bước này`);
     }
     // xmm0 (đã biết nằm trong khoảng đổi được) -> rax. u32 đổi qua i64 (mọi số trong khoảng đều vừa); u64 từ 2^63 trở lên
     // thì trừ 2^63, đổi, rồi bật lại bit 63.
@@ -513,26 +554,33 @@ function compileFunc(m, ci, code, out, newLabel) {
   function emitFunc() {
     run(false);
     const body = run(true);
-    const frame = (8 * (NL + maxH + 1) + 15) & ~15;   // +1 ô cất rdi (argp)
+    const frame = (S * (NL + maxH + 1) + 15) & ~15;   // +1 ô cất rdi (argp)
     out.push("", `f${fi}:`);
     const P = s => out.push("    " + s);
     P("push rbp"); P("mov rbp, rsp");
     P(`sub rsp, ${frame}`); P("cmp rsp, r12"); P("jb __trap_stack");
-    P(`mov qword ptr [rsp + ${8 * (NL + maxH)}], rdi`);
-    type.params.forEach((_, i) => { P(`mov rax, qword ptr [rdi + ${8 * i}]`); P(`mov qword ptr [rsp + ${8 * i}], rax`); });
-    for (let i = type.params.length; i < NL; i++) P(`mov qword ptr [rsp + ${8 * i}], 0`);
+    P(`mov qword ptr [rsp + ${S * (NL + maxH)}], rdi`);
+    if (S === 8) {
+      type.params.forEach((_, i) => { P(`mov rax, qword ptr [rdi + ${8 * i}]`); P(`mov qword ptr [rsp + ${8 * i}], rax`); });
+      for (let i = type.params.length; i < NL; i++) P(`mov qword ptr [rsp + ${8 * i}], 0`);
+    } else {
+      type.params.forEach((_, i) => { P(`movups xmm0, xmmword ptr [rdi + ${16 * i}]`); P(`movups xmmword ptr [rsp + ${16 * i}], xmm0`); });
+      if (NL > type.params.length) P("xorps xmm0, xmm0");
+      for (let i = type.params.length; i < NL; i++) P(`movups xmmword ptr [rsp + ${16 * i}], xmm0`);
+    }
     out.push(...body);
   }
 }
 
 // Phần chạy: điểm vào, đọc lệnh gọi từ stdin, ghi kết quả ra stdout, các điểm bẫy, bộ nhớ khối, vùng nhớ.
 // Giao thức như ARM64 (số 64 bit, byte thấp trước): mỗi lệnh gọi = số hàm, rồi các tham số; gọi xong ghi số kết quả,
-// rồi từng kết quả, 8 byte mỗi cái. Linux gọi thẳng nhân (syscall); Windows gọi kernel32.dll (GetStdHandle, ReadFile,
+// rồi từng kết quả, 8 byte mỗi cái (ô rộng: mỗi tham số, kết quả 16 byte; số hàm, số kết quả vẫn 8). Linux gọi thẳng nhân (syscall); Windows gọi kernel32.dll (GetStdHandle, ReadFile,
 // WriteFile, ExitProcess, VirtualAlloc) theo cách gọi Win64: rcx, rdx, r8, r9, 32 byte trống, ngăn xếp canh 16.
 function emitRuntime(m, out, opts) {
   const P = s => out.push("    " + s), Lb = l => out.push(l + ":");
   const nf = m.funcTypes.length, win = m.os === "windows";
   const maxArgs = Math.max(1, ...m.types.map(t => Math.max(t.params.length, t.results.length)));
+  const sh = m.wide ? 4 : 3;                            // giao thức gọi: 8 byte mỗi tham số/kết quả, ô rộng thì 16
   const capBytes = BigInt(m.cap) * 65536n, minBytes = BigInt(m.memory ? m.memory.min : 0) * 65536n;
   const imm = (reg, v) => { v = BigInt(v); if (v < 0x80000000n) P(`mov ${reg32(reg)}, ${v}`); else P(`movabs ${reg}, ${v}`); };
   // gọi một hàm của kernel32: canh ngăn xếp 16 byte và chừa 48 byte (32 byte trống + đối số thứ 5 + một ô nháp ở [rsp + 40])
@@ -579,11 +627,11 @@ function emitRuntime(m, out, opts) {
   P("lea rdi, [rip + __args]"); P("mov esi, 8"); P("call __read_exact"); P("test eax, eax"); P("jz .Lexit");
   P("mov rbx, qword ptr [rip + __args]");                         // rbx = số hàm (Linux và Windows đều giữ rbx)
   imm("rax", nf); P("cmp rbx, rax"); P("jae .Lbad");
-  entry(); P("mov esi, dword ptr [rax + 8]"); P("shl rsi, 3"); P("lea rdi, [rip + __args]"); P("call __read_exact");
+  entry(); P("mov esi, dword ptr [rax + 8]"); P(`shl rsi, ${sh}`); P("lea rdi, [rip + __args]"); P("call __read_exact");
   entry(); P("mov rax, qword ptr [rax]"); P("lea rdi, [rip + __args]"); P("call rax");
   entry(); P("mov ecx, dword ptr [rax + 12]"); P("mov qword ptr [rip + __hdr], rcx");
   P("mov edi, 1"); P("lea rsi, [rip + __hdr]"); P("mov edx, 8"); P("call __write");   // 8 byte đầu: số kết quả
-  entry(); P("mov edx, dword ptr [rax + 12]"); P("shl rdx, 3"); P("mov edi, 1"); P("lea rsi, [rip + __args]"); P("call __write");
+  entry(); P("mov edx, dword ptr [rax + 12]"); P(`shl rdx, ${sh}`); P("mov edi, 1"); P("lea rsi, [rip + __args]"); P("call __write");
   P("jmp .Lloop");
   Lb(".Lexit"); P("xor edi, edi"); P("jmp __exit");
   Lb(".Lbad"); P("mov edi, 99"); P("jmp __exit");
@@ -649,6 +697,16 @@ function emitRuntime(m, out, opts) {
   // __tfill(rdi đích, rsi giá trị, rdx số ô, rcx gốc bảng, r8 cỡ bảng)
   Lb("__tfill"); P("lea rax, [rdi + rdx]"); P("cmp rax, r8"); P("ja __trap_table"); P("lea rdi, [rcx + rdi*8]"); P("mov rax, rsi"); P("mov rcx, rdx"); P("rep stosq"); P("ret");
   W.emitWasi(m, out);
+  // ô rộng: hàm nhập WASI vẫn đọc tham số 8 byte liền nhau, nên đi qua cầu fw: dồn ô 16 byte về 8 byte, gọi, rồi giãn
+  // kết quả ra ô 16 byte (8 byte cao bằng 0). Dồn từ thấp lên, giãn từ cao xuống thì không đè ô chưa đọc.
+  if (m.wide) m.imports.forEach((im, i) => {
+    const t = m.types[m.funcTypes[i]];
+    out.push("", `fw${i}:`); P("push rdi");
+    for (let k = 1; k < t.params.length; k++) { P(`mov rax, qword ptr [rdi + ${16 * k}]`); P(`mov qword ptr [rdi + ${8 * k}], rax`); }
+    P(`call f${i}`); P("pop rdi");
+    for (let j = t.results.length - 1; j >= 0; j--) { if (j) { P(`mov rax, qword ptr [rdi + ${8 * j}]`); P(`mov qword ptr [rdi + ${16 * j}], rax`); } P(`mov qword ptr [rdi + ${16 * j + 8}], 0`); }
+    P("ret");
+  });
   for (const [k, n] of Object.entries(TRAPS)) { Lb(`__trap_${k}`); P(`mov edi, ${n}`); P("jmp __trap"); }
   // bẫy: trả ngăn xếp về chỗ ban đầu (khung vừa vượt có thể nằm ngoài vùng ngăn xếp), in câu báo, thoát 100 + loại
   Lb("__trap"); P("mov rsp, qword ptr [rip + __sp0]"); P("cld"); P("mov ebx, edi");
@@ -656,7 +714,7 @@ function emitRuntime(m, out, opts) {
   P("lea rax, [rip + __tlen]"); P("mov rdx, qword ptr [rax + rbx*8]"); P("mov edi, 2"); P("call __write");
   P("lea edi, [rbx + 100]"); P("jmp __exit");
   out.push("", "    .data", "    .p2align 4", "__ftab:");
-  m.funcTypes.forEach((t, i) => { P(`.quad f${i}`); P(`.long ${m.types[t].params.length}, ${m.types[t].results.length}`); });
+  m.funcTypes.forEach((t, i) => { P(`.quad ${m.wide && i < m.nimp ? "fw" : "f"}${i}`); P(`.long ${m.types[t].params.length}, ${m.types[t].results.length}`); });
   out.push("    .p2align 2", "__fsig:");
   m.funcTypes.forEach(t => P(`.long ${m.canon[t]}`));
   if (!m.funcTypes.length) P(".long 0");
@@ -666,8 +724,10 @@ function emitRuntime(m, out, opts) {
   out.push("__tmsg:"); msgs.forEach(s => { P(`.ascii "${s.slice(0, -1)}\\n"`); P(`.zero ${64 - s.length}`); });
   if (win) out.push("__nomsg:", `    .ascii "${NOMEM.slice(0, -1)}\\n"`);
   W.wasiData(m, out);
-  out.push("    .p2align 3", "__globals:");
-  m.globals.forEach(g => P(`.quad ${g.init.v}`));
+  for (const [nm, [lo, hi]] of m.vk) { out.push("    .p2align 4", `__vk_${nm}:`); P(`.quad ${lo}, ${hi}`); }
+  out.push("    .p2align 4", "__globals:");
+  const M64 = (1n << 64n) - 1n;
+  m.globals.forEach(g => P(m.wide ? `.quad ${BigInt(g.init.v) & M64}, ${g.type === V128 ? (BigInt(g.init.v) >> 64n) & M64 : 0}` : `.quad ${g.init.v}`));
   if (!m.globals.length) P(".quad 0");
   m.tables.forEach((t, i) => { out.push(`__tsz${i}:`); P(`.quad ${t.min}`); });
   m.data.forEach((dd, i) => { out.push(`__dlen${i}:`); P(`.quad ${dd.bytes.length}`); });
@@ -676,7 +736,7 @@ function emitRuntime(m, out, opts) {
     out.push(`__elem${j}:`); e.items.forEach(v => P(`.quad ${v}`));
   });
   m.data.forEach((dd, i) => { out.push(`__data${i}:`); if (dd.bytes.length) P(`.byte ${[...dd.bytes].join(", ")}`); });
-  out.push("", "    .bss", "    .p2align 4", "__sp0:", "    .zero 8", "__hdr:", "    .zero 8", "__args:", `    .zero ${8 * (maxArgs + 1)}`);
+  out.push("", "    .bss", "    .p2align 4", "__sp0:", "    .zero 8", "__hdr:", "    .zero 8", "__args:", `    .zero ${(m.wide ? 16 : 8) * (maxArgs + 1)}`);
   if (win) out.push("__h0:", "    .zero 8", "__h1:", "    .zero 8", "__h2:", "    .zero 8");
   W.wasiBss(m, out);
   m.tables.forEach((t, i) => out.push("    .p2align 3", `__tab${i}:`, `    .zero ${8 * Math.max(t.cap, 1)}`));

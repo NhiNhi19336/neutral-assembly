@@ -31,7 +31,7 @@ const BUILT = [];                                   // mọi tệp ELF đã ghé
 const linkElf = asm => { const f = X.link(asm, "linux", newDir()); BUILT.push(f); return f; };
 function build(src, opts) {
   const bytes = typeof src === "string" ? assemble(src).bytes : src, r = X.compile(bytes, opts);
-  return { bytes, elf: linkElf(r.asm), funcs: r.funcs, asm: r.asm };
+  return { bytes, elf: linkElf(r.asm), funcs: r.funcs, asm: r.asm, wide: r.wide };
 }
 
 const K = require("../tools/kiem-x64.js");
@@ -354,23 +354,178 @@ test("cố ý làm hỏng bảng hàm, bộ nhớ khối, externref (9 kiểu l�
   ]);
 });
 
+// ---------------- 4b. SIMD (v128) dịch ra SSE tới 4.2 ----------------
+// Bộ thử chung với ARM64 (tests/simd-du.js): mỗi lệnh @253 một hàm bọc, so từng bit với Node; làn số thực so theo luật
+// NaN của WebAssembly. Bảng lệnh máy ở src/x64-simd.js, in ra docs/X64-SIMD.md bằng tools/tao-simd-x64.js.
+const SD = require("./simd-du.js");
+const compareF = (b, d) => SD.compareF(b, d, runX, K.runNode, "x86-64");
+let VB = null, VFB = null, VCB = null;
+const vb = () => VB || (VB = build(SD.VEC.src)), vfb = () => VFB || (VFB = build(SD.VECF.src)), vcb = () => VCB || (VCB = build(SD.VCTL()));
+// dãy lệnh gọi cho bài điều khiển: ghi ngẫu nhiên 64 byte đầu, gọi một hàm, đọc lại 80 byte
+function vctlCalls(b, seed, n, all) {
+  const r = rng(seed), V = () => BigInt(r()) << 32n | BigInt(r()), calls = [];
+  const names = b.funcs.filter(f => f.name && f.name !== "w64" && f.name !== "r64" && !f.import).map(f => f.name);
+  for (let k = 0; k < n; k++) {
+    for (let a = 0; a < 64; a += 8) calls.push(["w64", [a, V()]]);
+    for (const name of all ? names : [pick(r, names)]) {
+      calls.push([name, b.funcs.find(x => x.name === name).params.map(() => BigInt(pick(r, [0, 1, 2, 3, 4, 5, 7, 0xffffffff, r()])))]);
+      for (let a = 48; a < 128; a += 8) calls.push(["r64", [a]]);
+    }
+  }
+  return calls;
+}
+
+test("SIMD: 184 lệnh làn số nguyên, logic, nạp/ghi, làn, shuffle, hằng: x86-64 (SSE) khớp Node từng bit, mọi chỉ số làn", { skip: skipRun, timeout: 900000 }, (t) => {
+  const b = vb();
+  assert.ok(b.wide, "mô-đun có v128 phải dùng ô 16 byte");
+  assert.equal(new Set(SD.VEC.fns.map(f => f.op.sub)).size, 184);
+  let n = 0;
+  for (const seed of [11, 23, 37]) {
+    const r = compare(b, SD.vecCalls(seed * 7919, 12));
+    assert.deepEqual(r.bad.slice(0, 5), []); n += r.n;
+  }
+  const e = compare(b, SD.vecEdgeCalls());
+  assert.deepEqual(e.bad.slice(0, 5), []);
+  const traps = e.x.filter(x => x.trap).length;
+  assert.ok(traps > 100 && traps < e.n, `số bẫy ${traps}/${e.n}`);
+  t.diagnostic(`${n} lệnh gọi thường + ${e.n} lệnh gọi sát mép (${traps} bẫy oob)`);
+});
+
+test("SIMD: đủ 236 lệnh có trong bảng src/x64-simd.js và dịch được khi đứng riêng", () => {
+  const XS = require("../src/x64-simd.js");
+  assert.equal(SD.SIMDOPS.length, 236);
+  assert.deepEqual(SD.SIMDOPS.filter(o => !XS.T[o.sub]).map(o => o.ref), []);
+  for (const op of SD.SIMDOPS.filter(o => !o.imm)) {
+    const p = op.pop.map(t => SD.VTC[t]), body = op.pop.map((_, i) => `@32 ${i}`).join(" ") + " " + op.at;
+    const r = X.compile(assemble(`@0:1 f ${p.join(" ")} : ${op.push.map(t => SD.VTC[t]).join(" ")}\n${body}\n@11`).bytes);
+    assert.ok(r.wide && r.asm.includes(`// ${op.ref}`), op.ref);
+  }
+  // không có v128 trong kiểu nào nhưng thân hàm dùng SIMD: dịch lại với ô 16 byte
+  const r = X.compile(assemble("@0:1 f : 127\n@253:12 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 @253:83\n@11").bytes);
+  assert.ok(r.wide);
+  assert.ok(!X.compile(assemble("@0:1 f : 127\n@65 1\n@11").bytes).wide, "mô-đun không có SIMD vẫn dùng ô 8 byte");
+});
+
+test("SIMD: docs/X64-SIMD.md sinh từ bảng giống tệp đã lưu (bảng khớp tên đặc tả, mọi lệnh máy đều trong danh sách được phép)", () => {
+  const fresh = cp.execFileSync(process.execPath, [path.join(ROOT, "tools", "tao-simd-x64.js")]).toString();
+  assert.equal(fresh, fs.readFileSync(path.join(ROOT, "docs", "X64-SIMD.md"), "utf8"), "docs/X64-SIMD.md cũ: chạy npm run simd-x64");
+});
+
+test("SIMD: 52 lệnh làn số thực (tính, so sánh, min/max/pmin/pmax, làm tròn, đổi kiểu): x86-64 (SSE) khớp Node, NaN theo luật WebAssembly", { skip: skipRun, timeout: 900000 }, (t) => {
+  const b = vfb();
+  assert.ok(b.wide);
+  assert.equal(new Set(SD.VECF.fns.map(f => f.op.sub)).size, 52);
+  const g = compareF(b, SD.vecGridF());
+  assert.deepEqual(g.bad.slice(0, 5), []);
+  let n = 0, nan = g.st.nan;
+  for (const seed of [5, 17, 29]) {
+    const r = compareF(b, SD.vecCallsF(seed * 104729, 40));
+    assert.deepEqual(r.bad.slice(0, 5), []); n += r.n; nan += r.st.nan;
+  }
+  assert.ok(nan > 1000, `quá ít làn NaN: ${nan}`);
+  t.diagnostic(`${g.n} lệnh gọi quét mẫu biên (${g.trials} lần thử) + ${n} lệnh gọi ngẫu nhiên, ${nan} làn ra NaN`);
+});
+
+test("SIMD: v128 qua tham số, kết quả, biến cục bộ/toàn cục, select, khối, br/br_if/br_table, vòng lặp, gọi trực tiếp/gián tiếp, nhiều kết quả, khung lớn", { skip: skipRun, timeout: 300000 }, (t) => {
+  const b = vcb();
+  assert.ok(b.wide);
+  const c = compare(b, vctlCalls(b, 4242, 400, false));
+  assert.deepEqual(c.bad.slice(0, 5), []);
+  const k = {}; c.x.forEach(x => { if (x.trap) k[x.trap] = (k[x.trap] || 0) + 1; });
+  assert.ok(k.stack > 0 && (k.table || 0) + (k.null || 0) + (k.sig || 0) > 0, JSON.stringify(k));
+  t.diagnostic(`${c.n} lệnh gọi, bẫy ${JSON.stringify(k)}`);
+});
+
+test("SIMD: bài mẫu vi-du/tong-vecto.lenh chạy trên x86-64 như Node", { skip: skipRun }, () => {
+  const b = build(fs.readFileSync(path.join(ROOT, "vi-du", "tong-vecto.lenh"), "utf8"));
+  const calls = [];
+  for (let i = 0; i < 37; i++) calls.push(["ghi", [i, i * 7 - 50]]);
+  for (const n of [0, 1, 3, 4, 5, 8, 10, 11, 36, 37]) calls.push(["tong", [n]]);
+  const c = compare(b, calls);
+  assert.deepEqual(c.bad, []);
+  assert.equal(c.x[c.x.length - 1].vals[0], BigInt(37 * 36 / 2 * 7 - 37 * 50 >>> 0));
+});
+
+// chương trình WASI có v128: hàm nhập vẫn đọc tham số 8 byte, phải đi qua cầu fw (Linux; bản Windows thử ở mục 7)
+const WASI_V128 = [
+  "@0:3 viet wasi_snapshot_preview1 fd_write 127 127 127 127 : 127",
+  "@0:5 1", "@0:7 2 0 memory",
+  "@0:1 -dem 123 : 123",                                          // hàm nội bộ nhận và trả v128
+  "@32 0 @32 0 @253:110", "@11",
+  "@0:1 _start",
+  "@65 100 @253:12 72 105 33 10 0 0 0 0 0 0 0 0 0 0 0 0 @253:11", // "Hi!\n"
+  "@65 0 @65 100 @54 2 0 @65 4 @65 4 @54 2 0",
+  "@65 1 @65 0 @65 1 @65 8 @16 viet @26",
+  "@65 112 @253:12 33 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 @16 dem @253:11",   // 33 + 33 = 66 = "B"
+  "@65 113 @65 10 @58 0 0",
+  "@65 0 @65 112 @54 2 0 @65 4 @65 2 @54 2 0",
+  "@65 1 @65 0 @65 1 @65 8 @16 viet @26", "@11",
+].join("\n");
+test("SIMD: mô-đun WASI có v128 vẫn gọi đúng hàm WASI (tham số ô 16 byte đổi về 8 byte)", { skip: skipRun }, () => {
+  const b = build(WASI_V128);
+  assert.ok(b.wide && b.asm.includes("call fw0"));
+  const a = require("./x64/wasi.js").xWasi(b.elf, ["p"], {}, Buffer.alloc(0));
+  assert.equal(a.code, 0);
+  assert.equal(a.stdout.toString(), "Hi!\nB\n");
+});
+
+test("cố ý làm hỏng phần SIMD (20 kiểu lỗi): lần nào bài so với Node cũng phát hiện", { skip: skipRun, timeout: 900000 }, () => {
+  const b = vb(), calls = SD.vecCalls(99991, 4).concat(SD.vecEdgeCalls());
+  const cb = vcb(), ccalls = vctlCalls(cb, 5, 60, true);
+  const fb = vfb(), fcalls = SD.vecCallsF(31337, 6);
+  const run = (bb, cc, cmp, list) => {
+    for (const [name, f] of list) {
+      const asm = f(bb.asm);
+      assert.notEqual(asm, bb.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
+      let found; try { found = cmp({ ...bb, elf: X.link(asm, "linux", newDir()) }, cc).bad.length > 0; } catch { found = true; }
+      assert.ok(found, `${name}: bài so không phát hiện`);
+    }
+  };
+  run(b, calls, compare, [
+    ["lt_s không đổi chỗ hai nguồn", s => s.replace(/pcmpgtw xmm1, xmm0/g, "pcmpgtw xmm0, xmm1")],
+    ["so không dấu làm bằng min có dấu", s => s.replace(/pminub xmm2, xmm1/g, "pminsb xmm2, xmm1")],
+    ["dịch phải có dấu thành không dấu", s => s.replace(/psraw xmm0, xmm1/g, "psrlw xmm0, xmm1")],
+    ["thu hẹp có dấu thành không dấu", s => s.replace(/packsswb xmm0, xmm1/g, "packuswb xmm0, xmm1")],
+    ["cộng bão hoà thành cộng thường", s => s.replace(/paddusb xmm0, xmm1/g, "paddb xmm0, xmm1")],
+    ["bỏ kiểm biên khi nạp", s => s.replace(/ja __trap_oob/g, "nop")],
+    ["shuffle lấy làn của b bằng bảng của a", s => s.replace(/(pshufb xmm0, (xmmword ptr \[rip \+ __vk_shf\w+\])\n\s+pshufb xmm1, )xmmword ptr \[rip \+ __vk_shf\w+\]/g, "$1$2")],
+    ["any_true chỉ xét 8 byte thấp", s => s.replace(/ptest xmm0, xmm0/g, "movq xmm0, xmm0\n    ptest xmm0, xmm0")],
+    ["dịch byte quên che", s => s.replace(/pshufd xmm2, xmm2, 0\n\s+pand xmm0, xmm2/g, "pshufd xmm2, xmm2, 0")],
+    ["nới nửa cao mà lấy nửa thấp", s => s.replace(/psrldq xmm0, 8\n(\s+)pmovsx/g, "$1pmovsx")],
+    ["i64x2.mul bỏ phần nhân chéo", s => s.replace(/pmuludq xmm0, xmm1\n(\s+)paddq xmm0, xmm2/g, "pmuludq xmm0, xmm1")],
+    ["q15mulr bỏ sửa tràn", s => s.replace(/pcmpeqw xmm1, xmm0\n\s+pxor xmm0, xmm1/g, "pcmpeqw xmm1, xmm0")],
+  ]);
+  run(cb, ccalls, compare, [                                          // đường đi của ô 16 byte
+    ["kết quả v128 khi về chỉ chép 8 byte", s => s.replace(/movups xmmword ptr \[rdi \+ (\d+)\], xmm0/g, "movq qword ptr [rdi + $1], xmm0")],
+    ["global.get v128 chỉ chép 8 byte", s => s.replace(/movups xmm0, xmmword ptr \[r13 \+ (\d+)\]/g, "movq xmm0, qword ptr [r13 + $1]")],
+    ["tham số v128 chỉ chép 8 byte", s => s.replace(/movups xmm0, xmmword ptr \[rdi \+ (\d+)\]/g, "movq xmm0, qword ptr [rdi + $1]")],
+  ]);
+  run(fb, fcalls, compareF, [
+    ["gt không đổi chỗ hai nguồn", s => s.replace(/cmpltps xmm1, xmm0/g, "cmpltps xmm0, xmm1")],
+    ["pmin chọn ngược", s => s.replace(/minps xmm1, xmm0/g, "minps xmm0, xmm1")],
+    ["trunc_sat không dấu bỏ phần trên 2^31", s => s.replace(/cvttps2dq xmm0, xmm0\n(\s+)paddd xmm0, xmm2/g, "cvttps2dq xmm0, xmm0")],
+    ["nearest thành floor", s => s.replace(/roundpd xmm0, xmm0, 0/g, "roundpd xmm0, xmm0, 1")],
+    ["min chỉ làm một chiều", s => s.replace(/movaps xmm2, xmm1\n(\s+)minps xmm2, xmm0/g, "movaps xmm2, xmm0\n$1minps xmm2, xmm0")],
+  ]);
+});
+
 // ---------------- 5. tập lệnh và bản Windows ----------------
 // Đọc ngược mọi tệp đã ghép ở trên (llvm-objdump) và đòi mỗi lệnh máy nằm trong X.LENH_DUOC_DUNG: chip i5-3230M
 // (Ivy Bridge) không có AVX2, BMI, LZCNT, TZCNT. Máy chạy bài thử có thể là chip mới hơn nên chạy được không chứng minh gì.
-// Đủ 201 mã (mọi lệnh 2.0 trừ SIMD): đọc ngược mọi mô-đun thử ra .lenh, gom các mã thật sự có mặt
-test("phủ mã: cả 201 mã của WebAssembly 2.0 trừ SIMD đều có trong các mô-đun đã so với Node ở trên", { skip: skipRun }, () => {
+// Đủ 437 mã (mọi lệnh 2.0, kể cả 236 lệnh SIMD): đọc ngược mọi mô-đun thử ra .lenh, gom các mã thật sự có mặt
+test("phủ mã: cả 437 mã của WebAssembly 2.0 (kể cả SIMD) đều có trong các mô-đun đã so với Node ở trên", { skip: skipRun }, () => {
   const { OPS } = require("../src/bang-ma.js"), { disassemble } = require("../src/tach.js");
   const NOP = "@0:1 a : 127\n@1 @65 5 @1 @11";
   assert.deepEqual(compare(build(NOP), [["a", []]]).bad, []);
   const vd = f => fs.readFileSync(path.join(ROOT, "vi-du", f), "utf8");
-  const srcs = [opModule(), MEM, CTRL, memAll(), TBL(), BULK(), XREF(), fopsSrc(FOPS), NOP,
+  const srcs = [opModule(), MEM, CTRL, memAll(), TBL(), BULK(), XREF(), fopsSrc(FOPS), NOP, SD.VEC.src, SD.VECF.src, SD.VCTL(),
     fs.readFileSync(path.join(__dirname, "arm64", "so-thuc-khac.lenh"), "utf8"),
     ...["cong", "giai-thua", "fibonacci", "tong-mang", "so-thuc", "goi-gian-tiep", "bang-ham", "bo-nho-khoi", "bang-tham-chieu",
       "lon-nhat", "nhieu-ket-qua", "bang-nhay", "do-dai-chuoi"].map(f => vd(f + ".lenh"))];
   const seen = new Set();
   for (const s of srcs) for (const m of disassemble(assemble(s).bytes, { comments: false }).matchAll(/@(\d+(?::\d+)?)/g)) seen.add(m[1]);
-  const all = OPS.filter(o => !o.key.startsWith("253"));
-  assert.equal(all.length, 201);
+  const all = OPS;
+  assert.equal(all.length, 437);
   assert.deepEqual(all.filter(o => !seen.has(o.key)).map(o => o.ref), []);
 });
 
@@ -640,7 +795,7 @@ function mnemonics(file) {
   const txt = cp.execFileSync("llvm-objdump", ["-d", "--no-show-raw-insn", "--no-leading-addr", "-M", "intel", file], { maxBuffer: 1 << 28 }).toString();
   const seen = new Set();
   for (const l of txt.split("\n")) {
-    if (!/^\s+\S/.test(l)) continue;
+    if (!/^\s+[^\s#]/.test(l)) continue;           // dòng chỉ có chú thích "# ..." (llvm-objdump ngắt dòng dài) thì bỏ
     const w = l.trim().split(/\s+/);
     seen.add(w[0]); if (w[0] === "rep") seen.add(w[1]);
   }
@@ -675,7 +830,7 @@ function linkWinOnLinux(asm) {
 }
 function buildWinOnLinux(src, opts = {}) {
   const bytes = assemble(src).bytes, r = X.compile(bytes, { ...opts, os: "windows" });
-  return { bytes, elf: linkWinOnLinux(r.asm), funcs: r.funcs, asm: r.asm };
+  return { bytes, elf: linkWinOnLinux(r.asm), funcs: r.funcs, asm: r.asm, wide: r.wide };
 }
 test("Windows (bản đích Windows chạy với kernel32 giả trên Linux): số nguyên, bộ nhớ, memory.grow, bẫy, bảng hàm, số thực khớp Node", { skip: skipRun, timeout: 900000 }, (t) => {
   let n = 0;
@@ -722,7 +877,7 @@ test("kernel32 giả bắt được lỗi gọi Win64 (3 kiểu lỗi cố ý): 
 
 const LINKW = has("lld-link") && has("llvm-dlltool");
 test("Windows: ghép ra tệp PE x86-64, chỉ nhập 5 hàm của kernel32.dll, cùng tập lệnh Ivy Bridge (chưa chạy được ở đây)", { skip: !LLVM || !LINKW ? "thiếu clang, lld-link hoặc llvm-dlltool" : !hasObjdump ? "thiếu llvm-objdump" : false, timeout: 120000 }, () => {
-  for (const src of [TBL(), BULK(), opModule(), fopsSrc(FOPS), fs.readFileSync(path.join(ROOT, "vi-du", "fibonacci.lenh"), "utf8")]) {
+  for (const src of [TBL(), BULK(), opModule(), fopsSrc(FOPS), fs.readFileSync(path.join(ROOT, "vi-du", "fibonacci.lenh"), "utf8"), SD.VEC.src, SD.VECF.src]) {
     const r = X.compile(assemble(src).bytes, { os: "windows" });
     const exe = X.link(r.asm, "windows", newDir());
     const head = fs.readFileSync(exe);
@@ -802,6 +957,21 @@ test("WASI Windows: chạy chương trình với dòng lệnh, biến môi trư�
     assert.equal(a.stderr.toString("latin1"), n.stderr.toString("latin1"), tag + ": stderr");
   }
   t.diagnostic(`${cases.length} lần chạy`);
+});
+
+test("SIMD trên Windows (kernel32 giả): 184 lệnh số nguyên, 52 lệnh số thực, bài điều khiển và WASI có v128 khớp Node", { skip: skipRun, timeout: 900000 }, (t) => {
+  const b = buildWinOnLinux(SD.VEC.src);
+  assert.ok(b.wide);
+  const r = compare(b, SD.vecCalls(7, 6).concat(SD.vecEdgeCalls()));
+  assert.deepEqual(r.bad.slice(0, 5), []);
+  const f = SD.compareF(buildWinOnLinux(SD.VECF.src), SD.vecGridF(), runX, K.runNode, "x86-64 Windows");
+  assert.deepEqual(f.bad.slice(0, 5), []);
+  const cb = buildWinOnLinux(SD.VCTL()), c = compare(cb, vctlCalls(cb, 77, 150, false));
+  assert.deepEqual(c.bad.slice(0, 5), []);
+  const w = buildWinOnLinux(WASI_V128), a = xWin(w.elf, "p", {}, Buffer.alloc(0));
+  assert.ok(w.wide && w.asm.includes("call fw0"));
+  assert.equal(a.code, 0); assert.equal(a.stdout.toString(), "Hi!\nB\n");
+  t.diagnostic(`${r.n + f.n + c.n} lệnh gọi`);
 });
 
 test("WASI Windows: đồng hồ thật lệch Date.now dưới 10 giây, đơn điệu không lùi, độ phân giải 1, 1, 100, 100 như uvwasi", { skip: skipRun }, (t) => {

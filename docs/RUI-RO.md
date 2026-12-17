@@ -318,3 +318,23 @@ Ba bài WASI của ARM64 hỏng khi máy không có qemu (chỉ có bộ giả l
 
 Chưa kiểm: chip Ivy Bridge thật; ổ cắm thật (như ARM64, mới thử với fd không phải ổ cắm); WASI đủ hàm trên Windows chưa làm.
 
+
+## 21. SIMD cho x86-64 (17/12/2026)
+
+236 lệnh `@253` dịch sang SSE tới SSE4.2 theo bảng ở `src/x64-simd.js` (in ra `docs/X64-SIMD.md`). Ô ngăn xếp rộng 16 byte khi mô-đun có v128, như ARM64.
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| Lệnh SSE khác luật WebAssembly ở NaN, -0, tràn (min/max, làm tròn, đổi kiểu, cắt bão hoà) | 52 lệnh số thực: quét mẫu biên 224 172 lệnh gọi và 56 160 lệnh gọi ngẫu nhiên, 10 467 làn ra NaN, so theo đặc tả như ARM64, còn lại khớp từng bit; 5 lỗi cố ý (min chỉ tính một chiều, pmin chọn ngược, so sánh đảo nguồn, nearest thành floor, cắt bão hoà không dấu bỏ phần trên 2^31) đều bị bắt | Khớp |
+| Lệnh SSE thiếu (so không dấu, dịch phải có dấu i64x2, dịch i8x16, nhân i64, popcnt từng byte) làm bằng nhiều lệnh nên dễ sai | 184 lệnh số nguyên: 95 256 lệnh gọi thường và 1 408 lệnh gọi sát mép bộ nhớ, mọi chỉ số làn; 12 lỗi cố ý (so không dấu làm bằng min có dấu, dịch có dấu thành không dấu, dịch byte quên che, i64x2.mul bỏ nhân chéo, bỏ kiểm biên khi nạp, …) đều bị bắt | Khớp |
+| `q15mulr_sat_s`: `pmulhrsw` ra 0x8000 khi cả hai làn là 0x8000, WebAssembly đòi 0x7fff | Ban đầu lỗi cố ý bỏ bước sửa này lọt; thêm ca cố định mọi làn bằng số nhỏ nhất vào bộ ca chung (ARM64 dùng luôn), nay bị bắt | Khớp, bộ ca chung mạnh hơn |
+| Ô 16 byte: v128 qua tham số, kết quả, biến, `select`, khối, rẽ nhánh, gọi gián tiếp, khung lớn; giá trị vô hướng để rác ở 8 byte cao | 7 600 lệnh gọi bài điều khiển khớp Node, bộ chạy đòi 8 byte cao của kết quả vô hướng bằng 0; 3 lỗi cố ý ở đường ô rộng đều bị bắt | Khớp |
+| Mô-đun không khai v128 nhưng thân hàm dùng SIMD, hay mô-đun không có SIMD bị đổi sang ô rộng | Bài thử riêng: lần đầu gặp SIMD thì dịch lại với ô 16 byte; mô-đun không có SIMD vẫn ô 8 byte | Qua |
+| Hàm WASI đọc tham số 8 byte trong mô-đun ô rộng | Cầu `fw<i>` dồn rồi giãn; mô-đun WASI có v128 in đúng chữ như Node trên Linux và qua `kernel32` giả | Khớp |
+| Hằng 16 byte không canh 16 byte làm lệnh SSE đọc bộ nhớ sập | Mọi hằng `.p2align 4`; mọi bài SIMD chạy thẳng trên chip | Qua |
+| Lệnh máy ngoài đời Ivy Bridge (vô tình dùng AVX, AVX2) | Bảng chỉ cho lệnh trong `LENH_DUOC_DUNG`; bài thử đọc ngược mọi tệp ELF và PE đã ghép bằng `llvm-objdump` | Qua |
+| Bản Windows khác bản Linux ở SIMD | 247 330 lệnh gọi SIMD (số nguyên, số thực, điều khiển, WASI có v128) qua `kernel32` giả khớp Node | Khớp; chưa chạy trên Windows thật |
+
+Đổi nhỏ khi làm bước này: bộ ca SIMD tách khỏi bài ARM64 sang `tests/simd-du.js` để hai bộ dịch dùng chung; bài ARM64 vẫn qua, có thêm ca mọi làn bằng số nhỏ nhất.
+
+Chưa kiểm: chip Ivy Bridge thật (máy thử là Intel Xeon máy chủ; mới kiểm bằng danh sách lệnh); tốc độ.
