@@ -316,7 +316,7 @@ Ba bài WASI của ARM64 hỏng khi máy không có qemu (chỉ có bộ giả l
 
 Đổi nhỏ khi làm bước này: bộ ca WASI đủ 46 hàm tách khỏi bài ARM64 sang `tests/wasi-du.js` để hai bộ dịch dùng chung đúng một bộ ca; bài ARM64 không đổi nội dung.
 
-Chưa kiểm: chip Ivy Bridge thật; ổ cắm thật (như ARM64, mới thử với fd không phải ổ cắm); WASI đủ hàm trên Windows chưa làm.
+Chưa kiểm: chip Ivy Bridge thật; WASI đủ hàm trên Windows chưa làm. Ổ cắm thật: xem mục 22.
 
 
 ## 21. SIMD cho x86-64 (17/12/2026)
@@ -338,3 +338,16 @@ Chưa kiểm: chip Ivy Bridge thật; ổ cắm thật (như ARM64, mới thử 
 Đổi nhỏ khi làm bước này: bộ ca SIMD tách khỏi bài ARM64 sang `tests/simd-du.js` để hai bộ dịch dùng chung; bài ARM64 vẫn qua, có thêm ca mọi làn bằng số nhỏ nhất.
 
 Chưa kiểm: chip Ivy Bridge thật (máy thử là Intel Xeon máy chủ; mới kiểm bằng danh sách lệnh); tốc độ.
+
+## 22. Ổ cắm TCP thật (17/12/2026)
+
+`tests/o-cam.lenh` chạy với một ổ cắm TCP đang nghe trên 127.0.0.1 làm fd 0, bên kia mở hai kết nối. Cùng chương trình cho x86-64 và ARM64.
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| Không có ổ cắm thật để thử (WASI preview1 không mở được ổ cắm) | Bài thử mở ổ cắm nghe, đưa vào chương trình làm fd 0, đóng bản của mình ngay trong lượt đó để không bao giờ tự nhận kết nối | Chạy được |
+| Không có bên đối chiếu: Node 22 sập (SIGSEGV) ở `sock_accept`, `sock_recv`, `sock_send` trên ổ cắm đưa vào kiểu này | So 30 kết quả với giá trị đúng theo đặc tả WASI và Linux, so byte bên kia nhận, so giữa x86-64 và ARM64 (qemu-aarch64) | x86-64 và ARM64 ra giống hệt nhau, đúng giá trị kỳ vọng, bên kia nhận đúng "OK:xin chao\n" rồi thấy đóng |
+| Hiểu sai cờ nonblock của `sock_accept` | Lần viết bài thử đầu tưởng cờ làm lệnh nhận khỏi chờ, chương trình treo; đọc lại: cờ đặt cho kết nối mới (như `accept4` của Linux và uvwasi). Bài thử nay kiểm cả hai: kết nối mới có cờ 4 và đọc khi chưa có dữ liệu trả `again`; ổ đang nghe đặt nonblock rồi nhận trả `again` | Bộ dịch đúng, bài thử sai, đã sửa bài thử |
+| Đóng chiều gửi sai chiều, đọc sai số iovec, quên cờ nonblock | 3 lỗi cố ý ở bản x86-64 đều bị bắt (treo rồi bị giết, hoặc kết quả khác) | Qua |
+
+Chưa kiểm: UDP (cờ cắt cụt `ro_flags`), IPv6, mạng ngoài máy, Windows (bản Windows chưa có hàm ổ cắm).

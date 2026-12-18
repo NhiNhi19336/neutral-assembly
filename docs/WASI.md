@@ -146,11 +146,11 @@ Lỗi của Node 22 (uvwasi 0.0.23) tìm thấy khi so, các ca này không so v
 - `poll_oneoff` với mốc tuyệt đối đã qua: uvwasi trừ số không dấu, chờ gần như mãi mãi.
 - `poll_oneoff` có fd sai cùng một fd khác: Node sập (SIGSEGV).
 - `path_filestat_set_times` với cờ mâu thuẫn: trả 28 nhưng không nhả khoá fd, lần dùng fd đó sau bị treo.
-- `sock_accept` trên fd 0, 1, 2: Node sập (SIGSEGV).
+- `sock_accept` trên fd 0, 1, 2: Node sập (SIGSEGV). Kể cả khi fd 0 là ổ cắm TCP thật (đang nghe, hay đã nối), `sock_accept`, `sock_recv`, `sock_send` đều làm Node 22 sập: uvwasi chỉ làm được với ổ cắm do chính nó tạo.
 
 ## Chưa kiểm
 
 - Chưa chạy trên Wasmtime, WAMR, wasm3 hay trình duyệt thật. Việc cài Wasmtime trên máy dựng bị chặn. Tệp `.wasm` theo chuẩn nên về nguyên tắc chạy được, nhưng chưa thử.
-- Các hàm ổ cắm chưa chạy trên ổ cắm thật (cả Node lẫn ARM64): WASI preview1 không có cách mở ổ cắm. ARM64 mới chạy chúng tới mức trả lỗi.
+- Ổ cắm: WASI preview1 không có cách mở ổ cắm, nên bài thử đưa một ổ cắm TCP đang nghe trên 127.0.0.1 vào làm fd 0 (như inetd, systemd), rồi mở hai kết nối (`tests/o-cam.lenh`, `tests/o-cam-du.js`). Bản x86-64 (chạy thẳng) và bản ARM64 (qemu-aarch64) qua đủ 30 bước: nhận kết nối, đọc vào 2 iovec, gửi lại, cờ nonblock trên kết nối mới, ổ đang nghe đặt nonblock trả `again`, đóng chiều gửi rồi gửi trả `pipe` không có SIGPIPE, đọc tới hết, các ca lỗi; bên kia nhận đúng từng byte. Không so được với Node (sập, xem trên), nên so với giá trị đúng theo đặc tả và Linux. Một điều rút ra: cờ nonblock của `sock_accept` đặt cho kết nối mới, không làm lệnh nhận khỏi chờ; muốn nhận không chờ phải đặt cờ cho ổ đang nghe bằng `fd_fdstat_set_flags`. Chưa thử: UDP, IPv6, Windows (bản Windows chưa có hàm ổ cắm).
 - Bản ARM64 mới chạy trên một loại chip ARM64 thật (Arm Neoverse N2, máy chủ của GitHub, 15/12/2026, các bài WASI qua); chưa chạy trên Android thật, chưa so với Wasmtime hay WAMR.
 - WASI preview2 (mô hình thành phần) khác hẳn và chưa có.

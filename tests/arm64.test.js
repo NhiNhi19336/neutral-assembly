@@ -1030,6 +1030,18 @@ test("WASI trên qemu hoặc chip thật: đồng hồ thật lệch Date.now d�
   t.diagnostic(`lệch ${drift} ms; độ phân giải đồng hồ 3 (luồng): ARM64 ${res[3][1]} ns, Node ${node[7]} (Node không theo clock_getres ở đồng hồ này)`);
 });
 
+// ổ cắm TCP thật trên 127.0.0.1, cùng chương trình và giá trị đúng với bài x86-64 (tests/o-cam-du.js); bộ giả lập
+// không có mạng nên chỉ chạy trên qemu hoặc chip thật
+test("WASI trên qemu hoặc chip thật: ổ cắm TCP thật (sock_accept, sock_recv, sock_send, sock_shutdown, cờ nonblock): 30 bước đúng như đặc tả, bên kia nhận đúng byte", { skip: skipThat, timeout: 60000 }, async () => {
+  const OC = require("./o-cam-du.js");
+  const b = build(fs.readFileSync(path.join(__dirname, "o-cam.lenh"), "utf8"));
+  const f = path.join(TMP, "oc" + nTmp++); fs.writeFileSync(f, b.elf, { mode: 0o755 });
+  const [c, a] = thatCmd(f);
+  const r = await OC.chayOCam(c, a);
+  assert.deepEqual({ code: r.code, stderr: r.stderr, got: r.got }, { code: 0, stderr: "", got: OC.NHAN });
+  assert.deepEqual(r.res, OC.KY_VONG);
+});
+
 test("WASI: ghi vào ống đã đóng trả lỗi pipe (64) như Node, không bị tín hiệu SIGPIPE giết", { skip: skipLLVM || skipThat, timeout: 60000 }, async () => {
   const src = `@0:3 doc wasi_snapshot_preview1 fd_read 127 127 127 127 : 127
 @0:3 viet wasi_snapshot_preview1 fd_write 127 127 127 127 : 127

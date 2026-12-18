@@ -632,6 +632,25 @@ test("WASI: ghi vào ống đã đóng trả lỗi pipe (64) như Node, không b
   assert.deepEqual(await runClosed(b.elf, []), { code: 64, sig: null }, "x86-64");
 });
 
+// ổ cắm TCP thật trên 127.0.0.1 (tests/o-cam-du.js): Node sập ở các hàm ổ cắm kiểu này nên so với giá trị đúng theo
+// đặc tả và Linux, với byte bên kia nhận được; bài ARM64 chạy cùng chương trình trên qemu hoặc chip thật
+test("WASI: ổ cắm TCP thật (sock_accept, sock_recv, sock_send, sock_shutdown, cờ nonblock): 30 bước đúng như đặc tả, bên kia nhận đúng byte; 3 lỗi cố ý bị bắt", { skip: skipRun, timeout: 120000 }, async () => {
+  const OC = require("./o-cam-du.js");
+  const b = build(fs.readFileSync(path.join(__dirname, "o-cam.lenh"), "utf8"));
+  const r = await OC.chayOCam(b.elf, []);
+  assert.deepEqual({ code: r.code, stderr: r.stderr, got: r.got }, { code: 0, stderr: "", got: OC.NHAN });
+  assert.deepEqual(r.res, OC.KY_VONG);
+  for (const [ten, f] of [
+    ["sock_accept bỏ cờ nonblock", s => s.replace(/\n\s+or r10d, 0x800/g, "")],
+    ["sock_shutdown đóng chiều đọc thay chiều gửi", s => s.replace(/mov esi, 1(\n\s+mov eax, 48)/g, "mov esi, 0$1")],
+    ["sock_recv chỉ đưa 1 iovec", s => s.replace(/mov qword ptr \[rsi \+ 24\], r12/g, "mov qword ptr [rsi + 24], 1")],
+  ]) {
+    const asm = f(b.asm); assert.notEqual(asm, b.asm, ten + ": không tìm thấy chỗ để làm hỏng");
+    const m = await OC.chayOCam(X.link(asm, "linux", newDir()), []);
+    assert.ok(m.code !== 0 || m.got !== OC.NHAN || JSON.stringify(m.res) !== JSON.stringify(OC.KY_VONG), ten + ": không bị bắt");
+  }
+});
+
 // stdin đóng thật: fstat lúc khởi động lỗi nên fd 0 không vào bảng, đọc ra 8 (Node mở lại fd 0 bằng /dev/null nên không so với Node được)
 const CLOSED_SRC = `@0:3 doc wasi_snapshot_preview1 fd_read 127 127 127 127 : 127
 @0:3 thoat wasi_snapshot_preview1 proc_exit 127 :

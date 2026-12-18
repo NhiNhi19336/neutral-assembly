@@ -1,0 +1,61 @@
+# Bài thử ổ cắm TCP thật (dùng chung cho ARM64 và x86-64): fd 0 là ổ cắm đang nghe do bài thử đưa vào lúc chạy,
+# bên kia mở hai kết nối. Nhận kết nối, đọc vào 2 iovec, gửi lại "OK:" + phần đã đọc, nhận kết nối thứ hai với cờ
+# nonblock, thử các ca lỗi, đóng chiều gửi, đọc nốt tới hết. Mỗi bước ghi một số u32 vào mảng ở địa chỉ 64; cuối cùng
+# ghi cả mảng ra stdout (30 số, 120 byte).
+@0:3 nhan wasi_snapshot_preview1 sock_accept 127 127 127 : 127
+@0:3 doc wasi_snapshot_preview1 sock_recv 127 127 127 127 127 127 : 127
+@0:3 gui wasi_snapshot_preview1 sock_send 127 127 127 127 127 : 127
+@0:3 dong1 wasi_snapshot_preview1 sock_shutdown 127 127 : 127
+@0:3 dong wasi_snapshot_preview1 fd_close 127 : 127
+@0:3 xemfd wasi_snapshot_preview1 fd_fdstat_get 127 127 : 127
+@0:3 datco wasi_snapshot_preview1 fd_fdstat_set_flags 127 127 : 127
+@0:3 viet wasi_snapshot_preview1 fd_write 127 127 127 127 : 127
+@0:3 thoat wasi_snapshot_preview1 proc_exit 127 :
+@0:5 1
+@0:7 2 0 memory
+# bộ nhớ: 0 iovec đọc {256, 4} {260, 60}; 16 iovec gửi {300, 3} {256, n}; 32 fd thứ nhất; 36 số byte; 40 ro_flags;
+# 44 fd thứ hai; 48 chỗ ghi fd thừa; 64 mảng kết quả; 256 vùng đọc; 300 "OK:"; 400 iovec ghi stdout; 480 fdstat
+@0:11 0 0 1 0 0 4 0 0 0 4 1 0 0 60 0 0 0
+@0:11 16 44 1 0 0 3 0 0 0 0 1 0 0 0 0 0 0
+@0:11 300 "OK:"
+@0:11 400 64 0 0 0 120 0 0 0
+@0:1 -ghi 127 127 :                          # kết quả thứ k = v
+@32 0 @65 4 @108 @65 64 @106 @32 1 @54 2 0
+@11
+@0:1 -nhanfd : 127                            # fd của kết nối thứ nhất
+@65 32 @40 2 0
+@11
+@0:1 _start
+@65 0 @65 0 @65 0 @65 32 @16 nhan @16 ghi                                                     # 0: nhận kết nối thứ nhất, chờ
+@65 1 @16 nhanfd @65 0 @65 2 @65 0 @65 36 @65 40 @16 doc @16 ghi                              # 1: đọc vào 2 iovec
+@65 2 @65 36 @40 2 0 @16 ghi                                                                  # 2: số byte đọc được
+@65 3 @65 40 @47 1 0 @16 ghi                                                                  # 3: ro_flags
+@65 4 @65 28 @65 36 @40 2 0 @54 2 0 @16 nhanfd @65 16 @65 2 @65 0 @65 36 @16 gui @16 ghi      # 4: gửi "OK:" + phần đã đọc (iovec thứ hai dài đúng số byte)
+@65 5 @65 36 @40 2 0 @16 ghi                                                                  # 5: số byte đã gửi
+@65 6 @16 nhanfd @65 480 @16 xemfd @26 @65 482 @47 1 0 @16 ghi                                # 6: cờ fd của kết nối thứ nhất
+@65 7 @65 0 @65 4 @65 44 @16 nhan @16 ghi                                                     # 7: nhận kết nối thứ hai với cờ nonblock
+@65 8 @65 44 @40 2 0 @65 480 @16 xemfd @16 ghi                                                # 8: fdstat của kết nối thứ hai
+@65 9 @65 480 @45 0 0 @16 ghi                                                                 # 9: loại fd (6 = ổ cắm luồng)
+@65 10 @65 482 @47 1 0 @16 ghi                                                                # 10: cờ fd (4 = nonblock)
+@65 11 @65 44 @40 2 0 @65 0 @65 2 @65 0 @65 36 @65 40 @16 doc @16 ghi                         # 11: đọc trên kết nối thứ hai chưa có dữ liệu
+@65 12 @65 0 @65 4 @16 datco @16 ghi                                                          # 12: đặt nonblock cho ổ đang nghe
+@65 13 @65 0 @65 0 @65 48 @16 nhan @16 ghi                                                    # 13: nhận khi không còn ai chờ
+@65 14 @65 0 @65 0 @65 2 @65 0 @65 36 @65 40 @16 doc @16 ghi                                  # 14: đọc trên ổ đang nghe
+@65 15 @16 nhanfd @65 1 @16 dong1 @16 ghi                                                     # 15: đóng chiều đọc
+@65 16 @65 0 @65 1 @65 48 @16 nhan @16 ghi                                                    # 16: cờ lạ khi nhận
+@65 17 @16 nhanfd @65 2 @16 dong1 @16 ghi                                                     # 17: đóng chiều gửi
+@65 18 @16 nhanfd @65 16 @65 2 @65 0 @65 36 @16 gui @16 ghi                                   # 18: gửi sau khi đóng chiều gửi
+@65 19 @16 nhanfd @65 0 @65 2 @65 0 @65 36 @65 40 @16 doc @16 ghi                             # 19: đọc phần bên kia gửi sau
+@65 20 @65 36 @40 2 0 @16 ghi                                                                 # 20: số byte
+@65 21 @16 nhanfd @65 0 @65 2 @65 0 @65 36 @65 40 @16 doc @16 ghi                             # 21: bên kia đã đóng
+@65 22 @65 36 @40 2 0 @16 ghi                                                                 # 22: số byte (0 = hết)
+@65 23 @16 nhanfd @65 0 @65 2 @65 1 @65 36 @65 40 @16 doc @16 ghi                             # 23: cờ peek
+@65 24 @16 nhanfd @16 dong @16 ghi                                                            # 24: đóng fd
+@65 25 @16 nhanfd @65 16 @65 2 @65 0 @65 36 @16 gui @16 ghi                                   # 25: gửi trên fd đã đóng
+@65 26 @65 1 @65 16 @65 0 @65 0 @65 36 @16 gui @16 ghi                                        # 26: gửi 0 iovec
+@65 27 @65 256 @40 2 0 @16 ghi                                                                # 27: 4 byte đầu (iovec 1, lần đọc sau đã ghi "bye" lên)
+@65 28 @65 260 @40 2 0 @16 ghi                                                                # 28: 4 byte tiếp (iovec 2, còn "chao")
+@65 29 @65 0 @65 2 @16 dong1 @16 ghi                                                          # 29: đóng chiều gửi của ổ đang nghe
+@65 1 @65 400 @65 1 @65 36 @16 viet @26
+@65 0 @16 thoat
+@11
