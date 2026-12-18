@@ -104,4 +104,62 @@ function wasiCompare(dir, b, calls) {
   return { bad, res: a.res, known };
 }
 
-module.exports = { WASI_CHILD, nodeWasi, xWasi, wasiCalls, xCalls, wasiCompare, u64 };
+// dãy lệnh gọi 35 hàm bảng fd trên stdio (fd 2 là thiết bị ký tự, tệp, FIFO, ổ cắm); kind quyết định lệnh nào chạy được
+// mà không chặn. Dùng cho bài Windows (tests/x64.test.js) và gói thử Windows (tools/goi-thu-windows.js)
+function stdioDuCalls(kind) {
+  const b = new (require("../wasi-du.js").DuGoi)(), S = s => b.str(s), data = kind === "null" || kind === "file";
+  const [px, pxl] = S("x"), [py, pyl] = S("y"), [pab, pabl] = S("a/b"), [pabs, pabsl] = S("/y"), [pt, ptl] = S("x/");
+  b.w32(700, 800); b.w32(704, 4); b.bytes(800, Buffer.from("abcd")); b.w32(710, 1000); b.w32(714, 10);
+  for (const fd of [0, 1, 2, 3, 9]) {
+    b.call("fd_fdstat_get", fd, 300); b.r8(300); b.r8(302); b.r64(308); b.r64(316);
+    b.call("fd_filestat_get", fd, 400); b.r8(416); b.r64(424);
+    b.call("fd_prestat_get", fd, 500); b.call("fd_prestat_dir_name", fd, 500, 10);
+    b.call("fd_seek", fd, 0, 1, 600); b.call("fd_seek", fd, 0, 7, 600); b.call("fd_tell", fd, 600);
+    b.call("fd_advise", fd, 0, 0, 0); b.call("fd_advise", fd, 0, 0, 9); b.call("fd_allocate", fd, 0, 0);
+    b.call("fd_datasync", fd); b.call("fd_sync", fd); b.call("fd_fdstat_set_flags", fd, 0);
+    b.call("fd_filestat_set_times", fd, 0, 0, 0); b.call("fd_filestat_set_times", fd, 0, 0, 3);
+    b.call("fd_pread", fd, 700, 1, 0, 900); b.call("fd_readdir", fd, 1000, 64, 0, 900); b.call("fd_readdir", fd, 70000, 64, 0, 900);
+    b.call("path_open", fd, 0, px, pxl, 0, 0, 0, 0, 950); b.call("path_create_directory", fd, px, pxl);
+    b.call("path_filestat_get", fd, 0, px, pxl, 400); b.call("path_unlink_file", fd, px, pxl); b.call("path_remove_directory", fd, px, pxl);
+    b.call("path_readlink", fd, px, pxl, 1000, 32, 900); b.call("path_symlink", py, pyl, fd, px, pxl); b.call("path_symlink", pabs, pabsl, fd, px, pxl);
+    b.call("path_link", fd, 0, px, pxl, fd, py, pyl); b.call("path_rename", fd, px, pxl, fd, py, pyl);
+    b.call("path_link", fd, 0, pab, pabl, fd, pabs, pabsl); b.call("path_link", fd, 1, px, pxl, fd, pabs, pabsl); b.call("path_link", fd, 0, pt, ptl, fd, pabs, pabsl);
+    b.call("path_rename", fd, pab, pabl, fd, pabs, pabsl); b.call("path_rename", fd, pt, ptl, fd, pabs, pabsl); b.call("path_rename", fd, px, 0, fd, py, pyl);
+    b.call("path_filestat_set_times", fd, 0, px, pxl, 0, 0, 0); b.call("path_open", fd, 0, pabs, pabsl, 0, 0, 0, 0, 950);
+  }
+  // fd 2: ghi, ghi và đọc ở vị trí (không dời vị trí), dời, cỡ, giờ
+  b.call("fd_write", 2, 700, 1, 900); b.r32(900);
+  b.call("fd_pwrite", 2, 700, 1, 6, 900); b.r32(900); b.call("fd_tell", 2, 600); b.r64(600);
+  b.zero(1000, 12); b.call("fd_pread", 2, 710, 1, 1, 900); b.r32(900); b.rd(1000, 10); b.call("fd_tell", 2, 600); b.r64(600);
+  b.call("fd_pread", 2, 710, 1, 100, 900); b.r32(900); b.call("fd_pread", 2, 710, 1, "-1", 900); b.call("fd_pwrite", 2, 700, 1, "-1", 900);
+  if (data) { b.call("fd_seek", 2, 1, 0, 600); b.zero(1000, 12); b.call("fd_read", 2, 710, 1, 900); b.r32(900); b.rd(1000, 10); b.call("fd_tell", 2, 600); b.r64(600); }
+  b.call("fd_seek", 2, "-5", 0, 600); b.call("fd_seek", 2, 3, 0, 600); b.r64(600); b.call("fd_seek", 2, 0, 2, 600); b.r64(600);
+  b.call("fd_fdstat_set_flags", 2, 1); b.call("fd_fdstat_set_flags", 2, 0); b.call("fd_fdstat_set_flags", 2, 64);
+  b.call("fd_filestat_set_size", 2, 3); b.call("fd_filestat_set_size", 2, "-1"); b.call("fd_allocate", 2, 0, 10); b.call("fd_filestat_get", 2, 400); b.r64(432);
+  b.call("fd_allocate", 2, 4, 26); b.call("fd_filestat_get", 2, 400); b.r64(432); b.call("fd_allocate", 2, "-1", 2);
+  if (kind === "file") {                                  // mốc giờ là bội của 100 ns (Windows lưu theo 100 ns)
+    b.call("fd_filestat_set_times", 2, "1700000000123456700", "1600000000000000100", 5); b.call("fd_filestat_get", 2, 400); b.r64(440); b.r64(448);
+    b.call("fd_filestat_set_times", 2, 0, "1500000000000000000", 4); b.call("fd_filestat_get", 2, 400); b.r64(440); b.r64(448);
+    b.call("fd_filestat_set_times", 2, 0, 0, 10); b.call("fd_filestat_get", 2, 400); b.r64(424); b.r8(416);
+  }
+  // poll_oneoff: ghi fd 2, đồng hồ đơn điệu 1 ms, đọc fd 2, đọc fd 9 (sai); rồi đồng hồ một mình, mốc tuyệt đối đã qua, ca lỗi
+  const sub = (a, ud, tag, x, timeout, flags) => { b.zero(a, 48); b.w64(a, ud); b.w32(a + 8, tag); b.w32(a + 16, x); b.w64(a + 24, timeout || 0); b.w32(a + 40, flags || 0); };
+  const ev = n => { b.r32(3500); for (let i = 0; i < n; i++) { b.r64(3000 + 32 * i); b.r32(3008 + 32 * i); b.r64(3016 + 32 * i); b.r32(3024 + 32 * i); } };
+  const clr = () => b.zero(3000, 160);
+  const rd2 = kind === "sock" ? 2 : 1;                     // ổ cắm: Windows không hỏi được (lỗi 58, bài sau), nên ở đây chỉ đăng ký ghi
+  sub(2000, 11, 2, 2); sub(2048, 22, 0, 1, 1000000); sub(2096, 33, rd2, 2); sub(2144, 44, 1, 9);
+  clr(); b.call("poll_oneoff", 2000, 3000, 4, 3500); ev(4);
+  sub(2000, 55, 0, 1, 2000000); clr(); b.call("poll_oneoff", 2000, 3000, 1, 3500); ev(2);
+  sub(2000, 66, 0, 0, 1, 1); clr(); b.call("poll_oneoff", 2000, 3000, 1, 3500); ev(1);
+  sub(2000, 77, rd2 === 1 ? 1 : 0, rd2 === 1 ? 2 : 1, 1000000000); sub(2048, 88, 0, 1, 5000000); clr(); b.call("poll_oneoff", 2000, 3000, 2, 3500); ev(2);
+  b.call("poll_oneoff", 2000, 3000, 0, 3500);
+  sub(2000, 1, 0, 9, 1); b.call("poll_oneoff", 2000, 3000, 1, 3500);
+  sub(2000, 1, 3, 2); b.call("poll_oneoff", 2000, 3000, 1, 3500);
+  b.call("poll_oneoff", 65530, 3000, 1, 3500);
+  // quyền, đổi số, đóng
+  b.call("fd_fdstat_set_rights", 2, "0", "0"); b.call("fd_write", 2, 700, 1, 900); b.call("fd_fdstat_get", 2, 300); b.r64(308);
+  b.call("fd_renumber", 2, 2); b.call("fd_renumber", 2, 7); b.call("fd_renumber", 7, 2); b.call("fd_renumber", 9, 2);
+  return b;
+}
+
+module.exports = { WASI_CHILD, nodeWasi, xWasi, wasiCalls, xCalls, wasiCompare, u64, stdioDuCalls };

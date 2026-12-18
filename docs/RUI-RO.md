@@ -350,4 +350,18 @@ Chưa kiểm: chip Ivy Bridge thật (máy thử là Intel Xeon máy chủ; mớ
 | Hiểu sai cờ nonblock của `sock_accept` | Lần viết bài thử đầu tưởng cờ làm lệnh nhận khỏi chờ, chương trình treo; đọc lại: cờ đặt cho kết nối mới (như `accept4` của Linux và uvwasi). Bài thử nay kiểm cả hai: kết nối mới có cờ 4 và đọc khi chưa có dữ liệu trả `again`; ổ đang nghe đặt nonblock rồi nhận trả `again` | Bộ dịch đúng, bài thử sai, đã sửa bài thử |
 | Đóng chiều gửi sai chiều, đọc sai số iovec, quên cờ nonblock | 3 lỗi cố ý ở bản x86-64 đều bị bắt (treo rồi bị giết, hoặc kết quả khác) | Qua |
 
-Chưa kiểm: UDP (cờ cắt cụt `ro_flags`), IPv6, mạng ngoài máy, Windows (bản Windows chưa có hàm ổ cắm).
+Chưa kiểm: UDP (cờ cắt cụt `ro_flags`), IPv6, mạng ngoài máy, Windows (bản Windows không dùng `ws2_32`, xem mục 23).
+
+## 23. WASI cho x86-64 trên Windows: đủ 46 hàm (18/12/2026)
+
+`src/x64-wasi-win.js`: 35 hàm bảng fd gọi `kernel32`; phần kiểm con trỏ, quyền, đường dẫn dùng chung với Linux. Chỉ có fd 0..2.
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| Không có Windows thật, Node trên Linux không cho ngữ nghĩa Windows | So bản Windows (chạy với `kernel32` giả) với bản Linux x86-64 đã khớp Node, trên 4 loại fd 2: `/dev/null`, tệp thường, FIFO, ổ cắm | 876 lời gọi khớp; 6 chỗ khác đều là chỗ cố ý, ghi trong bài thử |
+| Bản `kernel32` giả hiểu sai Windows (15 hàm mới) | Viết theo tài liệu Microsoft, bảng lỗi theo libuv; giả đọc đủ tệp thường như ổ đĩa thật, đọc dở 5 byte với ống | Chưa kiểm trên Windows thật: đây là rủi ro lớn nhất còn lại |
+| `fd_pread`/`fd_pwrite` làm lệch vị trí tệp, giờ sai mốc 1601, ống nhầm loại, poll coi ống rỗng là sẵn sàng, bỏ kiểm tham số | 6 lỗi cố ý | Cả 6 bị bắt; lần đầu lỗi poll không bị bắt (ống trong bài luôn còn dữ liệu), đã thêm ca ống rỗng |
+| Gói thử Windows báo khớp sai, hoặc báo KHÁC cả những chỗ đã biết | Gói 20 bài (thêm SIMD, 2 chương trình WASI, 3 bài 46 hàm so với `node:wasi` của chính máy Windows) chạy ở dạng ELF trên máy dựng: khớp; 3 chỗ cố ý làm sai trong gói đều bị báo. Chỗ khác Node chỉ được bỏ qua khi `.exe` ra đúng giá trị bản Linux mang theo gói | Qua; chờ chạy trên laptop Windows |
+| Không có tương đương trên Windows (chế độ chặn, tín hiệu, ổ cắm không có `ws2_32`) | Trả errno chuẩn: 52, 57, 58; `proc_raise` 2, 3, 9, 15 thoát mã 1 | Ghi rõ ở `docs/X64.md` |
+
+Chưa kiểm: Windows thật (lỗi thật của `ReadFile`/`WriteFile` trên ống, cửa sổ lệnh, `GetFileType` với tay cầm chuyển hướng); thư mục mở sẵn và ổ cắm thật trên Windows chưa làm.

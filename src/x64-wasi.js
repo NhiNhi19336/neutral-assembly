@@ -1,13 +1,13 @@
 // @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
 // SPDX-License-Identifier: Apache-2.0
 //
-// WASI preview1 cho bộ dịch x86-64 (src/x64.js), bước 1: 11 hàm cơ bản. Linux gọi thẳng nhân; Windows gọi kernel32.dll
+// WASI preview1 cho bộ dịch x86-64 (src/x64.js): 10 hàm không dùng bảng fd ở đây. Linux gọi thẳng nhân; Windows gọi kernel32.dll
 // (và bcrypt.dll cho random_get). Theo đúng cách đã kiểm ở ARM64 bản 0.8.0 (src/arm64-wasi.js):
 //   - Mỗi hàm nhập f{i} gọi như hàm thường: rdi trỏ ô tham số, kết quả (errno WASI, i32) ghi đè ô đầu, đủ 8 byte.
 //   - Giữ rbx, rbp, rsi, rdi, r12 (tự cất) và r13..r15 (syscall và Win64 đều để yên).
 //   - Kiểm biên như Node: vùng [địa chỉ, địa chỉ + độ dài) cần địa chỉ < cỡ bộ nhớ và hết vùng <= cỡ bộ nhớ, kể cả độ
 //     dài 0; sai thì 61 (overflow). Kiểm hết mọi vùng trước, rồi mới đọc ghi hay gọi hệ thống.
-//   - Windows: chỉ fd 0, 1, 2, fd khác trả 8 (badf). Linux: bảng fd và thư mục mở sẵn ở src/x64-wasi-linux.js. Đồng hồ 0..3, số khác 28.
+//   - Các hàm dùng bảng fd: Linux ở src/x64-wasi-linux.js (thư mục mở sẵn), Windows ở src/x64-wasi-win.js (chỉ stdio). Đồng hồ 0..3, số khác 28.
 //   - Đọc/ghi đã chuyển được một phần rồi mới gặp lỗi thì báo phần đã chuyển (như libuv), chưa chuyển gì thì báo lỗi.
 //   - Đối số và biến môi trường: hai hệ điều hành dùng chung một đoạn mã, đọc khối kiểu Linux [argc][argv..][0][envp..][0]
 //     do __argp trỏ tới. Linux: chính đỉnh ngăn xếp lúc khởi động. Windows: __wargs dựng khối này lúc khởi động từ
@@ -16,30 +16,27 @@
 const WASI = require("./wasi.js");
 const { ERRMAP, checkDirs } = require("./arm64-wasi.js");
 const LX = require("./x64-wasi-linux.js");
+const WN = require("./x64-wasi-win.js");
 
-const BASIC = ["args_get", "args_sizes_get", "environ_get", "environ_sizes_get", "clock_res_get", "clock_time_get",
-  "fd_read", "fd_write", "proc_exit", "random_get", "sched_yield"];
-const FUNCS = Object.fromEntries(BASIC.map(n => [n, WASI.FUNCS[n]]));
 const SYS = { readv: 19, writev: 20, sched_yield: 24, clock_gettime: 228, clock_getres: 229, exit_group: 231, getrandom: 318, rt_sigaction: 13 };
 // các hàm Windows mà WASI cần thêm (ngoài 5 hàm của phần chạy)
 const K32_WASI = ["GetCommandLineW", "GetEnvironmentStringsW", "WideCharToMultiByte", "GetLastError", "GetSystemTimeAsFileTime",
-  "QueryPerformanceCounter", "QueryPerformanceFrequency", "GetCurrentProcess", "GetCurrentThread", "GetProcessTimes", "GetThreadTimes", "SwitchToThread"];
+  "QueryPerformanceCounter", "QueryPerformanceFrequency", "GetCurrentProcess", "GetCurrentThread", "GetProcessTimes", "GetThreadTimes", "SwitchToThread",
+  ...WN.K32_WIN];
 const BCRYPT = ["BCryptGenRandom"];
 
-// kiểm hàm nhập lúc dịch: chỉ 11 hàm trên, đúng chữ ký
-// Linux: đủ 46 hàm (bước 2, src/x64-wasi-linux.js); Windows: 11 hàm trên.
-function checkImports(m, Err, os) {
+// kiểm hàm nhập lúc dịch: đủ 46 hàm WASI preview1 trên cả Linux và Windows, đúng chữ ký
+function checkImports(m, Err) {
   for (const im of m.imports) {
-    const ok = im.module === WASI.MODULE && (os === "windows" ? FUNCS[im.name] : WASI.FUNCS[im.name]);
-    if (!ok) throw new Err(os === "windows" ? `hàm nhập ${im.module}.${im.name} chưa hỗ trợ trên Windows (x86-64 Windows mới có WASI: ${BASIC.join(", ")})`
-      : `hàm nhập ${im.module}.${im.name} chưa hỗ trợ (chỉ WASI preview1)`);
+    const ok = im.module === WASI.MODULE && WASI.FUNCS[im.name];
+    if (!ok) throw new Err(`hàm nhập ${im.module}.${im.name} chưa hỗ trợ (chỉ WASI preview1)`);
     const t = m.types[im.type], want = WASI.FUNCS[im.name];
     if (t.params.join() !== want[0].join() || t.results.join() !== want[1].join()) throw new Err(`hàm nhập ${im.name} sai chữ ký WASI`);
   }
 }
 
-// gọi một hàm Windows từ trong hàm nhập (rbx đã cất ở đầu hàm): canh 16 byte, chừa 32 byte trống + 4 đối số trên ngăn xếp
-const winCall = (P, fn, setup) => { P("mov rbx, rsp"); P("and rsp, -16"); P("sub rsp, 64"); if (setup) setup(); P(`call qword ptr [rip + __imp_${fn}]`); P("mov rsp, rbx"); };
+// gọi một hàm Windows từ trong hàm nhập (rbx đã cất ở đầu hàm), xem src/x64-wasi-win.js
+const winCall = WN.winCall;
 
 function emitWasi(m, out) {
   const P = s => out.push("    " + s), Lb = l => out.push(l + ":"), win = m.os === "windows";
@@ -59,46 +56,11 @@ function emitWasi(m, out) {
       P("inc r9"); P(`jmp ${l("cnt")}`);
       Lb(l("cntd"));
     };
-    if (!win && !LX.LEGACY.includes(im.name)) { LX.emitOne(im, i, out); return; }   // bảng fd, bước 2
+    if (!LX.LEGACY.includes(im.name)) { (win ? WN : LX).emitOne(im, i, out); return; }   // bảng fd, bước 2
     out.push(`f${i}:`, `    // nhập ${im.module}.${im.name}`);
     if (im.name === "proc_exit") { P("mov edi, dword ptr [rdi]"); P("jmp __exit"); return; }   // không trở về
     P("push rbx"); P("push rbp"); P("push rsi"); P("push rdi"); P("push r12"); P("mov rbp, rdi");
     switch (im.name) {
-      case "fd_write": case "fd_read": {
-        // (fd, iovs, số iovec, nơi ghi số byte): kiểm mảng iovec, nơi ghi, rồi từng vùng đệm, rồi mới tới fd
-        const wr = im.name === "fd_write";
-        P("mov r8d, dword ptr [rbp + 8]"); P("mov r9d, dword ptr [rbp + 16]"); P("mov r10d, dword ptr [rbp + 24]");
-        inMem("r8", "r9*8"); inMem("r10", 4);
-        P("xor ebx, ebx");
-        Lb(l("chk")); P("cmp rbx, r9"); P(`jae ${l("chkd")}`);
-        P("lea rcx, [r15 + r8]"); P("mov esi, dword ptr [rcx + rbx*8]"); P("mov edx, dword ptr [rcx + rbx*8 + 4]");
-        inMem("rsi", "rdx"); P("inc rbx"); P(`jmp ${l("chk")}`);
-        Lb(l("chkd")); P("cmp dword ptr [rbp], 2"); P(`ja ${l("badf")}`);
-        {
-          // Windows (Linux dùng bảng fd ở src/x64-wasi-linux.js)
-          // mỗi iovec một lần ReadFile/WriteFile (bỏ qua iovec rỗng); r12 = tay cầm, rsi = tổng byte, rdi = iovec kế tiếp
-          P("lea rax, [rip + __h0]"); P("mov ecx, dword ptr [rbp]"); P("mov r12, qword ptr [rax + rcx*8]");
-          P("xor esi, esi"); P("xor edi, edi");
-          Lb(l("next")); P("mov eax, dword ptr [rbp + 16]"); P("cmp rdi, rax"); P(`jae ${l("done")}`);
-          P("mov ecx, dword ptr [rbp + 8]"); P("add rcx, r15"); P("mov edx, dword ptr [rcx + rdi*8]"); P("mov eax, dword ptr [rcx + rdi*8 + 4]");
-          P("inc rdi"); P("test eax, eax"); P(`jz ${l("next")}`); P("mov dword ptr [rip + __wlen], eax");
-          wc(wr ? "WriteFile" : "ReadFile", () => { P("add rdx, r15"); P("mov r8d, eax"); P("mov rcx, r12"); P("lea r9, [rip + __wn]"); P("mov dword ptr [r9], 0"); P("mov qword ptr [rsp + 32], 0"); });
-          P("test eax, eax"); P(`jz ${l("fail")}`);
-          P("mov eax, dword ptr [rip + __wn]"); P("add rsi, rax"); P("cmp eax, dword ptr [rip + __wlen]"); P(`jb ${l("done")}`); P(`jmp ${l("next")}`);
-          // lỗi Windows -> errno WASI. Đọc: ống bị đóng (109) hoặc hết tệp (38) là hết dữ liệu, không phải lỗi.
-          Lb(l("fail")); wc("GetLastError");
-          if (!wr) { P("cmp eax, 109"); P(`je ${l("done")}`); P("cmp eax, 38"); P(`je ${l("done")}`); }
-          P("test rsi, rsi"); P(`jnz ${l("done")}`);
-          if (wr) { P("cmp eax, 109"); P(`je ${l("pipe")}`); P("cmp eax, 232"); P(`je ${l("pipe")}`); }
-          P("cmp eax, 6"); P(`je ${l("badf")}`); P("cmp eax, 5"); P(`je ${l("badf")}`);    // tay cầm hỏng; tay cầm không mở để đọc/ghi
-          P("cmp eax, 87"); P(`je ${l("inval")}`); ret(29);
-          if (wr) { Lb(l("pipe")); ret(64); }
-          Lb(l("inval")); ret(28);
-          Lb(l("done")); P("mov ecx, dword ptr [rbp + 24]"); P("mov dword ptr [r15 + rcx], esi"); ret(0);
-        }
-        Lb(l("badf")); ret(8);
-        break;
-      }
       case "args_sizes_get": case "environ_sizes_get":            // (nơi ghi số chuỗi, nơi ghi tổng byte)
         P("mov esi, dword ptr [rbp]"); P("mov edi, dword ptr [rbp + 8]"); inMem("rsi", 4); inMem("rdi", 4);
         strList(im.name[0] === "e");
@@ -127,24 +89,8 @@ function emitWasi(m, out) {
           // như uvwasi trên Windows: đồng hồ 0, 1 báo 1 ns; đồng hồ CPU 2, 3 tính theo đơn vị 100 ns nên báo 100
           P("mov eax, 1"); P("cmp edi, 2"); P(`jb ${l("st")}`); P("mov eax, 100");
         } else {
-          P("mov r12, r8"); P("cmp edi, 1"); P(`je ${l("mono")}`); P(`ja ${l("cpu")}`);
-          // 0: giờ thật, FILETIME (100 ns từ 1601) đổi sang ns từ 1970
-          wc("GetSystemTimeAsFileTime", () => P("lea rcx, [rip + __wts]"));
-          P("mov rax, qword ptr [rip + __wts]"); P("movabs rcx, 116444736000000000"); P("sub rax, rcx"); P("imul rax, rax, 100"); P(`jmp ${l("st12")}`);
-          // 1: đơn điệu, bộ đếm * 1e9 / tần số (nhân ra 128 bit rồi chia, không tràn)
-          Lb(l("mono")); wc("QueryPerformanceFrequency", () => P("lea rcx, [rip + __wts + 8]"));
-          wc("QueryPerformanceCounter", () => P("lea rcx, [rip + __wts]"));
-          P("mov rax, qword ptr [rip + __wts]"); P("mov ecx, 1000000000"); P("mul rcx"); P("div qword ptr [rip + __wts + 8]"); P(`jmp ${l("st12")}`);
-          // 2, 3: thời gian CPU của tiến trình, của luồng = nhân + người dùng, đơn vị 100 ns
-          Lb(l("cpu")); P("cmp edi, 2"); P(`ja ${l("thr")}`);
-          wc("GetCurrentProcess"); P("mov rdi, rax"); P(`jmp ${l("times")}`);
-          Lb(l("thr")); wc("GetCurrentThread"); P("mov rdi, rax");
-          Lb(l("times")); P("cmp dword ptr [rbp], 2");
-          const times = fn => wc(fn, () => { P("mov rcx, rdi"); P("lea rdx, [rip + __wts]"); P("lea r8, [rip + __wts + 8]"); P("lea r9, [rip + __wts + 16]"); P("lea rax, [rip + __wts + 24]"); P("mov qword ptr [rsp + 32], rax"); });
-          P(`ja ${l("tt")}`); times("GetProcessTimes"); P(`jmp ${l("tsum")}`);
-          Lb(l("tt")); times("GetThreadTimes");
-          Lb(l("tsum")); P("test eax, eax"); P(`jz ${l("io")}`);
-          P("mov rax, qword ptr [rip + __wts + 16]"); P("add rax, qword ptr [rip + __wts + 24]"); P("imul rax, rax, 100");
+          // giờ thật, đơn điệu, CPU tiến trình, luồng: __wnow (src/x64-wasi-win.js)
+          P("mov r12, r8"); P("call __wnow"); P("test edx, edx"); P(`jnz ${l("io")}`);
           Lb(l("st12")); P("mov r8, r12");
         }
         if (win) Lb(l("st"));
@@ -179,6 +125,7 @@ function emitWasi(m, out) {
     Lb(l("ret")); P("mov qword ptr [rbp], rax"); P("pop r12"); P("pop rdi"); P("pop rsi"); P("pop rbp"); P("pop rbx"); P("ret");
   });
   if (!win && m.imports.length) LX.emitHelpers(out, m.dirs);
+  if (win && m.imports.length) WN.emitHelpers(out);
   if (win && m.mode === "wasi") emitWinArgs(P, Lb, wc);
 }
 
@@ -252,15 +199,15 @@ function emitWinArgs(P, Lb, wc) {
 function wasiData(m, out) {
   if (!m.imports.length) return;
   out.push("    .p2align 3", "__nostack:", "    .quad 0, 0, 0", "__argp:", "    .quad __nostack");
-  if (m.os === "windows") { out.push("__wenv0:", "    .short 0, 0"); return; }
+  if (m.os === "windows") { out.push("__wenv0:", "    .short 0, 0", "__wdotsl:", "    .byte 46, 47"); return; }
   out.push("__sigign:", "    .quad 1, 0, 0, 0");                // sa_handler = SIG_IGN, còn lại 0
   out.push("__errmap:", `    .byte ${ERRMAP.join(", ")}`);
   LX.wasiData(out, m.dirs);
 }
 function wasiBss(m, out) {
   if (!m.imports.length) return;
-  if (m.os === "windows") out.push("    .p2align 4", "__wts:", "    .zero 32", "__wn:", "    .zero 4", "__wlen:", "    .zero 4");
+  if (m.os === "windows") { out.push("    .p2align 4", "__wts:", "    .zero 32", "__wn:", "    .zero 4", "__wlen:", "    .zero 4"); WN.wasiBss(out); }
   else { out.push("    .p2align 4", "__iov:", `    .zero ${16 * 1024}`, "__ts:", "    .zero 16"); LX.wasiBss(out); }
 }
 
-module.exports = { checkImports, emitWasi, wasiData, wasiBss, FUNCS, SYS, K32_WASI, BCRYPT };
+module.exports = { checkImports, emitWasi, wasiData, wasiBss, SYS, K32_WASI, BCRYPT };

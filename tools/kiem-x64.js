@@ -140,30 +140,139 @@ function fcompare(b, calls, meta) {
   return { bad, n: calls.length, st, x: a };
 }
 
-// Chạy cả gói: goi.json = { bai: [{ ten, exe, wasm, funcs, calls, meta?, mong?, chi_mong? }] }. Số trong calls ghi dạng chuỗi.
+// SIMD số thực: so 16 byte ra theo làn. Làn Node ra NaN (lệnh tính toán) thì x86-64 cũng phải ra NaN, NaN chuẩn nếu mọi
+// NaN vào đều chuẩn, luôn có bit yên; còn lại khớp từng bit (như tests/simd-du.js). vmeta: [{ ref, iw, nin, a, b, at }]
+const F_NAN_OK = /\.(add|sub|mul|div|min|max|sqrt|ceil|floor|trunc|nearest|demote_f64x2_zero|promote_low_f32x4)$/;
+const lanesOf = ([lo, hi], w) => w === 64 ? [lo, hi] : [lo & 0xffffffffn, lo >> 32n, hi & 0xffffffffn, hi >> 32n];
+const fNaN = (v, w) => isNaNb(v, w === 32 ? 125 : 124);
+function vcompare(b, calls, vmeta) {
+  const A_ = runX(b, calls), N_ = runNode(b, calls), bad = [];
+  for (const m of vmeta) {
+    const { ref, iw, nin, at } = m, a = m.a.map(BigInt), bv = m.b.map(BigInt);
+    if (A_[at].trap || N_[at].trap || !A_[at + 1] || !N_[at + 1]) { bad.push(`${ref}: bẫy lạ`); continue; }
+    const ow = /^f64x2/.test(ref) ? 64 : 32, al = lanesOf([A_[at].vals[0], A_[at + 1].vals[0]], ow), nl = lanesOf([N_[at].vals[0], N_[at + 1].vals[0]], ow);
+    const ia = lanesOf(a, iw), ib = lanesOf(bv, iw), tag = `${ref}(${[...a, ...bv].map(x => x.toString(16)).join(",")})`;
+    for (let k = 0; k < al.length; k++) {
+      if (F_NAN_OK.test(ref) && (!/demote/.test(ref) || k < 2) && fNaN(nl[k], ow)) {
+        const QU = ow === 64 ? 1n << 51n : 1n << 22n, FR = ow === 64 ? (1n << 52n) - 1n : (1n << 23n) - 1n;
+        const IQ = iw === 64 ? 1n << 51n : 1n << 22n, IF = iw === 64 ? (1n << 52n) - 1n : (1n << 23n) - 1n;
+        const ins = (nin === 2 ? [ia[k], ib[k]] : [ia[k]]).filter(x => fNaN(x, iw));
+        if (!fNaN(al[k], ow)) bad.push(`${tag} làn ${k}: Node ra NaN, x86-64 0x${al[k].toString(16)}`);
+        else if ((ins.every(x => (x & IF) === IQ) && (al[k] & FR) !== QU) || !(al[k] & QU)) bad.push(`${tag} làn ${k}: NaN ra sai luật, x86-64 0x${al[k].toString(16)}`);
+      } else if (al[k] !== nl[k]) bad.push(`${tag} làn ${k}: x86-64 0x${al[k].toString(16)}, Node 0x${nl[k].toString(16)}`);
+    }
+  }
+  return { bad, n: calls.length, x: A_ };
+}
+
+// WASI. Node chạy cùng mô-đun bằng node:wasi trong tiến trình con (trên Windows, node:wasi là uvwasi với ngữ nghĩa Windows).
+const DU_CHILD = `
+const fs = require("fs"), { WASI } = require("node:wasi");
+const [wasmF, cfgF, outF] = process.argv.slice(1);
+const cfg = JSON.parse(fs.readFileSync(cfgF, "utf8"));
+const w = new WASI({ version: "preview1", args: cfg.args || [], env: {}, returnOnExit: true });
+const inst = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(wasmF)), w.getImportObject());
+if (!cfg.calls) process.exitCode = w.start(inst);
+else {
+  w.initialize(inst);
+  const skip = new Set(cfg.skip || []);
+  fs.writeFileSync(outF, JSON.stringify(cfg.calls.map(([n, a], i) => {
+    if (skip.has(i)) return "bỏ";
+    try { const r = inst.exports[n](...a.map(x => typeof x === "string" ? BigInt(x) : x));
+      return r === undefined ? "" : typeof r === "bigint" ? String(BigInt.asUintN(64, r)) : String(r >>> 0); }
+    catch (e) { return "bẫy " + e.message; }
+  })));
+}`;
+let nTmp = 0;
+// fd 2 của tiến trình con: thiết bị ký tự (NUL, /dev/null), tệp thường mới "0123456789", hay ống
+function fd2Of(kind, tmp) {
+  if (kind === "pipe") return "pipe";
+  if (kind === "null") return fs.openSync(require("os").devNull, "r+");
+  const f = path.join(tmp, `e${nTmp++}.txt`); fs.writeFileSync(f, "0123456789"); return fs.openSync(f, "r+");
+}
+function nodeWasi(tmp, bytes, cfg, fd2, input) {
+  const d = path.join(tmp, "n" + nTmp++); fs.mkdirSync(d);
+  fs.writeFileSync(path.join(d, "m.wasm"), bytes); fs.writeFileSync(path.join(d, "c.json"), JSON.stringify(cfg));
+  const r = cp.spawnSync(process.execPath, ["--no-warnings", "-e", DU_CHILD, path.join(d, "m.wasm"), path.join(d, "c.json"), path.join(d, "o.json")],
+    { input: input || Buffer.alloc(0), stdio: ["pipe", "pipe", fd2 === undefined ? "pipe" : fd2], timeout: 120000, maxBuffer: 1 << 26 });
+  need(!r.error, `Node không chạy xong: ${r.error && r.error.message}`);
+  return { code: r.status, stdout: r.stdout, stderr: r.stderr, res: cfg.calls ? JSON.parse(fs.readFileSync(path.join(d, "o.json"), "utf8")) : null };
+}
+// chương trình WASI (_start): so mã thoát, stdout, stderr. args[0] là đường dẫn tệp chạy, như dòng lệnh tiến trình con nhận
+function wasiProgCompare(b, t, tmp) {
+  const x = cp.spawnSync(b.elf, t.args, { input: Buffer.from(t.stdin || ""), timeout: 60000 });
+  need(!x.error, `không chạy được ${b.elf}: ${x.error && x.error.message}`);
+  const n = nodeWasi(tmp, b.bytes, { args: [b.elf, ...t.args] }, undefined, Buffer.from(t.stdin || "")), bad = [];
+  if (x.status !== n.code) bad.push(`mã thoát: x86-64 ${x.status}, Node ${n.code}`);
+  if (!x.stdout.equals(n.stdout)) bad.push(`stdout: x86-64 ${JSON.stringify(x.stdout.toString())}, Node ${JSON.stringify(n.stdout.toString())}`);
+  if (!x.stderr.equals(n.stderr)) bad.push(`stderr: x86-64 ${JSON.stringify(x.stderr.toString())}, Node ${JSON.stringify(n.stderr.toString())}`);
+  return { bad, n: 1, x: [] };
+}
+// chế độ gọi có WASI (tests/arm64/wasi-du.lenh): mỗi lệnh gọi một hàm, fd 2 là đối tượng thử, so từng giá trị trả về
+function runDuX(b, calls, fd2, tmp) {
+  const fn = name => b.funcs.find(f => f.name === name);
+  const input = Buffer.concat(calls.map(([name, args]) => {
+    const buf = Buffer.alloc(8 * (1 + args.length)); buf.writeBigUInt64LE(BigInt(fn(name).index), 0);
+    args.forEach((v, j) => buf.writeBigUInt64LE(u64(v), 8 + 8 * j)); return buf;
+  }));
+  const f1 = fd2Of(fd2, tmp), q = cp.spawnSync(b.elf, [], { input, stdio: ["pipe", "pipe", f1], timeout: 120000, maxBuffer: 1 << 26 });
+  if (typeof f1 === "number") fs.closeSync(f1);
+  need(!q.error, `không chạy được ${b.elf}: ${q.error && q.error.message}`);
+  const so = q.stdout, xs = [];
+  for (let i = 0, pos = 0; i < calls.length && pos + 8 <= so.length; i++) {
+    const k = Number(so.readBigUInt64LE(pos)); pos += 8;
+    xs.push(k ? String(so.readBigUInt64LE(pos) & (fn(calls[i][0]).results[0] === 127 ? 0xffffffffn : 0xffffffffffffffffn)) : ""); pos += 8 * k;
+  }
+  return { xs, code: q.status, signal: q.signal };
+}
+function wasiCallsCompare(b, t, tmp) {
+  const { xs, code, signal } = runDuX(b, t.calls, t.fd2, tmp);
+  // bo_node: [chỉ số, giá trị đúng] cho các lệnh gọi làm Node treo (không gọi bên Node, so với giá trị ghi sẵn)
+  const want = new Map(t.bo_node || []), f2 = fd2Of(t.fd2, tmp), n = nodeWasi(tmp, b.bytes, { calls: t.calls, skip: [...want.keys()] }, f2);
+  if (typeof f2 === "number") fs.closeSync(f2);
+  // chỗ khác Node mà x86-64 ra đúng như bản Linux (lin) hay đúng chỗ Windows cố ý khác (biet) là chỗ đã biết, chỉ đếm
+  const biet = new Map((t.biet || []).map(([i, v]) => [i, v])), bad = [], known = { lin: 0, win: 0 };
+  if (code !== 0) bad.push(`x86-64 thoát mã ${code}${signal ? ", tín hiệu " + signal : ""}`);
+  t.calls.forEach((c, i) => {
+    const ref = want.has(i) ? want.get(i) : n.res[i];
+    if (xs[i] === ref) return;
+    if (biet.has(i) && xs[i] === biet.get(i)) { known.win++; return; }
+    else if (t.lin && xs[i] === t.lin[i] && !want.has(i)) { known.lin++; return; }
+    bad.push(`${i} ${c[0]}(${c[1].join(", ")}): x86-64 ${xs[i]}, Node ${n.res[i]}${t.lin ? ", bản Linux " + t.lin[i] : ""}`);
+  });
+  return { bad, n: t.calls.length, x: [], note: `${known.lin} chỗ khác Node như bản Linux, ${known.win} chỗ Windows cố ý khác` };
+}
+
+// Chạy cả gói: goi.json = { bai: [{ ten, exe, wasm, funcs, calls, meta?, vmeta?, mong?, chi_mong?, wasi?, args?, fd2? }] }.
+// Số trong calls ghi dạng chuỗi (riêng bài WASI chế độ gọi: số i32 để số, i64 để chuỗi, như node:wasi cần).
 // mong (nếu có): kết quả ghi tay cho vài lệnh gọi [chỉ số, chuỗi như show()], kiểm thêm ngoài việc khớp Node.
 function runPackage(dir) {
+  dir = path.resolve(dir);                            // tên tương đối như "." thì spawn tìm theo PATH, không tìm trong thư mục gói
   const g = JSON.parse(fs.readFileSync(path.join(dir, "goi.json"), "utf8"));
-  let ok = true, total = 0;
+  let ok = true, total = 0, noted = false;
+  const tmp = fs.mkdtempSync(path.join(require("os").tmpdir(), "atx-kiem-"));
   for (const t of g.bai) {
-    const b = { elf: path.join(dir, t.exe), bytes: fs.readFileSync(path.join(dir, t.wasm)), funcs: t.funcs };
-    const calls = t.calls.map(([name, args]) => [name, args.map(BigInt)]);
+    const b = { elf: path.join(dir, t.exe), bytes: fs.readFileSync(path.join(dir, t.wasm)), funcs: t.funcs, wide: t.wide };
+    const calls = t.wasi ? [] : t.calls.map(([name, args]) => [name, args.map(BigInt)]);
     let r;
     try {
       // chi_mong: chỉ so với kết quả ghi tay (chỗ Node khác có chủ ý, ví dụ trần bộ nhớ 256 trang)
-      r = t.chi_mong ? { bad: [], n: calls.length, x: runX(b, calls) } : t.meta ? fcompare(b, calls, t.meta) : compare(b, calls);
+      r = t.wasi === "chuong-trinh" ? wasiProgCompare(b, t, tmp) : t.wasi === "goi" ? wasiCallsCompare(b, t, tmp)
+        : t.chi_mong ? { bad: [], n: calls.length, x: runX(b, calls) } : t.vmeta ? vcompare(b, calls, t.vmeta) : t.meta ? fcompare(b, calls, t.meta) : compare(b, calls);
     } catch (e) { r = { bad: ["lỗi khi chạy: " + e.message], n: calls.length, x: [] }; }
-    for (const [k, want] of t.mong || []) if (!r.x[k] || show(r.x[k]) !== want) r.bad.push(`lệnh gọi ${k}: x86-64 ${show(r.x[k])}, ghi tay ${want}`);
+    for (const [k, want] of t.mong || []) if (!r.x[k] || show(r.x[k]) !== want) r.bad.push(`lệnh gọi ${k}: x86-64 ${r.x[k] ? show(r.x[k]) : "không có"}, ghi tay ${want}`);
     total += r.n;
-    console.log(`${r.bad.length ? "KHÁC" : "khớp"}  ${t.ten}: ${r.n} lệnh gọi${r.bad.length ? ", " + r.bad.length + " chỗ khác" : ""}`);
-    r.bad.slice(0, 5).forEach(s => console.log("      " + s));
+    console.log(`${r.bad.length ? "KHÁC" : "khớp"}  ${t.ten}: ${r.n} lệnh gọi${r.bad.length ? ", " + r.bad.length + " chỗ khác" : ""}${r.note ? " (" + r.note + ")" : ""}`);
+    r.bad.slice(0, t.wasi ? 40 : 5).forEach(s => console.log("      " + s));
     if (r.bad.length) ok = false;
+    if (r.note && !/^0 chỗ khác Node như bản Linux, 0 /.test(r.note)) noted = true;
   }
-  console.log(ok ? `Tất cả khớp Node (${total} lệnh gọi, Node ${process.version}, ${process.platform} ${process.arch}).` : "Có chỗ khác Node, xem các dòng KHÁC ở trên.");
+  fs.rmSync(tmp, { recursive: true, force: true });
+  console.log(ok ? `Tất cả khớp Node${noted ? " (trừ các chỗ đã biết ghi trong ngoặc)" : ""} (${total} lệnh gọi, Node ${process.version}, ${process.platform} ${process.arch}).` : "Có chỗ khác Node, xem các dòng KHÁC ở trên.");
   return ok;
 }
 
-module.exports = { TRAPS, TRAP_MSG, u64, f32bits, f64bits, kindOf, runX, runNode, show, compare, fcompare, isNaNb, runPackage };
+module.exports = { TRAPS, TRAP_MSG, u64, f32bits, f64bits, kindOf, runX, runNode, show, compare, fcompare, vcompare, runDuX, isNaNb, runPackage };
 if (require.main === module) {
   if (!process.argv[2]) { console.error("cách dùng: node kiem-x64.js <thư mục gói thử>"); process.exit(2); }
   process.exit(runPackage(process.argv[2]) ? 0 : 1);

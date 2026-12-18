@@ -604,6 +604,7 @@ function emitRuntime(m, out, opts) {
       if (minBytes) { P("mov rax, r14"); P("call __commit"); P("test rax, rax"); P("jz __nomem"); }
     } else P("lea r15, [rip + __mem]");
     if (m.mode === "wasi") P("call __wargs");     // đối số, biến môi trường theo kiểu Linux (src/x64-wasi.js)
+    if (m.imports.length) P("call __winit");       // bảng fd của stdio (src/x64-wasi-win.js)
   } else {
     P("lea r15, [rip + __mem]");
     if (m.imports.length) P("call __winit");       // bảng fd, thư mục mở sẵn, bỏ qua SIGPIPE (src/x64-wasi-linux.js)

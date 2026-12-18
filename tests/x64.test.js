@@ -667,11 +667,10 @@ test("WASI: đọc stdin đã đóng thật trả 8 (badf): fd 0 không vào b�
   assert.equal(closedStdin(build(CLOSED_SRC).elf), 8);
 });
 
-test("WASI: hàm nhập ngoài 11 hàm, sai chữ ký, chế độ wasi thiếu _start, chế độ lạ đều bị từ chối khi dịch, báo rõ", () => {
+test("WASI: hàm nhập ngoài WASI preview1, sai chữ ký, chế độ wasi thiếu _start, chế độ lạ đều bị từ chối khi dịch, báo rõ", () => {
   const head = "@0:5 1\n@0:7 2 0 memory\n";
   const bad = [
-    [`@0:3 dong wasi_snapshot_preview1 fd_close 127 : 127\n${head}`, { os: "windows" }, /fd_close chưa hỗ trợ trên Windows/],
-    [`@0:3 dong wasi_snapshot_preview1 fd_close 127 : 127\n${head}`, { os: "windows", dirs: [{ host: "a", guest: "/a" }] }, /chưa hỗ trợ trên Windows/],
+    [`@0:3 dong wasi_snapshot_preview1 fd_close 127 : 127\n${head}`, { os: "windows", dirs: [{ host: "a", guest: "/a" }] }, /thư mục mở sẵn chưa hỗ trợ trên Windows/],
     [`@0:3 dong wasi_unstable fd_close 127 : 127\n${head}`, {}, /chưa hỗ trợ \(chỉ WASI preview1\)/],
     [`@0:3 viet wasi_snapshot_preview2 fd_write 127 127 127 : 127\n${head}`, { fix: true }, /fd_write sai chữ ký WASI/],   // trình ghép chặn sai chữ ký trước, nên đổi tên mô-đun sau khi ghép
     [`@0:3 nhuong wasi_snapshot_preview1 sched_yield : 127\n${head}@0:1 f : 127\n@16 nhuong @11`, { mode: "wasi" }, /_start/],
@@ -895,7 +894,7 @@ test("kernel32 giả bắt được lỗi gọi Win64 (3 kiểu lỗi cố ý): 
 });
 
 const LINKW = has("lld-link") && has("llvm-dlltool");
-test("Windows: ghép ra tệp PE x86-64, chỉ nhập 5 hàm của kernel32.dll, cùng tập lệnh Ivy Bridge (chưa chạy được ở đây)", { skip: !LLVM || !LINKW ? "thiếu clang, lld-link hoặc llvm-dlltool" : !hasObjdump ? "thiếu llvm-objdump" : false, timeout: 120000 }, () => {
+test("Windows: ghép ra tệp PE x86-64, chỉ nhập hàm kernel32.dll thật sự dùng, cùng tập lệnh Ivy Bridge (chưa chạy được ở đây)", { skip: !LLVM || !LINKW ? "thiếu clang, lld-link hoặc llvm-dlltool" : !hasObjdump ? "thiếu llvm-objdump" : false, timeout: 120000 }, () => {
   for (const src of [TBL(), BULK(), opModule(), fopsSrc(FOPS), fs.readFileSync(path.join(ROOT, "vi-du", "fibonacci.lenh"), "utf8"), SD.VEC.src, SD.VECF.src]) {
     const r = X.compile(assemble(src).bytes, { os: "windows" });
     const exe = X.link(r.asm, "windows", newDir());
@@ -1047,5 +1046,114 @@ test("WASI Windows: ghép ra PE chỉ nhập kernel32 (thêm bcrypt khi có rand
     const names = [...p.matchAll(/^\s+\d+\s+(\w+)\s*$/gm)].map(x => x[1]);
     assert.ok(names.every(n => X.K32.includes(n) || n === "BCryptGenRandom"), names.join(","));
     assert.deepEqual([...mnemonics(exe)].filter(m => !ALLOWED.has(m)), [], f);
+  }
+});
+
+// ---------------- 8. WASI trên Windows (bước 2: 35 hàm bảng fd), chạy bằng kernel32 giả ----------------
+// Bản Windows chỉ có stdio (không có thư mục mở sẵn). Cùng dãy lệnh gọi chạy bằng bản Linux x86-64 (đã so với Node ở
+// mục 6) và bản Windows trên kernel32 giả, fd 2 lần lượt là /dev/null (thiết bị ký tự), tệp thường, FIFO (ống) và ổ cắm;
+// so từng giá trị. Chỗ Windows cố ý khác ghi ở winKnown (docs/WASI.md). fd 0, 1 dành cho giao thức gọi nên chỉ thử
+// những lệnh không đụng tới dữ liệu của chúng.
+let WDUW = null, WDUL = null;
+const DU_SRC = () => fs.readFileSync(path.join(__dirname, "arm64", "wasi-du.lenh"), "utf8");
+const wduWin = () => WDUW || (WDUW = buildWinOnLinux(DU_SRC(), { mode: "goi" }));
+const wduLinux = () => WDUL || (WDUL = build(DU_SRC(), { mode: "goi" }));
+function fd2Of(kind) {
+  const d = newDir();
+  if (kind === "null") return fs.openSync("/dev/null", "r+");
+  if (kind === "file") { const f = path.join(d, "e.txt"); fs.writeFileSync(f, "0123456789"); return fs.openSync(f, "r+"); }
+  if (kind === "fifo") { const f = path.join(d, "p"); cp.execFileSync("mkfifo", [f]); return fs.openSync(f, "r+"); }
+  return "pipe";                                          // Node dựng ổ cắm (socketpair) cho stdio "pipe" trên Linux
+}
+function emptyPipePoll() {
+  const p = new DU.DuGoi(); p.zero(2000, 96); p.w64(2000, 79); p.w32(2008, 1); p.w32(2016, 2); p.w64(2024, 1000000000);
+  p.w64(2048, 89); p.w32(2064, 1); p.w64(2072, 5000000); p.call("poll_oneoff", 2000, 3000, 2, 3500); p.r32(3500); p.r64(3000); p.r32(3008); return p;
+}
+function duStdio(b, calls, kind) {
+  const fn = name => b.funcs.find(f => f.name === name);
+  const input = Buffer.concat(calls.map(([name, args]) => {
+    const buf = Buffer.alloc(8 * (1 + args.length)); buf.writeBigUInt64LE(BigInt(fn(name).index), 0);
+    args.forEach((x, j) => buf.writeBigUInt64LE(u64(x), 8 + 8 * j)); return buf;
+  }));
+  const q = cp.spawnSync(b.elf, [], { input, stdio: ["pipe", "pipe", fd2Of(kind)], maxBuffer: 1 << 26, timeout: 60000 }), so = q.stdout, res = [];
+  for (let i = 0, pos = 0; i < calls.length && pos + 8 <= so.length; i++) {
+    const k = Number(so.readBigUInt64LE(pos)); pos += 8;
+    res.push(k ? String(so.readBigUInt64LE(pos) & (fn(calls[i][0]).results[0] === 127 ? 0xffffffffn : 0xffffffffffffffffn)) : ""); pos += 8 * k;
+  }
+  return { res, code: q.status, signal: q.signal };
+}
+// dãy lệnh gọi trên stdio; kind quyết định lệnh nào chạy được mà không chặn (đọc FIFO, ổ cắm rỗng thì chặn)
+const stdioDuCalls = WX.stdioDuCalls;
+// chỗ Windows cố ý khác (docs/WASI.md): giá trị Windows phải trả, hoặc undefined nếu phải bằng Linux
+function winKnown(kind, [name, args]) {
+  if (name === "w_fd_fdstat_set_flags" && (args[1] & 31) && args[0] === 2) return "52";
+  if ((name === "w_fd_datasync" || name === "w_fd_sync") && args[0] === 2 && kind === "null") return "0";   // NUL: xong ngay; Linux fsync /dev/null 28
+  return undefined;
+}
+test("WASI Windows bước 2: 35 hàm bảng fd trên stdio (fd 2 là thiết bị ký tự, tệp, FIFO, ổ cắm) khớp bản Linux x86-64, trừ chỗ cố ý khác", { skip: skipRun, timeout: 600000 }, (t) => {
+  const w = wduWin(), l = wduLinux(); let n = 0, known = 0;
+  for (const kind of ["null", "file", "fifo", "sock"]) {
+    const g = stdioDuCalls(kind), a = duStdio(w, g.c, kind), b = duStdio(l, g.c, kind);
+    assert.equal(a.code, 0, `${kind}: Windows thoát ${a.code} ${a.signal || ""}`); assert.equal(b.code, 0, `${kind}: Linux thoát ${b.code}`);
+    assert.equal(a.res.length, g.c.length, kind); assert.equal(b.res.length, g.c.length, kind);
+    const bad = [];
+    g.c.forEach((c, i) => {
+      const k = winKnown(kind, c), at = `${kind} ${i} ${c[0]}(${c[1].join(", ")})`;
+      if (k !== undefined) { if (a.res[i] !== k) bad.push(`${at}: Windows ${a.res[i]}, phải ${k}`); else known++; }
+      else if (a.res[i] !== b.res[i]) bad.push(`${at}: Windows ${a.res[i]}, Linux ${b.res[i]}`);
+    });
+    assert.deepEqual(bad.slice(0, 20), []);
+    n += g.c.filter(c => c[0].startsWith("w_")).length;
+  }
+  t.diagnostic(`${n} lệnh gọi WASI, ${known} chỗ cố ý khác`);
+});
+test("WASI Windows bước 2: ổ cắm (không dùng ws2_32: ống, thiết bị ký tự 57, ổ cắm thật 52) và proc_raise (2, 3, 9, 15 thoát mã 1, còn lại 52)", { skip: skipRun, timeout: 120000 }, () => {
+  const w = wduWin(), l = wduLinux();
+  const b = new DU.DuGoi(); b.w32(700, 800); b.w32(704, 4);
+  b.call("sock_send", 2, 700, 1, 0, 900); b.call("sock_shutdown", 2, 2); b.call("sock_accept", 2, 0, 900);
+  b.call("sock_send", 2, 700, 1, 1, 900); b.call("sock_shutdown", 2, 1); b.call("sock_accept", 2, 1, 900); b.call("sock_send", 9, 700, 1, 0, 900);
+  const want = { null: ["57", "57", "57", "28", "58", "58", "8"], file: ["76", "76", "76", "28", "58", "58", "8"], fifo: ["57", "57", "57", "28", "58", "58", "8"], sock: ["52", "52", "52", "28", "58", "58", "8"] };
+  const only = (c, r) => r.res.filter((_, i) => c[i][0].startsWith("w_"));
+  for (const kind of ["null", "file", "fifo", "sock"]) {
+    assert.deepEqual(only(b.c, duStdio(w, b.c, kind)), want[kind], `Windows, fd 2 ${kind}`);
+    if (kind !== "sock") assert.deepEqual(only(b.c, duStdio(l, b.c, kind)), want[kind], `Linux, fd 2 ${kind}`);
+  }
+  // ống mới, chưa ai ghi: đọc fd 2 chưa sẵn sàng, chỉ đồng hồ 5 ms báo (cả hai bản)
+  const e = emptyPipePoll(); assert.deepEqual(duStdio(w, e.c, "fifo").res, duStdio(l, e.c, "fifo").res);
+  assert.deepEqual(duStdio(w, e.c, "fifo").res.slice(-3), ["1", "89", "0"]);
+  // poll đọc fd 2 khi fd 2 là ổ cắm: Windows báo sự kiện đọc với lỗi 58 (không hỏi được ổ cắm khi không có ws2_32)
+  const p = new DU.DuGoi(); p.zero(2000, 48); p.w32(2000, 99); p.w32(2008, 1); p.w32(2016, 2); p.call("poll_oneoff", 2000, 3000, 1, 3500); p.r32(3500); p.r64(3000); p.r32(3008);
+  assert.deepEqual(only(p.c, duStdio(w, p.c, "sock")), ["0"]);
+  assert.deepEqual(duStdio(w, p.c, "sock").res.slice(-3), ["1", "99", String(58 + (1 << 16))]);
+  const r = new DU.DuGoi(); r.call("proc_raise", 0); r.call("proc_raise", 1); r.call("proc_raise", 26); r.call("proc_raise", 256 + 2);
+  const q0 = duStdio(w, r.c, "null");
+  assert.deepEqual([q0.res, q0.code, q0.signal], [["52", "52", "52"], 1, null]);
+  for (const s of [2, 3, 9, 15, 256 + 9]) {
+    const q = duStdio(w, [["w_proc_raise", [s]]], "null");
+    assert.deepEqual([q.res, q.code, q.signal], [[], 1, null], `tín hiệu ${s}`);
+  }
+});
+test("cố ý làm hỏng phần WASI bước 2 của Windows (6 kiểu lỗi): lần nào bài so với bản Linux cũng phát hiện", { skip: skipRun, timeout: 900000 }, () => {
+  const w = wduWin(), l = wduLinux(), kinds = ["null", "file", "fifo", "sock"];
+  const ref = Object.fromEntries(kinds.map(k => { const g = stdioDuCalls(k); return [k, [g, duStdio(l, g.c, k)]]; }));
+  const eref = duStdio(l, emptyPipePoll().c, "fifo").res.join();
+  const detect = asm => {
+    const b = { ...w, elf: linkWinOnLinux(asm) };
+    const e = emptyPipePoll(); if (duStdio(b, e.c, "fifo").res.join() !== eref) return true;
+    return kinds.some(k => { const [g, lr] = ref[k], a = duStdio(b, g.c, k);
+      return a.code !== 0 || g.c.some((c, i) => { const kn = winKnown(k, c); return kn !== undefined ? a.res[i] !== kn : a.res[i] !== lr.res[i]; }); });
+  };
+  const muts = [
+    ["fd_pread/fd_pwrite quên trả vị trí tệp", s => s.replace(/cmp qword ptr \[rip \+ __wloc \+ 8\], 0\n(\s+)je (\.Lw\d+_nr)/g, "nop\n$1jmp $2")],
+    ["ống (GetFileType 3) thành thiết bị ký tự", s => s.replace(/mov r8d, 6\n(\s+)mov r9d, /, "mov r8d, 2\n$1mov r9d, ")],
+    ["poll_oneoff coi ống rỗng là có dữ liệu", s => s.replace(/cmp dword ptr \[rip \+ __wpos\], 0\n(\s+)je (\.Lw\d+_sn)/, "nop\n$1nop")],
+    ["fd_advise bỏ kiểm lời khuyên lạ", s => s.replace(/cmp eax, 5\n(\s+)ja __wf28/, "nop\n$1nop")],
+    ["fd_filestat_set_times quên cộng mốc 1601", s => s.replace(/div rcx\n(\s+)movabs rcx, 116444736000000000\n(\s+)add rax, rcx/, "div rcx\n$1movabs rcx, 116444736000000000\n$2nop")],
+    ["path_link/path_rename không hỏi đoạn giữa của đường cũ trước", s => s.replace(/call __wnodir/g, "call __wprep")],
+  ];
+  for (const [name, f] of muts) {
+    const asm = f(w.asm);
+    assert.notEqual(asm, w.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
+    assert.ok(detect(asm), `${name}: bài so không phát hiện`);
   }
 });

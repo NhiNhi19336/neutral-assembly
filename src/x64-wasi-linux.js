@@ -449,6 +449,79 @@ function emitPoll(P, Lb, l, a32, chkArg, put32, sysk, ok) {
   Lb(l("zd")); put32(3, "r11d"); ok();
 }
 
+// các hàm phụ thuần (không gọi hệ thống), dùng chung cho Linux và Windows (src/x64-wasi-win.js); nfd = số ô bảng fd.
+// Mỗi bên tự có __wfail (eax = errno WASI) và vùng __fdt, __wb, __wdotsl.
+function emitShared(P, Lb, L, nfd) {
+  for (const e of [8, 28, 32, 37, 42, 44, 48, 52, 54, 57, 58, 63, 76]) { Lb(`__wf${e}`); P(`mov eax, ${e}`); P("jmp __wfail"); }
+  Lb("__woob"); P("mov eax, 61"); P("jmp __wfail");
+  // __wchk(rdi địa chỉ, rsi độ dài): như uvwasi_serdes_check_bounds: địa chỉ < cỡ và độ dài <= cỡ - địa chỉ
+  Lb("__wchk"); P("cmp rdi, r14"); P("jae __woob"); P("mov rax, r14"); P("sub rax, rdi"); P("cmp rsi, rax"); P("ja __woob"); P("ret");
+  // __wchkbufs(rdi mảng iovec, rsi số): từng vùng đệm
+  { const lp = L(), dn = L();
+    Lb("__wchkbufs"); P("xor ecx, ecx");
+    Lb(lp); P("cmp rcx, rsi"); P(`jae ${dn}`); P("lea rax, [r15 + rdi]"); P("mov r8d, dword ptr [rax + rcx*8]"); P("mov r9d, dword ptr [rax + rcx*8 + 4]");
+    P("cmp r8, r14"); P("jae __woob"); P("mov rax, r14"); P("sub rax, r8"); P("cmp r9, rax"); P("ja __woob"); P("inc rcx"); P(`jmp ${lp}`);
+    Lb(dn); P("ret"); }
+  // __wfd(edi fd, rsi quyền gốc cần, rdx quyền kế thừa cần) -> rax = ô; __wfdsoft: rax = 0 và ecx = errno khi lỗi.
+  // Chỉ phá rax, rcx, rdi.
+  for (const soft of [false, true]) {
+    Lb(soft ? "__wfdsoft" : "__wfd");
+    const s8 = L(), s76 = L(), e8 = soft ? s8 : "__wf8", e76 = soft ? s76 : "__wf76";
+    P(`cmp rdi, ${nfd}`); P(`jae ${e8}`); P("lea rax, [rip + __fdt]"); P("shl rdi, 5"); P("add rax, rdi"); P("cmp byte ptr [rax + 4], 0"); P(`je ${e8}`);
+    P("mov rcx, rsi"); P("and rcx, qword ptr [rax + 8]"); P("cmp rcx, rsi"); P(`jne ${e76}`);
+    P("mov rcx, rdx"); P("and rcx, qword ptr [rax + 16]"); P("cmp rcx, rdx"); P(`jne ${e76}`); P("ret");
+    if (soft) { Lb(s8); P("xor eax, eax"); P("mov ecx, 8"); P("ret"); Lb(s76); P("xor eax, eax"); P("mov ecx, 76"); P("ret"); }
+  }
+  // __wfstf(edx cờ fst): như VALIDATE_FSTFLAGS_OR_RETURN của uvwasi (cờ là u16)
+  Lb("__wfstf");
+  P("movzx edx, dx"); P("test edx, 0xfff0"); P("jnz __wf28");
+  P("mov eax, edx"); P("and eax, 3"); P("cmp eax, 3"); P("je __wf28"); P("mov eax, edx"); P("and eax, 12"); P("cmp eax, 12"); P("je __wf28"); P("ret");
+  // __wnorm(rdi nguồn, rsi độ dài, rdx đích) -> rax = độ dài: chuẩn hoá đường tương đối đúng cách uvwasi__normalize_path.
+  // r8 = độ dài đích, r9 = vị trí đọc, r10 = có "/" cuối, r11 = đầu đoạn, rcx = độ dài đoạn, rbx, r12 tạm.
+  { const [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14, s20, s21, s22] = Array.from({ length: 17 }, L);
+    Lb("__wnorm"); P("push rbx"); P("push r12");
+    P("xor r8d, r8d"); P("xor r9d, r9d"); P("xor r10d, r10d");
+    P("test rsi, rsi"); P(`jz ${s1}`); P("cmp byte ptr [rdi + rsi - 1], 47"); P("sete r10b");
+    Lb(s1); P("cmp r9, rsi"); P(`jae ${s20}`);
+    P("cmp byte ptr [rdi + r9], 47"); P(`jne ${s2}`); P("inc r9"); P(`jmp ${s1}`);
+    Lb(s2); P("mov r11, r9");
+    Lb(s3); P("cmp r9, rsi"); P(`jae ${s4}`); P("cmp byte ptr [rdi + r9], 47"); P(`je ${s4}`); P("inc r9"); P(`jmp ${s3}`);
+    Lb(s4); P("mov rcx, r9"); P("sub rcx, r11"); P("movzx eax, byte ptr [rdi + r11]");
+    P("cmp rcx, 1"); P(`jne ${s5}`); P("cmp eax, 46"); P(`je ${s1}`);                     // "."
+    Lb(s5); P("cmp rcx, 2"); P(`jne ${s10}`); P("cmp eax, 46"); P(`jne ${s10}`); P("cmp byte ptr [rdi + r11 + 1], 46"); P(`jne ${s10}`);
+    P("test r8, r8"); P(`jz ${s8}`);                                                  // "..": đích rỗng -> thêm ".."
+    P("mov rbx, r8");
+    Lb(s6); P("test rbx, rbx"); P(`jz ${s7}`); P("dec rbx"); P("cmp byte ptr [rdx + rbx], 47"); P(`jne ${s6}`); P("lea r12, [rbx + 1]"); P(`jmp ${s11}`);
+    Lb(s7); P("xor r12d, r12d");
+    Lb(s11); P("mov rax, r8"); P("sub rax, r12"); P("cmp rax, 2"); P(`jne ${s12}`);           // đoạn cuối là ".." -> thêm "/.."
+    P("cmp byte ptr [rdx + r12], 46"); P(`jne ${s12}`); P("cmp byte ptr [rdx + r12 + 1], 46"); P(`je ${s8}`);
+    Lb(s12); P("mov r8, rbx"); P(`jmp ${s1}`);                                         // còn lại: cắt tới "/" cuối
+    Lb(s8); P("test r8, r8"); P(`jz ${s9}`); P("mov byte ptr [rdx + r8], 47"); P("inc r8");
+    Lb(s9); P("mov byte ptr [rdx + r8], 46"); P("inc r8"); P("mov byte ptr [rdx + r8], 46"); P("inc r8"); P(`jmp ${s1}`);
+    Lb(s10); P("test r8, r8"); P(`jz ${s13}`); P("mov byte ptr [rdx + r8], 47"); P("inc r8");
+    Lb(s13); P("xor ebx, ebx");
+    Lb(s14); P("cmp rbx, rcx"); P(`jae ${s1}`); P("lea rax, [r11 + rbx]"); P("movzx eax, byte ptr [rdi + rax]"); P("mov byte ptr [rdx + r8], al"); P("inc r8"); P("inc rbx"); P(`jmp ${s14}`);
+    Lb(s20); P("test r8, r8"); P(`jnz ${s21}`); P("mov byte ptr [rdx], 46"); P("mov r8d, 1");
+    Lb(s21); P("test r10, r10"); P(`jz ${s22}`); P("cmp byte ptr [rdx + r8 - 1], 47"); P(`je ${s22}`); P("mov byte ptr [rdx + r8], 47"); P("inc r8");
+    Lb(s22); P("mov rax, r8"); P("pop r12"); P("pop rbx"); P("ret"); }
+  // __wdd(rax độ dài đường ở __wb): bắt đầu bằng đoạn ".." (vượt khỏi thư mục gốc) thì 76
+  { const s = L();
+    Lb("__wdd"); P("cmp rax, 2"); P(`jb ${s}`); P("cmp word ptr [rip + __wb], 0x2e2e"); P(`jne ${s}`);
+    P("cmp rax, 2"); P("je __wf76"); P("cmp byte ptr [rip + __wb + 2], 47"); P("je __wf76");
+    Lb(s); P("ret"); }
+  // __wprep(rdi địa chỉ đường trong bộ nhớ, rsi độ dài) -> rax = độ dài đường đã chuẩn hoá ở __wb.
+  // Như uvwasi__resolve_path: rỗng 28, tuyệt đối 76, byte 0 trước byte cuối 28 (byte 0 ở cuối thì bỏ), vượt ra ngoài 76.
+  { const lp = L(), e = L(), g = L();
+    Lb("__wprep");
+    P("test rsi, rsi"); P("jz __wf28"); P("lea rdi, [r15 + rdi]"); P("cmp byte ptr [rdi], 47"); P("je __wf76");
+    P("lea rcx, [rsi - 1]"); P("xor edx, edx");
+    Lb(lp); P("cmp rdx, rcx"); P(`jae ${e}`); P("cmp byte ptr [rdi + rdx], 0"); P("je __wf28"); P("inc rdx"); P(`jmp ${lp}`);
+    Lb(e); P("cmp byte ptr [rdi + rcx], 0"); P(`jne ${g}`); P("mov rsi, rcx"); P("test rsi, rsi"); P(`jnz ${g}`);
+    P("lea rdi, [rip + __wdotsl]"); P("mov esi, 2");                  // "\0" = thư mục đó, có "/"
+    Lb(g); P("cmp rsi, 4095"); P("ja __wf37");
+    P("lea rdx, [rip + __wb]"); P("call __wnorm"); P("call __wdd"); P("ret"); }
+}
+
 // các hàm phụ dùng chung, và __winit (gọi một lần lúc khởi động)
 function emitHelpers(out, dirs) {
   const P = s => out.push("    " + s), Lb = s => out.push(s + ":");
@@ -467,26 +540,7 @@ function emitHelpers(out, dirs) {
   for (const o of [0, 8, 16]) { const s = L(); P(`mov rdi, qword ptr [rip + __wtf + ${o}]`); P("test rdi, rdi"); P(`js ${s}`); P("mov eax, 3"); P("syscall"); Lb(s); }
   P("mov qword ptr [rbp], rbx");
   ["rdi", "rsi", "r13", "r12", "rbp", "rbx"].forEach(r => P(`pop ${r}`)); P("ret");
-  for (const e of [8, 28, 32, 37, 42, 44, 48, 52, 54, 58, 63, 76]) { Lb(`__wf${e}`); P(`mov eax, ${e}`); P("jmp __wfail"); }
-  Lb("__woob"); P("mov eax, 61"); P("jmp __wfail");
-  // __wchk(rdi địa chỉ, rsi độ dài): như uvwasi_serdes_check_bounds: địa chỉ < cỡ và độ dài <= cỡ - địa chỉ
-  Lb("__wchk"); P("cmp rdi, r14"); P("jae __woob"); P("mov rax, r14"); P("sub rax, rdi"); P("cmp rsi, rax"); P("ja __woob"); P("ret");
-  // __wchkbufs(rdi mảng iovec, rsi số): từng vùng đệm
-  { const lp = L(), dn = L();
-    Lb("__wchkbufs"); P("xor ecx, ecx");
-    Lb(lp); P("cmp rcx, rsi"); P(`jae ${dn}`); P("lea rax, [r15 + rdi]"); P("mov r8d, dword ptr [rax + rcx*8]"); P("mov r9d, dword ptr [rax + rcx*8 + 4]");
-    P("cmp r8, r14"); P("jae __woob"); P("mov rax, r14"); P("sub rax, r8"); P("cmp r9, rax"); P("ja __woob"); P("inc rcx"); P(`jmp ${lp}`);
-    Lb(dn); P("ret"); }
-  // __wfd(edi fd, rsi quyền gốc cần, rdx quyền kế thừa cần) -> rax = ô; __wfdsoft: rax = 0 và ecx = errno khi lỗi.
-  // Chỉ phá rax, rcx, rdi.
-  for (const soft of [false, true]) {
-    Lb(soft ? "__wfdsoft" : "__wfd");
-    const s8 = L(), s76 = L(), e8 = soft ? s8 : "__wf8", e76 = soft ? s76 : "__wf76";
-    P(`cmp rdi, ${NFD}`); P(`jae ${e8}`); P("lea rax, [rip + __fdt]"); P("shl rdi, 5"); P("add rax, rdi"); P("cmp byte ptr [rax + 4], 0"); P(`je ${e8}`);
-    P("mov rcx, rsi"); P("and rcx, qword ptr [rax + 8]"); P("cmp rcx, rsi"); P(`jne ${e76}`);
-    P("mov rcx, rdx"); P("and rcx, qword ptr [rax + 16]"); P("cmp rcx, rdx"); P(`jne ${e76}`); P("ret");
-    if (soft) { Lb(s8); P("xor eax, eax"); P("mov ecx, 8"); P("ret"); Lb(s76); P("xor eax, eax"); P("mov ecx, 76"); P("ret"); }
-  }
+  emitShared(P, Lb, L, NFD);
   // __wfdnew -> eax = ô trống nhỏ nhất, rdx = địa chỉ ô; hết thì 33 (mfile)
   { const lp = L(), full = L(), got = L();
     Lb("__wfdnew"); P("lea rcx, [rip + __fdt]"); P("xor eax, eax");
@@ -533,10 +587,6 @@ function emitHelpers(out, dirs) {
   P(`mov rax, qword ptr [rsi + ${ST_NLINK}]`); P("mov qword ptr [rdi + 24], rax"); P("mov rax, qword ptr [rsi + 48]"); P("mov qword ptr [rdi + 32], rax");
   for (const [s, d] of [[72, 40], [88, 48], [104, 56]]) { P(`imul rax, qword ptr [rsi + ${s}], 1000000000`); P(`add rax, qword ptr [rsi + ${s + 8}]`); P(`mov qword ptr [rdi + ${d}], rax`); }
   P("ret");
-  // __wfstf(edx cờ fst): như VALIDATE_FSTFLAGS_OR_RETURN của uvwasi (cờ là u16)
-  Lb("__wfstf");
-  P("movzx edx, dx"); P("test edx, 0xfff0"); P("jnz __wf28");
-  P("mov eax, edx"); P("and eax, 3"); P("cmp eax, 3"); P("je __wf28"); P("mov eax, edx"); P("and eax, 12"); P("cmp eax, 12"); P("je __wf28"); P("ret");
   // __wtimes(rdi atim, rsi mtim, edx cờ) -> rax = __wts (2 timespec cho utimensat): NOW -> UTIME_NOW, không đặt -> UTIME_OMIT
   Lb("__wtimes");
   P("mov r8d, edx"); P("lea r9, [rip + __wts]"); P("mov r10d, 1000000000");
@@ -569,50 +619,6 @@ function emitHelpers(out, dirs) {
     P("add qword ptr [rsp], rax"); P("add qword ptr [rsp + 8], rax"); P("cmp rax, rcx"); P(`jb ${dn}`); P(`jmp ${ch}`);
     Lb(fa); P("cmp qword ptr [rsp], 0"); P(`jne ${dn}`); P("jmp __werr");
     Lb(dn); P("mov rax, qword ptr [rsp]"); P("add rsp, 24"); P("pop r13"); P("pop r12"); P("pop rbx"); P("ret"); }
-  // __wnorm(rdi nguồn, rsi độ dài, rdx đích) -> rax = độ dài: chuẩn hoá đường tương đối đúng cách uvwasi__normalize_path.
-  // r8 = độ dài đích, r9 = vị trí đọc, r10 = có "/" cuối, r11 = đầu đoạn, rcx = độ dài đoạn, rbx, r12 tạm.
-  { const [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14, s20, s21, s22] = Array.from({ length: 17 }, L);
-    Lb("__wnorm"); P("push rbx"); P("push r12");
-    P("xor r8d, r8d"); P("xor r9d, r9d"); P("xor r10d, r10d");
-    P("test rsi, rsi"); P(`jz ${s1}`); P("cmp byte ptr [rdi + rsi - 1], 47"); P("sete r10b");
-    Lb(s1); P("cmp r9, rsi"); P(`jae ${s20}`);
-    P("cmp byte ptr [rdi + r9], 47"); P(`jne ${s2}`); P("inc r9"); P(`jmp ${s1}`);
-    Lb(s2); P("mov r11, r9");
-    Lb(s3); P("cmp r9, rsi"); P(`jae ${s4}`); P("cmp byte ptr [rdi + r9], 47"); P(`je ${s4}`); P("inc r9"); P(`jmp ${s3}`);
-    Lb(s4); P("mov rcx, r9"); P("sub rcx, r11"); P("movzx eax, byte ptr [rdi + r11]");
-    P("cmp rcx, 1"); P(`jne ${s5}`); P("cmp eax, 46"); P(`je ${s1}`);                     // "."
-    Lb(s5); P("cmp rcx, 2"); P(`jne ${s10}`); P("cmp eax, 46"); P(`jne ${s10}`); P("cmp byte ptr [rdi + r11 + 1], 46"); P(`jne ${s10}`);
-    P("test r8, r8"); P(`jz ${s8}`);                                                  // "..": đích rỗng -> thêm ".."
-    P("mov rbx, r8");
-    Lb(s6); P("test rbx, rbx"); P(`jz ${s7}`); P("dec rbx"); P("cmp byte ptr [rdx + rbx], 47"); P(`jne ${s6}`); P("lea r12, [rbx + 1]"); P(`jmp ${s11}`);
-    Lb(s7); P("xor r12d, r12d");
-    Lb(s11); P("mov rax, r8"); P("sub rax, r12"); P("cmp rax, 2"); P(`jne ${s12}`);           // đoạn cuối là ".." -> thêm "/.."
-    P("cmp byte ptr [rdx + r12], 46"); P(`jne ${s12}`); P("cmp byte ptr [rdx + r12 + 1], 46"); P(`je ${s8}`);
-    Lb(s12); P("mov r8, rbx"); P(`jmp ${s1}`);                                         // còn lại: cắt tới "/" cuối
-    Lb(s8); P("test r8, r8"); P(`jz ${s9}`); P("mov byte ptr [rdx + r8], 47"); P("inc r8");
-    Lb(s9); P("mov byte ptr [rdx + r8], 46"); P("inc r8"); P("mov byte ptr [rdx + r8], 46"); P("inc r8"); P(`jmp ${s1}`);
-    Lb(s10); P("test r8, r8"); P(`jz ${s13}`); P("mov byte ptr [rdx + r8], 47"); P("inc r8");
-    Lb(s13); P("xor ebx, ebx");
-    Lb(s14); P("cmp rbx, rcx"); P(`jae ${s1}`); P("lea rax, [r11 + rbx]"); P("movzx eax, byte ptr [rdi + rax]"); P("mov byte ptr [rdx + r8], al"); P("inc r8"); P("inc rbx"); P(`jmp ${s14}`);
-    Lb(s20); P("test r8, r8"); P(`jnz ${s21}`); P("mov byte ptr [rdx], 46"); P("mov r8d, 1");
-    Lb(s21); P("test r10, r10"); P(`jz ${s22}`); P("cmp byte ptr [rdx + r8 - 1], 47"); P(`je ${s22}`); P("mov byte ptr [rdx + r8], 47"); P("inc r8");
-    Lb(s22); P("mov rax, r8"); P("pop r12"); P("pop rbx"); P("ret"); }
-  // __wdd(rax độ dài đường ở __wb): bắt đầu bằng đoạn ".." (vượt khỏi thư mục gốc) thì 76
-  { const s = L();
-    Lb("__wdd"); P("cmp rax, 2"); P(`jb ${s}`); P("cmp word ptr [rip + __wb], 0x2e2e"); P(`jne ${s}`);
-    P("cmp rax, 2"); P("je __wf76"); P("cmp byte ptr [rip + __wb + 2], 47"); P("je __wf76");
-    Lb(s); P("ret"); }
-  // __wprep(rdi địa chỉ đường trong bộ nhớ, rsi độ dài) -> rax = độ dài đường đã chuẩn hoá ở __wb.
-  // Như uvwasi__resolve_path: rỗng 28, tuyệt đối 76, byte 0 trước byte cuối 28 (byte 0 ở cuối thì bỏ), vượt ra ngoài 76.
-  { const lp = L(), e = L(), g = L();
-    Lb("__wprep");
-    P("test rsi, rsi"); P("jz __wf28"); P("lea rdi, [r15 + rdi]"); P("cmp byte ptr [rdi], 47"); P("je __wf76");
-    P("lea rcx, [rsi - 1]"); P("xor edx, edx");
-    Lb(lp); P("cmp rdx, rcx"); P(`jae ${e}`); P("cmp byte ptr [rdi + rdx], 0"); P("je __wf28"); P("inc rdx"); P(`jmp ${lp}`);
-    Lb(e); P("cmp byte ptr [rdi + rcx], 0"); P(`jne ${g}`); P("mov rsi, rcx"); P("test rsi, rsi"); P(`jnz ${g}`);
-    P("lea rdi, [rip + __wdotsl]"); P("mov esi, 2");                  // "\0" = thư mục đó, có "/"
-    Lb(g); P("cmp rsi, 4095"); P("ja __wf37");
-    P("lea rdx, [rip + __wb]"); P("call __wnorm"); P("call __wdd"); P("ret"); }
   // __wwalk(rdi địa chỉ đường, rsi độ dài, edx cờ, rcx nơi ghi tên, r8d fd Linux của thư mục gốc).
   // Đi từng đoạn; đoạn đã kiểm (không phải liên kết) ghép dần vào nơi ghi. Liên kết: đích tuyệt đối 76, ghép đích
   // + phần còn lại, chuẩn hoá lại tính từ gốc, vượt ra 76, đi lại từ đầu; quá 31 lần 32 (loop) như uvwasi.
@@ -712,4 +718,4 @@ function wasiBss(out) {
   z("__wdents", 8192); z("__wpfd", NPOLL * 8);
 }
 
-module.exports = { emitOne, emitHelpers, wasiData, wasiBss, LEGACY, SYS, O };
+module.exports = { emitOne, emitHelpers, emitShared, wasiData, wasiBss, LEGACY, SYS, O };
