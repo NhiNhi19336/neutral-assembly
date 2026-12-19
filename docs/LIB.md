@@ -1,6 +1,6 @@
 # Standard library for @_x / Thư viện chuẩn cho @_x
 
-The library is plain `.lenh` source written only with the locked `@` opcodes. It adds no opcode, no syntax and no change to `src/ghep.js`. Comments are bilingual (Vietnamese + English); function names are English.
+The library (`lib/*.lenh`: math, mem, str, alloc, io, vec, audio, big) is plain `.lenh` source written only with the locked `@` opcodes. It adds no opcode, no syntax and no change to `src/ghep.js`. Comments are bilingual (Vietnamese + English); function names are English.
 
 Thư viện là mã `.lenh` viết bằng đúng các mã `@` đã khóa; không thêm mã, không đổi cú pháp, không sửa `src/ghep.js`.
 
@@ -26,6 +26,7 @@ Dependencies (load them too, in this order):
 | io | mem, str, alloc | memory exported as `memory` (`@0:7 2 0 memory`), WASI host |
 | vec | – | memory |
 | audio | vec | memory |
+| big | – | memory |
 
 ## Conventions / Quy ước
 
@@ -34,6 +35,7 @@ Dependencies (load them too, in this order):
 - "Not found" is `-1`. Parsers return `(value, ok)`; writers return the number of bytes written.
 - Integer overflow wraps like the machine ops.
 - `vec_dot`, `vec_sum`, `vec_norm` sum in 4 lanes and combine `(l0 + l1) + (l2 + l3)`, then add the tail one by one. All other vec/audio functions give the same per-element result as doing it one number at a time.
+- big: see the section on `lib/big.lenh` below.
 - NaN: WebAssembly lets the sign and payload of a NaN result differ between machines. Results are compared with every NaN folded to one pattern. `dst` may be the same array as a source; a partial overlap is not supported (with NaN it can give machine-dependent numbers).
 
 ## What was checked / Đã kiểm
@@ -48,15 +50,69 @@ Dependencies (load them too, in this order):
 | alloc | yes (stateful model) | 4,808 calls | 4 of 5 (see below) |
 | io | 46 WASI programs, node:wasi vs JS model | the same 46 programs | 4 of 4 |
 | vec, audio | yes, bit for bit (f32 rounding) | 11,093 calls | 4 of 4 |
+| big | yes, against Node `BigInt`: overflow, traps, bad strings, edge addresses | 26,423 calls; also 27,657 calls on x86-64 (`src/x64.js`) | 4 of 5 (see below) |
 
 ## Not checked / Chưa kiểm
 
 - `alloc`: the case where an allocation ends exactly at 2^32 bytes needs 4 GiB of memory.
 - `io`: the read-error path (code 3) and short writes, because Node never produces them.
-- x86-64 (`src/x64.js`) has no SIMD yet, so vec and audio do not run there; the other libraries were not compared on x86-64.
+- x86-64 (`src/x64.js`): only `big` was compared there. math, mem, str, alloc, io, vec and audio were not (vec and audio were written before x86-64 had SIMD).
+- `big`: one deliberate break was not caught, the extra top bit `H` in `divmod`. It turned out it can never be 1: before each shift the remainder is at most `a >> 1`, below 2^(w-1). The guard is kept because it is harmless; a test cannot catch its removal.
 - No real ARM chip, qemu, Wasmtime or browser run of the library yet.
 - `node lenh.js wasi-arm64` does not pass standard input to the emulator, so `io` reading gets end of input there (an existing limit of the CLI, not of the library). `node lenh.js wasi` works.
 - ARM64: memory with no declared maximum is limited to 256 pages (16 MiB) by default, so `alloc` returns 0 earlier than on Node.
+
+## lib/big.lenh: big integers / số nguyên lớn
+
+128, 160 and 256-bit integers made of 32-bit words in memory. These are library functions, many times slower than the machine's own 32 and 64-bit ops (`i32`, `i64`), which stay the fastest way for numbers that fit.
+
+Số nguyên 128, 160, 256 bit ghép từ các ô 32 bit trong bộ nhớ. Đây là hàm thư viện, chậm hơn nhiều so với lệnh máy 32 và 64 bit (`i32`, `i64`); số nào vừa 64 bit thì dùng lệnh máy.
+
+**Generated / Sinh bằng script.** `lib/big.lenh` is written by `tools/tao-so-lon.js`. Do not edit it by hand: change the script, then run `npm run so-lon`. A test (and `npm run kiem-het`) fails when the committed file differs from the script's output. Other widths (multiples of 32, from 64 to 1024) can be made into a separate file: `node tools/tao-so-lon.js 96 512 > my-big.lenh`.
+
+Đừng sửa tay `lib/big.lenh`: sửa script rồi chạy `npm run so-lon`. Bài thử báo hỏng nếu tệp đã commit khác đầu ra script.
+
+Rules / Quy ước:
+
+- A w-bit number is w/32 consecutive 32-bit words, low word first (little-endian), 4n bytes for n = w/32. Any address works; alignment is not needed.
+- `u` = unsigned, `i` = signed two's complement. The same bits mean both, so `add`, `sub`, `mul`, `and`, `shl` and the others serve both.
+- Overflow wraps like the machine ops. `add` returns the carry, `sub` the borrow.
+- `dst` may be the same address as `a` or `b` (everything is computed in locals before storing). A partial overlap is not supported. Exceptions: `divmod` needs `q` ≠ `r`; `to_hex` and `to_dec` need `out` not to overlap `a`.
+- Division by 0 traps like the divide op. An address out of memory traps like a load or store.
+- Parsing a bad string (empty, a wrong character, a value too big) returns 0 and stores 0 in `dst`. Hex accepts any number of leading zeros.
+- Shifts read `s` as unsigned. `s ≥ w` gives 0, or all sign bits for `i{w}_shr`.
+
+Each function below exists for w = 128, 160 and 256 (`u128_add`, `u160_add`, `u256_add`…), 31 per width, 93 in all. Params are i32 addresses unless marked. / Mỗi hàm có cho cả 3 độ rộng.
+
+| Name | Params | Results | Note (Việt / English) |
+|---|---|---|---|
+| `u{w}_zero` | d | – | d = 0 |
+| `u{w}_copy` | d, a | – | d = a |
+| `u{w}_from_u64` | d, x: i64 | – | d = x không dấu / zero-extended |
+| `i{w}_from_i64` | d, x: i64 | – | d = x có dấu / sign-extended |
+| `u{w}_low64` | a | i64 | 64 bit thấp / low 64 bits |
+| `u{w}_is_zero` | a | i32 | 1 nếu a = 0 / 1 if a is zero |
+| `u{w}_add` | d, a, b | i32 | d = a + b, trả nhớ / returns carry |
+| `u{w}_sub` | d, a, b | i32 | d = a - b, trả mượn / returns borrow |
+| `i{w}_neg` | d, a | – | d = -a |
+| `u{w}_cmp`, `i{w}_cmp` | a, b | i32 | -1, 0, 1, không dấu / có dấu (unsigned / signed) |
+| `u{w}_and`, `u{w}_or`, `u{w}_xor` | d, a, b | – | phép bit / bitwise |
+| `u{w}_not` | d, a | – | đảo mọi bit / flip every bit |
+| `u{w}_shl` | d, a, s: i32 | – | d = a << s |
+| `u{w}_shr`, `i{w}_shr` | d, a, s: i32 | – | d = a >> s, lấp 0 / lấp bit dấu (logical / arithmetic) |
+| `u{w}_clz`, `u{w}_ctz`, `u{w}_popcnt` | a | i32 | bit 0 ở đầu, ở cuối, số bit 1 / leading zeros, trailing zeros, set bits; 0..w |
+| `u{w}_mul` | d, a, b | – | d = a * b, giữ w bit thấp / low w bits (đúng cả có dấu / right for signed too) |
+| `u{w}_mul_wide` | d, a, b | – | d = a * b đủ 2w bit, d cần 8n byte / full 2w-bit product, d needs 8n bytes |
+| `u{w}_divmod` | q, r, a, b | – | q = a / b, r = a % b không dấu / unsigned; b = 0 thì bẫy / traps |
+| `u{w}_to_hex` | out, a | i32 | chữ hệ 16 thường, không số 0 đầu, trả số byte (tối đa w/4) / lowercase hex, no leading zeros, returns length (at most w/4) |
+| `u{w}_from_hex` | d, p, len | i32 | đọc 0-9 a-f A-F, trả 1 nếu được / parse hex, 1 if ok |
+| `u{w}_to_dec`, `i{w}_to_dec` | out, a | i32 | chữ hệ 10, `-` nếu âm, trả số byte (128: 39/40, 160: 49/50, 256: 78/79) / decimal, returns length |
+| `u{w}_from_dec` | d, p, len | i32 | đọc chữ số, trả 1 nếu được / parse digits, 1 if ok |
+| `i{w}_from_dec` | d, p, len | i32 | đọc `[+-]` chữ số, trong khoảng có dấu / parse optionally signed digits, signed range |
+
+`u{w}_dec_core` is an internal helper of `to_dec`; do not call it. / Hàm nội bộ, đừng gọi.
+
+How it was checked: 90 public functions × 3 widths in one fixture: 64 special values (0, 1, all ones, 2^(w-1) ± 1, powers of 10, random words), every value written in decimal and hex with signs and leading zeros, cut-off strings, shift counts around 0, 31, 32, w-1, w and 2^32 - 1, `dst` equal to a source, and addresses at the end of memory. Node runs are compared with a `BigInt` model that reads memory in the same order, so even which call traps must match. Then ARM64 and x86-64 must give the same results and memory as Node.
 
 ## Functions / Danh sách hàm
 

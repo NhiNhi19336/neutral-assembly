@@ -20,13 +20,13 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     steps:
-      - name: Lấy mã (git thường, không qua action ngoài)
+      - name: Lấy mã (git thường, không qua action ngoài; lấy cả lịch sử để kiem-het quét secret)
         env:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
           git init -q .
-          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git fetch -q "https://github.com/$REPO" "$SHA"
           git checkout -q FETCH_HEAD
       - name: Cài clang, ld.lld (và Node nếu máy chưa có)
         run: |
@@ -37,6 +37,8 @@ jobs:
         run: uname -a; node --version; clang --version | head -1; getconf PAGESIZE; grep -m1 -i features /proc/cpuinfo
       - name: Bài thử không cần ARM64
         run: node --test tests/thu.test.js tests/nghia.test.js tests/chay-2.test.js tests/simd.test.js tests/wasi.test.js
+      - name: Kiểm hết, trừ bài thử đã chạy ở trên (tools/kiem-het.js)
+        run: node tools/kiem-het.js --khong-thu
       - name: Tự kiểm ARM64 trên chip (tools/thu-chip-that.js)
         run: node tools/thu-chip-that.js
       - name: Báo cáo

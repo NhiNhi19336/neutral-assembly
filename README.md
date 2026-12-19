@@ -124,10 +124,15 @@ node lenh.js arm64 vi-du/doi-so-wasi.lenh --elf ds  # chương trình WASI dịc
 qemu-aarch64-static ds mot hai                      # in từng đối số, mã thoát = số đối số
 node lenh.js arm64 tep.lenh --elf t --dir ./du-lieu:/dl  # cấp thư mục ./du-lieu cho chương trình, bên trong gọi là /dl
 npm test
+npm run kiem-het                                  # kiểm hết bằng một lệnh, xem dưới
 node tools/thu-chip-that.js                       # trên máy Linux ARM64: chạy thẳng trên chip, so với Node
 node lenh.js chay-x64 vi-du/giai-thua.lenh giai_thua 20   # dịch ra x86-64, chạy thẳng (máy Linux x86-64)
 node lenh.js x64 vi-du/fibonacci.lenh --exe fib.exe --os windows   # tệp .exe cho Windows
 ```
+
+`npm run kiem-het` (`tools/kiem-het.js`) chạy theo thứ tự, dừng ở chỗ hỏng đầu tiên và in một dòng tóm tắt: (1) chạy lại mọi script sinh mã, tệp đã commit phải khớp y; (2) `npm test`; (3) quét secret cả lịch sử git, tệp nhị phân, phụ thuộc ngoài, demo tải từ ngoài. Lệnh chỉ đọc, không sửa, không đẩy. Thêm `--khong-thu` để bỏ bước 2 (CI dùng cách này vì đã chạy bài thử riêng).
+
+`npm run kiem-het` runs, in order, stopping at the first failure with a one-line summary: regenerate and compare every generated file, `npm test`, then a safety scan (secrets in git history, binaries, outside dependencies, outside loads in the demo). Read-only.
 
 App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`, chạy không cần mạng.
 
@@ -144,6 +149,7 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 - `tools/kiem-x64.js`, `tools/goi-thu-windows.js`: so tệp chạy được với Node; đóng gói bài thử để chạy trên Windows chỉ cần Node
 - `src/wasi.js`: bảng 46 hàm WASI preview1 để bộ ghép kiểm chữ ký, và một WASI nhỏ cho trang demo
 - `goi/`: gói tham chiếu (tên trong đặc tả) và gói tiếng Việt mẫu
+- `lib/`: thư viện chuẩn viết bằng `.lenh` (toán, bộ nhớ, chữ, cấp phát, vào ra WASI, mảng f32, âm thanh, số nguyên lớn 128/160/256 bit); nạp bằng `--lib`, xem `docs/LIB.md`. `lib/big.lenh` sinh bằng `tools/tao-so-lon.js`
 - `vi-du/`: 17 bài mẫu, từ cộng hai số đến bảng nhảy, gọi gián tiếp, hàm nhập từ ngoài, bộ nhớ khối, bảng tham chiếu, nhiều kết quả, cộng mảng bằng SIMD, in chữ và đọc đối số qua WASI
 - `docs/CU-PHAP.md`: cú pháp, vì sao khai báo là `@0:k` chứ không phải `@96`, vì sao `@252:k`, `@253:k` không lẫn với `@0:k`, cách viết hằng 16 byte và chỉ số làn
 - `docs/BANG-MA.md`: bảng mã đầy đủ (sinh tự động)
@@ -153,6 +159,8 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 - `docs/WASI.md`: cách gọi WASI, bảng 46 hàm, cấu trúc trong bộ nhớ, mã lỗi, những gì đã chạy thật
 - `docs/THEM-NGON-NGU.md`: cách thêm một ngôn ngữ, nạp 13 gói cũ
 - `docs/NGHIEN-CUU-CHIP.md`: hạ xuống ARM64/x86-64, bộ nhớ, i64/f64, cổng syscall, chạy trên vi điều khiển
+- `docs/LIB.md`: thư viện chuẩn, danh sách hàm, đã kiểm gì, chưa kiểm gì
+- `docs/TIEP-THEO.md`: đã xong gì, còn gì, lệnh nào để kiểm (cho lần quay lại)
 - `docs/RUI-RO.md`: nhật ký rủi ro từng bước và những gì còn chưa kiểm được
 
 ## Kiểm độ chính xác thế nào

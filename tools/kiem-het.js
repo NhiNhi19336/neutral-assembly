@@ -1,0 +1,144 @@
+// @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+// SPDX-License-Identifier: Apache-2.0
+//
+// Kiểm hết bằng một lệnh, theo thứ tự, dừng ở chỗ hỏng đầu tiên, cuối cùng in một dòng tóm tắt.
+// Check everything with one command, in order, stop at the first failure, end with a one-line summary.
+//
+//   npm run kiem-het                  (đủ 3 bước / all 3 steps)
+//   node tools/kiem-het.js --khong-thu   (bỏ bước 2, cho CI đã chạy bài thử riêng / skip step 2, for CI that runs tests itself)
+//
+// 1. Sinh lại: chạy lại mọi script sinh mã, tệp đã commit phải khớp y đầu ra.
+//    Regenerate: rerun every generator, the committed files must equal the output byte for byte.
+// 2. Bài thử: chạy đúng lệnh "test" trong package.json.
+//    Tests: run exactly the "test" script of package.json.
+// 3. Quét an toàn: secret trong cả lịch sử git, tệp nhị phân, phụ thuộc mới, demo tải thứ gì từ ngoài.
+//    Safety scan: secrets in the whole git history, binary files, new dependencies, the demo loading anything from outside.
+//
+// Lệnh này chỉ đọc: không sửa tệp nào trong repo, không cài gì, không đẩy gì. Demo được sinh lại trong thư mục tạm.
+// Read-only: it changes no file in the repo, installs nothing, pushes nothing. The demo is regenerated in a temp folder.
+"use strict";
+const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");
+const ROOT = path.join(__dirname, "..");
+const NO_TESTS = process.argv.includes("--khong-thu") || process.argv.includes("--no-tests");
+const git = (...a) => cp.execFileSync("git", a, { cwd: ROOT, maxBuffer: 1 << 30 }).toString();
+const done = [];
+function fail(step, why) {
+  console.error(`\n✗ ${why}`);
+  console.log(`KIỂM HẾT: HỎNG ở bước ${step} / FAILED at step ${step}` + (done.length ? ` (đã qua / passed: ${done.join(", ")})` : ""));
+  process.exit(1);
+}
+
+// ---- 1. Sinh lại / Regenerate --------------------------------------------------------------------------------
+// Script in ra màn hình → tệp đã commit. / Generators that print to stdout → the committed file.
+const GEN = [
+  ["tools/tao-bang-ma.js", "docs/BANG-MA.md"],
+  ["tools/tao-simd-x64.js", "docs/X64-SIMD.md"],
+  ["tools/tao-goi-tham-chieu.js", "goi/tham-chieu.json"],
+  ["tools/tao-so-lon.js", "lib/big.lenh"],
+];
+console.log("1. Sinh lại / Regenerate");
+for (const [gen, out] of GEN) {
+  let fresh;
+  try { fresh = cp.execFileSync(process.execPath, [path.join(ROOT, gen)], { cwd: ROOT, maxBuffer: 1 << 28 }); }
+  catch (e) { fail(1, `${gen} chạy lỗi / failed to run`); }
+  if (!fresh.equals(fs.readFileSync(path.join(ROOT, out)))) fail(1, `${out} không khớp ${gen}; chạy lại script rồi xem git diff / differs from ${gen}; rerun it and look at git diff`);
+  console.log(`   ✓ ${out} = ${gen}`);
+}
+// tools/tao-demo.js ghi thẳng vào demo/, nên chạy nó trên bản chép trong thư mục tạm.
+// tools/tao-demo.js writes into demo/ itself, so run it on a copy in a temp folder.
+{
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "kiem-het-"));
+  try {
+    const copy = rel => { fs.mkdirSync(path.dirname(path.join(tmp, rel)), { recursive: true }); fs.copyFileSync(path.join(ROOT, rel), path.join(tmp, rel)); };
+    copy("tools/tao-demo.js");
+    for (const d of ["vi-du", "goi", "demo", "src"]) for (const f of fs.readdirSync(path.join(ROOT, d))) if (fs.statSync(path.join(ROOT, d, f)).isFile()) copy(d + "/" + f);
+    try { cp.execFileSync(process.execPath, [path.join(tmp, "tools", "tao-demo.js")], { cwd: tmp, stdio: "pipe" }); }
+    catch (e) { fail(1, `tools/tao-demo.js chạy lỗi / failed to run: ${String(e.stderr || e.message).trim().split("\n")[0]}`); }
+    for (const f of ["demo/du-lieu.js", "demo/atx-demo.html"])
+      if (!fs.readFileSync(path.join(tmp, f)).equals(fs.readFileSync(path.join(ROOT, f)))) fail(1, `${f} không khớp tools/tao-demo.js; chạy npm run demo / differs from tools/tao-demo.js; run npm run demo`);
+    console.log("   ✓ demo/du-lieu.js, demo/atx-demo.html = tools/tao-demo.js");
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+done.push(`sinh lại ${GEN.length + 1}/${GEN.length + 1}`);
+
+// ---- 2. Bài thử / Tests -------------------------------------------------------------------------------------
+if (NO_TESTS) { console.log("2. Bài thử: bỏ qua theo --khong-thu / Tests: skipped by --khong-thu"); done.push("bài thử bỏ qua"); }
+else {
+  const script = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).scripts.test;
+  const args = script.split(/\s+/);
+  if (args[0] !== "node" || args.some(a => !/^[\w./-]+$/.test(a))) fail(2, `lệnh test lạ, không chạy / unexpected test script, not running it: ${script}`);
+  console.log(`2. Bài thử / Tests: ${script}`);
+  const r = cp.spawnSync(process.execPath, args.slice(1), { cwd: ROOT, stdio: "inherit" });
+  if (r.status !== 0) fail(2, "có bài thử hỏng (xem phía trên) / some tests failed (see above)");
+  done.push("bài thử qua");
+}
+
+// ---- 3. Quét an toàn / Safety scan ---------------------------------------------------------------------------
+console.log("3. Quét an toàn / Safety scan");
+// Tệp sẽ vào commit: đã theo dõi + mới chưa bị .gitignore. / Files a commit would carry: tracked + new, not ignored.
+const files = [...new Set([...git("ls-files", "-z").split("\0"), ...git("ls-files", "-z", "--others", "--exclude-standard").split("\0")])]
+  .filter(f => f && fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).isFile());
+
+// 3a. Secret. Mẫu ghép từ mảnh để chính tệp này không tự khớp. / Patterns built from pieces so this file never matches itself.
+const SECRET = [
+  ["khoá AWS / AWS key", "AKIA" + "[0-9A-Z]{16}"],
+  ["token GitHub", "gh[pousr]_" + "[A-Za-z0-9]{36,}"],
+  ["token GitHub", "github_" + "pat_[A-Za-z0-9_]{20,}"],
+  ["khoá riêng / private key", "-----BEGIN [A-Z ]*" + "PRIVATE KEY-----"],
+  ["khoá API sk-", "\\bsk-" + "(?:ant-|proj-)?[A-Za-z0-9_-]{20,}"],
+  ["token Slack", "xox[abprs]-" + "[A-Za-z0-9-]{10,}"],
+  ["khoá Google", "AIza" + "[0-9A-Za-z_-]{35}"],
+  ["mật khẩu gán thẳng / hard-coded password", "(?:password|passwd|secret|api[_-]?key|access[_-]?token)\\s*[:=]\\s*[\"'][^\"'\\s]{8,}[\"']"],
+].map(([n, s]) => [n, new RegExp(s, "i")]);
+const shallow = git("rev-parse", "--is-shallow-repository").trim() === "true";
+const history = git("log", "-p", "--all", "--no-color", "--no-ext-diff");
+const scan = (text, where) => { for (const [n, re] of SECRET) { const m = text.match(re); if (m) fail(3, `nghi là ${n} trong ${where}: "${m[0].slice(0, 12)}…" / looks like ${n} in ${where}`); } };
+scan(history, "lịch sử git / git history");
+for (const f of files) scan(fs.readFileSync(path.join(ROOT, f), "utf8"), f);
+const commits = git("rev-list", "--all", "--count").trim();
+console.log(`   ✓ không thấy secret trong ${commits} commit và ${files.length} tệp / no secrets in ${commits} commits and ${files.length} files` +
+  (shallow ? "\n   ! repo nông (shallow): chỉ quét được các commit có ở đây / shallow clone: only the commits present were scanned" : ""));
+
+// 3b. Tệp nhị phân: đuôi lạ, có byte 0, quá 1 MiB, hay từng vào lịch sử dưới dạng nhị phân.
+// Binary files: suspicious extension, a zero byte, over 1 MiB, or ever committed as binary.
+const BIN_EXT = /\.(exe|dll|so|dylib|o|a|obj|lib|wasm|elf|bin|gguf|safetensors|pt|onnx|zip|gz|tgz|xz|7z|rar|jar|class|apk|aab|png|jpe?g|gif|webp|ico|pdf|mp[34]|wav|ogg)$/i;
+for (const f of files) {
+  const b = fs.readFileSync(path.join(ROOT, f));
+  if (BIN_EXT.test(f)) fail(3, `tệp nhị phân / binary file: ${f}`);
+  if (b.includes(0)) fail(3, `tệp có byte 0 (nhị phân) / file contains a zero byte: ${f}`);
+  if (b.length > 1 << 20) fail(3, `tệp quá 1 MiB / file over 1 MiB: ${f}`);
+}
+const binHist = git("log", "--all", "--numstat", "--format=").split("\n").filter(l => l.startsWith("-\t-\t"));
+if (binHist.length) fail(3, `lịch sử git có tệp nhị phân / git history has binary files: ${binHist.map(l => l.slice(4)).slice(0, 5).join(", ")}`);
+console.log("   ✓ không có tệp nhị phân, cả trong lịch sử / no binary files, history included");
+
+// 3c. Phụ thuộc: package.json không khai thư viện, không tệp khoá, require chỉ gọi mô-đun có sẵn của Node hay tệp trong repo.
+// Dependencies: package.json declares none, no lock files, require() only loads Node built-ins or files in the repo.
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+for (const k of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "bundleDependencies", "bundledDependencies"])
+  if (pkg[k] && Object.keys(pkg[k]).length) fail(3, `package.json có ${k}: ${Object.keys(pkg[k]).join(", ")} / declares ${k}`);
+for (const s of Object.values(pkg.scripts || {})) if (/\b(npm|npx|pnpm|yarn|curl|wget|pip)\b/.test(s)) fail(3, `script trong package.json gọi trình tải / a package.json script calls a downloader: ${s}`);
+const lock = files.find(f => /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml)$|(^|\/)node_modules\//.test(f));
+if (lock) fail(3, `có tệp khoá hay node_modules / lock file or node_modules present: ${lock}`);
+const { isBuiltin } = require("module");
+for (const f of files.filter(f => /\.(c?js|mjs)$/.test(f) && !f.startsWith("demo/"))) {
+  const src = fs.readFileSync(path.join(ROOT, f), "utf8");
+  for (const m of src.matchAll(/\brequire\(\s*["'`]([^"'`]+)["'`]\s*\)|\bfrom\s+["']([^"']+)["']|\bimport\(\s*["'`]([^"'`]+)["'`]\s*\)/g)) {
+    const mod = m[1] || m[2] || m[3];
+    if (mod.startsWith(".") || mod.startsWith("/")) continue;
+    if (!isBuiltin(mod)) fail(3, `${f} nạp mô-đun ngoài / loads a non-built-in module: ${mod}`);
+  }
+}
+console.log("   ✓ không có phụ thuộc ngoài / no outside dependencies");
+
+// 3d. Demo không tải gì từ ngoài: không địa chỉ http(s) hay //, không fetch, XMLHttpRequest, WebSocket, import(), <link>, <iframe>.
+// The demo loads nothing from outside: no http(s) or // addresses, no fetch, XMLHttpRequest, WebSocket, import(), <link>, <iframe>.
+const EXT = /https?:\/\/|\b(?:src|href)\s*=\s*["']\/\/|\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|\bimport\s*\(|<link\b|<iframe\b|<object\b|<embed\b/i;
+for (const f of files.filter(f => f.startsWith("demo/"))) {
+  const m = fs.readFileSync(path.join(ROOT, f), "utf8").match(EXT);
+  if (m) fail(3, `${f} có thể tải từ ngoài: "${m[0]}" / may load from outside`);
+}
+console.log("   ✓ demo không tải gì từ ngoài / the demo loads nothing from outside");
+done.push("quét an toàn sạch");
+
+console.log(`KIỂM HẾT: QUA (${done.join(", ")}) / ALL CHECKS PASSED`);

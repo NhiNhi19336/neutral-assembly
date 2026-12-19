@@ -14,7 +14,9 @@
     "demo": "node tools/tao-demo.js",
     "asm": "sh tools/kiem-asm.sh",
     "thu-chip": "node tools/thu-chip-that.js",
-    "goi-windows": "node tools/goi-thu-windows.js"
+    "goi-windows": "node tools/goi-thu-windows.js",
+    "so-lon": "node tools/tao-so-lon.js > lib/big.lenh",
+    "kiem-het": "node tools/kiem-het.js"
   },
   "engines": { "node": ">=18" }
 }
