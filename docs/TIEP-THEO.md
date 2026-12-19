@@ -21,6 +21,7 @@ Cần Node 18+; bài ARM64 và x86-64 cần thêm `clang` và `ld.lld`. / Node 1
 - Dịch ra ARM64 (`docs/ARM64.md`), đã chạy trên chip ARM64 thật của GitHub qua workflow.
 - Dịch ra x86-64 cho Linux và Windows (`docs/X64.md`), SIMD sang SSE tới 4.2.
 - Thư viện chuẩn `lib/` (`docs/LIB.md`): math, mem, str, alloc, io, vec, audio (112 hàm) và big: số nguyên 128, 160, 256 bit (93 hàm, sinh bằng `tools/tao-so-lon.js`).
+- Cả 8 tệp thư viện đã so với Node trên ARM64 (bộ giả lập, qemu, chip thật qua CI) và x86-64 Linux.
 - `npm run kiem-het`: một lệnh kiểm hết, cũng chạy trong CI (bỏ bước bài thử vì CI chạy riêng).
 
 ## Còn lại / Still open
@@ -29,12 +30,10 @@ Theo thứ tự nên làm / roughly in order:
 
 1. Chạy gói thử Windows (`goi-thu-x64-windows-0.17.0.zip`, 20 bài) trên máy Windows thật, gửi lại `ket-qua.txt`. Chưa kiểm kernel32 trên Windows thật.
    Run the Windows test pack on a real Windows machine; kernel32 has not been checked on real Windows.
-2. So các thư viện đợt 1 (math, mem, str, alloc, io, vec, audio) trên x86-64; hiện mới so trên ARM64. `big` đã so cả hai.
-   Compare the round-1 libraries on x86-64; only `big` has been.
-3. Thêm hàm cho `big` nếu cần, sửa trong `tools/tao-so-lon.js` rồi `npm run so-lon`: ví dụ gcd, lũy thừa theo modulo, căn bậc hai nguyên. Mỗi hàm mới cần mô hình BigInt trong `tests/lib.test.js` (hàm `bigModel`).
+2. Thêm hàm cho `big` nếu cần, sửa trong `tools/tao-so-lon.js` rồi `npm run so-lon`: ví dụ gcd, lũy thừa theo modulo, căn bậc hai nguyên. Mỗi hàm mới cần mô hình BigInt trong `tests/lib.test.js` (hàm `bigModel`).
    More `big` functions if needed (gcd, modular power, integer square root): edit the generator, add a BigInt model in the test.
-4. Thử trên máy khác: Termux, Raspberry Pi, trang 16K/64K, wasm3, WAMR, Wasmtime.
-5. Những chỗ ghi "chưa kiểm" trong `docs/LIB.md`, `docs/ARM64.md`, `docs/X64.md`, `docs/RUI-RO.md`.
+3. Thử trên máy khác: Termux, Raspberry Pi, trang 16K/64K, wasm3, WAMR, Wasmtime.
+4. Những chỗ ghi "chưa kiểm" trong `docs/LIB.md`, `docs/ARM64.md`, `docs/X64.md`, `docs/RUI-RO.md`.
 
 ## Quy tắc giữ nguyên / Rules that stay
 

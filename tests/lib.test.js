@@ -17,12 +17,19 @@ const { assemble } = require("../src/ghep.js");
 const { join } = require("../src/noi.js");
 const A = require("../src/arm64.js");
 const G = require("../tools/gia-lap-arm64.js");
+const X = require("../src/x64.js");
 
 const ROOT = path.join(__dirname, "..");
 const LIB = f => fs.readFileSync(path.join(ROOT, "lib", f), "utf8");
 const has = c => { try { cp.execFileSync(c, ["--version"], { stdio: "ignore" }); return true; } catch { return false; } };
 const LLVM = has("clang") && has("ld.lld");
 const QEMU = ["qemu-aarch64-static", "qemu-aarch64"].find(has) || null;
+// Trên máy Linux ARM64 thật, tệp ELF chạy thẳng trên chip và được so với bộ giả lập; ATX_CHI_CHIP=1 bỏ bộ giả lập (nhanh, cho CI).
+// On a real Linux ARM64 machine the ELF also runs on the chip and is compared with the emulator; ATX_CHI_CHIP=1 skips the emulator (fast, for CI).
+const CHIP = process.platform === "linux" && process.arch === "arm64";
+const CHIP_ONLY = CHIP && process.env.ATX_CHI_CHIP === "1";
+const X64_RUN = process.platform === "linux" && process.arch === "x64";
+const X64_SKIP = !LLVM ? "thiếu clang hoặc ld.lld / needs clang and ld.lld" : X64_RUN ? false : "cần Linux x86-64 / needs Linux x86-64";
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "atx-lib-"));
 let nTmp = 0;
 
@@ -86,13 +93,21 @@ function link(asm) {
   cp.execFileSync("ld.lld", ["-static", "-e", "_start", path.join(d, "p.o"), "-o", path.join(d, "p")]);
   return fs.readFileSync(path.join(d, "p"));
 }
+// Chạy tệp ELF ARM64 thật: qua qemu, hoặc thẳng trên chip. / Run the ARM64 ELF for real: through qemu, or on the chip.
+function runReal(elf, stdin, argv0) {
+  const f = path.join(TMP, "q" + nTmp++); fs.writeFileSync(f, elf, { mode: 0o755 });
+  const q = CHIP ? cp.spawnSync(f, [], { input: stdin, env: {}, argv0: argv0 || f, maxBuffer: 1 << 28 })
+    : cp.spawnSync(QEMU, argv0 ? ["-0", argv0, f] : [f], { input: stdin, env: {}, maxBuffer: 1 << 28 });
+  assert.ok((!q.error || q.error.code === "EPIPE") && !q.signal, `không chạy được / failed to run: ${q.error || q.signal}`);   // EPIPE: bẫy thoát trước khi đọc hết / a trap exits before reading all input
+  QEMU_RUNS++;
+  return { code: q.status, stdout: q.stdout, stderr: q.stderr };
+}
 function runElf(elf, stdin) {
+  if (CHIP_ONLY) return runReal(elf, stdin);
   const r = G.run(elf, { stdin, maxSteps: 2e9 });
-  if (QEMU) {
-    const f = path.join(TMP, "q" + nTmp++); fs.writeFileSync(f, elf, { mode: 0o755 });
-    const q = cp.spawnSync(QEMU, [f], { input: stdin, maxBuffer: 1 << 26 });
-    assert.equal(q.status, r.code); assert.equal(Buffer.compare(q.stdout, Buffer.from(r.stdout)), 0);
-    QEMU_RUNS++;
+  if (QEMU || CHIP) {
+    const q = runReal(elf, stdin);
+    assert.equal(q.code, r.code); assert.equal(Buffer.compare(q.stdout, Buffer.from(r.stdout)), 0);
   }
   return r;
 }
@@ -148,6 +163,41 @@ function checkArm(b, calls, node) {
   const bad = [];
   calls.forEach(([n, args], k) => { if (arm[k] !== node[k]) bad.push(`${n}(${args.join(", ")}): ARM64 ${arm[k]}, Node ${node[k]}`); });
   assert.deepEqual(bad.slice(0, 10), [], `${bad.length} khác / differ`);
+}
+// ---- chạy trên x86-64 / run on x86-64 ---- cùng giao thức "goi" như ARM64 / the same "goi" protocol as ARM64
+const X64_KIND = Object.fromEntries(Object.entries(X.TRAPS).map(([k, v]) => [100 + v, k]));
+function runX64(b, calls) {
+  const c = X.compile(b.bytes, { mode: "goi" }), elf = X.link(c.asm, "linux", fs.mkdtempSync(path.join(TMP, "x64-"))), S = c.wide ? 16 : 8;
+  const fn = n => c.funcs.find(f => f.name === "t_" + n);
+  const parts = calls.map(([n, args]) => {
+    const buf = Buffer.alloc(8 + S * args.length); buf.writeBigUInt64LE(BigInt(fn(n).index), 0);
+    args.forEach((a, k) => buf.writeBigUInt64LE(BigInt.asUintN(64, BigInt(a)), 8 + S * k)); return buf;
+  });
+  const offs = [0]; parts.forEach(p => offs.push(offs[offs.length - 1] + p.length));
+  const all = Buffer.concat(parts), out = [];
+  let i = 0;
+  while (i < calls.length) {
+    const q = cp.spawnSync(elf, [], { input: all.subarray(offs[i]), maxBuffer: 1 << 28 }), so = q.stdout;
+    assert.ok((!q.error || q.error.code === "EPIPE") && !q.signal, `không chạy được / failed to run: ${q.error || q.signal}`);   // EPIPE: bẫy thoát trước khi đọc hết / a trap exits before reading all input
+    let pos = 0;
+    for (; i < calls.length; i++) {
+      const s = b.sig.get(calls[i][0]);
+      if (pos + 8 + S * s.results.length > so.length) break;
+      pos += 8;
+      const v = []; for (let k = 0; k < s.results.length; k++, pos += S) v.push(bits(so.readBigUInt64LE(pos), s.results[k]).toString());
+      out.push(v.join(","));
+    }
+    if (q.status === 0) { assert.equal(i, calls.length, "thoát sớm / exited early"); break; }
+    assert.ok(X64_KIND[q.status], `mã thoát lạ / odd exit ${q.status}`);
+    out.push("trap " + X64_KIND[q.status]); i++;
+  }
+  return out;
+}
+function checkX64(b, calls, node, t) {
+  const x = runX64(b, calls), bad = [];
+  calls.forEach(([n, args], k) => { if (x[k] !== node[k]) bad.push(`${n}(${args.join(", ")}): x86-64 ${x[k]}, Node ${node[k]}`); });
+  assert.deepEqual(bad.slice(0, 10), [], `${bad.length} khác / differ`);
+  t.diagnostic(`x86-64: ${calls.length} lệnh gọi / calls`);
 }
 
 function rng(seed) { let x = seed >>> 0 || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x; }; }
@@ -239,7 +289,11 @@ test("lib/math: ARM64 ra giống hệt Node / ARM64 matches Node", { skip: LLVM 
   ARM_CALLS = 0;
   checkArm(mathBuild(), MCALLS, MNODE);
   assert.ok(ARM_CALLS > 10000, "quá ít lệnh gọi / too few calls");
-  t.diagnostic(`ARM64: ${ARM_CALLS} lệnh gọi / calls; qemu: ${QEMU ? QEMU_RUNS + " lần chạy / runs" : "không có / absent"}`);
+  t.diagnostic(`ARM64: ${ARM_CALLS} lệnh gọi / calls; ${CHIP ? "chip thật / real chip" : "qemu"}: ${QEMU || CHIP ? QEMU_RUNS + " lần chạy / runs" : "không có / absent"}`);
+});
+test("lib/math: x86-64 ra giống hệt Node / x86-64 matches Node", { skip: X64_SKIP, timeout: 600000 }, (t) => {
+  if (!MCALLS) { MCALLS = mathCalls(); MNODE = runNode(mathBuild(), MCALLS); }
+  checkX64(mathBuild(), MCALLS, MNODE, t);
 });
 
 test("lib: nối thư viện giữ nguyên từng dòng, chỉ dời @0:3 lên đầu / join keeps lines, only moves @0:3 up", () => {
@@ -360,6 +414,10 @@ test("lib/mem: ARM64 ra giống hệt Node / ARM64 matches Node", { skip: LLVM ?
   ARM_CALLS = 0;
   checkArm(memBuild(), MEMCALLS, MEMNODE);
   t.diagnostic(`ARM64: ${ARM_CALLS} lệnh gọi / calls`);
+});
+test("lib/mem: x86-64 ra giống hệt Node / x86-64 matches Node", { skip: X64_SKIP, timeout: 600000 }, (t) => {
+  if (!MEMCALLS) { MEMCALLS = memCalls(); MEMNODE = runNode(memBuild(), MEMCALLS); }
+  checkX64(memBuild(), MEMCALLS, MEMNODE, t);
 });
 
 // ================= lib/str.lenh =================
@@ -493,6 +551,10 @@ test("lib/str: ARM64 ra giống hệt Node / ARM64 matches Node", { skip: LLVM ?
   ARM_CALLS = 0;
   checkArm(strBuild(), STRCALLS, STRNODE);
   t.diagnostic(`ARM64: ${ARM_CALLS} lệnh gọi / calls`);
+});
+test("lib/str: x86-64 ra giống hệt Node / x86-64 matches Node", { skip: X64_SKIP, timeout: 600000 }, (t) => {
+  if (!STRCALLS) { STRCALLS = strCalls(); STRNODE = runNode(strBuild(), STRCALLS); }
+  checkX64(strBuild(), STRCALLS, STRNODE, t);
 });
 
 // ================= lib/alloc.lenh =================
@@ -636,6 +698,10 @@ test("lib/alloc: ARM64 ra giống hệt Node / ARM64 matches Node", { skip: LLVM
   ARM_CALLS = 0;
   checkArm(allocBuild(), ALLOCCALLS, ALLOCNODE);
   t.diagnostic(`ARM64: ${ARM_CALLS} lệnh gọi / calls`);
+});
+test("lib/alloc: x86-64 ra giống hệt Node / x86-64 matches Node", { skip: X64_SKIP, timeout: 600000 }, (t) => {
+  if (!ALLOCCALLS) { ALLOCCALLS = allocCalls(); ALLOCNODE = runNode(allocBuild(), ALLOCCALLS); }
+  checkX64(allocBuild(), ALLOCCALLS, ALLOCNODE, t);
 });
 
 // ================= lib/io.lenh =================
@@ -784,15 +850,22 @@ function ioArm(bytes, stdin) {
   const c = A.compile(bytes, {});
   assert.equal(c.module.mode, "wasi");
   const elf = link(c.asm);
+  if (CHIP_ONLY) return runReal(elf, stdin, "p");
   const e = G.run(elf, { args: ["p"], env: [], stdin, maxSteps: 2e9 });
   const emu = { code: e.code, stdout: Buffer.from(e.stdout), stderr: Buffer.from(e.stderr) };
-  if (QEMU) {
-    const q = path.join(TMP, "iq" + nTmp++); fs.writeFileSync(q, elf, { mode: 0o755 });
-    const r = cp.spawnSync(QEMU, ["-0", "p", q], { input: stdin, env: {}, maxBuffer: 1 << 26 });
-    assert.equal(r.status, emu.code); assert.ok(r.stdout.equals(emu.stdout)); assert.ok(r.stderr.equals(emu.stderr));
-    QEMU_RUNS++;
+  if (QEMU || CHIP) {
+    const r = runReal(elf, stdin, "p");
+    assert.equal(r.code, emu.code); assert.ok(r.stdout.equals(emu.stdout)); assert.ok(r.stderr.equals(emu.stderr));
   }
   return emu;
+}
+// Cùng chương trình WASI dịch ra x86-64, chạy thẳng trên máy Linux x86-64. / The same WASI program compiled to x86-64, run natively.
+function ioX64(bytes, stdin) {
+  const c = X.compile(bytes, {});
+  const elf = X.link(c.asm, "linux", fs.mkdtempSync(path.join(TMP, "x64io-")));
+  const r = cp.spawnSync(elf, [], { input: stdin, env: {}, argv0: "p", maxBuffer: 1 << 26 });
+  assert.ok(!r.error && !r.signal, `không chạy được / failed to run: ${r.error || r.signal}`);
+  return { code: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 const IO_TEXT = Buffer.concat([
   enc(["", "a", "hello world", "1234567890", "12345678901", "x".repeat(25), "crlf\r", "Tiếng Việt có dấu ✓ 😀", "\t  42  -7 +9 abc  ",
@@ -840,6 +913,15 @@ test("lib/io: ARM64 ra giống hệt node:wasi / ARM64 matches node:wasi", { ski
   });
   assert.deepEqual(bad.slice(0, 5), [], `${bad.length}/${cases.length} khác`);
   t.diagnostic(`ARM64: ${cases.length} chương trình WASI / WASI programs`);
+});
+test("lib/io: x86-64 ra giống hệt node:wasi / x86-64 matches node:wasi", { skip: X64_SKIP, timeout: 600000 }, (t) => {
+  const cases = ioCases(), bad = [];
+  cases.forEach(([name, prog, inp], i) => {
+    const n = IO_NODE ? IO_NODE[i] : ioNode(ioBuild(prog), inp), x = ioX64(ioBuild(prog), inp);
+    if (x.code !== n.code || !x.stdout.equals(n.stdout) || !x.stderr.equals(n.stderr)) bad.push(`${name}: x86-64 mã ${x.code} ${JSON.stringify(x.stdout.toString("latin1").slice(0, 200))}`);
+  });
+  assert.deepEqual(bad.slice(0, 5), [], `${bad.length}/${cases.length} khác`);
+  t.diagnostic(`x86-64: ${cases.length} chương trình WASI / WASI programs`);
 });
 
 // ================= lib/vec.lenh, lib/audio.lenh =================
@@ -1039,6 +1121,10 @@ test("lib/vec, lib/audio: ARM64 ra giống hệt Node / ARM64 matches Node", { s
   checkArm(vecBuild(), VECCALLS, VECNODE);
   t.diagnostic(`ARM64: ${ARM_CALLS} lệnh gọi / calls`);
 });
+test("lib/vec, lib/audio: x86-64 ra giống hệt Node / x86-64 matches Node", { skip: X64_SKIP, timeout: 600000 }, (t) => {
+  if (!VECCALLS) { VECCALLS = vecCalls([...VEC_NAMES, ...AUDIO_NAMES]); VECNODE = runNode(vecBuild(), VECCALLS); }
+  checkX64(vecBuild(), VECCALLS, VECNODE, t);
+});
 
 // ================= lib/big.lenh (sinh bởi tools/tao-so-lon.js / generated by tools/tao-so-lon.js) =================
 // Bộ nhớ: 0..2047 là 64 ô số 32 byte, 2048..8191 là chữ để đọc, 8192..10239 là chỗ ghi; chỗ ghi và 256 byte cuối trang (chỗ thử mép) được xoá trước mỗi lệnh gọi.
@@ -1046,8 +1132,6 @@ test("lib/vec, lib/audio: ARM64 ra giống hệt Node / ARM64 matches Node", { s
 // Memory: 0..2047 holds 64 number slots of 32 bytes, 2048..8191 strings to parse, 8192..10239 the output area; it and the last 256 bytes of the page (edge tests) are cleared before each call.
 // Writing functions also return an FNV hash of the range they write, widened by 8 bytes on each side to catch stray writes.
 const BIG_W = [128, 160, 256];
-const X = require("../src/x64.js");
-const BIG_RUN = process.platform === "linux" && process.arch === "x64";
 const BIG = (() => {
   const r = rng(160160), b = new Uint8Array(8192), slots = [];
   const put = (k, v) => { for (let i = 0; i < 32; i++) b[32 * k + i] = Number((v >> BigInt(8 * i)) & 0xffn); };
@@ -1236,32 +1320,7 @@ test("lib/big: ARM64 ra giống hệt Node / ARM64 matches Node", { skip: LLVM ?
   checkArm(bigBuild(), BIGCALLS, BIGNODE);
   t.diagnostic(`ARM64: ${ARM_CALLS} lệnh gọi / calls`);
 });
-test("lib/big: x86-64 ra giống hệt Node / x86-64 matches Node", { skip: !LLVM ? "thiếu clang hoặc ld.lld / needs clang and ld.lld" : BIG_RUN ? false : "cần Linux x86-64 / needs Linux x86-64", timeout: 900000 }, (t) => {
+test("lib/big: x86-64 ra giống hệt Node / x86-64 matches Node", { skip: X64_SKIP, timeout: 900000 }, (t) => {
   if (!BIGNODE) { BIGCALLS = BIGCALLS || bigCalls(); BIGNODE = runNode(bigBuild(), BIGCALLS); }
-  const b = bigBuild(), c = X.compile(b.bytes, { mode: "goi" }), elf = X.link(c.asm, "linux", fs.mkdtempSync(path.join(TMP, "x64-")));
-  const fn = n => c.funcs.find(f => f.name === "t_" + n), out = [];
-  let i = 0;
-  while (i < BIGCALLS.length) {
-    const input = Buffer.concat(BIGCALLS.slice(i).map(([n, args]) => {
-      const buf = Buffer.alloc(8 + 8 * args.length); buf.writeBigUInt64LE(BigInt(fn(n).index), 0);
-      args.forEach((a, k) => buf.writeBigUInt64LE(BigInt.asUintN(64, BigInt(a)), 8 + 8 * k)); return buf;
-    }));
-    const q = cp.spawnSync(elf, [], { input, maxBuffer: 1 << 28 }), so = q.stdout;
-    assert.ok(!q.signal, `chết vì tín hiệu / killed by ${q.signal}`);
-    let pos = 0;
-    for (; i < BIGCALLS.length; i++) {
-      const s = b.sig.get(BIGCALLS[i][0]);
-      if (pos + 8 + 8 * s.results.length > so.length) break;
-      pos += 8;
-      const v = []; for (let k = 0; k < s.results.length; k++, pos += 8) v.push(bits(so.readBigUInt64LE(pos), s.results[k]).toString());
-      out.push(v.join(","));
-    }
-    if (q.status === 0) { assert.equal(i, BIGCALLS.length, "thoát sớm / exited early"); break; }
-    assert.ok(KIND[q.status], `mã thoát lạ / odd exit ${q.status}`);
-    out.push("trap " + KIND[q.status]); i++;
-  }
-  const bad = [];
-  BIGCALLS.forEach(([n, args], k) => { if (out[k] !== BIGNODE[k]) bad.push(`${n}(${args.join(", ")}): x86-64 ${out[k]}, Node ${BIGNODE[k]}`); });
-  assert.deepEqual(bad.slice(0, 10), [], `${bad.length} khác / differ`);
-  t.diagnostic(`x86-64: ${BIGCALLS.length} lệnh gọi / calls`);
+  checkX64(bigBuild(), BIGCALLS, BIGNODE, t);
 });

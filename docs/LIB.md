@@ -42,23 +42,29 @@ Dependencies (load them too, in this order):
 
 `tests/lib.test.js` (part of `npm test`):
 
-| Library | Node vs JavaScript reference | ARM64 (`src/arm64.js` + emulator) vs Node | Deliberate breaks caught |
-|---|---|---|---|
-| math | yes | 22,521 calls | 429 failures from a broken function |
-| mem | yes, traps included | 19,086 calls | – |
-| str | yes | 12,380 calls | 4 of 4 |
-| alloc | yes (stateful model) | 4,808 calls | 4 of 5 (see below) |
-| io | 46 WASI programs, node:wasi vs JS model | the same 46 programs | 4 of 4 |
-| vec, audio | yes, bit for bit (f32 rounding) | 11,093 calls | 4 of 4 |
-| big | yes, against Node `BigInt`: overflow, traps, bad strings, edge addresses | 26,423 calls; also 27,657 calls on x86-64 (`src/x64.js`) | 4 of 5 (see below) |
+Every ARM64 call runs in the emulator (`tools/gia-lap-arm64.js`) and, where present, also in `qemu-aarch64` or straight on an ARM64 chip; both must agree. On a Linux ARM64 machine `ATX_CHI_CHIP=1 node --test tests/lib.test.js` skips the emulator and runs only on the chip; the GitHub ARM64 workflow does this on every push.
+
+Mỗi lệnh gọi ARM64 chạy trong bộ giả lập và, nếu có, qua qemu hoặc thẳng trên chip ARM64; hai bên phải khớp nhau. CI chạy thư viện thẳng trên chip ARM64 thật của GitHub mỗi lần đẩy.
+
+| Library | Node vs JavaScript reference | ARM64 vs Node (emulator + qemu 8.2.2) | x86-64 (`src/x64.js`) vs Node | Deliberate breaks caught |
+|---|---|---|---|---|
+| math | yes | 22,521 calls | 22,621 calls | 429 failures from a broken function |
+| mem | yes, traps included | 19,086 calls | 19,975 calls | – |
+| str | yes | 12,380 calls | 12,527 calls | 4 of 4 |
+| alloc | yes (stateful model) | 4,808 calls | 5,004 calls | 4 of 5 (see below) |
+| io | 46 WASI programs, node:wasi vs JS model | the same 46 programs | the same 46 programs | 4 of 4 |
+| vec, audio | yes, bit for bit (f32 rounding) | 11,093 calls | 11,515 calls | 4 of 4 |
+| big | yes, against Node `BigInt`: overflow, traps, bad strings, edge addresses | 26,423 calls | 27,657 calls | 4 of 5 (see below) |
+
+The ARM64 count is lower because a run stops at a trap and the counter adds only calls that returned; the same calls are compared. / Số ARM64 thấp hơn vì bộ đếm chỉ cộng lệnh gọi trả về; vẫn so đủ các lệnh gọi.
 
 ## Not checked / Chưa kiểm
 
 - `alloc`: the case where an allocation ends exactly at 2^32 bytes needs 4 GiB of memory.
 - `io`: the read-error path (code 3) and short writes, because Node never produces them.
-- x86-64 (`src/x64.js`): only `big` was compared there. math, mem, str, alloc, io, vec and audio were not (vec and audio were written before x86-64 had SIMD).
+- x86-64 ran only on Linux. The Windows `.exe` path of the library was not run.
 - `big`: one deliberate break was not caught, the extra top bit `H` in `divmod`. It turned out it can never be 1: before each shift the remainder is at most `a >> 1`, below 2^(w-1). The guard is kept because it is harmless; a test cannot catch its removal.
-- No real ARM chip, qemu, Wasmtime or browser run of the library yet.
+- Wasmtime and browsers: not run. Termux, Raspberry Pi and 16K/64K pages: not run.
 - `node lenh.js wasi-arm64` does not pass standard input to the emulator, so `io` reading gets end of input there (an existing limit of the CLI, not of the library). `node lenh.js wasi` works.
 - ARM64: memory with no declared maximum is limited to 256 pages (16 MiB) by default, so `alloc` returns 0 earlier than on Node.
 

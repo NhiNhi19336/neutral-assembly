@@ -39,6 +39,10 @@ jobs:
         run: node --test tests/thu.test.js tests/nghia.test.js tests/chay-2.test.js tests/simd.test.js tests/wasi.test.js
       - name: Kiểm hết, trừ bài thử đã chạy ở trên (tools/kiem-het.js)
         run: node tools/kiem-het.js --khong-thu
+      - name: Thư viện lib/ chạy thẳng trên chip, so với Node (ATX_CHI_CHIP=1 bỏ bộ giả lập)
+        env:
+          ATX_CHI_CHIP: "1"
+        run: node --test tests/lib.test.js
       - name: Tự kiểm ARM64 trên chip (tools/thu-chip-that.js)
         run: node tools/thu-chip-that.js
       - name: Báo cáo
