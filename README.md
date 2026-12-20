@@ -189,9 +189,9 @@ Mình đã thử cho một model nhỏ học viết @_x, và nó viết được
 - Xuất GGUF q8_0 (khoảng 506 MB), chạy trên điện thoại Android qua Termux + llama.cpp.
 - Thử 5 bài đặt tên mới: đúng 4, sai 1. Điểm trên bộ bài chưa thấy chưa có.
 
-Mới là chạy thử đường đi, chưa phải model hoàn chỉnh. Model và dữ liệu không nằm trong repo.
+Mới là chạy thử đường đi, chưa phải model hoàn chỉnh. Model không nằm trong repo. Dữ liệu dạy, khi có trong repo, chỉ ở dạng bản nén trong thư mục `du-lieu/` (mỗi bài đã có máy chấm).
 
-We tried teaching a small model to write @_x: Qwen2.5-Coder-0.5B with LoRA, trained on a Colab T4 with 3,000 @_x tasks (Vietnamese descriptions, each one assembled, run and checked before use). Exported to GGUF q8_0 (about 506 MB), it runs on an Android phone via Termux + llama.cpp. On 5 tasks with new names it got 4 right and 1 wrong; no score on the held-out set yet. This is a first end-to-end run, not a finished model, and neither the model nor the data is in this repo.
+We tried teaching a small model to write @_x: Qwen2.5-Coder-0.5B with LoRA, trained on a Colab T4 with 3,000 @_x tasks (Vietnamese descriptions, each one assembled, run and checked before use). Exported to GGUF q8_0 (about 506 MB), it runs on an Android phone via Termux + llama.cpp. On 5 tasks with new names it got 4 right and 1 wrong; no score on the held-out set yet. This is a first end-to-end run, not a finished model, and the model is not in this repo. Training data, when included, is only a zip in `du-lieu/` (every task checked by a grader).
 
 ## English
 

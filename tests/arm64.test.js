@@ -626,7 +626,7 @@ test("externref: mô-đun sai kiểu lọt qua khi máy không có WebAssembly.v
     // với số gần, bảng chữ ký đọc lố có khi vẫn khác chữ ký nên vẫn bẫy sig: chỉ là may, không dựa vào được
     const bad = c.asm.replace(/b\.hs __trap_sig/g, "nop");
     assert.notEqual(bad, c.asm);
-    let r2; try { r2 = runArm({ elf: link(bad), funcs: c.funcs }, [["a", []]]); } catch (e) { r2 = "sập"; }
+    const elfBad = link(bad); let r2; try { r2 = runArm({ elf: elfBad, funcs: c.funcs }, [["a", []]]); } catch (e) { r2 = "sập"; }
     assert.notDeepEqual(r2, [{ trap: "sig" }]);
   }
   const W = globalThis.WebAssembly;
@@ -642,7 +642,7 @@ test("cố ý làm hỏng phần externref (6 kiểu lỗi): lần nào bài so 
   const calls = [].concat(XFIXED.map(x => x[0]), ...[1, 2, 3].map(s => xrefCalls(s * 6151, 80)));
   const muts = [
     ["ref.is_null đảo", s => s.replace(/cmp x9, #0\n    cset w9, eq/g, "cmp x9, #0\n    cset w9, ne")],
-    ["table.set chỉ ghi 32 bit", s => s.replace(/str x12, \[x10, x9, lsl #3\]/g, "str w12, [x10, x9, lsl #3]")],
+    ["table.set chỉ ghi 32 bit", s => s.replace(/str x12, \[x10, x9, lsl #3\]/g, "add x17, x10, x9, lsl #3\n    str w12, [x17]")],   // str w.. không đi được với lsl #3: tính địa chỉ trước
     ["table.grow không điền giá trị", s => s.replace(/str x10, \[x15, x16, lsl #3\]/g, "str xzr, [x15, x16, lsl #3]")],
     ["table.fill chỉ ghi 32 bit", s => s.replace(/str x1, \[x10\], #8/g, "str w1, [x10], #8")],
     ["global.set chỉ ghi 32 bit", s => s.replace(/str x9, \[x26, #(\d+)\]/g, "str w9, [x26, #$1]")],
@@ -652,7 +652,7 @@ test("cố ý làm hỏng phần externref (6 kiểu lỗi): lần nào bài so 
     const asm = f(b.asm);
     assert.notEqual(asm, b.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
     let found;
-    try { found = compare({ ...b, elf: link(asm) }, calls).bad.length > 0; } catch { found = true; }
+    const elf = link(asm); try { found = compare({ ...b, elf }, calls).bad.length > 0; } catch { found = true; }
     assert.ok(found, `${name}: bài so không phát hiện`);
   }
 });
@@ -700,7 +700,7 @@ test("cố ý làm hỏng bảng hàm và bộ nhớ khối (6 kiểu lỗi): l�
     const asm = f(b.asm);
     assert.notEqual(asm, b.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
     let found;
-    try { found = compare({ ...b, elf: link(asm) }, calls).bad.length > 0; } catch { found = true; }   // chương trình hỏng tới mức sập cũng là bắt được
+    const elf = link(asm); try { found = compare({ ...b, elf }, calls).bad.length > 0; } catch { found = true; }   // chương trình hỏng tới mức sập cũng là bắt được
     assert.ok(found, `${name}: bài so không phát hiện`);
   }
 });
@@ -1103,7 +1103,7 @@ test("cố ý làm hỏng phần WASI (5 kiểu lỗi): lần nào bài so với
   const NOENT = build(NOENT_SRC, { dirs: [{ host: TMP, guest: "/t" }] });
   const b = wgoi(), doi = build(fs.readFileSync(path.join(ROOT, "vi-du", "doi-so-wasi.lenh"), "utf8"));
   const calls = wasiCalls(1, 40);
-  const fuzzBad = asm => { try { return wasiCompare({ ...b, elf: link(asm) }, calls).bad.length > 0; } catch { return true; } };   // qemu khác bộ giả lập cũng là phát hiện
+  const fuzzBad = asm => { const elf = link(asm); try { return wasiCompare({ ...b, elf }, calls).bad.length > 0; } catch { return true; } };   // qemu khác bộ giả lập cũng là phát hiện
   const muts = [
     ["kiểm biên cho địa chỉ đúng bằng cỡ bộ nhớ khi độ dài 0", b.asm, s => s.replace(/cmp x(\d+), x27\n(\s+)b\.hs (\.Lw\d+_oob)/g, "cmp x$1, x27\n$2b.hi $3"), fuzzBad],
     ["gộp 2048 iovec một lần (vượt IOV_MAX của Linux)", b.asm, s => s.replace(/cmp x5, #1024/g, "cmp x5, #2048"), fuzzBad],
@@ -1246,7 +1246,7 @@ test("WASI: proc_raise với tín hiệu làm chết tiến trình: ARM64 chết
 
 test("cố ý làm hỏng phần WASI mới (7 kiểu lỗi): lần nào bài so 3 bên cũng phát hiện", { skip: skipLLVM, timeout: 900000 }, () => {
   const w = wdu(), b = duCalls();
-  const detect = asm => { try { return duCompare(b, duRun(w, b.c, link(asm))).bad.length > 0; } catch { return true; } };
+  const detect = asm => { const elf = link(asm); try { return duCompare(b, duRun(w, b.c, elf)).bad.length > 0; } catch { return true; } };
   const errmap = (s, i, v) => s.replace(/(__errmap:\n\s+\.byte )([\d, ]+)/, (m, h, list) => { const a = list.split(", "); a[i] = String(v); return h + a.join(", "); });
   const muts = [
     ["liên kết tuyệt đối không bị chặn", s => s.replace(/(ldrb w17, \[x2\]\n\s+cmp w17, #47\n\s+)b\.eq __wf76/, "$1nop")],
@@ -1388,7 +1388,7 @@ test("cố ý làm hỏng phần SIMD (16 kiểu lỗi): lần nào bài so vớ
   for (const [name, f] of muts) {
     const asm = f(b.asm);
     assert.notEqual(asm, b.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
-    let found; try { found = compare({ ...b, elf: link(asm) }, calls).bad.length > 0; } catch { found = true; }
+    let found; const elf = link(asm); try { found = compare({ ...b, elf }, calls).bad.length > 0; } catch { found = true; }
     assert.ok(found, `${name}: bài so không phát hiện`);
   }
   // hai lỗi ở đường đi của ô 16 byte, thử trên bài điều khiển
@@ -1399,7 +1399,7 @@ test("cố ý làm hỏng phần SIMD (16 kiểu lỗi): lần nào bài so vớ
   for (const [name, f] of ctl) {
     const asm = f(cb.asm);
     assert.notEqual(asm, cb.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
-    let found; try { found = compare({ ...cb, elf: link(asm) }, ccalls).bad.length > 0; } catch { found = true; }
+    let found; const elf = link(asm); try { found = compare({ ...cb, elf }, ccalls).bad.length > 0; } catch { found = true; }
     assert.ok(found, `${name}: bài so không phát hiện`);
   }
   // làn số thực: lệnh thay thế đều là lệnh bộ giả lập có, nên phát hiện là do kết quả sai chứ không do bộ giả lập dừng

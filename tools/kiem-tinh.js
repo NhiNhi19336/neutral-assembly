@@ -47,6 +47,8 @@ function scan(text, file) {
       const isConst = p => p && (p.op === "65" || p.op === "66");
       if (DIV.has(+o.op) && !(isConst(prev) && BigInt(prev.imm[0]) !== 0n))
         report(o.line, "chia0", `@${o.op} chia cho số không phải hằng khác 0 / divisor is not a nonzero constant` + ([109, 127].includes(+o.op) ? "; chia có dấu còn bẫy khi MIN / -1 / signed division also traps on MIN / -1" : ""));
+      else if ([109, 127].includes(+o.op) && BigInt(prev.imm[0]) === -1n)
+        report(o.line, "chia0", `@${o.op} chia có dấu cho hằng -1: bẫy khi số bị chia là MIN / signed division by the constant -1 traps when the dividend is MIN`);
       if (MUL.has(+o.op) && !isConst(prev) && !(isConst(prev2) && prev && /^(32|34|35)$/.test(prev.op)))
         report(o.line, "nhan", `@${o.op} nhân hai giá trị không hằng, có thể tràn (quay vòng) / multiplies two non-constants, may wrap`);
       if (TRUNC.has(+o.op)) report(o.line, "doikieu", `@${o.op} đổi số thực ra số nguyên, bẫy khi tràn hay NaN / float to int, traps on overflow or NaN`);
@@ -61,7 +63,13 @@ function scan(text, file) {
         const body = ops.slice(b.start + 1, j);
         const touches = body.some(x => MEM(+x.op) || BULK.has(x.op));
         // lối thoát: @13/@14 (nhảy có điều kiện), @15 (trả về), @12 n với n >= 1 (ra khỏi vòng) / exits: conditional branch, return, br out
-        const guarded = body.some(x => x.op === "13" || x.op === "14" || x.op === "15" || (x.op === "12" && Number(x.imm[0]) >= 1));
+        // @12 n chỉ ra khỏi vòng khi n lớn hơn số khối đang mở bên trong vòng ở chỗ đó / br n leaves the loop only when n exceeds the blocks open inside it there
+        let depth = 0, guarded = false;
+        for (const x of body) {
+          if (["2", "3", "4"].includes(x.op)) depth++;
+          else if (x.op === "11") depth--;
+          else if (x.op === "13" || x.op === "14" || x.op === "15" || (x.op === "12" && Number(x.imm[0]) > depth)) { guarded = true; break; }
+        }
         if (touches && !guarded) report(ops[b.start].line, "vong", "vòng lặp đụng bộ nhớ mà không có lối thoát, chỉ dừng khi bẫy / loop touches memory with no exit, stops only by trapping");
       }
     });

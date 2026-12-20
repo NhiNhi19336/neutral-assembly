@@ -1393,3 +1393,14 @@ test(`thử ngẫu nhiên: ${FUZZ_N} hạt giống từ ${FUZZ_FIRST}, mọi hà
   t.diagnostic(`${calls} lệnh gọi, ${progs} chương trình io, ${held} lần hợp đồng đạt / calls, io programs, contract checks passed`);
 });
 
+
+test("kiểm tĩnh: cố ý cài lỗi (chia có dấu cho -1, @12 trong khối lồng không ra khỏi vòng) đều bị bắt / static check catches planted faults", () => {
+  const KT = require("../tools/kiem-tinh.js");
+  const f = src => KT.scan(src, "thu.lenh").found;
+  assert.match(f("@0:1 a : 127\n@32 0 @65 -1 @109\n@11").join("\n"), /chia0/);                                  // i32.div_s MIN / -1 bẫy
+  assert.match(f("@0:1 a : 126\n@32 0 @66 -1 @127\n@11").join("\n"), /chia0/);                                  // i64.div_s MIN / -1 bẫy
+  assert.deepEqual(f("@0:1 a : 127\n@32 0 @65 -1 @111\n@11"), []);                                            // rem_s MIN % -1 = 0, không bẫy
+  assert.deepEqual(f("@0:1 a : 127\n@32 0 @65 3 @109\n@11"), []);
+  assert.match(f("@0:1 a\n@3 64\n@2 64 @65 0 @40 2 0 @26 @12 1 @11\n@12 0\n@11\n@11").join("\n"), /vong/);       // @12 1 chỉ quay lại vòng
+  assert.deepEqual(f("@0:1 a\n@2 64 @3 64\n@65 0 @40 2 0 @26 @12 1\n@11 @11\n@11"), []);                       // @12 1 ra khỏi vòng thật
+});

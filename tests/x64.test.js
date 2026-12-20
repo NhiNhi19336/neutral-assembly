@@ -477,7 +477,7 @@ test("cố ý làm hỏng phần SIMD (20 kiểu lỗi): lần nào bài so vớ
     for (const [name, f] of list) {
       const asm = f(bb.asm);
       assert.notEqual(asm, bb.asm, `${name}: không tìm thấy chỗ để làm hỏng`);
-      let found; try { found = cmp({ ...bb, elf: X.link(asm, "linux", newDir()) }, cc).bad.length > 0; } catch { found = true; }
+      let found; const elf = X.link(asm, "linux", newDir()); try { found = cmp({ ...bb, elf }, cc).bad.length > 0; } catch { found = true; }
       assert.ok(found, `${name}: bài so không phát hiện`);
     }
   };
@@ -687,7 +687,7 @@ test("cố ý làm hỏng phần WASI (5 kiểu lỗi): lần nào bài so với
   const b = wgoi(), doi = build(fs.readFileSync(path.join(ROOT, "vi-du", "doi-so-wasi.lenh"), "utf8")), pp = build(PIPE_SRC);
   assert.equal(pipeCode(pp.elf), 64, "bản chưa làm hỏng");
   const calls = WX.wasiCalls(1, 40);
-  const fuzzBad = asm => { try { return WX.wasiCompare(TMP, { ...b, elf: X.link(asm, "linux", newDir()) }, calls).bad.length > 0; } catch { return true; } };
+  const fuzzBad = asm => { const elf = X.link(asm, "linux", newDir()); try { return WX.wasiCompare(TMP, { ...b, elf }, calls).bad.length > 0; } catch { return true; } };
   const muts = [
     ["kiểm biên cho địa chỉ đúng bằng cỡ bộ nhớ khi độ dài 0", b.asm, s => s.replace(/cmp (\w+), r14\n(\s+)jae (\.Lw\d+_oob)/g, "cmp $1, r14\n$2ja $3"), fuzzBad],
     ["gộp 2048 iovec một lần (vượt IOV_MAX của Linux)", b.asm, s => s.replace(/cmp rdx, 1024/g, "cmp rdx, 2048"), fuzzBad],
@@ -787,7 +787,7 @@ test("WASI: proc_raise với tín hiệu làm chết tiến trình: x86-64 chế
 
 test("cố ý làm hỏng phần WASI đủ 46 hàm (9 kiểu lỗi, 2 kiểu riêng của x86-64): lần nào bài so với Node cũng phát hiện", { skip: skipRun, timeout: 600000 }, () => {
   const w = xdu(), g = DU.duCalls();
-  const detect = asm => { try { return duCompare(g, duRun(w, g.c, X.link(asm, "linux", newDir()))).bad.length > 0; } catch { return true; } };
+  const detect = asm => { const elf = X.link(asm, "linux", newDir()); try { return duCompare(g, duRun(w, g.c, elf)).bad.length > 0; } catch { return true; } };
   const errmap = (s, i, v) => s.replace(/(__errmap:\n\s+\.byte )([\d, ]+)/, (m, h, list) => { const a = list.split(", "); a[i] = String(v); return h + a.join(", "); });
   const muts = [
     ["liên kết tuyệt đối không bị chặn", s => s.replace(/(cmp byte ptr \[rdx\], 47\n\s+)je __wf76/, "$1nop")],

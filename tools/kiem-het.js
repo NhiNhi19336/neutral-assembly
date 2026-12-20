@@ -100,6 +100,9 @@ const SECRET = [
   ["khoá API sk-", "\\bsk-" + "(?:ant-|proj-)?[A-Za-z0-9_-]{20,}"],
   ["token Slack", "xox[abprs]-" + "[A-Za-z0-9-]{10,}"],
   ["khoá Google", "AIza" + "[0-9A-Za-z_-]{35}"],
+  ["token Hugging Face", "\\bhf_" + "[A-Za-z0-9]{30,}"],
+  ["token Kaggle", "\\bKGAT_" + "[A-Za-z0-9]{20,}"],
+  ["khoá Kaggle (kaggle.json) / Kaggle key", "[\"']?key[\"']?\\s*:\\s*[\"'][0-9a-f]{32}[\"']"],
   ["mật khẩu gán thẳng / hard-coded password", "(?:password|passwd|secret|api[_-]?key|access[_-]?token)\\s*[:=]\\s*[\"'][^\"'\\s]{8,}[\"']"],
 ].map(([n, s]) => [n, new RegExp(s, "i")]);
 const shallow = git("rev-parse", "--is-shallow-repository").trim() === "true";
@@ -141,7 +144,26 @@ for (const f of files.filter(f => /\.(c?js|mjs)$/.test(f) && !f.startsWith("demo
     if (!isBuiltin(mod)) fail(3, `${f} nạp mô-đun ngoài / loads a non-built-in module: ${mod}`);
   }
 }
-console.log("   ✓ không có phụ thuộc ngoài / no outside dependencies");
+// Tệp .sh và workflow: không tải, không cài gói, không chạy mã từ mạng; uses: chỉ actions/* ghim theo thẻ hay mã commit.
+// Shell scripts and workflows: no downloads, no package installs, no code from the network; uses: only actions/* pinned to a tag or commit.
+const NET = /\b(curl|wget|npx|pip3?|pipx|gem|cargo\s+install|go\s+install|brew\s+install|npm\s+(?:i|install|ci|exec)|yarn|pnpm|apt(?:-get)?\s+install|snap\s+install|Invoke-WebRequest|iwr|irm)\b|\|\s*(?:ba|z)?sh\b|\beval\b/;
+const APT_OK = new Set(["clang", "lld", "nodejs", "gcc"]);
+for (const f of files.filter(f => /\.sh$/.test(f) || /^\.github\/workflows\/.+\.ya?ml$/.test(f))) {
+  fs.readFileSync(path.join(ROOT, f), "utf8").split("\n").forEach((raw, i) => {
+    const line = raw.replace(/(^|\s)#.*$/, "");
+    // apt-get install chỉ được cài gói của chính Ubuntu trong danh sách này / apt-get install only for these Ubuntu packages
+    const apt = line.match(/\bapt(?:-get)?\s+install\s+(.*)$/);
+    if (apt) {
+      const bad = apt[1].split(/\s+/).filter(w => w && !w.startsWith("-") && !APT_OK.has(w));
+      if (bad.length) fail(3, `${f}:${i + 1} apt cài gói ngoài danh sách / apt installs a package outside the list: ${bad.join(" ")}`);
+    }
+    const m = line.replace(/\bapt(?:-get)?\s+install\b.*$/, "").match(NET);
+    if (m) fail(3, `${f}:${i + 1} tải hay cài từ ngoài: "${m[0]}" / downloads or installs from outside`);
+    const u = line.match(/^\s*-?\s*uses:\s*(\S+)/);
+    if (u && !/^actions\/[\w.-]+@[\w.-]+$/.test(u[1])) fail(3, `${f}:${i + 1} uses: ngoài actions/* hay không ghim / an action outside actions/* or unpinned: ${u[1]}`);
+  });
+}
+console.log("   ✓ không có phụ thuộc ngoài, kể cả .sh và workflow / no outside dependencies, shell scripts and workflows included");
 
 // 3d. Demo không tải gì từ ngoài: không địa chỉ http(s) hay //, không fetch, XMLHttpRequest, WebSocket, import(), <link>, <iframe>.
 // The demo loads nothing from outside: no http(s) or // addresses, no fetch, XMLHttpRequest, WebSocket, import(), <link>, <iframe>.

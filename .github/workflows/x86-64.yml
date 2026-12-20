@@ -1,0 +1,63 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Chạy bài x86-64 trên máy chủ Linux x86-64 của GitHub: tệp ELF dịch từ @_x chạy thẳng trên CPU, so với WebAssembly
+# của Node. Không dùng action của bên thứ ba, không đọc secret, chỉ có quyền đọc repo.
+# Runs the x86-64 tests on GitHub's Linux x86-64 runner. No third-party actions, no secrets, read-only.
+name: x86-64 trên Linux
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: x86-64-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  x64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Lấy mã (git thường, không qua action ngoài)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Cài clang, ld.lld (và Node nếu máy chưa có)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang lld
+          command -v node || sudo apt-get install -y -q nodejs
+      - name: Máy
+        run: uname -a; node --version; clang --version | head -1
+      - name: Bài x86-64
+        run: node --test tests/x64.test.js
+  windows:
+    # Dựng gói 20 bài (như goi-thu-x64-windows) bằng LLVM có sẵn trên máy Windows của GitHub, rồi chạy từng .exe
+    # (chỉ gọi kernel32) và so với WebAssembly của Node trên chính máy đó. Builds the 20-test package with the
+    # runner's preinstalled LLVM, runs each .exe (kernel32 only) and compares with Node's WebAssembly on that machine.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Lấy mã (git thường, không qua action ngoài)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Máy
+        run: uname -a; node --version; clang --version | head -1; lld-link --version; command -v llvm-dlltool
+      - name: Dựng gói .exe
+        run: node tools/goi-thu-windows.js goi-win
+      - name: Chạy .exe, so với Node
+        run: node goi-win/kiem-x64.js goi-win
