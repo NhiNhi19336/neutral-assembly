@@ -37,6 +37,7 @@ const GEN = [
   ["tools/tao-simd-x64.js", "docs/X64-SIMD.md"],
   ["tools/tao-goi-tham-chieu.js", "goi/tham-chieu.json"],
   ["tools/tao-so-lon.js", "lib/big.lenh"],
+  ["chip/tools/tao-bang.js", "chip/BANG-MA.md"],
 ];
 console.log("1. Sinh lại / Regenerate");
 for (const [gen, out] of GEN) {

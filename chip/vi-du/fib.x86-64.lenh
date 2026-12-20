@@ -1,0 +1,24 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+# x86-64 Linux: thoát với mã fib(10) = 55. Hàm fib: vào rdi = n, ra rax.
+@199:0 7 10       # mov rdi, 10
+@232 fib          # call fib
+@137 7 0          # mov rdi, rax
+@199:0 0 60       # mov rax, 60     (exit)
+@15:5             # syscall
+@0:1 fib
+@80 3             # push rbx
+@199:0 0 0        # mov rax, 0      (a)
+@199:0 3 1        # mov rbx, 1      (b)
+@0:1 lap
+@131:7 7 0        # cmp rdi, 0
+@15:132 xong      # je xong
+@137 2 0          # mov rdx, rax
+@1 2 3            # add rdx, rbx    (a + b)
+@137 0 3          # mov rax, rbx
+@137 3 2          # mov rbx, rdx
+@131:5 7 1        # sub rdi, 1
+@233 lap          # jmp lap
+@0:1 xong
+@88 3             # pop rbx
+@195              # ret

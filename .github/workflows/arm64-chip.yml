@@ -43,6 +43,8 @@ jobs:
         env:
           ATX_CHI_CHIP: "1"
         run: node --test tests/lib.test.js
+      - name: Dự án phụ chip/ (so với GNU as của máy ARM64, ví dụ chạy thẳng trên chip)
+        run: node --test tests/chip.test.js
       - name: Tự kiểm ARM64 trên chip (tools/thu-chip-that.js)
         run: node tools/thu-chip-that.js
       - name: Báo cáo

@@ -1,0 +1,14 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+# x86-64 Linux: in "xin chao" rồi thoát mã 0. Lời gọi hệ thống: rax = số hiệu, rdi, rsi, rdx = đối số.
+# Thanh ghi: 0 rax, 1 rcx, 2 rdx, 3 rbx, 4 rsp, 5 rbp, 6 rsi, 7 rdi, 8..15 r8..r15.
+@199:0 0 1        # mov rax, 1      (write)
+@199:0 7 1        # mov rdi, 1      (stdout)
+@184 6 chu        # movabs rsi, chu (địa chỉ chữ)
+@199:0 2 9        # mov rdx, 9      (9 byte)
+@15:5             # syscall
+@199:0 0 60       # mov rax, 60     (exit)
+@199:0 7 0        # mov rdi, 0
+@15:5
+@0:1 chu
+@0:2 120 105 110 32 99 104 97 111 10    # x i n _ c h a o \n

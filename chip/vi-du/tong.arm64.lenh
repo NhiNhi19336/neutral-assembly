@@ -1,0 +1,16 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+# ARM64 Linux: cộng 5 số 64 bit trong bộ nhớ (1+2+3+4+5), thoát với mã 15.
+@42 1 mang        # adr x1, mang
+@12 0 0 0         # x0 = 0
+@12 2 5 0         # x2 = 5
+@0:1 lap
+@22 3 [1]         # ldr x3, [x1]
+@1 0 0 3          # add x0, x0, x3
+@8 1 1 8          # add x1, x1, #8
+@9 2 2 1          # sub x2, x2, #1
+@34 2 lap         # cbnz x2, lap
+@12 8 93 0        # exit
+@38 0
+@0:1 mang
+@0:2 1 0 0 0 0 0 0 0  2 0 0 0 0 0 0 0  3 0 0 0 0 0 0 0  4 0 0 0 0 0 0 0  5 0 0 0 0 0 0 0

@@ -1,0 +1,13 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+# ARM64 Linux: in "xin chao" rồi thoát mã 0. Lời gọi hệ thống: x8 = số hiệu, x0, x1, x2 = đối số.
+@12 0 1 0         # movz x0, #1     (stdout)
+@42 1 chu         # adr x1, chu
+@12 2 9 0         # movz x2, #9
+@12 8 64 0        # movz x8, #64    (write)
+@38 0             # svc #0
+@12 0 0 0         # movz x0, #0
+@12 8 93 0        # movz x8, #93    (exit)
+@38 0
+@0:1 chu
+@0:2 120 105 110 32 99 104 97 111 10

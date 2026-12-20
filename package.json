@@ -7,7 +7,7 @@
   "private": true,
   "bin": { "lenh": "lenh.js" },
   "scripts": {
-    "test": "node --test tests/thu.test.js tests/nghia.test.js tests/chay-2.test.js tests/simd.test.js tests/wasi.test.js tests/arm64.test.js tests/x64.test.js tests/lib.test.js",
+    "test": "node --test tests/thu.test.js tests/nghia.test.js tests/chay-2.test.js tests/simd.test.js tests/wasi.test.js tests/arm64.test.js tests/x64.test.js tests/lib.test.js tests/chip.test.js",
     "doi-chieu": "node tools/doi-chieu-dac-ta.js",
     "bang-ma": "node tools/tao-bang-ma.js > docs/BANG-MA.md",
     "simd-x64": "node tools/tao-simd-x64.js > docs/X64-SIMD.md",
@@ -16,7 +16,9 @@
     "thu-chip": "node tools/thu-chip-that.js",
     "goi-windows": "node tools/goi-thu-windows.js",
     "so-lon": "node tools/tao-so-lon.js > lib/big.lenh",
-    "kiem-het": "node tools/kiem-het.js"
+    "kiem-het": "node tools/kiem-het.js",
+    "chip-bang": "node chip/tools/tao-bang.js > chip/BANG-MA.md",
+    "chip-kiem": "node chip/kiem.js"
   },
   "engines": { "node": ">=18" }
 }

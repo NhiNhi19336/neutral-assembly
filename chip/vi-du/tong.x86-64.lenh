@@ -1,0 +1,17 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+# x86-64 Linux: cộng 5 số 64 bit trong bộ nhớ (1+2+3+4+5), thoát với mã 15.
+@184 1 mang       # movabs rcx, mang
+@199:0 0 0        # mov rax, 0
+@199:0 2 5        # mov rdx, 5
+@0:1 lap
+@139 3 [1]        # mov rbx, [rcx]
+@1 0 3            # add rax, rbx
+@131:0 1 8        # add rcx, 8
+@131:5 2 1        # sub rdx, 1
+@15:133 lap       # jne lap
+@137 7 0          # mov rdi, rax
+@199:0 0 60
+@15:5
+@0:1 mang
+@0:2 1 0 0 0 0 0 0 0  2 0 0 0 0 0 0 0  3 0 0 0 0 0 0 0  4 0 0 0 0 0 0 0  5 0 0 0 0 0 0 0
