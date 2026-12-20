@@ -7,10 +7,12 @@
 //   npm run kiem-het                  (đủ 3 bước / all 3 steps)
 //   node tools/kiem-het.js --khong-thu   (bỏ bước 2, cho CI đã chạy bài thử riêng / skip step 2, for CI that runs tests itself)
 //
-// 1. Sinh lại: chạy lại mọi script sinh mã, tệp đã commit phải khớp y đầu ra.
-//    Regenerate: rerun every generator, the committed files must equal the output byte for byte.
-// 2. Bài thử: chạy đúng lệnh "test" trong package.json.
-//    Tests: run exactly the "test" script of package.json.
+// 1. Sinh lại: chạy lại mọi script sinh mã, tệp đã commit phải khớp y đầu ra. Rồi tools/hop-dong.js (mọi hàm có
+//    kết quả có hợp đồng) và tools/kiem-tinh.js (chia 0, nhân tràn, đổi kiểu bẫy, vòng không lối thoát đều có lý do).
+//    Regenerate: rerun every generator, the committed files must equal the output byte for byte. Then
+//    tools/hop-dong.js (every function with results has a contract) and tools/kiem-tinh.js (static check).
+// 2. Bài thử: chạy đúng lệnh "test" trong package.json (gồm kiểm hợp đồng khi chạy và thử ngẫu nhiên 10 hạt giống).
+//    Tests: run exactly the "test" script of package.json (contracts checked at run time, bulk random with 10 seeds).
 // 3. Quét an toàn: secret trong cả lịch sử git, tệp nhị phân, phụ thuộc mới, demo tải thứ gì từ ngoài.
 //    Safety scan: secrets in the whole git history, binary files, new dependencies, the demo loading anything from outside.
 //
@@ -60,6 +62,15 @@ for (const [gen, out] of GEN) {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 done.push(`sinh lại ${GEN.length + 1}/${GEN.length + 1}`);
+
+// ---- 1b. Hợp đồng hàm và kiểm tĩnh thư viện / Function contracts and static check of the library ----------------
+console.log("1b. Hợp đồng và kiểm tĩnh / Contracts and static check");
+for (const tool of ["tools/hop-dong.js", "tools/kiem-tinh.js"]) {
+  const r = cp.spawnSync(process.execPath, [path.join(ROOT, tool)], { cwd: ROOT, encoding: "utf8" });
+  if (r.status !== 0) fail(1, `${tool}: ${(r.stderr || r.stdout).trim().split("\n").slice(0, 3).join(" | ")}`);
+  console.log("   ✓ " + r.stdout.trim());
+}
+done.push("hợp đồng và kiểm tĩnh sạch");
 
 // ---- 2. Bài thử / Tests -------------------------------------------------------------------------------------
 if (NO_TESTS) { console.log("2. Bài thử: bỏ qua theo --khong-thu / Tests: skipped by --khong-thu"); done.push("bài thử bỏ qua"); }

@@ -49,6 +49,8 @@
 @11
 
 @0:1 -audio_peak 127 127 : 125      # (a, n) đỉnh: lớn nhất của |a[i]|, 0 nếu n = 0; có NaN thì ra NaN / peak: largest |a[i]|, 0 if n = 0; NaN if any NaN
+#! post: isnan(f32(r)) || f32(r) >= 0
+#! post: b == 0 ? f32(r) == 0 : true
 @0:2 127 127 123 125                # i, byte, acc4, s
 @2 64 @3 64
   @32 1 @32 2 @107 @65 4 @73 @13 1
@@ -66,6 +68,8 @@
 @11
 
 @0:1 -audio_rms 127 127 : 125       # (a, n) căn trung bình bình phương sqrt(vec_dot(a, a, n) / n), 0 nếu n = 0 / root mean square
+#! post: isnan(f32(r)) || f32(r) >= 0
+#! post: b == 0 ? f32(r) == 0 : true
 @32 1 @69 @4 64 @67 0 @15 @11
 @32 0 @32 0 @32 1 @16 vec_dot @32 1 @179 @149 @145
 @11

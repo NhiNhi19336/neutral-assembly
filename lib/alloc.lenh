@@ -15,6 +15,7 @@
 @0:6 127 1 0 alloc_top
 
 @0:1 -alloc_ensure : 127            # bắt đầu nếu chưa; 1 = được, 0 = bộ nhớ đã đầy 4 GiB / start if needed; 1 ok, 0 memory full
+#! post: r == 0 || r == 1
 @0:2 126                            # end
 @35 alloc_top @4 64 @65 1 @15 @11
 @63 @173 @66 16 @134 @34 0
@@ -24,6 +25,8 @@
 @11
 
 @0:1 -alloc_aligned 127 127 : 127   # (n, a) n byte, đầu khối chia hết cho a (lũy thừa của 2, 0 coi như 1) -> địa chỉ, 0 nếu không được
+#! pre: (b & (b - 1)) == 0
+#! post: r == 0 || r % (b == 0 ? 1 : b) == 0
                                     # (n, a) n bytes, start divisible by a (a power of 2, 0 means 1) -> address, 0 on failure
 @0:2 126 126 126                    # p, e, end
 @32 1 @69 @4 64 @65 1 @33 1 @11
@@ -42,16 +45,19 @@
 @11
 
 @0:1 -alloc 127 : 127               # (n) n byte, đầu khối chia hết cho 16 (đủ cho v128) / 16-byte aligned (fits v128)
+#! post: r % 16 == 0
 @32 0 @65 16 @16 alloc_aligned
 @11
 
 @0:1 -alloc_zeroed 127 : 127        # như alloc, khối đã điền 0 / like alloc, block filled with 0
+#! post: r % 16 == 0
 @0:2 127                            # p
 @32 0 @16 alloc @34 1 @4 64 @32 1 @65 0 @32 0 @252:11 @11
 @32 1
 @11
 
 @0:1 -alloc_copy 127 127 : 127      # (src, n) cấp khối mới rồi chép n byte từ src / new block holding a copy of n bytes at src
+#! post: r % 16 == 0
 @0:2 127                            # p
 @32 1 @16 alloc @34 2 @4 64 @32 2 @32 0 @32 1 @252:10 @11
 @32 2
@@ -62,6 +68,7 @@
 @11
 
 @0:1 -alloc_mark : 127              # đỉnh hiện tại để trả về sau, 0 nếu bộ nhớ đầy / current top to return to later, 0 if memory full
+#! post: true
 @16 alloc_ensure @69 @4 64 @65 0 @15 @11
 @35 alloc_top
 @11

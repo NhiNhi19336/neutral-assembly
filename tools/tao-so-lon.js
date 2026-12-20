@@ -21,9 +21,17 @@ if (new Set(WIDTHS).size !== WIDTHS.length) { console.error("số bit bị lặp
 const I32 = 127, I64 = 126, MASK = "@66 4294967295";
 const out = [];
 const head = l => out.push(l);
+const CONTRACT = {};
+const OK = {
+  uW_mul: ["nhan: hai ô 32 bit nhân trong 64 bit, tích nhỏ hơn 2^64 / two 32-bit words multiplied in 64 bits, product below 2^64"],
+  uW_mul_wide: ["nhan: hai ô 32 bit nhân trong 64 bit, tích nhỏ hơn 2^64 / two 32-bit words multiplied in 64 bits, product below 2^64"],
+  uW_divmod: ["chia0: phép chia duy nhất là @65 1 @65 0 @110, cố ý bẫy khi b = 0 / the only division is a deliberate trap when b = 0"],
+};
 function fn(name, params, results, locals, doc, body) {
   const sig = `@0:1 -${name}${params.length ? " " + params.join(" ") : ""}${results.length ? " : " + results.join(" ") : ""}`;
   out.push(`${sig.padEnd(44)} # ${doc}`);
+  for (const c of CONTRACT[name] || []) out.push("#! " + c);   // hợp đồng, kiểm bởi tools/hop-dong.js / contract, checked by tools/hop-dong.js
+  for (const c of OK[name.replace(/\d+/, "W")] || []) out.push("#ok " + c);   // lý do cho tools/kiem-tinh.js / justification for tools/kiem-tinh.js
   if (locals.length) out.push(`@0:2 ${locals.join(" ")}`);
   for (const l of body.flat(Infinity)) if (l) out.push(l);
   out.push("@11", "");
@@ -52,6 +60,20 @@ head("");
 
 for (const w of WIDTHS) {
   const n = w / 32, U = `u${w}`, S = `i${w}`, nd = Math.ceil(w * Math.log10(2)), nh = w / 4;
+  // Hợp đồng: chỉ nói về tham số và kết quả số (không đọc bộ nhớ). / Contracts: only about params and scalar results (no memory reads).
+  Object.assign(CONTRACT, {
+    [`${U}_low64`]: ["post: true"],
+    [`${U}_is_zero`]: ["post: r == 0 || r == 1"],
+    [`${U}_add`]: ["post: r == 0 || r == 1"], [`${U}_sub`]: ["post: r == 0 || r == 1"],
+    [`${U}_cmp`]: ["post: r == 0 || r == 1 || s32(r) == -1", "post: a == b ? r == 0 : true"],
+    [`${S}_cmp`]: ["post: r == 0 || r == 1 || s32(r) == -1", "post: a == b ? r == 0 : true"],
+    [`${U}_clz`]: [`post: r <= ${w}`], [`${U}_ctz`]: [`post: r <= ${w}`], [`${U}_popcnt`]: [`post: r <= ${w}`],
+    [`${U}_to_hex`]: [`post: r >= 1 && r <= ${nh}`],
+    [`${U}_to_dec`]: [`post: r >= 1 && r <= ${nd}`], [`${S}_to_dec`]: [`post: r >= 1 && r <= ${nd + 1}`],
+    [`${U}_from_hex`]: ["post: r == 0 || r == 1", "post: c == 0 ? r == 0 : true"],
+    [`${U}_from_dec`]: ["post: r == 0 || r == 1", "post: c == 0 ? r == 0 : true"],
+    [`${S}_from_dec`]: ["post: r == 0 || r == 1", "post: c == 0 ? r == 0 : true"],
+  });
   head(`# ---- ${w} bit: ${n} ô / words, ${4 * n} byte; hệ 10 tối đa ${nd} chữ số (có dấu thêm 1), hệ 16 tối đa ${nh} / at most ${nd} decimal digits (+1 sign), ${nh} hex ----`);
   head("");
   const zeroStore = p => range(n).map(k => `@32 ${p} @65 0 @54 2 ${4 * k}`);

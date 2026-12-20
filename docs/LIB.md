@@ -36,6 +36,7 @@ Dependencies (load them too, in this order):
 - Integer overflow wraps like the machine ops.
 - `vec_dot`, `vec_sum`, `vec_norm` sum in 4 lanes and combine `(l0 + l1) + (l2 + l3)`, then add the tail one by one. All other vec/audio functions give the same per-element result as doing it one number at a time.
 - big: see the section on `lib/big.lenh` below.
+- `mat_*` trap (out of bounds) when a matrix of m×n f32 would need 2^32 bytes or more, instead of wrapping the index.
 - NaN: WebAssembly lets the sign and payload of a NaN result differ between machines. Results are compared with every NaN folded to one pattern. `dst` may be the same array as a source; a partial overlap is not supported (with NaN it can give machine-dependent numbers).
 
 ## What was checked / Đã kiểm
@@ -53,7 +54,7 @@ Mỗi lệnh gọi ARM64 chạy trong bộ giả lập và, nếu có, qua qemu 
 | str | yes | 12,380 calls | 12,527 calls | 4 of 4 |
 | alloc | yes (stateful model) | 4,808 calls | 5,004 calls | 4 of 5 (see below) |
 | io | 46 WASI programs, node:wasi vs JS model | the same 46 programs | the same 46 programs | 4 of 4 |
-| vec, audio | yes, bit for bit (f32 rounding) | 11,093 calls | 11,515 calls | 4 of 4 |
+| vec, audio | yes, bit for bit (f32 rounding) | 11,093 calls | 11,521 calls | 4 of 4 |
 | big | yes, against Node `BigInt`: overflow, traps, bad strings, edge addresses | 26,423 calls | 27,657 calls | 4 of 5 (see below) |
 
 The ARM64 count is lower because a run stops at a trap and the counter adds only calls that returned; the same calls are compared. / Số ARM64 thấp hơn vì bộ đếm chỉ cộng lệnh gọi trả về; vẫn so đủ các lệnh gọi.
@@ -119,6 +120,32 @@ Each function below exists for w = 128, 160 and 256 (`u128_add`, `u160_add`, `u2
 `u{w}_dec_core` is an internal helper of `to_dec`; do not call it. / Hàm nội bộ, đừng gọi.
 
 How it was checked: 90 public functions × 3 widths in one fixture: 64 special values (0, 1, all ones, 2^(w-1) ± 1, powers of 10, random words), every value written in decimal and hex with signs and leading zeros, cut-off strings, shift counts around 0, 31, 32, w-1, w and 2^32 - 1, `dst` equal to a source, and addresses at the end of memory. Node runs are compared with a `BigInt` model that reads memory in the same order, so even which call traps must match. Then ARM64 and x86-64 must give the same results and memory as Node.
+
+## Strict checks / Kiểm khó tính
+
+Three extra layers, all plain Node, no outside tools. They make a mistake much harder to slip through; they do not prove the library correct.
+Ba lớp kiểm thêm, chỉ dùng Node. Chúng làm lỗi khó lọt hơn nhiều, không chứng minh được là không thể sai.
+
+**1. Function contracts / Hợp đồng hàm** (`tools/hop-dong.js`). Comment lines right under a function's `@0:1`:
+
+```
+@0:1 -u32_isqrt 127 : 127
+#! post: r * r <= a && (r + 1) * (r + 1) > a
+@0:1 -i32_div_floor 127 127 : 127
+#! trap: b == 0 || (a == 0x80000000 && b == 0xffffffff)
+```
+
+`pre` = input condition (calls that break it are skipped), `post` = must hold when the call returns, `trap` = the call traps exactly when this holds. Names: `a b c…` params, `r` or `r0 r1` results, all as unsigned bit values; helpers `s32 s64 f32 isnan min max byte`. Only these names are accepted. Every Node result in `tests/lib.test.js` is checked against the contracts. 113 of 113 functions with results have one; 5 only say `true` because no simple property fits (`alloc_mark`, `vec_sum`, `u{w}_low64`). `io` has none (it is tested as whole WASI programs). Contracts see params and results only, not memory, so they are weaker than the models: a contract catches a `cmp` that returns 2, but not one that swaps -1 and 1.
+
+**2. Bulk random testing / Thử ngẫu nhiên hàng loạt.** The last test in `tests/lib.test.js` reruns every call generator with more seeds and checks Node against the JavaScript/BigInt models and the contracts, plus `io` programs on random input. Default 10 seeds (about 1 million calls). A seed always gives the same calls, so a failure can be replayed: `ATX_HAT=1000 ATX_SO_HAT=100 node --test --test-name-pattern="thử ngẫu nhiên" tests/lib.test.js` (100 seeds took 6.5 minutes here: 9.9 million calls, 2,000 io programs, no failure). It uses the same models as the normal tests, so it finds what they could find with more inputs, not new kinds of bugs.
+
+**3. Static check / Kiểm tĩnh** (`tools/kiem-tinh.js`). Before anything runs, it flags: integer division by a value that is not a nonzero constant (`chia0`), multiplication of two non-constants (`nhan`), float-to-int conversions that trap (`doikieu`), and loops that touch memory with no exit at all (`vong`). Each finding must be fixed or justified with `#ok <kind>: <reason>` on the line, the line above, or under `@0:1`. A reason that cites `@16 name` is only accepted if the function really calls `name`. Now: 0 open, 197 justified (11 `chia0`, 184 `nhan`, 2 `doikieu`). It is pattern matching, not proof.
+
+It found one real bug: `mat_identity`, `mat_transpose`, `mat_vec` and `mat_mul` computed indices as `i×n + j` in 32 bits, so huge sizes wrapped instead of trapping. The old `mat_identity(0, 0xFFFFFFFF)` ran 4 billion rounds writing to the same cell and returned as if it had worked. Now each calls the internal `mat_check`, which traps out of bounds when m×n×4 bytes do not fit 32 bits; the tests include such sizes.
+
+Deliberate breaks / Cố ý làm hỏng: contracts alone (model comparison switched off) caught 4 of 4 (isqrt + 1, wrong UTF-8 length, `cmp` returning ±2, `alloc` aligned to 8); the static check caught 4 of 4 (a removed `#ok`, `mat_check` removed, a division by a parameter, a memory loop with no exit); bulk random caught the break tried (`mem_search` missing the last position), which the normal tests also catch.
+
+`npm run kiem-het` runs `tools/hop-dong.js` and `tools/kiem-tinh.js` after regenerating files, and the run-time contract checks and the 10-seed random test as part of the tests.
 
 ## Functions / Danh sách hàm
 

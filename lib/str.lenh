@@ -13,14 +13,17 @@
 # ---------------- ASCII ----------------
 
 @0:1 -ascii_is_space 127 : 127      # dấu cách, \t \n \v \f \r / space, \t \n \v \f \r
+#! post: r == (a == 32 || (a >= 9 && a <= 13) ? 1 : 0)
 @32 0 @65 32 @70 @32 0 @65 9 @107 @65 5 @73 @114
 @11
 
 @0:1 -ascii_is_digit 127 : 127      # '0'..'9'
+#! post: r == (a >= 48 && a <= 57 ? 1 : 0)
 @32 0 @65 48 @107 @65 10 @73
 @11
 
 @0:1 -ascii_is_alpha 127 : 127      # 'A'..'Z', 'a'..'z'
+#! post: r == ((a >= 65 && a <= 90) || (a >= 97 && a <= 122) ? 1 : 0)
 @32 0 @65 32 @114 @65 97 @107 @65 26 @73
 @11
 
@@ -49,6 +52,7 @@
 @11
 
 @0:1 -str_trim 127 127 : 127 127    # (p, n) bỏ khoảng trắng ASCII hai đầu / strip ASCII whitespace at both ends
+#! post: r0 >= a && r1 <= b && r0 + r1 <= a + b
 @2 64 @3 64
   @32 1 @69 @13 1
   @32 0 @45 0 0 @16 ascii_is_space @69 @13 1
@@ -67,6 +71,7 @@
 # ---------------- chuỗi / strings ----------------
 
 @0:1 -str_len 127 : 127             # số byte trước byte 0 đầu tiên / bytes before the first 0 byte
+#! post: a + r <= 4294967296
 @0:2 127
 @2 64 @3 64
   @32 0 @32 1 @106 @45 0 0 @69 @13 1
@@ -77,6 +82,8 @@
 @11
 
 @0:1 -str_compare 127 127 127 127 : 127   # (a, an, b, bn) thứ tự byte, cũng là thứ tự mã ký tự: -1, 0, 1
+#! post: r == 0 || r == 1 || s32(r) == -1
+#! post: a == c && b == d ? r == 0 : true
                                           # byte order, which is also code point order
 @0:2 127
 @32 0 @32 2 @32 1 @32 3 @32 1 @32 3 @73 @27 @16 mem_compare @34 4
@@ -85,6 +92,9 @@
 @11
 
 @0:1 -str_equal 127 127 127 127 : 127     # (a, an, b, bn) 1 nếu giống hệt / 1 if identical
+#! post: r == 0 || r == 1
+#! post: a == c && b == d ? r == 1 : true
+#! post: b != d ? r == 0 : true
 @32 1 @32 3 @71 @4 64 @65 0 @15 @11
 @32 0 @32 2 @32 1 @16 mem_equal
 @11
@@ -92,6 +102,7 @@
 # ---------------- UTF-8 ----------------
 
 @0:1 -utf8_count 127 127 : 127      # (p, n) số ký tự: đếm byte không phải byte nối / code points: bytes that are not continuation bytes
+#! post: r <= b
 @0:2 127 127                        # i, đếm / count
 @2 64 @3 64
   @32 2 @32 1 @79 @13 1
@@ -103,6 +114,7 @@
 @11
 
 @0:1 -utf8_decode 127 127 : 127 127 # (p, n) -> (mã ký tự, số byte) / (code point, byte count)
+#! post: b == 0 ? s32(r0) == -1 && r1 == 0 : s32(r0) == -1 ? r1 == 1 : r1 <= b && r0 <= 0x10ffff && !(r0 >= 0xd800 && r0 <= 0xdfff) && r1 == (r0 < 0x80 ? 1 : r0 < 0x800 ? 2 : r0 < 0x10000 ? 3 : 4)
                                     # n = 0: (-1, 0); sai: (-1, 1) / invalid: (-1, 1)
                                     # chặt theo RFC 3629: không dạng dài thừa, không U+D800..DFFF, tối đa U+10FFFF
                                     # strict RFC 3629: no overlong forms, no surrogates, at most U+10FFFF
@@ -143,6 +155,8 @@
 @11
 
 @0:1 -utf8_valid 127 127 : 127      # (p, n) 1 nếu cả vùng là UTF-8 đúng / 1 if the whole range is valid UTF-8
+#! post: r == 0 || r == 1
+#! post: b == 0 ? r == 1 : true
 @0:2 127 127                        # i, len
 @2 64 @3 64
   @32 2 @32 1 @79 @13 1
@@ -155,6 +169,7 @@
 @11
 
 @0:1 -utf8_encode 127 127 : 127     # (mã ký tự, out) số byte đã ghi; mã sai ghi 0 byte / bytes written; invalid code point writes none
+#! post: a > 0x10ffff || (a >= 0xd800 && a <= 0xdfff) ? r == 0 : r == (a < 0x80 ? 1 : a < 0x800 ? 2 : a < 0x10000 ? 3 : 4)
 @32 0 @65 128 @73 @4 64 @32 1 @32 0 @58 0 0 @65 1 @15 @11
 @32 0 @65 2048 @73 @4 64
   @32 1 @32 0 @65 6 @118 @65 192 @114 @58 0 0
@@ -179,6 +194,7 @@
 # ---------------- số ra chữ / numbers to text ----------------
 
 @0:1 -u64_to_dec 126 127 : 127      # (x, out) thập phân / decimal
+#! post: r >= 1 && r <= 20
 @0:2 126 127 127                    # t, len, i
 @32 0 @33 2
 @3 64                               # đếm chữ số / count digits
@@ -196,6 +212,8 @@
 @11
 
 @0:1 -i64_to_dec 126 127 : 127
+#! post: r >= 1 && r <= 20
+#! post: r == 20 ? s64(a) < 0 : true
 @32 0 @66 0 @83 @4 127
   @32 1 @65 45 @58 0 0              # '-'
   @66 0 @32 0 @125 @32 1 @65 1 @106 @16 u64_to_dec @65 1 @106
@@ -205,14 +223,18 @@
 @11
 
 @0:1 -u32_to_dec 127 127 : 127
+#! post: r >= 1 && r <= 10
 @32 0 @173 @32 1 @16 u64_to_dec
 @11
 
 @0:1 -i32_to_dec 127 127 : 127
+#! post: r >= 1 && r <= 11
+#! post: r == 11 ? s32(a) < 0 : true
 @32 0 @172 @32 1 @16 i64_to_dec
 @11
 
 @0:1 -u32_to_hex 127 127 : 127      # (x, out) đúng 8 chữ số hex thường / exactly 8 lowercase hex digits
+#! post: r == 8
 @0:2 127 127                        # i, d
 @65 8 @33 2
 @3 64
@@ -227,6 +249,7 @@
 @11
 
 @0:1 -u64_to_hex 126 127 : 127      # (x, out) đúng 16 chữ số hex thường / exactly 16 lowercase hex digits
+#! post: r == 16
 @0:2 127 127
 @65 16 @33 2
 @3 64
@@ -245,6 +268,8 @@
 # Digits only; signed parsers also take one leading '+' or '-'. No whitespace skipping (use str_trim).
 
 @0:1 -dec_to_u64 127 127 : 126 127  # (p, n) -> (số, được) / (value, ok); tràn thì ok = 0 / overflow gives ok = 0
+#! post: r1 == 0 || r1 == 1
+#! post: b == 0 ? r1 == 0 : true
 @0:2 126 127 127                    # v, i, c
 @2 64
   @32 1 @69 @13 0
@@ -262,6 +287,8 @@
 @11
 
 @0:1 -dec_to_i64 127 127 : 126 127
+#! post: r1 == 0 || r1 == 1
+#! post: b == 0 ? r1 == 0 : true
 @0:2 127 127 126 127                # bỏ qua / skip, âm / negative, m, ok
 @32 1 @4 64
   @32 0 @45 0 0 @65 45 @70 @4 64 @65 1 @33 2 @65 1 @33 3 @11
@@ -278,6 +305,8 @@
 @11
 
 @0:1 -dec_to_u32 127 127 : 127 127
+#! post: r1 == 0 || r1 == 1
+#! post: b == 0 ? r1 == 0 : true
 @0:2 126 127                        # v, ok
 @32 0 @32 1 @16 dec_to_u64 @33 3 @33 2
 @32 3 @69 @32 2 @66 0xFFFFFFFF @86 @114 @4 64 @65 0 @65 0 @15 @11
@@ -285,6 +314,8 @@
 @11
 
 @0:1 -dec_to_i32 127 127 : 127 127
+#! post: r1 == 0 || r1 == 1
+#! post: b == 0 ? r1 == 0 : true
 @0:2 126 127
 @32 0 @32 1 @16 dec_to_i64 @33 3 @33 2
 @32 3 @69 @32 2 @66 -2147483648 @83 @114 @32 2 @66 2147483647 @85 @114 @4 64 @65 0 @65 0 @15 @11

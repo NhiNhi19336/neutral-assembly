@@ -11,6 +11,8 @@
 # Không tìm thấy thì ra -1 / not found gives -1.
 
 @0:1 -mem_compare 127 127 127 : 127   # (a, b, n) so từng byte không dấu: -1, 0, 1 / compare unsigned bytes
+#! post: r == 0 || r == 1 || s32(r) == -1
+#! post: a == b ? r == 0 : true
 @0:2 127 127 127                      # i, x, y
 @2 64 @3 64
   @32 3 @32 2 @79 @13 1               # i >= n: bằng nhau / equal
@@ -24,10 +26,13 @@
 @11
 
 @0:1 -mem_equal 127 127 127 : 127     # (a, b, n) 1 nếu giống hệt, 0 nếu khác / 1 if identical
+#! post: r == 0 || r == 1
+#! post: a == b ? r == 1 : true
 @32 0 @32 1 @32 2 @16 mem_compare @69
 @11
 
 @0:1 -mem_find 127 127 127 : 127      # (p, n, byte) chỉ số đầu tiên / first index
+#! post: s32(r) == -1 || r < b
 @0:2 127                              # i
 @2 64 @3 64
   @32 3 @32 1 @79 @13 1
@@ -39,6 +44,7 @@
 @11
 
 @0:1 -mem_find_last 127 127 127 : 127 # (p, n, byte) chỉ số cuối cùng / last index
+#! post: s32(r) == -1 || r < b
 @2 64 @3 64
   @32 1 @69 @13 1
   @32 1 @65 1 @107 @33 1
@@ -49,6 +55,7 @@
 @11
 
 @0:1 -mem_count 127 127 127 : 127     # (p, n, byte) số lần xuất hiện / number of occurrences
+#! post: r <= b
 @0:2 127 127                          # i, đếm / count
 @2 64 @3 64
   @32 3 @32 1 @79 @13 1
@@ -60,6 +67,8 @@
 @11
 
 @0:1 -mem_search 127 127 127 127 : 127  # (p, n, q, m) chỗ đầu tiên vùng q dài m nằm trong p; m = 0 ra 0
+#! post: s32(r) == -1 || r + d <= b
+#! post: d == 0 ? r == 0 : true
                                         # first index where range q (m bytes) occurs inside p; m = 0 gives 0
 @0:2 127                              # i
 @32 3 @32 1 @75 @4 64 @65 -1 @15 @11  # m > n

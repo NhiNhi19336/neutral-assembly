@@ -13,42 +13,52 @@
 # ---------------- i32 ----------------
 
 @0:1 -i32_min 127 127 : 127         # nhỏ hơn, có dấu / signed min
+#! post: s32(r) <= s32(a) && s32(r) <= s32(b) && (r == a || r == b)
 @32 0 @32 1 @32 0 @32 1 @72 @27
 @11
 
 @0:1 -i32_max 127 127 : 127         # lớn hơn, có dấu / signed max
+#! post: s32(r) >= s32(a) && s32(r) >= s32(b) && (r == a || r == b)
 @32 0 @32 1 @32 0 @32 1 @74 @27
 @11
 
 @0:1 -u32_min 127 127 : 127         # nhỏ hơn, không dấu / unsigned min
+#! post: (r) <= (a) && (r) <= (b) && (r == a || r == b)
 @32 0 @32 1 @32 0 @32 1 @73 @27
 @11
 
 @0:1 -u32_max 127 127 : 127         # lớn hơn, không dấu / unsigned max
+#! post: (r) >= (a) && (r) >= (b) && (r == a || r == b)
 @32 0 @32 1 @32 0 @32 1 @75 @27
 @11
 
 @0:1 -i32_abs 127 : 127             # trị tuyệt đối; abs(-2147483648) = -2147483648 / abs, INT_MIN stays INT_MIN
+#! post: a == 0x80000000 ? r == a : s32(r) >= 0 && (s32(r) == s32(a) || s32(r) == -s32(a))
 @65 0 @32 0 @107 @32 0 @32 0 @65 0 @72 @27
 @11
 
 @0:1 -i32_sign 127 : 127            # -1, 0 hoặc 1 / -1, 0 or 1
+#! post: s32(r) == (s32(a) > 0 ? 1 : s32(a) < 0 ? -1 : 0)
 @32 0 @65 0 @74 @32 0 @65 0 @72 @107
 @11
 
 @0:1 -i32_clamp 127 127 127 : 127   # (x, thấp, cao) = min(max(x, thấp), cao); thấp > cao thì ra cao / (x, lo, hi), lo > hi gives hi
+#! post: s32(b) <= s32(c) ? s32(b) <= s32(r) && s32(r) <= s32(c) && (s32(a) < s32(b) || s32(a) > s32(c) || r == a) : r == c
 @0:2 127
 @32 0 @32 1 @32 0 @32 1 @74 @27 @33 3
 @32 3 @32 2 @32 3 @32 2 @72 @27
 @11
 
 @0:1 -u32_clamp 127 127 127 : 127   # như i32_clamp, không dấu / same as i32_clamp, unsigned
+#! post: b <= c ? b <= r && r <= c && (a < b || a > c || r == a) : r == c
 @0:2 127
 @32 0 @32 1 @32 0 @32 1 @75 @27 @33 3
 @32 3 @32 2 @32 3 @32 2 @73 @27
 @11
 
 @0:1 -u32_gcd 127 127 : 127         # ước chung lớn nhất, Euclid; gcd(0, 0) = 0 / greatest common divisor
+#! post: a == 0 && b == 0 ? r == 0 : r > 0 && a % r == 0 && b % r == 0
+#ok chia0: chỉ chia khi b khác 0, vòng thoát khi b = 0 / divides only while b != 0
 @0:2 127
 @2 64 @3 64
   @32 1 @69 @13 1                   # b = 0: xong / done
@@ -60,6 +70,9 @@
 @11
 
 @0:1 -i32_pow 127 127 : 127         # (cơ số, mũ không dấu), bình phương liên tiếp / (base, unsigned exp), by squaring
+#! post: b == 0 ? r == 1 : b == 1 ? r == a : a == 0 ? r == 0 : a == 1 ? r == 1 : true
+#! post: (r & 1) == ((a & 1) | (b == 0 ? 1 : 0))
+#ok nhan: quay vòng như @108 là chủ ý / wrapping like @108 is intended
 @0:2 127                            # kết quả / result
 @65 1 @33 2
 @2 64 @3 64
@@ -73,6 +86,9 @@
 @11
 
 @0:1 -i32_div_floor 127 127 : 127   # chia làm tròn xuống; bẫy như @109 / floor division, traps like @109
+#! trap: b == 0 || (a == 0x80000000 && b == 0xffffffff)
+#! post: s32(b) > 0 ? (s32(a) - s32(r) * s32(b)) >= 0 && (s32(a) - s32(r) * s32(b)) < s32(b) : (s32(a) - s32(r) * s32(b)) <= 0 && (s32(a) - s32(r) * s32(b)) > s32(b)
+#ok chia0: bẫy khi chia 0 hay MIN / -1 là chủ ý, giống @109, ghi ở #! trap / trapping like @109 is intended, stated in #! trap
 @32 0 @32 1 @109
 @32 0 @32 1 @111 @65 0 @71          # có dư / has remainder
 @32 0 @32 1 @115 @65 0 @72          # khác dấu / signs differ
@@ -80,6 +96,10 @@
 @11
 
 @0:1 -i32_mod_floor 127 127 : 127   # dư cùng dấu số chia; chia 0 thì bẫy / remainder with divisor's sign
+#! trap: b == 0
+#! post: s32(b) > 0 ? 0 <= s32(r) && s32(r) < s32(b) : s32(b) < s32(r) && s32(r) <= 0
+#! post: (s32(a) - s32(r)) % s32(b) == 0
+#ok chia0: bẫy khi chia 0 là chủ ý, ghi ở #! trap / trapping on zero is intended, stated in #! trap
 @0:2 127
 @32 0 @32 1 @111 @34 2
 @32 1 @65 0
@@ -88,15 +108,20 @@
 @11
 
 @0:1 -u32_align_up 127 127 : 127    # (x, a) làm tròn lên bội của a; a là lũy thừa của 2 / round up to multiple of a power of two
+#! pre: b != 0 && (b & (b - 1)) == 0
+#! post: r % b == 0 && (r >= a ? r - a < b : r + 4294967296 - a < b)
 @32 0 @32 1 @106 @65 1 @107
 @65 0 @32 1 @107 @113
 @11
 
 @0:1 -u32_isqrt 127 : 127           # căn bậc hai nguyên, làm tròn xuống / integer square root, floor
+#! post: r * r <= a && (r + 1) * (r + 1) > a
+#ok doikieu: căn của số 32 bit nằm trong [0, 65536), không NaN, không tràn / the root of a 32-bit value is in [0, 65536)
 @32 0 @184 @159 @171
 @11
 
 @0:1 -u32_bswap 127 : 127           # đảo thứ tự 4 byte / reverse the 4 bytes
+#! post: byte(r, 0) == byte(a, 3) && byte(r, 1) == byte(a, 2) && byte(r, 2) == byte(a, 1) && byte(r, 3) == byte(a, 0)
 @32 0 @65 8 @120 @65 0xFF00FF00 @113
 @32 0 @65 8 @119 @65 0x00FF00FF @113
 @114
@@ -105,42 +130,52 @@
 # ---------------- i64 ----------------
 
 @0:1 -i64_min 126 126 : 126
+#! post: s64(r) <= s64(a) && s64(r) <= s64(b) && (r == a || r == b)
 @32 0 @32 1 @32 0 @32 1 @83 @27
 @11
 
 @0:1 -i64_max 126 126 : 126
+#! post: s64(r) >= s64(a) && s64(r) >= s64(b) && (r == a || r == b)
 @32 0 @32 1 @32 0 @32 1 @85 @27
 @11
 
 @0:1 -u64_min 126 126 : 126
+#! post: (r) <= (a) && (r) <= (b) && (r == a || r == b)
 @32 0 @32 1 @32 0 @32 1 @84 @27
 @11
 
 @0:1 -u64_max 126 126 : 126
+#! post: (r) >= (a) && (r) >= (b) && (r == a || r == b)
 @32 0 @32 1 @32 0 @32 1 @86 @27
 @11
 
 @0:1 -i64_abs 126 : 126             # abs(INT64_MIN) = INT64_MIN
+#! post: a == 0x8000000000000000 ? r == a : s64(r) >= 0 && (s64(r) == s64(a) || s64(r) == -s64(a))
 @66 0 @32 0 @125 @32 0 @32 0 @66 0 @83 @27
 @11
 
 @0:1 -i64_sign 126 : 127            # ra i32: -1, 0 hoặc 1 / returns i32
+#! post: s32(r) == (s64(a) > 0 ? 1 : s64(a) < 0 ? -1 : 0)
 @32 0 @66 0 @85 @32 0 @66 0 @83 @107
 @11
 
 @0:1 -i64_clamp 126 126 126 : 126
+#! post: s64(b) <= s64(c) ? s64(b) <= s64(r) && s64(r) <= s64(c) && (s64(a) < s64(b) || s64(a) > s64(c) || r == a) : r == c
 @0:2 126
 @32 0 @32 1 @32 0 @32 1 @85 @27 @33 3
 @32 3 @32 2 @32 3 @32 2 @83 @27
 @11
 
 @0:1 -u64_clamp 126 126 126 : 126
+#! post: b <= c ? b <= r && r <= c && (a < b || a > c || r == a) : r == c
 @0:2 126
 @32 0 @32 1 @32 0 @32 1 @86 @27 @33 3
 @32 3 @32 2 @32 3 @32 2 @84 @27
 @11
 
 @0:1 -u64_gcd 126 126 : 126
+#! post: a == 0 && b == 0 ? r == 0 : r > 0 && a % r == 0 && b % r == 0
+#ok chia0: chỉ chia khi b khác 0, vòng thoát khi b = 0 / divides only while b != 0
 @0:2 126
 @2 64 @3 64
   @32 1 @80 @13 1
@@ -152,6 +187,9 @@
 @11
 
 @0:1 -i64_pow 126 126 : 126         # (cơ số, mũ không dấu) / (base, unsigned exp)
+#! post: b == 0 ? r == 1 : b == 1 ? r == a : a == 0 ? r == 0 : a == 1 ? r == 1 : true
+#! post: (r & 1) == ((a & 1) | (b == 0 ? 1 : 0))
+#ok nhan: quay vòng như @126 là chủ ý / wrapping like @126 is intended
 @0:2 126
 @66 1 @33 2
 @2 64 @3 64
@@ -165,6 +203,9 @@
 @11
 
 @0:1 -i64_div_floor 126 126 : 126
+#! trap: b == 0 || (a == 0x8000000000000000 && b == 0xffffffffffffffff)
+#! post: s64(b) > 0 ? (s64(a) - s64(r) * s64(b)) >= 0 && (s64(a) - s64(r) * s64(b)) < s64(b) : (s64(a) - s64(r) * s64(b)) <= 0 && (s64(a) - s64(r) * s64(b)) > s64(b)
+#ok chia0: bẫy khi chia 0 hay MIN / -1 là chủ ý, giống @127, ghi ở #! trap / trapping like @127 is intended, stated in #! trap
 @32 0 @32 1 @127
 @32 0 @32 1 @129 @66 0 @82
 @32 0 @32 1 @133 @66 0 @83
@@ -172,6 +213,10 @@
 @11
 
 @0:1 -i64_mod_floor 126 126 : 126
+#! trap: b == 0
+#! post: s64(b) > 0 ? 0 <= s64(r) && s64(r) < s64(b) : s64(b) < s64(r) && s64(r) <= 0
+#! post: (s64(a) - s64(r)) % s64(b) == 0
+#ok chia0: bẫy khi chia 0 là chủ ý, ghi ở #! trap / trapping on zero is intended, stated in #! trap
 @0:2 126
 @32 0 @32 1 @129 @34 2
 @32 1 @66 0
@@ -180,11 +225,16 @@
 @11
 
 @0:1 -u64_align_up 126 126 : 126
+#! pre: b != 0 && (b & (b - 1)) == 0
+#! post: r % b == 0 && (r >= a ? r - a < b : r + 18446744073709551616 - a < b)
 @32 0 @32 1 @124 @66 1 @125
 @66 0 @32 1 @125 @131
 @11
 
 @0:1 -u64_isqrt 126 : 126           # đoán bằng f64 rồi sửa cho đúng / f64 guess, then corrected
+#! post: r * r <= a && (r + 1) * (r + 1) > a
+#ok doikieu: căn f64 của số 64 bit không quá 2^32, không NaN / the f64 root of a 64-bit value is at most 2^32
+#ok nhan: s đã bị chặn <= 0xFFFFFFFF trước khi nhân nên s*s không tràn / s is capped at 0xFFFFFFFF first, so s*s cannot wrap
 @0:2 126 126                        # s, t = s + 1
 @32 0 @186 @159 @177 @33 1
 @32 1 @66 0xFFFFFFFF @86 @4 64 @66 0xFFFFFFFF @33 1 @11
@@ -203,6 +253,7 @@
 @11
 
 @0:1 -u64_bswap 126 : 126           # đảo thứ tự 8 byte / reverse the 8 bytes
+#! post: byte(r, 0) == byte(a, 7) && byte(r, 1) == byte(a, 6) && byte(r, 2) == byte(a, 5) && byte(r, 3) == byte(a, 4) && byte(r, 4) == byte(a, 3) && byte(r, 5) == byte(a, 2) && byte(r, 6) == byte(a, 1) && byte(r, 7) == byte(a, 0)
 @0:2 126
 @32 0 @66 8 @136 @66 0x00FF00FF00FF00FF @131
 @32 0 @66 0x00FF00FF00FF00FF @131 @66 8 @134

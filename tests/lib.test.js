@@ -18,6 +18,7 @@ const { join } = require("../src/noi.js");
 const A = require("../src/arm64.js");
 const G = require("../tools/gia-lap-arm64.js");
 const X = require("../src/x64.js");
+const HD = require("../tools/hop-dong.js");
 
 const ROOT = path.join(__dirname, "..");
 const LIB = f => fs.readFileSync(path.join(ROOT, "lib", f), "utf8");
@@ -147,6 +148,21 @@ function runArm(b, calls) {
 }
 
 // ---- so / compare ----
+// Hợp đồng hàm (dòng "#! pre/post/trap:" trong lib/*.lenh), kiểm trên mọi kết quả của Node.
+// Function contracts ("#! pre/post/trap:" lines in lib/*.lenh), checked on every Node result.
+const CONTRACTS = HD.loadAll(ROOT), CSTAT = new Map();
+function contractBad(b, calls, node) {
+  const bad = [];
+  calls.forEach(([n, args], k) => {
+    const c = CONTRACTS.get(n); if (!c || !c.src.length) return;
+    const ps = b.sig.get(n).params, a = args.map((v, i) => bits(v, ps[i]));
+    const res = node[k].startsWith("trap") ? "trap" : node[k].split(",").map(BigInt);
+    const why = HD.check(c, a, res), st = CSTAT.get(n) || { held: 0, skipped: 0 };
+    if (why === "skip") st.skipped++; else if (!why) st.held++; else bad.push(`${n}(${args.join(", ")}) -> ${node[k]}: ${why}`);
+    CSTAT.set(n, st);
+  });
+  return bad;
+}
 function check(b, calls, ref) {
   const node = runNode(b, calls);
   const bad = [];
@@ -156,6 +172,8 @@ function check(b, calls, ref) {
     if (node[k] !== w) bad.push(`${n}(${args.join(", ")}): Node ${node[k]}, JS ${w}`);
   });
   assert.deepEqual(bad.slice(0, 10), [], `${bad.length} sai / wrong`);
+  const cbad = contractBad(b, calls, node);
+  assert.deepEqual(cbad.slice(0, 10), [], `${cbad.length} lần trái hợp đồng / contract violations`);
   return node;
 }
 function checkArm(b, calls, node) {
@@ -240,8 +258,8 @@ const MATH = {
   u64_align_up: (x, a) => u64(u64(x) + u64(a) - 1n) & u64(-u64(a)), u64_isqrt: a => isqrt(u64(a)), u64_bswap: a => bswap(u64(a), 8),
 };
 
-function mathCalls() {
-  const r = rng(20261215), calls = [];
+function mathCalls(seed = 20261215) {
+  const r = rng(seed), calls = [];
   const r32 = () => r(), r64 = () => (BigInt(r()) << 32n) | BigInt(r());
   const sig = sigs(LIB("math.lenh"));
   for (const n of Object.keys(MATH)) {
@@ -379,8 +397,8 @@ const MEM = {
   }, true),
   mem_swap: memRef((rd, wr, a, b, n) => { for (let i = 0n; i < n; i++) { const t = rd(a + i); wr(a + i, rd(b + i)); wr(b + i, t); } }, true),
 };
-function memCalls() {
-  const r = rng(4242), calls = [], ri = k => BigInt(r() % k);
+function memCalls(seed = 4242) {
+  const r = rng(seed), calls = [], ri = k => BigInt(r() % k);
   const ptr = () => r() % 8 ? ri(1024) : pickEdge(), pickEdge = () => [0n, 1n, 1023n, 1024n, 2040n, 65535n, 65530n, 65536n, 0xffffffffn][r() % 9];
   const len = () => r() % 6 ? ri(40) : [0n, 1n, 2n, 255n, 600n, 1024n][r() % 6];
   const byte = () => r() % 5 ? [0n, 1n, 97n, 98n, 255n][r() % 5] : ri(1 << 16);       // trên 255 thì chỉ lấy byte thấp / only the low byte counts
@@ -495,8 +513,8 @@ const STRF = {
   dec_to_i32: sref((rd, wr, p, n) => parse(rd, p, n, true, -(1n << 31n), (1n << 31n) - 1n)),
 };
 const STR_WRITES = new Set(["utf8_encode", "u64_to_dec", "i64_to_dec", "u32_to_dec", "i32_to_dec", "u32_to_hex", "u64_to_hex"]);
-function strCalls() {
-  const r = rng(31337), calls = [], ri = k => BigInt(r() % k);
+function strCalls(seed = 31337) {
+  const r = rng(seed), calls = [], ri = k => BigInt(r() % k);
   const RANGE = ["ascii_lower", "ascii_upper", "str_trim", "utf8_count", "utf8_decode", "utf8_valid", "dec_to_u64", "dec_to_i64", "dec_to_u32", "dec_to_i32"];
   const tok = () => STR.at[r() % STR.at.length].map(BigInt);
   for (const [p, n] of STR.at.map(x => x.map(BigInt))) {                  // mọi mẫu, nguyên vẹn / every token, whole
@@ -653,8 +671,8 @@ function allocModel() {
   for (const [k, f] of Object.entries(body)) ref[k] = (...a) => { try { return f(...a); } catch (e) { if (e instanceof Oob) { fresh(); return "trap oob"; } throw e; } };
   return ref;
 }
-function allocCalls() {
-  const r = rng(2468), calls = [], ri = k => BigInt(r() % k);
+function allocCalls(seed = 2468) {
+  const r = rng(seed), calls = [], ri = k => BigInt(r() % k);
   const ALIGNS = [0n, 1n, 2n, 3n, 4n, 6n, 8n, 16n, 64n, 256n, 4096n, 65536n, 0x80000000n, 0xffffffffn];
   const BASES = [0n, 1n, 16n, 100n, 1000n, 65535n, 65536n, 70000n, 200000n, 262128n, 262144n, 262145n, 0xfffffff0n, 0xffffffffn];
   const BIG = [65536n, 131072n, 196608n, 196609n, 262144n, 0x7fffffffn, 0xffffffffn, 0xfffffff0n];
@@ -1011,6 +1029,8 @@ const dotM = (M, a, b, n) => {
     i => { if (!tail) { s = fadd(fadd(acc[0], acc[1]), fadd(acc[2], acc[3])); tail = true; } s = fadd(s, fmul(M.rf(M.add(a, 4n * i)), M.rf(M.add(b, 4n * i)))); });
   return tail ? s : fadd(fadd(acc[0], acc[1]), fadd(acc[2], acc[3]));
 };
+// mat_check: m×n×4 byte không vừa 32 bit thì bẫy vượt bộ nhớ / traps out of bounds when m×n×4 bytes do not fit 32 bits
+const matCheck = (m, n) => { if (BigInt.asUintN(32, m) * BigInt.asUintN(32, n) > 1073741823n) throw new Oob(); };
 const VEC = {
   vec_add: elemwise(fadd), vec_sub: elemwise(fsub), vec_mul: elemwise(fmul), vec_div: elemwise(fdiv), vec_min: elemwise(fmin), vec_max: elemwise(fmax),
   vec_abs: unary(Math.abs),
@@ -1028,6 +1048,7 @@ const VEC = {
   }, true),
   vec_norm: vecRef((M, a, n) => fr(Math.sqrt(dotM(M, a, a, n))), true),
   mat_mul: vecRef((M, d, a, b, m, k, n) => {
+    matCheck(m, k); matCheck(k, n); matCheck(m, n);
     for (let i = 0n; i < m; i++) {
       let j = 0n;
       for (; n - j >= 4n; j += 4n) {
@@ -1038,9 +1059,10 @@ const VEC = {
       for (; j < n; j++) { let s = 0; for (let p = 0n; p < k; p++) s = fadd(s, fmul(M.rf(M.add(a, 4n * (i * k + p))), M.rf(M.add(b, 4n * (p * n + j))))); M.wf(M.add(d, 4n * (i * n + j)), s); }
     }
   }),
-  mat_vec: vecRef((M, d, a, x, m, n) => { for (let i = 0n; i < m; i++) M.wf(M.add(d, 4n * i), dotM(M, M.add(a, 4n * i * n), x, n)); }),
-  mat_transpose: vecRef((M, d, a, m, n) => { for (let i = 0n; i < m; i++) for (let j = 0n; j < n; j++) M.wf(M.add(d, 4n * (j * m + i)), M.rf(M.add(a, 4n * (i * n + j)))); }),
+  mat_vec: vecRef((M, d, a, x, m, n) => { matCheck(m, n); for (let i = 0n; i < m; i++) M.wf(M.add(d, 4n * i), dotM(M, M.add(a, 4n * i * n), x, n)); }),
+  mat_transpose: vecRef((M, d, a, m, n) => { matCheck(m, n); for (let i = 0n; i < m; i++) for (let j = 0n; j < n; j++) M.wf(M.add(d, 4n * (j * m + i)), M.rf(M.add(a, 4n * (i * n + j)))); }),
   mat_identity: vecRef((M, d, n) => {
+    matCheck(n, n);
     const bytes = BigInt.asUintN(32, n * n * 4n);
     if (BigInt.asUintN(32, d) + bytes > BigInt(PAGE)) throw new Oob();
     for (let q = 0n; q < bytes; q += 4n) M.wf(M.add(d, q), 0);
@@ -1067,8 +1089,8 @@ const AUDIO = {
     i => { const lo = M.rf4(M.add(s, 4n * i)).map(toI16), hi = M.rf4(M.add(s, 4n * i + 16n)).map(toI16); M.wi16x8(M.add(d, 2n * i), [...lo, ...hi]); },
     i => M.wi16(M.add(d, 2n * i), toI16(M.rf(M.add(s, 4n * i)))), 8)),
 };
-function vecCalls(names) {
-  const r = rng(9090), calls = [], ri = k => BigInt(r() % k);
+function vecCalls(names, seed = 9090) {
+  const r = rng(seed), calls = [], ri = k => BigInt(r() % k);
   const src = () => r() % 40 ? (r() % 5 ? 4n * ri(256) : ri(1024)) : [65532n, 65520n, 65536n, 0xfffffffcn, 1020n][r() % 5];
   // dst luôn chia hết cho 4: ghi NaN lệch hàng thì mẫu bit NaN tràn sang hai ô, không đưa về một mẫu được.
   // dst is always a multiple of 4: an unaligned NaN would spread its bits over two words that cannot be folded.
@@ -1101,13 +1123,17 @@ function vecCalls(names) {
     for (let i = 0; i < 500; i++) calls.push([n, gen(n)]);
     if (!/^mat_/.test(n)) { let a; do { a = A[n](); if (a.length >= 3) a[1] = a[0]; } while (clash(n, a)); if (a.length >= 3) calls.push([n, a]); }     // dst trùng a / dst same as a
   }
+  // kích thước khổng lồ: m×n×4 không vừa 32 bit phải bẫy, không được quấn chỉ số / huge sizes must trap, not wrap the index
+  for (const [n, a] of [["mat_identity", [0n, 32768n]], ["mat_identity", [0n, 0xffffffffn]], ["mat_transpose", [0n, 0n, 65536n, 16384n]],
+    ["mat_vec", [0n, 0n, 0n, 0x40000000n, 1n]], ["mat_mul", [0n, 0n, 0n, 70000n, 0n, 70000n]], ["mat_mul", [0n, 0n, 0n, 1n, 0x40000000n, 0n]]])
+    if (names.includes(n)) calls.push([n, a]);
   return calls;
 }
 const VEC_NAMES = Object.keys(VEC), AUDIO_NAMES = Object.keys(AUDIO);
 let VECB = null, VECCALLS = null, VECNODE = null;
 const vecBuild = () => VECB || (VECB = buildWith(["vec.lenh", "audio.lenh"], sig => vecWrappers(sig, [...VEC_NAMES, ...AUDIO_NAMES])));
 test("lib/vec, lib/audio: mọi hàm có trong bài thử / every function is tested", () => {
-  assert.deepEqual([...sigs(LIB("vec.lenh")).keys()].sort(), [...VEC_NAMES].sort());
+  assert.deepEqual([...sigs(LIB("vec.lenh")).keys()].filter(n => n !== "mat_check").sort(), [...VEC_NAMES].sort());   // mat_check: nội bộ / internal
   assert.deepEqual([...sigs(LIB("audio.lenh")).keys()].sort(), [...AUDIO_NAMES].sort());
 });
 test("lib/vec, lib/audio: Node khớp mô hình JavaScript (từng phép làm tròn f32) / Node matches the JS model", () => {
@@ -1250,8 +1276,8 @@ function bigModel(name) {
     return r === undefined ? h : [r, h];
   };
 }
-function bigCalls() {
-  const r = rng(256160), calls = [];
+function bigCalls(seed = 256160) {
+  const r = rng(seed), calls = [];
   const slot = () => BigInt(BIG.slots[r() % 64]);
   for (const name of BIG_NAMES) {
     const w = bigWidth(name), n = w / 32, op = name.slice(name.indexOf("_") + 1), outB = /mul_wide|to_hex/.test(op) ? 8 * n : /to_dec/.test(op) ? 96 : 4 * n;
@@ -1324,3 +1350,46 @@ test("lib/big: x86-64 ra giống hệt Node / x86-64 matches Node", { skip: X64_
   if (!BIGNODE) { BIGCALLS = BIGCALLS || bigCalls(); BIGNODE = runNode(bigBuild(), BIGCALLS); }
   checkX64(bigBuild(), BIGCALLS, BIGNODE, t);
 });
+
+// ================= thử ngẫu nhiên hàng loạt / bulk random testing =================
+// Chạy lại mọi bộ sinh lệnh gọi với nhiều hạt giống khác, so Node với mô hình JavaScript/BigInt và kiểm mọi hợp đồng.
+// Mỗi hạt giống cho cùng một dãy lệnh gọi, nên lỗi nào cũng lặp lại được: ATX_HAT=hạt đầu, ATX_SO_HAT=số hạt (mặc định 10).
+// Reruns every call generator with other seeds, compares Node with the JavaScript/BigInt models and checks every contract.
+// A seed always gives the same calls, so any failure can be replayed: ATX_HAT=first seed, ATX_SO_HAT=number of seeds (default 10).
+const FUZZ_FIRST = Number(process.env.ATX_HAT || 1), FUZZ_N = Number(process.env.ATX_SO_HAT || 10);
+function fuzzInput(r) {   // chữ ngẫu nhiên ghép từ mảnh dễ gây lỗi / random text from tricky pieces
+  const P = ["", " ", "\t", "\n", "\r\n", "-", "+", "0", "00", "9", "42", "18446744073709551615", "18446744073709551616", "9223372036854775808",
+    "-9223372036854775808", "4294967295", "4294967296", "2147483648", "abc", "Tiếng Việt", "😀", "\xff", "\v", "\f", "x".repeat(300)];
+  const parts = []; const n = r() % 200;
+  for (let i = 0; i < n; i++) parts.push(r() % 4 ? P[r() % P.length] : String.fromCharCode(r() % 256));
+  return r() % 5 ? Buffer.from(parts.join(""), "latin1") : Buffer.from(Array.from({ length: r() % 6000 }, () => r() & 255));
+}
+test(`thử ngẫu nhiên: ${FUZZ_N} hạt giống từ ${FUZZ_FIRST}, mọi hàm, Node khớp mô hình và hợp đồng / bulk random: every function, Node matches the models and contracts`, { timeout: 3600000 }, (t) => {
+  let calls = 0, progs = 0;
+  for (let seed = FUZZ_FIRST; seed < FUZZ_FIRST + FUZZ_N; seed++) {
+    const runs = [[mathBuild(), mathCalls(seed), MATH], [memBuild(), memCalls(seed), MEM], [strBuild(), strCalls(seed), STRF],
+      [allocBuild(), allocCalls(seed), allocModel()], [vecBuild(), vecCalls([...VEC_NAMES, ...AUDIO_NAMES], seed), { ...VEC, ...AUDIO }],
+      [bigBuild(), bigCalls(seed), BIG_REF]];
+    for (const [b, cs, ref] of runs) {
+      try { check(b, cs, ref); } catch (e) { e.message = `hạt giống / seed ${seed}: ${e.message}`; throw e; }
+      calls += cs.length;
+    }
+    // io: chương trình WASI với đầu vào ngẫu nhiên / io: WASI programs on random input
+    const r = rng(seed * 7919), bad = [];
+    for (let i = 0; i < 4; i++) {
+      const inp = fuzzInput(r), cap = 1 + r() % 50;
+      for (const [name, prog, want] of [[`lines${cap}`, IO_PROGS.lines10(cap), IO_MODEL.lines10(inp, cap)], [`tokens${cap}`, IO_PROGS.tokens(cap), IO_MODEL.tokens(inp, cap).out],
+        ["i64", IO_PROGS.i64(), IO_MODEL.num(inp, true)], ["u64", IO_PROGS.u64(), IO_MODEL.num(inp, false)], ["bytes", IO_PROGS.bytes(), IO_MODEL.bytes(inp)]]) {
+        const got = ioNode(ioBuild(prog), inp); progs++;
+        if (got.code !== 7 || !got.stdout.equals(want)) bad.push(`hạt giống / seed ${seed}, ${name}, đầu vào / input ${inp.length} byte`);
+      }
+    }
+    assert.deepEqual(bad.slice(0, 5), [], `${bad.length} chương trình io sai / io programs wrong`);
+  }
+  // mọi hàm có hợp đồng đều được kiểm thật (pre đúng) / every function with a contract was really checked (pre held)
+  const never = [...CONTRACTS.keys()].filter(n => CONTRACTS.get(n).src.length && !HD.EXEMPT.test(n) && !HD.EXEMPT_FILES.has(CONTRACTS.get(n).file) && !(CSTAT.get(n) || {}).held);
+  assert.deepEqual(never, [], "hàm có hợp đồng mà chưa lần nào được kiểm / functions whose contract was never exercised");
+  const held = [...CSTAT.values()].reduce((s, v) => s + v.held, 0);
+  t.diagnostic(`${calls} lệnh gọi, ${progs} chương trình io, ${held} lần hợp đồng đạt / calls, io programs, contract checks passed`);
+});
+

@@ -175,6 +175,7 @@
 @11
 
 @0:1 -vec_dot 127 127 127 : 125     # (a, b, n) tổng a[i] * b[i] / sum of a[i] * b[i]
+#! post: a == b ? isnan(f32(r)) || f32(r) >= 0 : true
 @0:2 127 127 123 125                # i, byte, acc4, s
 @2 64 @3 64
   @32 2 @32 3 @107 @65 4 @73 @13 1
@@ -193,6 +194,7 @@
 @11
 
 @0:1 -vec_sum 127 127 : 125         # (a, n) tổng các phần tử / sum of the elements
+#! post: true
 @0:2 127 127 123 125                # i, byte, acc4, s
 @2 64 @3 64
   @32 1 @32 2 @107 @65 4 @73 @13 1
@@ -210,13 +212,24 @@
 @11
 
 @0:1 -vec_norm 127 127 : 125        # (a, n) độ dài Euclid sqrt(vec_dot(a, a, n)) / Euclidean length
+#! post: isnan(f32(r)) || f32(r) >= 0
+#! post: b == 0 ? f32(r) == 0 : true
 @32 0 @32 0 @32 1 @16 vec_dot @145
 @11
 
 # ---------------- ma trận / matrices ----------------
+@0:1 -mat_check 127 127             # nội bộ: (m, n) bẫy vượt bộ nhớ nếu m×n×4 byte không vừa 32 bit / internal: traps out of bounds if m×n×4 bytes do not fit 32 bits
+#ok nhan: hai số 32 bit nhân trong 64 bit, không tràn / two 32-bit values multiplied in 64 bits cannot overflow
+# Không có kiểm này, chỉ số i×n+j có thể quấn 32 bit và ghi nhầm chỗ thay vì bẫy (tìm ra bởi tools/kiem-tinh.js).
+# Without this check, the index i×n+j could wrap 32 bits and write to the wrong place instead of trapping (found by tools/kiem-tinh.js).
+@32 0 @173 @32 1 @173 @126 @66 1073741823 @86 @4 64 @65 -1 @40 2 0 @26 @11   # đọc ở 0xFFFFFFFF luôn bẫy / a load at 0xFFFFFFFF always traps
+@11
+
 @0:1 -mat_mul 127 127 127 127 127 127 # (dst, a, b, m, k, n) dst[m×n] = a[m×k] · b[k×n]; dst không được trùng a, b / dst must not overlap a or b
+#ok nhan: chỉ số < m×n, @16 mat_check đã chặn m×n×4 ≥ 2^32 / indices < m×n, @16 mat_check rejects m×n×4 >= 2^32
                                     # mỗi ô cộng lần lượt theo p, giống cách làm từng số / each cell sums over p in order, like scalar code
 @0:2 127 127 127 123 125            # i, j, p, acc4, s
+@32 3 @32 4 @16 mat_check @32 4 @32 5 @16 mat_check @32 3 @32 5 @16 mat_check
 @2 64 @3 64
   @32 6 @32 3 @79 @13 1
   @65 0 @33 7
@@ -253,7 +266,9 @@
 @11
 
 @0:1 -mat_vec 127 127 127 127 127   # (dst, a, x, m, n) dst[i] = vec_dot(hàng i / row i, x, n); dst không trùng a, x / no overlap
+#ok nhan: chỉ số < m×n, @16 mat_check đã chặn m×n×4 ≥ 2^32 / indices < m×n, @16 mat_check rejects m×n×4 >= 2^32
 @0:2 127                            # i
+@32 3 @32 4 @16 mat_check
 @2 64 @3 64
   @32 5 @32 3 @79 @13 1
   @32 0 @32 5 @65 2 @116 @106
@@ -264,7 +279,9 @@
 @11
 
 @0:1 -mat_transpose 127 127 127 127 # (dst, a, m, n) dst[n×m] = chuyển vị / transpose of a[m×n]; dst không trùng a / no overlap
+#ok nhan: chỉ số < m×n, @16 mat_check đã chặn m×n×4 ≥ 2^32 / indices < m×n, @16 mat_check rejects m×n×4 >= 2^32
 @0:2 127 127                        # i, j
+@32 2 @32 3 @16 mat_check
 @2 64 @3 64
   @32 4 @32 2 @79 @13 1
   @65 0 @33 5
@@ -280,7 +297,9 @@
 @11
 
 @0:1 -mat_identity 127 127          # (dst, n) ma trận đơn vị n×n / n×n identity matrix
+#ok nhan: chỉ số < m×n, @16 mat_check đã chặn m×n×4 ≥ 2^32 / indices < m×n, @16 mat_check rejects m×n×4 >= 2^32
 @0:2 127                            # i
+@32 1 @32 1 @16 mat_check
 @32 0 @65 0 @32 1 @32 1 @108 @65 2 @116 @252:11
 @2 64 @3 64
   @32 2 @32 1 @79 @13 1

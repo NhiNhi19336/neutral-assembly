@@ -1,13 +1,16 @@
 # Tiếp theo / Next steps
 
-Ghi lại để lần quay lại biết ngay đang ở đâu. Cập nhật 19/12/2026, bản 0.17.0 cộng thư viện số nguyên lớn.
-A note for picking the work up again. Updated 19 Dec 2026, version 0.17.0 plus the big-integer library.
+Ghi lại để lần quay lại biết ngay đang ở đâu. Cập nhật 20/12/2026, bản 0.17.0 cộng thư viện và ba lớp kiểm khó tính.
+A note for picking the work up again. Updated 20 Dec 2026, version 0.17.0 plus the library and three strict check layers.
 
 ## Kiểm trước khi làm gì / Check first
 
 ```
 npm run kiem-het          # sinh lại + bài thử + quét an toàn, dừng ở chỗ hỏng đầu / regenerate + tests + safety scan
 node tools/kiem-het.js --khong-thu   # nhanh, bỏ bài thử / quick, no tests
+node tools/hop-dong.js    # mọi hàm có kết quả đều có hợp đồng / every function with results has a contract
+node tools/kiem-tinh.js   # kiểm tĩnh thư viện / static check of the library
+ATX_HAT=1000 ATX_SO_HAT=100 node --test --test-name-pattern="thử ngẫu nhiên" tests/lib.test.js   # thử ngẫu nhiên sâu / deep random run
 npm test                  # chỉ bài thử (lib.test.js chạy bộ giả lập ARM64, mất khoảng 25 phút) / tests only, about 25 minutes
 ```
 
@@ -22,6 +25,7 @@ Cần Node 18+; bài ARM64 và x86-64 cần thêm `clang` và `ld.lld`. / Node 1
 - Dịch ra x86-64 cho Linux và Windows (`docs/X64.md`), SIMD sang SSE tới 4.2.
 - Thư viện chuẩn `lib/` (`docs/LIB.md`): math, mem, str, alloc, io, vec, audio (112 hàm) và big: số nguyên 128, 160, 256 bit (93 hàm, sinh bằng `tools/tao-so-lon.js`).
 - Cả 8 tệp thư viện đã so với Node trên ARM64 (bộ giả lập, qemu, chip thật qua CI) và x86-64 Linux.
+- Ba lớp khó tính: hợp đồng hàm, thử ngẫu nhiên hàng loạt, kiểm tĩnh (`docs/LIB.md`, mục Strict checks).
 - `npm run kiem-het`: một lệnh kiểm hết, cũng chạy trong CI (bỏ bước bài thử vì CI chạy riêng).
 
 ## Còn lại / Still open

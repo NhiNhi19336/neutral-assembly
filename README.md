@@ -149,7 +149,7 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 - `tools/kiem-x64.js`, `tools/goi-thu-windows.js`: so tệp chạy được với Node; đóng gói bài thử để chạy trên Windows chỉ cần Node
 - `src/wasi.js`: bảng 46 hàm WASI preview1 để bộ ghép kiểm chữ ký, và một WASI nhỏ cho trang demo
 - `goi/`: gói tham chiếu (tên trong đặc tả) và gói tiếng Việt mẫu
-- `lib/`: thư viện chuẩn viết bằng `.lenh` (toán, bộ nhớ, chữ, cấp phát, vào ra WASI, mảng f32, âm thanh, số nguyên lớn 128/160/256 bit); nạp bằng `--lib`, xem `docs/LIB.md`. `lib/big.lenh` sinh bằng `tools/tao-so-lon.js`
+- `lib/`: thư viện chuẩn viết bằng `.lenh` (toán, bộ nhớ, chữ, cấp phát, vào ra WASI, mảng f32, âm thanh, số nguyên lớn 128/160/256 bit); nạp bằng `--lib`, xem `docs/LIB.md`. `lib/big.lenh` sinh bằng `tools/tao-so-lon.js`; `tools/hop-dong.js` (hợp đồng hàm) và `tools/kiem-tinh.js` (kiểm tĩnh) giữ thư viện khó tính
 - `vi-du/`: 17 bài mẫu, từ cộng hai số đến bảng nhảy, gọi gián tiếp, hàm nhập từ ngoài, bộ nhớ khối, bảng tham chiếu, nhiều kết quả, cộng mảng bằng SIMD, in chữ và đọc đối số qua WASI
 - `docs/CU-PHAP.md`: cú pháp, vì sao khai báo là `@0:k` chứ không phải `@96`, vì sao `@252:k`, `@253:k` không lẫn với `@0:k`, cách viết hằng 16 byte và chỉ số làn
 - `docs/BANG-MA.md`: bảng mã đầy đủ (sinh tự động)
