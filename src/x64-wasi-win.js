@@ -11,7 +11,9 @@
 //   - poll_oneoff: không có hàm chờ chung cho mọi loại tay cầm, nên hỏi từng tay cầm rồi ngủ 1 ms (Sleep) và hỏi lại.
 //     Ghi luôn sẵn sàng; đọc: tệp và thiết bị ký tự không phải cửa sổ lệnh luôn sẵn sàng, ống dùng PeekNamedPipe,
 //     cửa sổ lệnh dùng GetNumberOfConsoleInputEvents (đếm cả sự kiện chuột, cỡ cửa sổ: chỉ gần đúng). Tay cầm loại ống mà
-//     không phải ống (ổ cắm thật, PeekNamedPipe báo lỗi 1): sự kiện đọc mang lỗi 58 (notsup).
+//     không phải ống (ổ cắm thật, PeekNamedPipe báo lỗi 1): sự kiện đọc mang lỗi 58 (notsup). Đầu ống chỉ ghi
+//     (PeekNamedPipe báo lỗi 5, như stderr là ống do Node tạo): đọc không bao giờ sẵn sàng, không ghi sự kiện (như poll
+//     POLLIN trên đầu ghi của ống ở Linux), trước đây báo lỗi 63.
 // Mã lỗi Windows -> errno WASI theo bảng uv_translate_sys_error của libuv rồi sang WASI (__wmap).
 //
 // Bảng fd (__fdt, 3 ô 32 byte) cùng chỗ với Linux ở các trường dùng chung: +4 đang dùng, +5 loại tệp WASI,
@@ -323,7 +325,7 @@ function emitPoll(P, Lb, l, a32, chkArg, put32, ok, wc) {
   wc("GetNumberOfConsoleInputEvents", () => P("lea rdx, [rip + __wpos]")); P(`jmp ${l("chk")}`);
   Lb(l("pipe")); wc("PeekNamedPipe", () => { P("xor edx, edx"); P("xor r8d, r8d"); P("xor r9d, r9d"); P("lea rax, [rip + __wpos]"); P("mov qword ptr [rsp + 32], rax"); P("mov qword ptr [rsp + 40], 0"); });
   Lb(l("chk")); sub(); P("test eax, eax"); P(`jz ${l("perr")}`); P("cmp dword ptr [rip + __wpos], 0"); P(`je ${l("sn")}`); P(`jmp ${l("emit")}`);
-  Lb(l("perr")); wc("GetLastError"); sub(); P("mov edi, 1"); P("cmp eax, 109"); P(`je ${l("emit")}`); P("xor edi, edi"); P("mov esi, 58"); P("cmp eax, 1"); P(`je ${l("emit")}`); P("call __wmap"); P("mov esi, eax");
+  Lb(l("perr")); wc("GetLastError"); sub(); P("mov edi, 1"); P("cmp eax, 109"); P(`je ${l("emit")}`); P("cmp eax, 5"); P(`je ${l("sn")}`); P("xor edi, edi"); P("mov esi, 58"); P("cmp eax, 1"); P(`je ${l("emit")}`); P("call __wmap"); P("mov esi, eax");
   Lb(l("emit"));
   P("mov rcx, qword ptr [rip + __wpl + 40]"); P("shl rcx, 5"); a32("rdx", 1); P("add rcx, rdx"); P("add rcx, r15");
   P("mov rax, qword ptr [rbx]"); P("mov qword ptr [rcx], rax"); P("mov word ptr [rcx + 8], si"); P("movzx eax, byte ptr [rbx + 8]"); P("mov byte ptr [rcx + 10], al");

@@ -1063,6 +1063,7 @@ function fd2Of(kind) {
   if (kind === "null") return fs.openSync("/dev/null", "r+");
   if (kind === "file") { const f = path.join(d, "e.txt"); fs.writeFileSync(f, "0123456789"); return fs.openSync(f, "r+"); }
   if (kind === "fifo") { const f = path.join(d, "p"); cp.execFileSync("mkfifo", [f]); return fs.openSync(f, "r+"); }
+  if (kind === "fifo-w") { const f = path.join(d, "p"); cp.execFileSync("mkfifo", [f]); fs.openSync(f, "r+"); return fs.openSync(f, "w"); }   // chỉ ghi, như stderr là ống trên Windows
   return "pipe";                                          // Node dựng ổ cắm (socketpair) cho stdio "pipe" trên Linux
 }
 function emptyPipePoll() {
@@ -1088,6 +1089,7 @@ const stdioDuCalls = WX.stdioDuCalls;
 function winKnown(kind, [name, args]) {
   if (name === "w_fd_fdstat_set_flags" && (args[1] & 31) && args[0] === 2) return "52";
   if ((name === "w_fd_datasync" || name === "w_fd_sync") && args[0] === 2 && kind === "null") return "0";   // NUL: xong ngay; Linux fsync /dev/null 28
+  if (name === "w_fd_seek" && args[0] === 2 && kind === "null" && String(args[1]).startsWith("-")) return "28";   // NUL lùi về âm: Windows từ chối, Linux /dev/null 0; POSIX cho phép cả hai
   return undefined;
 }
 test("WASI Windows bước 2: 35 hàm bảng fd trên stdio (fd 2 là thiết bị ký tự, tệp, FIFO, ổ cắm) khớp bản Linux x86-64, trừ chỗ cố ý khác", { skip: skipRun, timeout: 600000 }, (t) => {
@@ -1121,6 +1123,8 @@ test("WASI Windows bước 2: ổ cắm (không dùng ws2_32: ống, thiết b�
   // ống mới, chưa ai ghi: đọc fd 2 chưa sẵn sàng, chỉ đồng hồ 5 ms báo (cả hai bản)
   const e = emptyPipePoll(); assert.deepEqual(duStdio(w, e.c, "fifo").res, duStdio(l, e.c, "fifo").res);
   assert.deepEqual(duStdio(w, e.c, "fifo").res.slice(-3), ["1", "89", "0"]);
+  // đầu ống chỉ ghi (stderr là ống do Node tạo trên Windows): đọc không bao giờ sẵn sàng, chỉ đồng hồ báo (cả hai bản)
+  assert.deepEqual(duStdio(w, e.c, "fifo-w").res.slice(-3), ["1", "89", "0"]); assert.deepEqual(duStdio(l, e.c, "fifo-w").res.slice(-3), ["1", "89", "0"]);
   // poll đọc fd 2 khi fd 2 là ổ cắm: Windows báo sự kiện đọc với lỗi 58 (không hỏi được ổ cắm khi không có ws2_32)
   const p = new DU.DuGoi(); p.zero(2000, 48); p.w32(2000, 99); p.w32(2008, 1); p.w32(2016, 2); p.call("poll_oneoff", 2000, 3000, 1, 3500); p.r32(3500); p.r64(3000); p.r32(3008);
   assert.deepEqual(only(p.c, duStdio(w, p.c, "sock")), ["0"]);

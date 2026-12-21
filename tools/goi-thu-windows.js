@@ -79,6 +79,7 @@ function wasiRef(bytes, calls, fd2) {
     else if (n === "w_poll_oneoff" && ((mem.get(a[0] + 40) || 0) & 1)) { skip.push(i); for (let k = i + 1; k < calls.length && /^doc/.test(calls[k][0]); k++) skip.push(k); }
     if (n === "w_fd_fdstat_set_flags" && a[0] === 2 && (a[1] & 31)) biet.push([i, "52", "Windows không đổi được chế độ chặn"]);
     if ((n === "w_fd_sync" || n === "w_fd_datasync") && a[0] === 2 && fd2 === "null") biet.push([i, "0", "NUL: xong ngay"]);
+    if (n === "w_fd_seek" && a[0] === 2 && fd2 === "null" && String(a[1]).startsWith("-")) biet.push([i, "28", "NUL: lùi về âm, Windows từ chối (POSIX cho phép)"]);
   });
   return { lin: x.xs, bo_node: skip.map(i => [i, x.xs[i]]), biet };
 }

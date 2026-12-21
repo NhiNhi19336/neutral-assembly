@@ -163,6 +163,7 @@ MS int c_SetFileInformationByHandle(i64 h, unsigned cls, u8 *b, unsigned n) {
 MS int c_SetFilePointerEx(i64 h, i64 d, i64 *p, unsigned how) {
   i64 fd = fdof(h); if (fd < 0) { k32_loi = 6; return 0; }
   if (how > 2) la();
+  struct st s; if (d < 0 && stat_(h, &s) && KIEU(s) == 0020000) { k32_loi = 131; return 0; }   // NUL: vị trí luôn 0, lùi là âm
   i64 r = sc(8, fd, d, how);
   if (r == -22) { k32_loi = 131; return 0; }                     // ERROR_NEGATIVE_SEEK
   if (r < 0) return loi(r);
@@ -178,6 +179,7 @@ MS int c_PeekNamedPipe(i64 h, void *buf, unsigned n, unsigned *rd, unsigned *ava
   if (buf || n || rd || left || !avail) la();
   struct st s; if (!stat_(h, &s)) return 0;
   if (KIEU(s) != 0010000) { k32_loi = 1; return 0; }
+  if ((sc(72, fdof(h), 3, 0) & 3) == 1) { k32_loi = 5; return 0; }  // F_GETFL O_WRONLY: Windows đòi quyền đọc
   int k = 0; i64 fd = fdof(h), r = sc(16, fd, 0x541b, (i64)&k);   // FIONREAD
   if (r < 0) return loi(r);
   if (k == 0 && (san(fd, 1) & 16)) { k32_loi = 109; return 0; }  // POLLHUP: đầu ghi đã đóng
