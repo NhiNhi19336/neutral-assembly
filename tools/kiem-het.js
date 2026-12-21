@@ -116,14 +116,21 @@ console.log(`   ✓ không thấy secret trong ${commits} commit và ${files.len
 
 // 3b. Tệp nhị phân: đuôi lạ, có byte 0, quá 1 MiB, hay từng vào lịch sử dưới dạng nhị phân.
 // Binary files: suspicious extension, a zero byte, over 1 MiB, or ever committed as binary.
+// Zip dữ liệu được phép: đúng đường dẫn, đúng sha256 ghim ở đây (đổi một byte là hỏng). Thêm zip mới = thêm một dòng.
+// Allowed data zips: exact path + pinned sha256 (one changed byte fails). A new zip = one more line here.
+const ZIP_DUOC_PHEP = {
+  "du-lieu/du-lieu-atx-lon.zip": "3790ae15ec3160fccd1ea70b5720eba5912b56b9c54ac8bc2fb37f955d67be84",
+};
+const duocPhep = f => f in ZIP_DUOC_PHEP && require("crypto").createHash("sha256").update(fs.readFileSync(path.join(ROOT, f))).digest("hex") === ZIP_DUOC_PHEP[f];
 const BIN_EXT = /\.(exe|dll|so|dylib|o|a|obj|lib|wasm|elf|bin|gguf|safetensors|pt|onnx|zip|gz|tgz|xz|7z|rar|jar|class|apk|aab|png|jpe?g|gif|webp|ico|pdf|mp[34]|wav|ogg)$/i;
 for (const f of files) {
+  if (f in ZIP_DUOC_PHEP) { if (!duocPhep(f)) fail(3, `zip dữ liệu sai sha256 / data zip sha256 mismatch: ${f}`); continue; }
   const b = fs.readFileSync(path.join(ROOT, f));
   if (BIN_EXT.test(f)) fail(3, `tệp nhị phân / binary file: ${f}`);
   if (b.includes(0)) fail(3, `tệp có byte 0 (nhị phân) / file contains a zero byte: ${f}`);
   if (b.length > 1 << 20) fail(3, `tệp quá 1 MiB / file over 1 MiB: ${f}`);
 }
-const binHist = git("log", "--all", "--numstat", "--format=").split("\n").filter(l => l.startsWith("-\t-\t"));
+const binHist = git("log", "--all", "--numstat", "--format=").split("\n").filter(l => l.startsWith("-\t-\t") && !(l.slice(4) in ZIP_DUOC_PHEP));
 if (binHist.length) fail(3, `lịch sử git có tệp nhị phân / git history has binary files: ${binHist.map(l => l.slice(4)).slice(0, 5).join(", ")}`);
 console.log("   ✓ không có tệp nhị phân, cả trong lịch sử / no binary files, history included");
 
