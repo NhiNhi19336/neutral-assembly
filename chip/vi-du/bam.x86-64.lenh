@@ -1,0 +1,44 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+# x86-64 Linux: băm FNV-1a 64 bit chuỗi "xin chao @_x", in 16 chữ số hệ 16 rồi thoát mã 0.
+# h = 14695981039346656037; với mỗi byte: h = (h xor byte) * 1099511628211 (mod 2^64).
+@184 0 14695981039346656037   # movabs rax, gốc FNV
+@184 8 1099511628211          # movabs r8, số nguyên tố FNV
+@184 6 chu        # movabs rsi, chu
+@0:1 lap
+@15:182 2 [6+0]   # movzx rdx, byte [rsi]
+@133 2 2          # test rdx, rdx
+@15:132 xong      # je xong
+@49 0 2           # xor rax, rdx
+@15:175 0 8       # imul rax, r8
+@255:0 6          # inc rsi
+@233 lap
+@0:1 xong
+@184 7 bo_dem     # movabs rdi, bo_dem
+@199:0 9 16       # mov r9, 16
+@0:1 hex_lap
+@193:0 0 4        # rol rax, 4        (4 bit cao nhất xuống thấp nhất)
+@137 2 0          # mov rdx, rax
+@131:4 2 15       # and rdx, 15
+@184 1 so_hex     # movabs rcx, so_hex
+@1 1 2            # add rcx, rdx
+@15:182 2 [1+0]   # movzx rdx, byte [rcx]
+@136 [7+0] 2      # mov [rdi], dl
+@255:0 7          # inc rdi
+@255:1 9          # dec r9
+@15:133 hex_lap
+@198:0 [7+0] 10   # mov byte [rdi], 10 ("\n")
+@184 6 bo_dem     # movabs rsi, bo_dem
+@199:0 2 17       # mov rdx, 17
+@199:0 7 1
+@199:0 0 1        # write
+@15:5
+@199:0 7 0
+@199:0 0 60       # exit(0)
+@15:5
+@0:1 chu          # "xin chao @_x" rồi byte 0
+@0:2 120 105 110 32 99 104 97 111 32 64 95 120 0
+@0:1 so_hex       # "0123456789abcdef"
+@0:2 48 49 50 51 52 53 54 55 56 57 97 98 99 100 101 102
+@0:1 bo_dem
+@0:2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0

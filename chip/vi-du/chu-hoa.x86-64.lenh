@@ -1,0 +1,29 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+# x86-64 Linux: đổi chữ thường a..z sang chữ hoa ngay trong bộ nhớ, đọc từng byte tới byte 0, in ra, thoát với mã = số byte (24).
+@184 6 chu        # movabs rsi, chu
+@137 7 6          # mov rdi, rsi
+@0:1 lap
+@128:7 [7+0] 0    # cmp byte [rdi], 0
+@15:132 het       # je het
+@15:182 0 [7+0]   # movzx rax, byte [rdi]
+@131:5 0 97       # sub rax, 97       ("a")
+@131:7 0 25       # cmp rax, 25
+@15:135 bo_qua    # ja bo_qua         (không phải a..z, so không dấu)
+@131:0 0 65       # add rax, 65       ("A")
+@136 [7+0] 0      # mov [rdi], al
+@0:1 bo_qua
+@255:0 7          # inc rdi
+@233 lap          # jmp lap
+@0:1 het
+@137 2 7          # mov rdx, rdi
+@41 2 6           # sub rdx, rsi      (số byte)
+@137 3 2          # mov rbx, rdx
+@199:0 7 1
+@199:0 0 1        # write
+@15:5
+@137 7 3          # mov rdi, rbx
+@199:0 0 60       # exit(số byte)
+@15:5
+@0:1 chu          # "xin chao, the gioi @_x!\n" rồi byte 0
+@0:2 120 105 110 32 99 104 97 111 44 32 116 104 101 32 103 105 111 105 32 64 95 120 33 10 0

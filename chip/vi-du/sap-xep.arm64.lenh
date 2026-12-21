@@ -1,0 +1,86 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+# ARM64 Linux: sắp xếp 8 số có dấu (nổi bọt, đổi chỗ bằng csel, ô nhớ [x19 + x22*8]), in "-7 -3 0 1 5 12 42 99", thoát mã 0.
+# Dấu âm: asr #63 rồi tbz bit 63; trị tuyệt đối: eor rồi sub với mặt nạ dấu.
+@42 19 mang       # adr x19, mang
+@12 0 5 0         # movz x0, #5
+@23 0 [19+0]      # str x0, [x19]
+@14 0 2 0         # movn x0, #2       (-3)
+@23 0 [19+8]
+@12 0 12 0
+@23 0 [19+16]
+@23 31 [19+24]    # str xzr, [x19, #24]   (0)
+@14 0 6 0         # movn x0, #6       (-7)
+@23 0 [19+32]
+@12 0 99 0
+@23 0 [19+40]
+@12 0 1 0
+@23 0 [19+48]
+@12 0 42 0
+@23 0 [19+56]
+@12 21 7 0        # movz x21, #7      (số lượt)
+@0:1 luot
+@12 22 0 0        # movz x22, #0      (chỉ số)
+@0:1 cap
+@8 23 22 1        # add x23, x22, #1
+@65 0 19 22       # ldr x0, [x19, x22, lsl #3]
+@65 1 19 23       # ldr x1, [x19, x23, lsl #3]
+@4 31 0 1         # cmp x0, x1
+@39 2 1 0 12      # csel x2, x1, x0, gt   (số nhỏ)
+@39 3 0 1 12      # csel x3, x0, x1, gt   (số lớn)
+@66 2 19 22       # str x2, [x19, x22, lsl #3]
+@66 3 19 23       # str x3, [x19, x23, lsl #3]
+@6 22 31 23       # mov x22, x23
+@11 31 22 7       # cmp x22, #7
+@32 1 cap         # b.ne cap
+@9 21 21 1        # sub x21, x21, #1
+@34 21 luot       # cbnz x21, luot
+@12 20 8 0        # movz x20, #8      (còn lại)
+@12 22 0 0
+@0:1 in_het
+@65 0 19 22       # ldr x0, [x19, x22, lsl #3]
+@12 1 32 0        # x1 = 32 (" ")
+@12 9 10 0        # x9 = 10 ("\n")
+@11 31 20 1       # cmp x20, #1
+@39 1 9 1 0       # csel x1, x9, x1, eq
+@31 in_so         # bl in_so
+@8 22 22 1
+@9 20 20 1
+@34 20 in_het
+@12 0 0 0
+@12 8 93 0        # exit(0)
+@38 0
+@0:1 in_so        # x0 = số có dấu, w1 = byte theo sau
+@42 2 cuoi_so     # adr x2, cuoi_so
+@25 1 [2+0]       # strb w1, [x2]
+@52 3 0 63        # asr x3, x0, #63   (mặt nạ dấu: 0 hay -1)
+@7 4 0 3          # eor x4, x0, x3
+@2 4 4 3          # sub x4, x4, x3    (trị tuyệt đối)
+@12 5 10 0        # movz x5, #10
+@0:1 in_lap
+@18 6 4 5         # udiv x6, x4, x5
+@16 7 6 5 4       # msub x7, x6, x5, x4
+@8 7 7 48         # add x7, x7, #48
+@9 2 2 1          # sub x2, x2, #1
+@25 7 [2+0]       # strb w7, [x2]
+@6 4 31 6         # mov x4, x6
+@34 4 in_lap
+@55 3 63 in_viet  # tbz x3, #63, in_viet
+@9 2 2 1
+@12 7 45 0        # "-"
+@25 7 [2+0]
+@0:1 in_viet
+@42 3 cuoi_so
+@8 3 3 1
+@2 3 3 2          # x3 = số byte
+@6 1 31 2         # mov x1, x2
+@6 2 31 3         # mov x2, x3
+@12 0 1 0
+@12 8 64 0        # write
+@38 0
+@35 30            # ret
+@0:1 mang
+@0:2 0 0 0 0 0 0 0 0  0 0 0 0 0 0 0 0  0 0 0 0 0 0 0 0  0 0 0 0 0 0 0 0  0 0 0 0 0 0 0 0  0 0 0 0 0 0 0 0  0 0 0 0 0 0 0 0  0 0 0 0 0 0 0 0
+@0:2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+@0:1 cuoi_so
+@0:2 0

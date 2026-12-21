@@ -31,7 +31,8 @@ function mau(chipTen) {
   const x86 = chipTen === "x86-64";
   const reg = x86 ? [0, 1, 4, 5, 7, 8, 12, 13, 15] : [0, 1, 15, 29, 30, 31];
   const nho = x86 ? reg.flatMap(r => [0, 8, -8, 0x12345, -2147483648].map(d => `[${r}${d < 0 ? d : "+" + d}]`))
-    : [0, 1, 15, 30, 31].flatMap(r => [`[${r}]`, `[${r}+8]`, `[${r}+504]`, `[${r}-512]`, `[${r}+4088]`, `[${r}+32760]`]);
+    : [0, 1, 15, 30, 31].flatMap(r => [`[${r}]`, `[${r}+8]`, `[${r}+504]`, `[${r}-512]`, `[${r}+4088]`, `[${r}+32760]`,
+      `[${r}+1]`, `[${r}+2]`, `[${r}+4]`, `[${r}+255]`, `[${r}-256]`, `[${r}+8190]`, `[${r}+16380]`]);
   return {
     r: reg.map(String), m: nho, rm: [...reg.map(String), ...nho],
     i8: ["0", "1", "-1", "127", "-128"], i6: ["0", "2", "31", "63"], i32: ["128", "-129", "4096", "2147483647", "-2147483648"],
@@ -47,7 +48,8 @@ function sinhBai(chipTen, chip = CHIP[chipTen]) {
   for (const e of chip.bang) {
     let loai = chip.TOAN_HANG[e.kieu].map(l => M[l]);
     // Những ca trình hợp ngữ chuẩn tự đổi sang dạng ngắn hơn (cùng nghĩa, khác byte): bỏ khỏi bài so, ghi trong chip/README.md.
-    if (e.kieu === "rm_i32" && e.op[0] === 0x81) loai = [loai[0].filter(t => t !== "0"), loai[1]];   // rax có dạng tích lũy 05/0D/...
+    if (e.kieu === "rm_i32" && (e.op[0] === 0x81 || e.op[0] === 0xf7)) loai = [loai[0].filter(t => t !== "0"), loai[1]];   // rax có dạng tích lũy 05/0D/.../A9
+    if (e.kieu === "rm8_i8") loai = [loai[0].filter(t => t !== "0"), loai[1]];                   // al có dạng tích lũy 3C
     if (e.kieu === "rm_sh") loai = [loai[0], loai[1].filter(t => t !== "1")];                     // dịch 1 có dạng D1
     if (e.kieu === "rm_i32" && e.op[0] === 0xc7) loai = [loai[0], [...loai[1], "0", "-1"]];
     const n = Math.max(...loai.map(l => l.length), 1);
@@ -60,8 +62,9 @@ function sinhBai(chipTen, chip = CHIP[chipTen]) {
 }
 
 // Ghép cả bài bằng hai cách và so. Trả { cong_cu, so_lenh, loi: [mô tả], bo: số lệnh bị bộ ghép từ chối (ràng buộc của chip) }.
-function soKhop(chipTen, chip = CHIP[chipTen]) {
-  const cc = congCu(chipTen), oc = objcopy();
+// tuy.cc: trình hợp ngữ khác (dùng cho so chéo); tuy.boLoad: bỏ dòng có {load} (LLVM không có tiền tố này).
+function soKhop(chipTen, chip = CHIP[chipTen], tuy = {}) {
+  const cc = tuy.cc !== undefined ? tuy.cc : congCu(chipTen), oc = objcopy();
   if (!cc || !oc) return { bo_qua: `thiếu trình hợp ngữ hoặc objcopy cho ${chipTen}` };
   const bai = [];
   for (const d of sinhBai(chipTen, chip)) {
@@ -77,6 +80,7 @@ function soKhop(chipTen, chip = CHIP[chipTen]) {
       return l === "nhan" ? t : l === "i64" ? t : Number(t);
     });
     const viet = d => chipTen === "x86-64" ? chip.att(d.e, opsChuan(d)) : chip.asm(d.e, opsChuan(d));
+    if (tuy.boLoad) for (let i = bai.length - 1; i >= 0; i--) if (viet(bai[i]).includes("{load}")) bai.splice(i, 1);
     const s = ["dau:", ...bai.map(viet), "cuoi:", ""].join("\n");
     fs.writeFileSync(path.join(tmp, "a.s"), (chipTen === "x86-64" ? "\t.text\n" : "\t.text\n") + s);
     try { cc.dich(path.join(tmp, "a.s"), path.join(tmp, "a.o")); }
@@ -96,16 +100,33 @@ function soKhop(chipTen, chip = CHIP[chipTen]) {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
-module.exports = { sinhBai, soKhop, congCu };
+// So chéo với LLVM (llvm-mc) cho cả hai chip, độc lập với GNU as. x86-64 bỏ các dòng {load} (thanh ghi với thanh ghi ở dạng r, r/m);
+// mỗi dạng đó vẫn được so qua các dòng có ô nhớ.
+function llvmMc(chipTen) {
+  const triple = chipTen === "x86-64" ? "x86_64-linux-gnu" : "aarch64-linux-gnu";
+  for (const m of ["llvm-mc", ...[22, 21, 20, 19, 18, 17, 16, 15, 14].map(v => "llvm-mc-" + v)])
+    if (co(m)) return { ten: m, dich: (s, o) => cp.execFileSync(m, ["-triple=" + triple, "-filetype=obj", "-o", o, s], { stdio: "pipe" }) };
+  return null;
+}
+const soCheo = (chipTen, chip = CHIP[chipTen]) => soKhop(chipTen, chip, { cc: llvmMc(chipTen), boLoad: chipTen === "x86-64" });
+
+module.exports = { sinhBai, soKhop, soCheo, congCu };
 
 if (require.main === module) {
   let hong = false;
   for (const c of Object.keys(CHIP)) {
     const r = soKhop(c);
     if (r.bo_qua) { console.log(`${c}: bỏ qua, ${r.bo_qua}`); continue; }
+    if (r.so_dang !== CHIP[c].bang.length) r.loi.push(`chỉ ${r.so_dang}/${CHIP[c].bang.length} dạng vào bài so (bộ ghép từ chối mọi mẫu của dạng còn lại)`);
     console.log(`${c}: ${r.so_lenh} lệnh, ${r.so_dang} dạng, so với ${r.cong_cu}: ${r.loi.length ? "HỎNG" : "khớp từng byte"}`);
     r.loi.forEach(l => console.log("   " + l));
     if (r.loi.length) hong = true;
+    const r2 = soCheo(c);
+    if (r2.bo_qua) { console.log(`${c}: so chéo bỏ qua, ${r2.bo_qua}`); continue; }
+    if (r2.so_dang !== CHIP[c].bang.length) r2.loi.push(`chỉ ${r2.so_dang}/${CHIP[c].bang.length} dạng vào bài so chéo`);
+    console.log(`${c}: so chéo ${r2.so_lenh} lệnh, ${r2.so_dang} dạng, với ${r2.cong_cu}: ${r2.loi.length ? "HỎNG" : "khớp từng byte"}`);
+    r2.loi.forEach(l => console.log("   " + l));
+    if (r2.loi.length) hong = true;
   }
   process.exitCode = hong ? 1 : 0;
 }

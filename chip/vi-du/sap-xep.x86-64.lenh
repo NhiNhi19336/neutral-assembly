@@ -1,0 +1,84 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+# x86-64 Linux: sắp xếp 8 số có dấu (nổi bọt, đổi chỗ bằng cmovg), in "-7 -3 0 1 5 12 42 99" rồi thoát mã 0.
+# Dấu âm lấy bằng sets + movzx, trị tuyệt đối bằng neg + cmovs, dấu cách hay xuống dòng chọn bằng cmove.
+@184 3 mang       # movabs rbx, mang
+@199:0 [3+0] 5    # mov qword [rbx], 5
+@199:0 [3+8] -3
+@199:0 [3+16] 12
+@199:0 [3+24] 0
+@199:0 [3+32] -7
+@199:0 [3+40] 99
+@199:0 [3+48] 1
+@199:0 [3+56] 42
+@199:0 13 7       # mov r13, 7        (số lượt)
+@0:1 luot
+@184 3 mang
+@199:0 14 7       # mov r14, 7        (số cặp)
+@0:1 cap
+@139 0 [3+0]      # mov rax, [rbx]
+@139 2 [3+8]      # mov rdx, [rbx+8]
+@137 8 0          # mov r8, rax
+@57 0 2           # cmp rax, rdx
+@15:79 0 2        # cmovg rax, rdx    (số nhỏ)
+@15:79 2 8        # cmovg rdx, r8     (số lớn)
+@137 [3+0] 0      # mov [rbx], rax
+@137 [3+8] 2      # mov [rbx+8], rdx
+@131:0 3 8        # add rbx, 8
+@255:1 14         # dec r14
+@15:133 cap       # jne cap
+@255:1 13         # dec r13
+@15:133 luot
+@184 3 mang       # in từng số
+@199:0 14 8
+@0:1 in_het
+@139 7 [3+0]      # mov rdi, [rbx]
+@199:0 8 10       # mov r8, 10        ("\n")
+@199:0 6 32       # mov rsi, 32       (" ")
+@131:7 14 1       # cmp r14, 1
+@15:68 6 8        # cmove rsi, r8     (số cuối thì xuống dòng)
+@232 in_so        # call in_so
+@131:0 3 8
+@255:1 14
+@15:133 in_het
+@199:0 7 0
+@199:0 0 60       # exit(0)
+@15:5
+@0:1 in_so        # rdi = số có dấu, sil = byte theo sau
+@184 9 cuoi_so    # movabs r9, cuoi_so
+@136 [9+0] 6      # mov [r9], sil     (cần tiền tố REX 0x40)
+@137 0 7          # mov rax, rdi
+@133 0 0          # test rax, rax
+@15:152 12        # sets r12b
+@15:182 12 12     # movzx r12, r12b
+@137 8 0          # mov r8, rax
+@247:3 8          # neg r8
+@133 0 0          # test rax, rax
+@15:72 0 8        # cmovs rax, r8     (trị tuyệt đối)
+@199:0 1 10       # mov rcx, 10
+@0:1 in_lap
+@49 2 2           # xor rdx, rdx
+@247:6 1          # div rcx
+@131:0 2 48       # add rdx, 48
+@255:1 9          # dec r9
+@136 [9+0] 2      # mov [r9], dl
+@133 0 0
+@15:133 in_lap
+@133 12 12        # test r12, r12
+@15:132 in_viet   # je in_viet
+@255:1 9
+@198:0 [9+0] 45   # mov byte [r9], 45 ("-")
+@0:1 in_viet
+@184 2 cuoi_so
+@255:0 2          # inc rdx
+@41 2 9           # sub rdx, r9       (số byte)
+@137 6 9          # mov rsi, r9
+@199:0 7 1
+@199:0 0 1        # write
+@15:5             # syscall (đổi rcx, r11)
+@195
+@0:1 mang
+@0:2 0 0 0 0 0 0 0 0  0 0 0 0 0 0 0 0  0 0 0 0 0 0 0 0  0 0 0 0 0 0 0 0  0 0 0 0 0 0 0 0  0 0 0 0 0 0 0 0  0 0 0 0 0 0 0 0  0 0 0 0 0 0 0 0
+@0:2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+@0:1 cuoi_so
+@0:2 0

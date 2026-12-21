@@ -1,0 +1,26 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+# ARM64 Linux: đổi chữ thường a..z sang chữ hoa ngay trong bộ nhớ (ô nhớ [x1 + x2]), in ra, thoát với mã = số byte (24).
+@42 1 chu         # adr x1, chu
+@12 2 0 0         # movz x2, #0
+@0:1 lap
+@67 3 1 2         # ldrb w3, [x1, x2]
+@33 3 het         # cbz x3, het
+@9 4 3 97         # sub x4, x3, #97   ("a")
+@11 31 4 25       # cmp x4, #25
+@32 8 bo_qua      # b.hi bo_qua       (không phải a..z, so không dấu)
+@9 3 3 32         # sub x3, x3, #32
+@68 3 1 2         # strb w3, [x1, x2]
+@0:1 bo_qua
+@8 2 2 1          # add x2, x2, #1
+@30 lap           # b lap
+@0:1 het
+@6 19 31 2        # mov x19, x2       (số byte)
+@12 0 1 0
+@12 8 64 0        # write(1, x1, x2)
+@38 0
+@6 0 31 19        # mov x0, x19
+@12 8 93 0        # exit(số byte)
+@38 0
+@0:1 chu          # "xin chao, the gioi @_x!\n" rồi byte 0
+@0:2 120 105 110 32 99 104 97 111 44 32 116 104 101 32 103 105 111 105 32 64 95 120 33 10 0

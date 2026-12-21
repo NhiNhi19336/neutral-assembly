@@ -28,8 +28,8 @@ Cần Node 18+; bài ARM64 và x86-64 cần thêm `clang` và `ld.lld`. / Node 1
 - Ba lớp khó tính: hợp đồng hàm, thử ngẫu nhiên hàng loạt, kiểm tĩnh (`docs/LIB.md`, mục Strict checks).
 - `npm run kiem-het`: một lệnh kiểm hết, cũng chạy trong CI (bỏ bước bài thử vì CI chạy riêng).
 
-- Dự án phụ `chip/` (`chip/README.md`): viết thẳng lệnh x86-64 (56 dạng) và ARM64 (42 dạng), tách khỏi lõi, so từng byte với GNU as, ví dụ chạy thật.
-  Side project `chip/`: direct x86-64 and ARM64 instructions, separate from the core, checked byte for byte against GNU as.
+- Dự án phụ `chip/` (`chip/README.md`): viết thẳng lệnh x86-64 (130 dạng) và ARM64 (73 dạng), tách khỏi lõi, so từng byte với GNU as và llvm-mc, 7 ví dụ chạy thật.
+  Side project `chip/`: direct x86-64 and ARM64 instructions, separate from the core, checked byte for byte against GNU as and llvm-mc.
 - Dự án phụ `luong-tu/` (`luong-tu/README.md`): mô phỏng mạch lượng tử nhỏ viết bằng @_x (tối đa 20 qubit), kiểm bằng toán và so mô hình JS độc lập. Mô phỏng trên máy thường, không phải lượng tử thật.
   Side project `luong-tu/`: a small quantum circuit simulator written in @_x, checked with math and an independent JS model.
 - Dự án phụ `verilog/` (`verilog/README.md`): lõi Verilog chạy byte WASM tập i32, i64, có `br_table`, `call_indirect`; mô phỏng Icarus khớp Node và bộ thử chính thức (`i32.wast`, `i64.wast`, phần lớn `br_table.wast`, `call_indirect.wast`), lỗi cài đều bị bắt; đẳng thức chia chứng theo quy nạp bằng Yosys; tổng hợp thử được.
@@ -44,7 +44,7 @@ Theo thứ tự nên làm / roughly in order:
 2. Thêm hàm cho `big` nếu cần, sửa trong `tools/tao-so-lon.js` rồi `npm run so-lon`: ví dụ gcd, lũy thừa theo modulo, căn bậc hai nguyên. Mỗi hàm mới cần mô hình BigInt trong `tests/lib.test.js` (hàm `bigModel`).
    More `big` functions if needed (gcd, modular power, integer square root): edit the generator, add a BigInt model in the test.
 3. Thử trên máy khác: Termux, Raspberry Pi, trang 16K/64K, wasm3, WAMR, Wasmtime.
-4. `chip/`: thêm dạng (ô nhớ có chỉ số, số thực), vỏ PE cho Windows, so x86-64 với trình hợp ngữ thứ hai.
+4. `chip/`: thêm dạng (ô nhớ có chỉ số ở x86-64, lệnh 32 bit, số thực), vỏ PE cho Windows, chương trình chạy dùng tới các dạng mới còn lại.
 5. `luong-tu/`: thử dịch ra ARM64, x86-64; đo sai số với mạch rất dài; nếu cần thêm cổng (Rx, Ry, SWAP, Toffoli) thì thêm cả vào `tham-chieu.js`.
 6. `verilog/`: biến toàn cục, `memory.size/grow`; lọc thêm ca từ `br.wast`, `block.wast`; bộ chia nhiều nhịp và RAM đọc đồng bộ để nạp FPGA thật (mục Chưa làm trong `verilog/README.md`).
    `verilog/`: globals, memory.size/grow, more testsuite files, a multi-cycle divider and synchronous RAM for a real FPGA.

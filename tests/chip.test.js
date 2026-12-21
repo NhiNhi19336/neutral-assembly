@@ -7,7 +7,7 @@
 const test = require("node:test"), assert = require("node:assert");
 const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");
 const { CHIP, ghep, elf } = require("../chip/ghep.js");
-const { soKhop } = require("../chip/kiem.js");
+const { soKhop, soCheo } = require("../chip/kiem.js");
 const { run } = require("../tools/gia-lap-arm64.js");
 const VI = path.join(__dirname, "..", "chip", "vi-du");
 const co = c => { try { cp.execFileSync("sh", ["-c", `command -v ${c}`], { stdio: "pipe" }); return true; } catch { return false; } };
@@ -20,14 +20,24 @@ for (const c of Object.keys(CHIP)) {
     assert.strictEqual(r.so_dang, CHIP[c].bang.length, "có dạng chưa vào bài so");
     assert.deepStrictEqual(r.loi, []);
   });
+  test(`${c}: so chéo với LLVM (llvm-mc)`, t => {
+    const r = soCheo(c);
+    if (r.bo_qua) return t.skip(r.bo_qua);
+    t.diagnostic(`${r.so_lenh} lệnh, ${r.so_dang} dạng, ${r.cong_cu}`);
+    assert.strictEqual(r.so_dang, CHIP[c].bang.length, "có dạng chưa vào bài so chéo");
+    assert.deepStrictEqual(r.loi, []);
+  });
 }
 
 // Cài lỗi cố ý: đổi một bit trong bảng, hoặc làm hỏng byte cuối của một dạng; bài so phải báo hỏng đúng dạng đó.
 const hong = (chip, so, sua) => ({ ...chip, bang: chip.bang.map(e => e.so === so ? sua({ ...e }) : e) });
 const lech = (chip, so) => ({ ...chip, ma: (e, o, c) => { const b = chip.ma(e, o, c); if (e.so === so) b[b.length - 1] ^= 1; return b; } });
 const CAI = {
-  "x86-64": [["@41", c => hong(c, "@41", e => (e.op = [0x2b], e))], ["@129:5", c => hong(c, "@129:5", e => (e.k = 4, e))], ["@15:132", c => lech(c, "@15:132")], ["@80", c => lech(c, "@80")]],
-  arm64: [["@1", c => hong(c, "@1", e => (e.goc ^= 1 << 21, e))], ["@28", c => hong(c, "@28", e => (e.goc ^= 1 << 23, e))], ["@32", c => lech(c, "@32")], ["@42", c => lech(c, "@42")]],
+  "x86-64": [["@41", c => hong(c, "@41", e => (e.op = [0x2b], e))], ["@129:5", c => hong(c, "@129:5", e => (e.k = 4, e))], ["@15:132", c => lech(c, "@15:132")], ["@80", c => lech(c, "@80")],
+    ["@15:182", c => hong(c, "@15:182", e => (e.op = [0x0f, 0xb7], e))], ["@15:79", c => hong(c, "@15:79", e => (e.op = [0x0f, 0x4e], e))],
+    ["@136", c => lech(c, "@136")], ["@211:4", c => hong(c, "@211:4", e => (e.k = 5, e))]],
+  arm64: [["@1", c => hong(c, "@1", e => (e.goc ^= 1 << 21, e))], ["@28", c => hong(c, "@28", e => (e.goc ^= 1 << 23, e))], ["@32", c => lech(c, "@32")], ["@42", c => lech(c, "@42")],
+    ["@50", c => hong(c, "@50", e => (e.goc ^= 1 << 30, e))], ["@55", c => lech(c, "@55")], ["@65", c => hong(c, "@65", e => (e.goc ^= 1 << 12, e))], ["@70", c => lech(c, "@70")]],
 };
 for (const [c, ds] of Object.entries(CAI)) for (const [so, f] of ds) {
   test(`${c}: lỗi cài vào ${so} bị bắt`, t => {
@@ -39,7 +49,11 @@ for (const [c, ds] of Object.entries(CAI)) for (const [so, f] of ds) {
 }
 
 // Ví dụ chạy thật: x86-64 chạy thẳng nếu máy là Linux x86-64; ARM64 chạy trong bộ giả lập, qemu-aarch64 nếu có, và thẳng nếu máy là Linux ARM64.
-const MONG = { chao: { out: "xin chao\n", code: 0 }, fib: { out: "", code: 55 }, tong: { out: "", code: 15 } };
+// bam: FNV-1a 64 bit của "xin chao @_x", tính độc lập bằng BigInt ở dưới.
+const fnv = s => { let h = 0xcbf29ce484222325n; for (const c of Buffer.from(s)) h = BigInt.asUintN(64, (h ^ BigInt(c)) * 0x100000001b3n); return h.toString(16).padStart(16, "0"); };
+const MONG = { chao: { out: "xin chao\n", code: 0 }, fib: { out: "", code: 55 }, tong: { out: "", code: 15 },
+  "de-quy": { out: "6765\n", code: 0 }, "sap-xep": { out: "-7 -3 0 1 5 12 42 99\n", code: 0 },
+  "chu-hoa": { out: "XIN CHAO, THE GIOI @_X!\n", code: 24 }, bam: { out: fnv("xin chao @_x") + "\n", code: 0 } };
 const chayThat = (file, chip) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "atx-chip-")), f = path.join(tmp, "a.elf");
   try { fs.writeFileSync(f, elf(chip, ghep(chip, fs.readFileSync(file, "utf8")).ma), { mode: 0o755 }); return cp.spawnSync(f, { encoding: "utf8" }); }
@@ -72,7 +86,11 @@ test("bộ ghép từ chối mã sai, báo đúng dòng", () => {
     ["x86-64", "@131:0 0 128", /ngoài -128..127/], ["x86-64", "@141 0 1", /ô nhớ/], ["x86-64", "\n@233 dau", /dòng 2: không có nhãn "dau"/],
     ["x86-64", "@0:1 a\n@0:1 a", /trùng/], ["x86-64", "@0:9 a", /chỉ thị lạ/], ["x86-64", "@0:2 256", /ngoài 0..255/],
     ["arm64", "@27 1 1 [2+8]", /khác nhau/], ["arm64", "@28 1 2 [1-16]", /gốc phải khác/], ["arm64", "@22 0 [1+4]", /chia hết 8/],
-    ["arm64", "@0:2 1\n@41", /thẳng hàng/], ["arm64", "@12 0 1 8", /dịch phải là/], ["arm64", "@43", /không có trong bảng/],
+    ["arm64", "@0:2 1\n@41", /thẳng hàng/], ["arm64", "@12 0 1 8", /dịch phải là/], ["arm64", "@74", /không có trong bảng/],
+    ["x86-64", "@198:0 0 5", /ô nhớ/], ["x86-64", "@15:182 0 [1+0] 0", /cần 2 toán hạng/],
+    ["arm64", "@57 0 a\n@0:2 1\n@0:1 a\n@0:2 0 0 0", /bội của 4/], ["arm64", "@33 0 a\n@0:2 1 2\n@0:1 a", /bội của 4/],
+    ["arm64", "@69 0 [1+256]", /-256 tới 255/], ["arm64", "@69 1 [1-16]", /gốc phải khác/], ["arm64", "@58 0 [1+2]", /chia hết 4/],
+    ["arm64", "@55 0 64 a\n@0:1 a", /ngoài 0..63/],
   ];
   for (const [c, src, re] of sai) assert.throws(() => ghep(c, src), re, `${c}: ${src}`);
 });

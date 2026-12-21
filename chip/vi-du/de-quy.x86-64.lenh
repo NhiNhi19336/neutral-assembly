@@ -1,0 +1,49 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+# x86-64 Linux: fib(20) đệ quy (gọi gián tiếp qua thanh ghi, push/pop, call/ret), in số thập phân "6765" rồi thoát mã 0.
+# Thanh ghi: 0 rax, 1 rcx, 2 rdx, 3 rbx, 4 rsp, 5 rbp, 6 rsi, 7 rdi, 8..15 r8..r15. Byte: 2 dl.
+@199:0 7 20       # mov rdi, 20
+@184 1 fib        # movabs rcx, fib
+@255:2 1          # call rcx          (gọi gián tiếp)
+@137 3 0          # mov rbx, rax      (kết quả)
+@184 6 cuoi_so    # movabs rsi, cuoi_so
+@198:0 [6+0] 10   # mov byte [rsi], 10   ("\n")
+@137 0 3          # mov rax, rbx
+@199:0 1 10       # mov rcx, 10
+@0:1 chia
+@49 2 2           # xor rdx, rdx
+@247:6 1          # div rcx           (rax = thương, rdx = dư)
+@131:0 2 48       # add rdx, 48       ("0")
+@255:1 6          # dec rsi
+@136 [6+0] 2      # mov [rsi], dl
+@133 0 0          # test rax, rax
+@15:133 chia      # jne chia
+@184 2 cuoi_so    # movabs rdx, cuoi_so
+@255:0 2          # inc rdx
+@41 2 6           # sub rdx, rsi      (số byte)
+@199:0 7 1        # mov rdi, 1        (stdout)
+@199:0 0 1        # mov rax, 1        (write)
+@15:5             # syscall
+@199:0 7 0
+@199:0 0 60       # exit(0)
+@15:5
+@0:1 fib          # rdi = n, trả rax = fib(n)
+@131:7 7 2        # cmp rdi, 2
+@15:140 nho       # jl nho
+@80 3             # push rbx
+@80 7             # push rdi
+@255:1 7          # dec rdi
+@232 fib          # call fib
+@137 3 0          # mov rbx, rax
+@88 7             # pop rdi
+@131:5 7 2        # sub rdi, 2
+@232 fib
+@1 0 3            # add rax, rbx
+@88 3             # pop rbx
+@195              # ret
+@0:1 nho
+@137 0 7          # mov rax, rdi
+@195
+@0:2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0    # chỗ chứa chữ số
+@0:1 cuoi_so
+@0:2 0

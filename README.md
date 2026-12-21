@@ -162,7 +162,7 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 - `docs/LIB.md`: thư viện chuẩn, danh sách hàm, đã kiểm gì, chưa kiểm gì
 - `docs/TIEP-THEO.md`: đã xong gì, còn gì, lệnh nào để kiểm (cho lần quay lại)
 - `docs/RUI-RO.md`: nhật ký rủi ro từng bước và những gì còn chưa kiểm được
-- `chip/`: dự án phụ, tách khỏi lõi: viết thẳng lệnh x86-64 (56 dạng) và ARM64 (42 dạng) bằng số, mỗi chip một bảng, chương trình không mang qua chip khác được; so từng byte với GNU as. Xem `chip/README.md`
+- `chip/`: dự án phụ, tách khỏi lõi: viết thẳng lệnh x86-64 (130 dạng) và ARM64 (73 dạng) bằng số, mỗi chip một bảng (hợp ngữ riêng từng CPU, không phải lõi trung lập), chương trình không mang qua chip khác được; so từng byte với GNU as và llvm-mc. Xem `chip/README.md`
 
 ## Kiểm độ chính xác thế nào
 

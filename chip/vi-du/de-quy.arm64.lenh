@@ -1,0 +1,49 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+# ARM64 Linux: fib(20) đệ quy (gọi gián tiếp blr, lưu x30 bằng str ghi lại trước), in "6765" rồi thoát mã 0.
+# Thanh ghi 0..30 = x0..x30, 31 = sp hoặc xzr tùy chỗ. Số 10 nạp từ nhãn (ldr theo nhãn).
+@12 0 20 0        # movz x0, #20
+@42 9 fib         # adr x9, fib
+@37 9             # blr x9            (gọi gián tiếp)
+@57 10 muoi       # ldr x10, muoi     (x10 = 10)
+@42 1 cuoi_so     # adr x1, cuoi_so
+@12 4 10 0        # movz x4, #10
+@25 4 [1+0]       # strb w4, [x1]     ("\n")
+@0:1 chia
+@18 3 0 10        # udiv x3, x0, x10
+@16 4 3 10 0      # msub x4, x3, x10, x0   (dư)
+@8 4 4 48         # add x4, x4, #48
+@9 1 1 1          # sub x1, x1, #1
+@25 4 [1+0]       # strb w4, [x1]
+@6 0 31 3         # mov x0, x3
+@34 0 chia        # cbnz x0, chia
+@42 2 cuoi_so     # adr x2, cuoi_so
+@8 2 2 1          # add x2, x2, #1
+@2 2 2 1          # sub x2, x2, x1    (số byte)
+@12 0 1 0         # x0 = 1 (stdout)
+@12 8 64 0        # x8 = 64 (write)
+@38 0             # svc #0
+@12 0 0 0
+@12 8 93 0        # exit(0)
+@38 0
+@0:1 fib          # x0 = n, trả x0 = fib(n)
+@11 31 0 2        # cmp x0, #2
+@32 11 nho        # b.lt nho
+@69 30 [31-16]    # str x30, [sp, #-16]!
+@28 19 20 [31-16] # stp x19, x20, [sp, #-16]!
+@6 19 31 0        # mov x19, x0
+@9 0 0 1          # sub x0, x0, #1
+@31 fib           # bl fib
+@6 20 31 0        # mov x20, x0
+@9 0 19 2         # sub x0, x19, #2
+@31 fib
+@1 0 0 20         # add x0, x0, x20
+@29 19 20 [31+16] # ldp x19, x20, [sp], #16
+@70 30 [31+16]    # ldr x30, [sp], #16
+@0:1 nho
+@35 30            # ret
+@0:1 muoi
+@0:2 10 0 0 0 0 0 0 0
+@0:2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0    # chỗ chứa chữ số
+@0:1 cuoi_so
+@0:2 0

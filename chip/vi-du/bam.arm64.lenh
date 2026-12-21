@@ -1,0 +1,46 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+# ARM64 Linux: băm FNV-1a 64 bit chuỗi "xin chao @_x", in 16 chữ số hệ 16 rồi thoát mã 0.
+# Hai hằng 64 bit nạp từ nhãn (ldr theo nhãn); nhân bằng madd với xzr.
+@57 0 goc_fnv     # ldr x0, goc_fnv
+@57 9 nguyen_to   # ldr x9, nguyen_to
+@42 1 chu         # adr x1, chu
+@0:1 lap
+@24 2 [1+0]       # ldrb w2, [x1]
+@33 2 xong        # cbz x2, xong
+@7 0 0 2          # eor x0, x0, x2
+@15 0 0 9 31      # madd x0, x0, x9, xzr   (nhân)
+@8 1 1 1          # add x1, x1, #1
+@30 lap
+@0:1 xong
+@42 3 bo_dem      # adr x3, bo_dem
+@42 5 so_hex      # adr x5, so_hex
+@12 4 16 0        # movz x4, #16
+@0:1 hex_lap
+@51 7 0 60        # lsr x7, x0, #60   (4 bit cao nhất)
+@50 0 0 4         # lsl x0, x0, #4
+@67 7 5 7         # ldrb w7, [x5, x7]
+@25 7 [3+0]       # strb w7, [x3]
+@8 3 3 1
+@9 4 4 1
+@34 4 hex_lap     # cbnz x4, hex_lap
+@12 7 10 0
+@25 7 [3+0]       # "\n"
+@12 0 1 0
+@42 1 bo_dem
+@12 2 17 0
+@12 8 64 0        # write(1, bo_dem, 17)
+@38 0
+@12 0 0 0
+@12 8 93 0        # exit(0)
+@38 0
+@0:1 goc_fnv      # 0xcbf29ce484222325, byte thấp trước
+@0:2 37 35 34 132 228 156 242 203
+@0:1 nguyen_to    # 0x100000001b3
+@0:2 179 1 0 0 0 1 0 0
+@0:1 chu          # "xin chao @_x" rồi byte 0
+@0:2 120 105 110 32 99 104 97 111 32 64 95 120 0
+@0:1 so_hex
+@0:2 48 49 50 51 52 53 54 55 56 57 97 98 99 100 101 102
+@0:1 bo_dem
+@0:2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
