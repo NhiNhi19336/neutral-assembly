@@ -37,7 +37,7 @@ function hasTool(t) { return cp.spawnSync("sh", ["-c", `command -v ${t}`]).statu
 function build(defines = []) {                    // dịch lõi một lần / compile the core once
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "atx-v-")), "loi.vvp");
   const r = cp.spawnSync("iverilog", ["-g2005", "-Wall", "-o", out, ...defines.flatMap(d => ["-D", d]),
-    path.join(HERE, "alu.v"), path.join(HERE, "loi.v"), path.join(HERE, "tb.v")], { encoding: "utf8" });
+    path.join(HERE, "chia.v"), path.join(HERE, "alu.v"), path.join(HERE, "loi.v"), path.join(HERE, "tb.v")], { encoding: "utf8" });
   if (r.status !== 0) throw new Error("iverilog lỗi / failed:\n" + r.stderr);
   return out;
 }

@@ -47,5 +47,7 @@ jobs:
         run: node --test tests/verilog.test.js
       - name: Kiểm hình thức bộ tính i32 (Yosys sat)
         run: node verilog/mach.js hinh-thuc
+      - name: Chứng bộ chia (bước, quy nạp 32 và 64 bit, nối, kiểm chéo)
+        run: node verilog/mach.js chia
       - name: Tổng hợp thử lõi cỡ nhỏ (Yosys synth)
         run: node verilog/mach.js tong-hop

@@ -3,11 +3,10 @@
 //
 // Kiểm hình thức bộ tính i32 bằng Yosys sat: mỗi tính chất đúng với MỌI a, b 32 bit (2^64 cặp), không phải vài ca thử.
 // Formal check of the i32 unit with Yosys sat: every property holds for ALL 32-bit a, b (2^64 pairs), not a few samples.
-//   yosys -p "read_verilog -formal verilog/alu.v verilog/hinh-thuc/tinh-chat.v; prep -flatten -top tinh_chat; sat -prove-asserts -verify"
+//   yosys -p "read_verilog -formal verilog/chia.v verilog/alu.v verilog/hinh-thuc/tinh-chat.v; prep -flatten -top tinh_chat; sat -prove-asserts -verify"
 //
-// Chứng thêm: số dư rem_s cùng dấu số bị chia. Chưa chứng / not proven here: đẳng thức chia a = q·b + r ở 32 bit (SAT chạy quá 10 phút chưa xong); phần đó kiểm
-// bằng mô phỏng: i32.wast, ca biên và ngẫu nhiên so với Node. / the division identity at 32 bits (SAT did not finish
-// in 10 minutes); that part is checked by simulation against i32.wast and Node.
+// Chứng thêm: số dư rem_s cùng dấu số bị chia. Đẳng thức chia a = q·b + r chứng riêng theo quy nạp trong hinh-thuc/chia.v.
+// Also: the rem_s remainder has the dividend's sign. The division identity is proven by induction in hinh-thuc/chia.v.
 module tinh_chat (input wire [7:0] op, input wire [31:0] a, input wire [31:0] b);
     `define ALU(n, o, x, y) wire [31:0] n; wire [2:0] n``_t; wire n``_u, n``_k; \
         atx_alu i_``n (.op(o), .a(x), .b(y), .r(n), .trap(n``_t), .unary(n``_u), .known(n``_k));

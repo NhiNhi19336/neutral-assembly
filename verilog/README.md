@@ -11,6 +11,7 @@ tệp .lenh ──(src/ghep.js)──> .wasm ──(verilog/nap.js)──> ROM +
 
 | Tệp | Việc / Role |
 |---|---|
+| `chia.v` | Bộ chia khôi phục tự viết (không dùng `/`, `%` của Verilog), dùng chung cho 4 phép chia / restoring divider, shared by the 4 divisions |
 | `alu.v` | Bộ tính i32 tổ hợp / combinational i32 unit |
 | `loi.v` | Lõi: ngăn xếp giá trị, ngăn xếp khối, ngăn xếp lời gọi, bộ nhớ byte / the core |
 | `nap.js` | Đọc .wasm, kiểm nằm trong tập, ghi tệp hex; ngoài tập thì báo lý do / loader, refuses anything outside the subset |
@@ -18,6 +19,7 @@ tệp .lenh ──(src/ghep.js)──> .wasm ──(verilog/nap.js)──> ROM +
 | `chay.js` | Chạy cùng bộ bài trên lõi và trên Node, so từng lời gọi / runs everything on the core and on Node |
 | `bai/*.lenh` | Bài rẽ nhánh, gọi hàm, bộ nhớ; dòng `# goi:` là lời gọi thử / tests, `# goi:` lines are the calls |
 | `ca-dac-ta.json`, `tao-ca-dac-ta.js` | 374 ca lấy từ `i32.wast` của bộ thử chính thức WebAssembly (commit ghim) / cases from the official testsuite |
+| `hinh-thuc/chia.v` | Chứng bộ chia theo quy nạp / inductive proof of the divider |
 | `hinh-thuc/tinh-chat.v`, `mach.js` | Kiểm hình thức và tổng hợp thử bằng Yosys / formal check and test synthesis with Yosys |
 
 ## Tập lệnh / Subset
@@ -36,6 +38,7 @@ sudo apt-get install iverilog yosys      # Ubuntu 24.04: iverilog 12.0, yosys 0.
 npm run verilog                          # so với Node và i32.wast / compare with Node and i32.wast
 npm run verilog-hinh-thuc                # Yosys sat
 npm run verilog-tong-hop                 # Yosys synth
+node verilog/mach.js chia                # chứng bộ chia / prove the divider
 ```
 
 ## Đã kiểm / Checked
@@ -43,14 +46,16 @@ npm run verilog-tong-hop                 # Yosys synth
 - Icarus Verilog 12.0: 9 886 lời gọi (8 mô-đun) khớp Node từng kết quả và từng loại bẫy; 374/374 ca `i32.wast` khớp kết quả ghi trong bộ thử chính thức. Gồm mọi phép i32 với 18 số biên mỗi vế và số ngẫu nhiên, 3 tệp `bai/`, 4 ví dụ trong `vi-du/` nằm trong tập (4 ví dụ khác ngoài tập, bỏ qua có lý do).
 - 6 lỗi cài cố ý (`-D LOI_CAI_...` trong `alu.v`, `loi.v`) đều bị bắt bằng so kết quả, đúng hàm bị ảnh hưởng: quên bẫy `INT_MIN/-1`, dấu số dư sai, quên mở rộng dấu `load16_s`, `br` làm rơi giá trị, quét quên `if` lồng, không trả ngăn xếp khối khi về.
 - Yosys 0.33 `sat`: 15 tính chất của bộ tính i32 đúng với mọi a, b 32 bit: chỉ 4 phép chia bẫy và đúng điều kiện; `INT_MIN rem_s -1 = 0`; số dư `rem_s` cùng dấu số bị chia; các phép so sánh khớp nhau như quan hệ thứ tự, thứ tự có dấu = không dấu sau khi lật bit dấu; `(a-b)+b = a`; dời lấy mod 32; xoay trái rồi phải trả lại; `popcnt(x)+popcnt(~x) = 32`; `clz`, `ctz` chỉ đúng bit 1 đầu, cuối; mở rộng dấu. Lỗi cài `LOI_CAI_DIV_TRAN`, `LOI_CAI_REM_S` làm phép chứng hỏng.
-- Yosys `synth`: lõi cỡ nhỏ (ROM 256 byte, bộ nhớ 64 byte, ngăn xếp 16) tổng hợp ra 41 517 ô cổng chung, không chốt.
+- Đẳng thức chia, chứng theo quy nạp (`hinh-thuc/chia.v`, Yosys 0.33 `sat`, mỗi phần dưới 12 giây): (1) một bước của bộ chia đúng với mọi đầu vào ở 32 và 64 bit: nếu `A = P + R`, `R < b` thì sau bước vẫn vậy; (2) quy nạp bằng máy (`sat -tempinduct`) trên vòng lặp đúng module bước đó, ở 32 và 64 bit, cả có dấu: khi xong `A = a`, `R < |b|`, `a = ±P + r` theo mô-đun 2^W, số dư cùng dấu số bị chia, với `P = Σ q_k·b·2^k` (định nghĩa `q·b` theo các bit của `q`); (3) bộ chia tổ hợp cho đúng thương, số dư như vòng lặp: kiểm bằng BMC ở 8 bit; (4) kiểm chéo với phép `*` của Yosys ở 8 bit. Lỗi cài `LOI_CAI_CHIA_BUOC` (so sánh lệch một), `LOI_CAI_CHIA_DAU` (số dư theo dấu số chia) làm phép chứng hỏng và lệch Node.
+  Division identity, proven by induction: one step for all inputs at 32 and 64 bits; machine induction over the loop of that same step, signed too; the combinational divider equals the loop (BMC at 8 bits); cross-check against Yosys's `*` at 8 bits.
+- Yosys `synth`: lõi cỡ nhỏ (ROM 256 byte, bộ nhớ 64 byte, ngăn xếp 16) tổng hợp ra 37 081 ô cổng chung, không chốt (trước khi dùng chung bộ chia: 41 517).
 
 ## Chưa làm, chưa kiểm / Not done, not checked
 
 - Chưa nạp FPGA thật, chưa đo tần số, chưa tổng hợp cho chip FPGA cụ thể (chỉ cổng chung của Yosys). Bộ nhớ, ngăn xếp viết dạng đọc không đồng bộ, hợp mô phỏng; nạp FPGA thật cần đổi sang RAM khối đọc đồng bộ.
   No real FPGA, no timing, no vendor synthesis; memories use asynchronous reads (fine for simulation, a real FPGA needs block RAM).
-- Đẳng thức chia `a = q·b + r` ở 32 bit chưa chứng hình thức: Yosys `sat` chạy quá 10 phút chưa xong. Phần này chỉ kiểm bằng mô phỏng (i32.wast, ca biên, ngẫu nhiên).
-  The 32-bit division identity is not formally proven (SAT did not finish in 10 minutes); simulation only.
+- Phần chứng chia làm bằng tay, không do máy: luật dấu `(-x)·y = -(x·y)` để từ `±(|q|·|b|)` ra `q·b`; và bộ chia tổ hợp 32, 64 bit bằng vòng lặp chỉ dựa vào cách dựng (W bản của cùng module bước, `generate`): BMC chạy quá 8 phút ở 16 bit nên chỉ kiểm ở 8 bit. Chứng thẳng `a = q*b + r` bằng phép `*` của Yosys: 12 bit mất 21 giây, 16 bit quá 8 phút, không dùng được ở 32 bit.
+  Done by hand: the sign rule of multiplication, and that the 32/64-bit combinational divider equals the loop (true by construction; BMC only at 8 bits, over 8 minutes at 16). A direct proof with Yosys's `*` does not scale past ~12 bits.
 - Chưa kiểm hình thức lõi (chỉ bộ tính). Không có SymbiYosys trong gói Ubuntu 24.04 nên chưa dùng.
 - Ngoài tập: i64, f32, f64, SIMD, WASI và hàm nhập, `br_table`, `call_indirect`, bảng, biến toàn cục, `memory.size/grow`, lệnh `0xFC`, khối nhận hay trả nhiều giá trị, nhiều kết quả, hơn 1 trang bộ nhớ.
 - Ca thử của bộ thử chính thức mới lấy `i32.wast`; `block.wast`, `br.wast`, `loop.wast`, `if.wast`, `call.wast` dùng nhiều thứ ngoài tập, chưa lọc.

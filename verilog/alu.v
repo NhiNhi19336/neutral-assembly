@@ -19,6 +19,11 @@ module atx_alu (
     assign unary = op == 8'h45 || op == 8'h67 || op == 8'h68 || op == 8'h69 || op == 8'hC0 || op == 8'hC1;
     assign known = (op >= 8'h45 && op <= 8'h4F) || (op >= 8'h67 && op <= 8'h78) || op == 8'hC0 || op == 8'hC1;
 
+    // Chia: một bộ chia khôi phục dùng chung cho 4 phép (chia.v), không dùng / và % của Verilog.
+    // Division: one restoring divider shared by the 4 ops (chia.v), not Verilog's / and %.
+    wire [31:0] cq, cr;
+    atx_chia #(32) chia (.a(a), .b(b), .sgn(op == 8'h6D || op == 8'h6F), .q(cq), .r(cr));
+
     integer i;
     reg [5:0] n;
     always @* begin
@@ -57,18 +62,18 @@ module atx_alu (
 `ifndef LOI_CAI_DIV_TRAN                                      // lỗi cài: quên bẫy MIN/-1 / planted: no MIN/-1 trap
                 else if (a == MIN && b == 32'hFFFF_FFFF) trap = 3'd3;
 `endif
-                else r = $signed(a) / $signed(b);
+                else r = cq;
             end
-            8'h6E: if (b == 32'd0) trap = 3'd2; else r = a / b;      // i32.div_u
+            8'h6E: if (b == 32'd0) trap = 3'd2; else r = cq;      // i32.div_u
             8'h6F: begin                                             // i32.rem_s: dấu theo số bị chia / sign of dividend
                 if (b == 32'd0) trap = 3'd2;
                 else if (b == 32'hFFFF_FFFF) r = 32'd0;              // MIN rem -1 = 0, không bẫy / no trap
-                else r = $signed(a) % $signed(b);
+                else r = cr;
 `ifdef LOI_CAI_REM_S                                                 // lỗi cài: dấu theo số chia / planted: sign of divisor
                 if (r != 32'd0 && r[31] != b[31]) r = r + b;
 `endif
             end
-            8'h70: if (b == 32'd0) trap = 3'd2; else r = a % b;      // i32.rem_u
+            8'h70: if (b == 32'd0) trap = 3'd2; else r = cr;      // i32.rem_u
             8'h71: r = a & b;                                        // i32.and
             8'h72: r = a | b;                                        // i32.or
             8'h73: r = a ^ b;                                        // i32.xor
