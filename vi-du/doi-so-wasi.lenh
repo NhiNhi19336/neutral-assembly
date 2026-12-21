@@ -22,7 +22,8 @@
   @11 @11
   @65 8 @32 1 @54 2 0 @65 12 @32 2 @54 2 0       # iovec 0 = {chuỗi, độ dài}
   @65 16 @65 32 @54 2 0 @65 20 @65 1 @54 2 0     # iovec 1 = {"\n", 1}
-  @65 1 @65 8 @65 2 @65 24 @16 viet @26          # in, bỏ errno
+  @65 1 @65 8 @65 1 @65 24 @16 viet @26          # in chuỗi, bỏ errno. Mỗi lần một iovec: WASI cho phép ghi thiếu,
+  @65 1 @65 16 @65 1 @65 24 @16 viet @26         # Wasmtime chỉ ghi iovec đầu mỗi lần gọi. Rồi in "\n".
   @32 0 @65 1 @106 @33 0
   @12 0
 @11 @11
