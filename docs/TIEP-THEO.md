@@ -30,6 +30,8 @@ Cần Node 18+; bài ARM64 và x86-64 cần thêm `clang` và `ld.lld`. / Node 1
 
 - Dự án phụ `chip/` (`chip/README.md`): viết thẳng lệnh x86-64 (56 dạng) và ARM64 (42 dạng), tách khỏi lõi, so từng byte với GNU as, ví dụ chạy thật.
   Side project `chip/`: direct x86-64 and ARM64 instructions, separate from the core, checked byte for byte against GNU as.
+- Dự án phụ `luong-tu/` (`luong-tu/README.md`): mô phỏng mạch lượng tử nhỏ viết bằng @_x (tối đa 20 qubit), kiểm bằng toán và so mô hình JS độc lập. Mô phỏng trên máy thường, không phải lượng tử thật.
+  Side project `luong-tu/`: a small quantum circuit simulator written in @_x, checked with math and an independent JS model.
 
 ## Còn lại / Still open
 
@@ -41,7 +43,8 @@ Theo thứ tự nên làm / roughly in order:
    More `big` functions if needed (gcd, modular power, integer square root): edit the generator, add a BigInt model in the test.
 3. Thử trên máy khác: Termux, Raspberry Pi, trang 16K/64K, wasm3, WAMR, Wasmtime.
 4. `chip/`: thêm dạng (ô nhớ có chỉ số, số thực), vỏ PE cho Windows, so x86-64 với trình hợp ngữ thứ hai.
-5. Những chỗ ghi "chưa kiểm" trong `docs/LIB.md`, `docs/ARM64.md`, `docs/X64.md`, `docs/RUI-RO.md`.
+5. `luong-tu/`: thử dịch ra ARM64, x86-64; đo sai số với mạch rất dài; nếu cần thêm cổng (Rx, Ry, SWAP, Toffoli) thì thêm cả vào `tham-chieu.js`.
+6. Những chỗ ghi "chưa kiểm" trong `docs/LIB.md`, `docs/ARM64.md`, `docs/X64.md`, `docs/RUI-RO.md`.
 
 ## Quy tắc giữ nguyên / Rules that stay
 

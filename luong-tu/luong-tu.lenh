@@ -1,0 +1,228 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# luong-tu/luong-tu.lenh: mô phỏng mạch lượng tử nhỏ bằng vectơ trạng thái / small quantum circuit simulator (state vector)
+# Đây là mô phỏng bằng phép tính số thực trên máy thường, không phải chạy lượng tử thật.
+# This is a simulation with ordinary floating-point arithmetic on a normal machine, not real quantum hardware.
+#
+# Trạng thái n qubit là 2^n biên độ phức. Biên độ k nằm ở byte 16k của bộ nhớ: phần thực f64, rồi phần ảo f64.
+# Qubit q là bit q của chỉ số k (qubit 0 là bit thấp nhất).
+# An n-qubit state is 2^n complex amplitudes. Amplitude k sits at byte 16k: real part f64, then imaginary part f64.
+# Qubit q is bit q of the index k (qubit 0 is the lowest bit).
+#
+# Giới hạn / limit: 1..20 qubit (20 qubit = 16 MiB, bộ nhớ tối đa 256 trang). q_init trả -1 khi n ngoài khoảng.
+# Cổng gọi sai (qubit >= n, CNOT cùng một qubit, chưa q_init) hay góc không hợp lệ thì bẫy (@0 unreachable).
+# Limit 1..20 qubits. q_init returns -1 for n out of range. A bad gate call or angle traps.
+
+@0:5 1 256
+@0:7 2 0 memory                     # xuất bộ nhớ để đọc cả vectơ trạng thái / export memory to read the whole state
+@0:6 127 1 0                        # biến toàn cục 0: số qubit n, 0 = chưa khởi tạo / global 0: n, 0 = not initialized
+
+# ---------------- khởi tạo, kiểm / init, checks ----------------
+
+@0:1 q_init 127 : 127               # (n) trạng thái |0...0>; 0 = được, -1 = n ngoài 1..20, -2 = không nới được bộ nhớ
+@0:2 127 127                        # số byte, số trang cần / bytes, pages needed
+@32 0 @65 1 @72 @32 0 @65 20 @74 @114 @4 64 @65 -1 @15 @11
+@65 16 @32 0 @116 @33 1             # byte = 16 << n
+@32 1 @65 65535 @106 @65 16 @118 @33 2
+@32 2 @63 @75 @4 64                 # cần nhiều trang hơn đang có / need more pages
+  @32 2 @63 @107 @64 @65 -1 @70 @4 64 @65 -2 @15 @11
+@11
+@65 0 @65 0 @32 1 @252:11           # xóa 2^n biên độ / zero all amplitudes
+@65 0 @68 1 @57 3 0                 # biên độ 0 = 1 / amplitude 0 = 1
+@32 0 @36 0
+@65 0
+@11
+
+@0:1 num_qubits : 127               # số qubit hiện tại, 0 = chưa khởi tạo / current n
+@35 0
+@11
+
+@0:1 -check_q 127                   # bẫy nếu q >= n (không dấu, nên cả q âm và lúc chưa khởi tạo) / trap if q >= n
+@32 0 @35 0 @79 @4 64 @0 @11
+@11
+
+# ---------------- cổng một qubit / one-qubit gates ----------------
+
+# (q, a, b, c, d) với ma trận [[a, b], [c, d]], mỗi số phức là hai f64 (thực, ảo). Với mỗi cặp chỉ số i (bit q = 0)
+# và j = i | (1 << q): x = amp[i], y = amp[j]; amp[i] = a·x + b·y; amp[j] = c·x + d·y.
+# Any 2x2 complex matrix [[a, b], [c, d]], each entry as (re, im).
+@0:1 gate1 127 124 124 124 124 124 124 124 124
+@0:2 127 127 127 127 127 124 124 124 124   # 9 dim, 10 i, 11 bit, 12 byte i, 13 byte j, 14 xr, 15 xi, 16 yr, 17 yi
+@32 0 @16 check_q
+@65 1 @35 0 @116 @33 9
+@65 1 @32 0 @116 @33 11
+@2 64 @3 64
+  @32 10 @32 9 @79 @13 1
+  @32 10 @32 11 @113 @69 @4 64
+    @32 10 @65 4 @116 @33 12
+    @32 10 @32 11 @114 @65 4 @116 @33 13
+    @32 12 @43 3 0 @33 14  @32 12 @43 3 8 @33 15
+    @32 13 @43 3 0 @33 16  @32 13 @43 3 8 @33 17
+    @32 12                          # amp[i].re = ar·xr - ai·xi + br·yr - bi·yi
+    @32 1 @32 14 @162 @32 2 @32 15 @162 @161 @32 3 @32 16 @162 @160 @32 4 @32 17 @162 @161
+    @57 3 0
+    @32 12                          # amp[i].im = ar·xi + ai·xr + br·yi + bi·yr
+    @32 1 @32 15 @162 @32 2 @32 14 @162 @160 @32 3 @32 17 @162 @160 @32 4 @32 16 @162 @160
+    @57 3 8
+    @32 13                          # amp[j].re = cr·xr - ci·xi + dr·yr - di·yi
+    @32 5 @32 14 @162 @32 6 @32 15 @162 @161 @32 7 @32 16 @162 @160 @32 8 @32 17 @162 @161
+    @57 3 0
+    @32 13                          # amp[j].im = cr·xi + ci·xr + dr·yi + di·yr
+    @32 5 @32 15 @162 @32 6 @32 14 @162 @160 @32 7 @32 17 @162 @160 @32 8 @32 16 @162 @160
+    @57 3 8
+  @11
+  @32 10 @65 1 @106 @33 10 @12 0
+@11 @11
+@11
+
+@0:1 h 127                          # Hadamard: [[1, 1], [1, -1]] / sqrt(2)
+@32 0 @68 0.7071067811865476 @68 0 @68 0.7071067811865476 @68 0 @68 0.7071067811865476 @68 0 @68 -0.7071067811865476 @68 0
+@16 gate1
+@11
+
+@0:1 x 127                          # NOT: [[0, 1], [1, 0]]
+@32 0 @68 0 @68 0 @68 1 @68 0 @68 1 @68 0 @68 0 @68 0
+@16 gate1
+@11
+
+@0:1 y 127                          # [[0, -i], [i, 0]]
+@32 0 @68 0 @68 0 @68 0 @68 -1 @68 0 @68 1 @68 0 @68 0
+@16 gate1
+@11
+
+@0:1 z 127                          # [[1, 0], [0, -1]]
+@32 0 @68 1 @68 0 @68 0 @68 0 @68 0 @68 0 @68 -1 @68 0
+@16 gate1
+@11
+
+@0:1 s 127                          # [[1, 0], [0, i]]
+@32 0 @68 1 @68 0 @68 0 @68 0 @68 0 @68 0 @68 0 @68 1
+@16 gate1
+@11
+
+@0:1 t 127                          # [[1, 0], [0, e^(iπ/4)]]
+@32 0 @68 1 @68 0 @68 0 @68 0 @68 0 @68 0 @68 0.7071067811865476 @68 0.7071067811865476
+@16 gate1
+@11
+
+@0:1 rz 127 124                     # (q, θ) [[e^(-iθ/2), 0], [0, e^(iθ/2)]]
+@0:2 124 124                        # cos(θ/2), sin(θ/2)
+@32 1 @68 0.5 @162 @16 q_cos @33 2
+@32 1 @68 0.5 @162 @16 q_sin @33 3
+@32 0 @32 2 @32 3 @154 @68 0 @68 0 @68 0 @68 0 @32 2 @32 3
+@16 gate1
+@11
+
+# ---------------- cổng hai qubit / two-qubit gate ----------------
+
+@0:1 cnot 127 127                   # (điều khiển c, đích t): đổi chỗ amp[i] và amp[i | 1<<t] khi bit c = 1, bit t = 0
+@0:2 127 127 127 127 127 127        # 2 dim, 3 i, 4 bit c, 5 bit t, 6 byte i, 7 byte j
+@32 0 @16 check_q @32 1 @16 check_q
+@32 0 @32 1 @70 @4 64 @0 @11        # c = t thì bẫy / trap when c = t
+@65 1 @35 0 @116 @33 2
+@65 1 @32 0 @116 @33 4
+@65 1 @32 1 @116 @33 5
+@2 64 @3 64
+  @32 3 @32 2 @79 @13 1
+  @32 3 @32 4 @113 @65 0 @71 @32 3 @32 5 @113 @69 @113 @4 64
+    @32 3 @65 4 @116 @33 6
+    @32 3 @32 5 @114 @65 4 @116 @33 7
+    @32 6 @32 7 @253:0 @32 7 @32 6 @253:0 @253:11 @253:11   # đổi 16 byte bằng v128 / swap 16 bytes as v128
+  @11
+  @32 3 @65 1 @106 @33 3 @12 0
+@11 @11
+@11
+
+# ---------------- xác suất / probabilities ----------------
+
+@0:1 prob 127 : 124                 # (k) |amp[k]|^2, bẫy nếu k >= 2^n / trap if k >= 2^n
+@0:2 123
+@35 0 @69 @4 64 @0 @11
+@32 0 @65 1 @35 0 @116 @79 @4 64 @0 @11
+@32 0 @65 4 @116 @253:0 @34 1 @32 1 @253:242 @34 1 @253:33 0 @32 1 @253:33 1 @160
+@11
+
+@0:1 total_prob : 124               # tổng mọi |amp[k]|^2 (f64x2, hai làn rồi gộp) / sum of all probabilities
+@0:2 127 127 123 123                # 0 dim, 1 k, 2 tổng / acc, 3 biên độ / amplitude
+@35 0 @69 @4 64 @0 @11
+@65 1 @35 0 @116 @33 0
+@68 0 @253:20 @33 2
+@2 64 @3 64
+  @32 1 @32 0 @79 @13 1
+  @32 1 @65 4 @116 @253:0 @34 3 @32 3 @253:242 @32 2 @253:240 @33 2
+  @32 1 @65 1 @106 @33 1 @12 0
+@11 @11
+@32 2 @253:33 0 @32 2 @253:33 1 @160
+@11
+
+@0:1 prob1 127 : 124                # (q) xác suất đo qubit q ra 1 / probability that qubit q reads 1
+@0:2 127 127 127 124 124            # 1 dim, 2 k, 3 bit, 4 tổng / sum, 5 tạm / tmp
+@32 0 @16 check_q
+@65 1 @35 0 @116 @33 1
+@65 1 @32 0 @116 @33 3
+@2 64 @3 64
+  @32 2 @32 1 @79 @13 1
+  @32 2 @32 3 @113 @4 64
+    @32 2 @65 4 @116 @43 3 0 @34 5 @32 5 @162 @32 4 @160 @33 4
+    @32 2 @65 4 @116 @43 3 8 @34 5 @32 5 @162 @32 4 @160 @33 4
+  @11
+  @32 2 @65 1 @106 @33 2 @12 0
+@11 @11
+@32 4
+@11
+
+# ---------------- sin, cos (WebAssembly không có sẵn / WebAssembly has none) ----------------
+# Rút gọn: k = làm tròn(x·2/π), r = x - k·P1 - k·P2 với P1 + P2 = π/2 (hai số của fdlibm, k·P1 đúng tuyệt đối khi |k| < 2^20),
+# rồi đa thức Taylor trên |r| <= π/4 (sin tới r^15, cos tới r^16). Nhận |x| <= 1e6, ngoài đó hay NaN thì bẫy.
+# Reduce x to |r| <= π/4 with a two-part π/2 (fdlibm constants), then Taylor polynomials. Accepts |x| <= 1e6, else traps.
+
+@0:1 -reduce 124 : 127 124          # (x) -> (k, r)
+#ok doikieu: |x| <= 1e6 và không NaN đã kiểm trước, nên |k| <= 636620 / checked first, so |k| <= 636620
+@0:2 124
+@32 0 @153 @68 1000000 @101 @69 @4 64 @0 @11
+@32 0 @68 0.6366197723675814 @162 @158 @33 1
+@32 1 @170
+@32 0 @32 1 @68 1.5707963267341256 @162 @161 @32 1 @68 6.077100506506192e-11 @162 @161
+@11
+
+@0:1 -sin_k 124 : 124               # sin r, |r| <= π/4
+@0:2 124
+@32 0 @32 0 @162 @33 1
+@32 0
+@32 0 @32 1 @162
+@68 -7.647163731819816e-13 @32 1 @162 @68 1.6059043836821613e-10 @160 @32 1 @162 @68 -2.505210838544172e-8 @160
+@32 1 @162 @68 0.0000027557319223985893 @160 @32 1 @162 @68 -0.0001984126984126984 @160
+@32 1 @162 @68 0.008333333333333333 @160 @32 1 @162 @68 -0.16666666666666666 @160
+@162 @160
+@11
+
+@0:1 -cos_k 124 : 124               # cos r, |r| <= π/4
+@0:2 124
+@32 0 @32 0 @162 @33 1
+@68 1
+@32 1
+@68 4.779477332387385e-14 @32 1 @162 @68 -1.1470745597729725e-11 @160 @32 1 @162 @68 2.08767569878681e-9 @160
+@32 1 @162 @68 -2.755731922398589e-7 @160 @32 1 @162 @68 0.0000248015873015873 @160
+@32 1 @162 @68 -0.001388888888888889 @160 @32 1 @162 @68 0.041666666666666664 @160
+@32 1 @162 @68 -0.5 @160
+@162 @160
+@11
+
+@0:1 -sin_q 127 124 : 124           # (k, r) sin(r + k·π/2): k&1 chọn sin/cos, k&2 đổi dấu / k&1 picks sin or cos, k&2 negates
+@0:2 124
+@32 1 @16 cos_k @32 1 @16 sin_k @32 0 @65 1 @113 @27 @33 2
+@32 2 @154 @32 2 @32 0 @65 2 @113 @27
+@11
+
+@0:1 q_sin 124 : 124                # sin x, |x| <= 1e6
+@0:2 127 124
+@32 0 @16 reduce @33 2 @33 1
+@32 1 @32 2 @16 sin_q
+@11
+
+@0:1 q_cos 124 : 124                # cos x = sin(x + π/2), |x| <= 1e6
+@0:2 127 124
+@32 0 @16 reduce @33 2 @33 1
+@32 1 @65 1 @106 @32 2 @16 sin_q
+@11
