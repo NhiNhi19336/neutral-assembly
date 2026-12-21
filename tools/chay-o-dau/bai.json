@@ -1,0 +1,24 @@
+{
+  "ghi_chu": "Các bài chạy cùng một tệp .wasm trên nhiều máy WebAssembly. kieu: goi = gọi một hàm (máy dòng lệnh cũng chạy được), chuoi = gọi nhiều hàm liên tiếp trên cùng một bản chạy (chỉ máy JavaScript), wasi = chương trình WASI preview1.",
+  "bai": [
+    { "ten": "fib", "tep": "fibonacci", "kieu": "goi", "ham": "fib", "doi": [10], "thu": "hàm, vòng lặp" },
+    { "ten": "giai_thua", "tep": "giai-thua", "kieu": "goi", "ham": "giai_thua", "doi": [20], "thu": "số nguyên 64 bit" },
+    { "ten": "lon_nhat", "tep": "lon-nhat", "kieu": "goi", "ham": "lon_nhat", "doi": [7, 12], "thu": "rẽ nhánh" },
+    { "ten": "chia_du", "tep": "nhieu-ket-qua", "kieu": "goi", "ham": "chia_du", "doi": [17, 5], "thu": "một hàm trả nhiều kết quả" },
+    { "ten": "canh_huyen", "tep": "so-thuc", "kieu": "goi", "ham": "canh_huyen", "doi": [3, 4], "thu": "số thực 64 bit" },
+    { "ten": "chon", "tep": "bang-nhay", "kieu": "goi", "ham": "chon", "doi": [1], "thu": "nhảy theo bảng" },
+    { "ten": "ap_dung", "tep": "goi-gian-tiep", "kieu": "goi", "ham": "ap_dung", "doi": [1, 7], "thu": "gọi gián tiếp qua bảng hàm" },
+    { "ten": "do_dai", "tep": "do-dai-chuoi", "kieu": "goi", "ham": "do_dai", "doi": [16], "thu": "bộ nhớ, đoạn dữ liệu" },
+    { "ten": "cong_ten_dau", "tep": "cong", "kieu": "goi", "ham": "cộng", "doi": [2, 3], "thu": "tên hàm có dấu (UTF-8)" },
+    { "ten": "so_o_externref", "tep": "bang-tham-chieu", "kieu": "goi", "ham": "so_o", "doi": [], "thu": "bảng externref (kiểu tham chiếu)" },
+    { "ten": "nap_khoi", "tep": "bo-nho-khoi", "kieu": "goi", "ham": "nap", "doi": [0], "thu": "bộ nhớ khối, đoạn dữ liệu bị động" },
+    { "ten": "simd_bo_nho_trong", "tep": "tong-vecto", "kieu": "goi", "ham": "tong", "doi": [8], "thu": "SIMD 128 bit (bộ nhớ trống, kết quả 0)" },
+    { "ten": "tong_mang", "tep": "tong-mang", "kieu": "chuoi", "buoc": [["ghi", 0, 5], ["ghi", 1, 7], ["ghi", 2, 30], ["tong", 3]], "thu": "ghi rồi đọc bộ nhớ" },
+    { "ten": "simd_1_toi_10", "tep": "tong-vecto", "kieu": "chuoi", "buoc": [["ghi", 0, 1], ["ghi", 1, 2], ["ghi", 2, 3], ["ghi", 3, 4], ["ghi", 4, 5], ["ghi", 5, 6], ["ghi", 6, 7], ["ghi", 7, 8], ["ghi", 8, 9], ["ghi", 9, 10], ["tong", 10]], "thu": "SIMD 128 bit, cộng 1..10" },
+    { "ten": "bang_ham", "tep": "bang-ham", "kieu": "chuoi", "buoc": [["nap", 0], ["goi", 0, 6], ["goi", 1, 6], ["chep", 2, 0, 2], ["goi", 3, 5]], "thu": "đoạn phần tử bị động, chép bảng" },
+    { "ten": "externref_giu", "tep": "bang-tham-chieu", "kieu": "chuoi", "buoc": [["dat", 0, {"ref": "a"}], ["lay", 0], ["rong", 0], ["rong", 1], ["xoa", 0], ["rong", 0]], "thu": "giữ giá trị ngoài trong bảng externref" },
+    { "ten": "cong_ngoai", "tep": "cong-ngoai", "kieu": "chuoi", "nhap": true, "buoc": [["dem_len"], ["dem_len"]], "thu": "hàm nhập từ môi trường, biến toàn cục xuất" },
+    { "ten": "xin_chao", "tep": "xin-chao-wasi", "kieu": "wasi", "doi": [], "thu": "WASI: in ra màn hình" },
+    { "ten": "doi_so", "tep": "doi-so-wasi", "kieu": "wasi", "doi": ["mot", "hai", "ba"], "bo_dong_dau": true, "thu": "WASI: đối số, mã thoát 4" }
+  ]
+}

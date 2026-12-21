@@ -155,6 +155,17 @@ for (const f of files.filter(f => /\.(c?js|mjs)$/.test(f) && !f.startsWith("demo
 // Shell scripts and workflows: no downloads, no package installs, no code from the network; uses: only actions/* pinned to a tag or commit.
 const NET = /\b(curl|wget|npx|pip3?|pipx|gem|cargo\s+install|go\s+install|brew\s+install|npm\s+(?:i|install|ci|exec)|yarn|pnpm|apt(?:-get)?\s+install|snap\s+install|Invoke-WebRequest|iwr|irm)\b|\|\s*(?:ba|z)?sh\b|\beval\b/;
 const APT_OK = new Set(["clang", "lld", "llvm", "nodejs", "gcc"]);
+// Ngoại lệ hẹp, chỉ cho workflow thử máy WebAssembly (docs/CHAY-O-DAU.md): action chính thức của Deno, Bun, Wasmtime
+// ghim theo mã commit 40 ký tự; git chỉ lấy repo này và wasm3. Không có ngoại lệ cho curl.
+// Narrow exception for the runtime workflow only: official Deno/Bun/Wasmtime actions pinned to a full commit SHA; git
+// only fetches this repo and wasm3. No exception for curl.
+const RUNTIME_WF = ".github/workflows/chay-o-dau.yml";
+const RUNTIME_USES = /^(?:denoland\/setup-deno|oven-sh\/setup-bun|bytecodealliance\/actions\/wasmtime\/setup)@[0-9a-f]{40}$/;
+if (files.includes(RUNTIME_WF)) {
+  const wf = fs.readFileSync(path.join(ROOT, RUNTIME_WF), "utf8");
+  for (const u of wf.match(/https?:\/\/[^\s"']+/g) || [])
+    if (!/^https:\/\/github\.com\/(?:\$REPO|wasm3\/wasm3)$/.test(u)) fail(3, `${RUNTIME_WF} có địa chỉ ngoài danh sách / address outside the list: ${u}`);
+}
 for (const f of files.filter(f => /\.sh$/.test(f) || /^\.github\/workflows\/.+\.ya?ml$/.test(f))) {
   fs.readFileSync(path.join(ROOT, f), "utf8").split("\n").forEach((raw, i) => {
     const line = raw.replace(/(^|\s)#.*$/, "");
@@ -167,6 +178,7 @@ for (const f of files.filter(f => /\.sh$/.test(f) || /^\.github\/workflows\/.+\.
     const m = line.replace(/\bapt(?:-get)?\s+install\b.*$/, "").match(NET);
     if (m) fail(3, `${f}:${i + 1} tải hay cài từ ngoài: "${m[0]}" / downloads or installs from outside`);
     const u = line.match(/^\s*-?\s*uses:\s*(\S+)/);
+    if (u && f === RUNTIME_WF && RUNTIME_USES.test(u[1])) return;
     if (u && !/^actions\/[\w.-]+@[\w.-]+$/.test(u[1])) fail(3, `${f}:${i + 1} uses: ngoài actions/* hay không ghim / an action outside actions/* or unpinned: ${u[1]}`);
   });
 }
