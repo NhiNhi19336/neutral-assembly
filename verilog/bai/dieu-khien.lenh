@@ -1,0 +1,112 @@
+# Rẽ nhánh: khối có kết quả, br_if mang giá trị, if/else, br vượt hai tầng, return giữa vòng, select, tee.
+# Control flow: blocks with results, br_if carrying a value, if/else, br across two levels, return inside a loop.
+# goi: chon 7 3
+# goi: chon -5 2
+# goi: chon 2147483647 -2147483648
+# goi: tri_tuyet_doi -17
+# goi: tri_tuyet_doi 17
+# goi: tri_tuyet_doi -2147483648
+# goi: can_tren 0
+# goi: can_tren 99
+# goi: can_tren 100
+# goi: can_tren 4000000
+# goi: dem_chan 0
+# goi: dem_chan 1
+# goi: dem_chan 25
+# goi: ucln 1071 462
+# goi: ucln 0 9
+# goi: ucln 4294967295 65535
+# goi: chon3 10 20 1
+# goi: chon3 10 20 0
+# goi: tee 7
+# goi: br_ham 9
+# goi: br_ham 0
+# goi: bay
+# goi: br_bo_thua 42
+# goi: br_if_bo_thua 42
+# goi: br_if_bo_thua 0
+@0:1 chon 127 127 : 127        # a nếu a > b (có dấu), không thì b / a if a > b (signed), else b
+@2 127
+  @32 0
+  @32 0 @32 1 @74
+  @13 0
+  @26
+  @32 1
+@11
+@11
+@0:1 tri_tuyet_doi 127 : 127   # |x|, theo mô-đun 2^32 / modulo 2^32
+@32 0 @65 0 @72
+@4 127
+  @65 0 @32 0 @107
+@5
+  @32 0
+@11
+@11
+@0:1 can_tren 127 : 127        # i nhỏ nhất có i*i > x (không dấu) / smallest i with i*i > x (unsigned)
+@0:2 127
+@2
+  @3
+    @32 1 @32 1 @108 @32 0 @75
+    @4
+      @12 2                    # thoát ra ngoài khối, vượt if và vòng / out past the if, the loop and the block
+    @11
+    @32 1 @65 1 @106 @33 1
+    @12 0
+  @11
+@11
+@32 1
+@11
+@0:1 dem_chan 127 : 127        # số số chẵn trong 0..n-1, if không có else / evens in 0..n-1, if without else
+@0:2 127 127
+@2
+  @3
+    @32 1 @32 0 @78 @13 1
+    @32 1 @65 1 @113 @69
+    @4
+      @32 2 @65 1 @106 @33 2
+    @11
+    @32 1 @65 1 @106 @33 1
+    @12 0
+  @11
+@11
+@32 2
+@11
+@0:1 ucln 127 127 : 127        # ước chung lớn nhất (không dấu), return giữa vòng / gcd (unsigned), return inside the loop
+@3
+  @32 1 @69
+  @4
+    @32 0 @15
+  @11
+  @32 0 @32 1 @112
+  @32 1 @33 0
+  @33 1
+  @12 0
+@11
+@0                             # không bao giờ tới / never reached
+@11
+@0:1 chon3 127 127 127 : 127   # select: c ? a : b
+@32 0 @32 1 @32 2 @27
+@11
+@0:1 tee 127 : 127             # 3x + 3x qua local.tee / via local.tee
+@0:2 127
+@32 0 @65 3 @108 @34 1 @32 1 @106
+@11
+@0:1 br_ham 127 : 127          # br_if tới nhãn thân hàm = trả về / br_if to the body label = return
+@32 0 @32 0 @13 0 @26 @65 5
+@11
+@0:1 bay : 127                 # unreachable phải bẫy / must trap
+@0
+@11
+@0:1 br_bo_thua 127 : 127      # br mang giá trị, bỏ hai số thừa bên dưới / br carries a value, drops two extra values below
+@2 127
+  @65 111 @65 222 @32 0
+  @12 0
+@11
+@11
+@0:1 br_if_bo_thua 127 : 127   # br_if mang giá trị, bỏ một số thừa nếu nhảy / br_if carries a value, drops one extra value if taken
+@2 127
+  @65 111 @32 0 @32 0
+  @13 0
+  @26 @26 @65 5
+@11
+@11

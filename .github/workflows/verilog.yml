@@ -1,0 +1,51 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Dự án phụ verilog/: mô phỏng lõi bằng Icarus Verilog so với Node và i32.wast, kiểm hình thức bộ tính i32 và tổng hợp
+# thử bằng Yosys. Icarus Verilog, Yosys cài từ gói chính thức của Ubuntu 24.04, ghim phiên bản. i32.wast lấy bằng git ở
+# commit ghim, dựng lại ca-dac-ta.json và so với tệp đã commit. Không action ngoài, không secret, chỉ đọc repo.
+# The verilog/ side project: simulate the core with Icarus Verilog against Node and i32.wast, prove i32 unit properties
+# and test synthesis with Yosys. Ubuntu 24.04 packages, pinned versions; i32.wast fetched by git at a pinned commit.
+name: Verilog
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verilog-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verilog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TESTSUITE_COMMIT: 8e2554a5363cfc97c12b99604cde12bd04c4e11c
+    steps:
+      - name: Lấy mã (git thường, không qua action ngoài)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Cài Icarus Verilog, Yosys (gói Ubuntu, ghim phiên bản)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends iverilog=12.0-2build2 yosys=0.33-5build2
+      - name: Máy
+        run: node --version; iverilog -V 2>&1 | head -1; yosys -V
+      - name: Ca i32.wast khớp bộ thử chính thức ở commit ghim
+        run: |
+          git init -q /tmp/ts
+          git -C /tmp/ts fetch -q --depth 1 https://github.com/WebAssembly/testsuite "$TESTSUITE_COMMIT"
+          git -C /tmp/ts show FETCH_HEAD:i32.wast > /tmp/i32.wast
+          node verilog/tao-ca-dac-ta.js /tmp/i32.wast | diff - verilog/ca-dac-ta.json
+      - name: Mô phỏng so với Node và i32.wast, lỗi cài phải bị bắt
+        run: node --test tests/verilog.test.js
+      - name: Kiểm hình thức bộ tính i32 (Yosys sat)
+        run: node verilog/mach.js hinh-thuc
+      - name: Tổng hợp thử lõi cỡ nhỏ (Yosys synth)
+        run: node verilog/mach.js tong-hop

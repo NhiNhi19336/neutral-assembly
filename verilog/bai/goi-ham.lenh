@@ -1,0 +1,92 @@
+# Gọi hàm: đệ quy, hai tham số, biến cục bộ của hàm gọi giữ nguyên qua lời gọi, hàm không xuất.
+# Calls: recursion, two parameters, the caller's locals survive calls, a non-exported helper.
+# goi: fib 0
+# goi: fib 1
+# goi: fib 10
+# goi: fib 20
+# goi: ack 0 0
+# goi: ack 2 3
+# goi: ack 3 3
+# goi: tong_bp 3 4
+# goi: tong_bp -46341 46341
+# goi: dem_buoc 27
+# goi: dem_buoc 1
+# goi: tong_tim 10
+# goi: tong_tim 100
+@0:1 fib 127 : 127             # Fibonacci đệ quy / recursive
+@32 0 @65 2 @72
+@4 127
+  @32 0
+@5
+  @32 0 @65 1 @107 @16 fib
+  @32 0 @65 2 @107 @16 fib
+  @106
+@11
+@11
+@0:1 ack 127 127 : 127         # hàm Ackermann / the Ackermann function
+@32 0 @69
+@4 127
+  @32 1 @65 1 @106
+@5
+  @32 1 @69
+  @4 127
+    @32 0 @65 1 @107 @65 1 @16 ack
+  @5
+    @32 0 @65 1 @107
+    @32 0 @32 1 @65 1 @107 @16 ack
+    @16 ack
+  @11
+@11
+@11
+@0:1 -bp 127 : 127             # x*x, không xuất / not exported
+@0:2 127
+@32 0 @32 0 @108 @33 1 @32 1
+@11
+@0:1 tong_bp 127 127 : 127     # a*a + b*b
+@0:2 127
+@32 1 @16 bp @33 2
+@32 0 @16 bp @32 2 @106
+@11
+@0:1 -buoc 127 : 127           # một bước Collatz / one Collatz step
+@32 0 @65 1 @113
+@4 127
+  @32 0 @65 3 @108 @65 1 @106
+@5
+  @32 0 @65 1 @118
+@11
+@11
+@0:1 dem_buoc 127 : 127        # số bước Collatz về 1 / Collatz steps to 1
+@0:2 127
+@2
+  @3
+    @32 0 @65 1 @70 @13 1
+    @32 0 @16 buoc @33 0
+    @32 1 @65 1 @106 @33 1
+    @12 0
+  @11
+@11
+@32 1
+@11
+@0:1 -tim 127 : 127            # trả về sớm từ trong hai khối và một if / early return from inside two blocks and an if
+@2
+  @2
+    @32 0 @65 3 @112 @69
+    @4
+      @32 0 @15
+    @11
+  @11
+@11
+@65 0
+@11
+@0:1 tong_tim 127 : 127        # tổng các bội của 3 dưới n, gọi tim trong vòng / sum of multiples of 3 below n, tim called in a loop
+@0:2 127 127
+@2
+  @3
+    @32 1 @32 0 @78 @13 1
+    @32 2 @32 1 @16 tim @106 @33 2
+    @32 1 @65 1 @106 @33 1
+    @12 0
+  @11
+@11
+@32 2
+@11

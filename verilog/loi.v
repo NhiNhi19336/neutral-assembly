@@ -1,0 +1,282 @@
+// @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+// SPDX-License-Identifier: Apache-2.0
+//
+`timescale 1ns/1ps
+// Lõi máy ngăn xếp chạy thẳng byte lệnh WebAssembly (tập i32), mỗi nhịp đọc một byte ROM.
+// ROM giữ đúng các byte thân hàm như trong tệp .wasm; bảng hàm và bộ nhớ đầu do verilog/nap.js dựng từ tệp .wasm.
+// Nhảy tới cuối khối (br, if sai, else) thì lõi tự quét tới byte end tương ứng, không cần bảng phụ.
+// A stack-machine core that runs WebAssembly instruction bytes directly (i32 subset), one ROM byte per clock.
+// The ROM holds the function body bytes exactly as in the .wasm file; the function table and initial memory are
+// built from the .wasm file by verilog/nap.js. Jumps to the end of a block are found by scanning forward.
+//
+// Mã bẫy / trap codes: 1 unreachable, 2 chia 0 / divide by zero, 3 tràn khi chia / division overflow,
+// 4 ngoài bộ nhớ / memory out of bounds, 5 hết ngăn xếp / stack exhausted, 6 mã lệnh ngoài tập / opcode outside
+// the subset, 7 ngăn xếp tụt dưới đáy khối / stack below the block base (mã hợp lệ không bao giờ gặp / valid code never hits it).
+module atx_core #(
+    parameter ROM_AW = 16,   // ROM 2^ROM_AW byte
+    parameter MEM_AW = 16,   // bộ nhớ / memory 2^MEM_AW byte
+    parameter VS_AW  = 12,   // ngăn xếp giá trị (cả biến cục bộ) / value stack (locals included)
+    parameter CS_AW  = 8,    // ngăn xếp khối / block stack
+    parameter FS_AW  = 8,    // ngăn xếp lời gọi / call stack
+    parameter NF_AW  = 8     // số hàm tối đa 2^NF_AW / max functions
+)(
+    input  wire              clk,
+    input  wire              rst_n,     // xóa đồng bộ / synchronous reset
+    input  wire [NF_AW-1:0]  start_fn,  // hàm chạy đầu / function to run
+    input  wire [VS_AW:0]    nargs,     // số đối số, đã đặt sẵn ở vs[0..] / argument count, already in vs[0..]
+    // Cổng nạp / load port: sel 0 ROM, 1 bảng hàm / function table, 2 info, 3 bộ nhớ / memory, 4 ngăn xếp / value stack
+    input  wire              ld_we,
+    input  wire [2:0]        ld_sel,
+    input  wire [31:0]       ld_addr,
+    input  wire [31:0]       ld_data,
+    output reg               halted,
+    output reg  [3:0]        trap,
+    output reg               has_result,
+    output reg  [31:0]       result
+);
+    localparam VS_N = 1 << VS_AW, CS_N = 1 << CS_AW, FS_N = 1 << FS_AW;
+
+    reg [7:0]  rom  [0:(1<<ROM_AW)-1];
+    reg [31:0] fnt  [0:(4<<NF_AW)-1];   // mỗi hàm 4 ô / 4 words per function: đầu thân / body start, số tham số / params, số biến thêm / extra locals, số kết quả / results
+    reg [31:0] info [0:3];              // [0] giới hạn bộ nhớ (byte) / memory limit in bytes, [1] số hàm / function count
+    reg [7:0]  mem  [0:(1<<MEM_AW)-1];
+    reg [31:0] vs   [0:VS_N-1];
+    reg              c_loop [0:CS_N-1];
+    reg              c_ar   [0:CS_N-1];
+    reg [ROM_AW-1:0] c_pc   [0:CS_N-1];
+    reg [VS_AW:0]    c_h    [0:CS_N-1];
+    reg [ROM_AW-1:0] f_ret  [0:FS_N-1];
+    reg [VS_AW:0]    f_lb   [0:FS_N-1];
+    reg [VS_AW:0]    f_ob   [0:FS_N-1];
+    reg [CS_AW:0]    f_cb   [0:FS_N-1];
+    reg [NF_AW-1:0]  f_fn   [0:FS_N-1];
+
+    reg [ROM_AW-1:0] pc;
+    reg [VS_AW:0]    sp, lb, ob;          // đỉnh, đáy khung (biến cục bộ), đáy toán hạng / top, frame base (locals), operand base
+    reg [CS_AW:0]    csp, cb;             // đỉnh ngăn xếp khối, đáy của hàm đang chạy / block top, current function's base
+    reg [FS_AW:0]    fsp;
+    reg [NF_AW-1:0]  cur_fn;
+    reg [3:0]        st;
+    reg [7:0]        op;
+    reg [31:0]       imm;
+    reg [5:0]        sh;
+    reg [1:0]        nleb;
+    reg              sgn, scan_if;
+    reg [CS_AW:0]    scan_in;             // độ sâu khối lồng khi quét / nesting depth while scanning
+    reg [31:0]       scan_rem;            // số end còn phải vượt / ends still to pass
+    reg [31:0]       zcnt;
+
+    localparam S_START = 4'd0, S_ZERO = 4'd1, S_FETCH = 4'd2, S_LEB = 4'd3, S_EXEC = 4'd4, S_BR = 4'd5,
+               S_RET = 4'd6, S_CALL = 4'd7, S_SCAN = 4'd8, S_SKIP = 4'd9, S_HALT = 4'd10;
+
+    // Loại toán hạng sau mã lệnh / immediate kind: 0 không có / none, 1 một LEB không dấu / one unsigned LEB,
+    // 2 một LEB có dấu / one signed LEB, 3 một byte kiểu khối / one block-type byte, 4 hai LEB (căn lề, độ lệch) / two LEBs.
+    // 7 = ngoài tập / outside the subset.
+    function [2:0] ikind(input [7:0] o);
+        case (o)
+            8'h00, 8'h01, 8'h05, 8'h0B, 8'h0F, 8'h1A, 8'h1B: ikind = 3'd0;
+            8'h02, 8'h03, 8'h04: ikind = 3'd3;
+            8'h0C, 8'h0D, 8'h10, 8'h20, 8'h21, 8'h22: ikind = 3'd1;
+            8'h41: ikind = 3'd2;
+            8'h28, 8'h2C, 8'h2D, 8'h2E, 8'h2F, 8'h36, 8'h3A, 8'h3B: ikind = 3'd4;
+            default: ikind = ((o >= 8'h45 && o <= 8'h4F) || (o >= 8'h67 && o <= 8'h78) || o == 8'hC0 || o == 8'hC1) ? 3'd0 : 3'd7;
+        endcase
+    endfunction
+
+    wire [31:0] t0 = vs[sp - 1'b1], t1 = vs[sp - 2'd2], t2 = vs[sp - 2'd3];
+    wire [31:0] alu_r;
+    wire [2:0]  alu_t;
+    wire        alu_un, alu_ok;
+    atx_alu alu (.op(op), .a(t1), .b(t0), .r(alu_r), .trap(alu_t), .unary(alu_un), .known(alu_ok));
+
+    // Số giá trị lệnh lấy khỏi ngăn xếp, để kiểm không tụt dưới đáy khối (đúng quy tắc kiểm hợp lệ của WASM).
+    // Values an opcode pops, to check the stack never goes below the block base (the WASM validation rule).
+    function [1:0] pops(input [7:0] o, input un);
+        case (o)
+            8'h04, 8'h0D, 8'h1A, 8'h21, 8'h22, 8'h28, 8'h2C, 8'h2D, 8'h2E, 8'h2F: pops = 2'd1;
+            8'h36, 8'h3A, 8'h3B: pops = 2'd2;
+            8'h1B: pops = 2'd3;
+            default: pops = (o >= 8'h45 && o <= 8'hC1 && ikind(o) == 3'd0) ? (un ? 2'd1 : 2'd2) : 2'd0;
+        endcase
+    endfunction
+    wire [VS_AW:0] base = (csp > cb) ? c_h[csp - 1'b1] : ob;
+    wire           under = (sp < base) || (sp - base < {{(VS_AW-1){1'b0}}, pops(op, alu_un)});
+
+    // Bộ nhớ: địa chỉ hiệu dụng 33 bit, kiểm biên theo giới hạn trong info[0].
+    // Memory: 33-bit effective address, bounds checked against info[0].
+    wire [32:0] ea = ((op == 8'h36 || op == 8'h3A || op == 8'h3B) ? {1'b0, t1} : {1'b0, t0}) + {1'b0, imm};
+    wire [2:0]  msz = (op == 8'h28 || op == 8'h36) ? 3'd4 : (op == 8'h2E || op == 8'h2F || op == 8'h3B) ? 3'd2 : 3'd1;
+    wire        oob = ({1'b0, ea} + {31'd0, msz}) > {2'b0, info[0]};
+    wire [MEM_AW-1:0] ma = ea[MEM_AW-1:0];
+    wire [7:0]  m0 = mem[ma], m1 = mem[ma + 1'b1], m2 = mem[ma + 2'd2], m3 = mem[ma + 2'd3];
+
+    wire [7:0]       rb  = rom[pc];
+    wire [31:0]      lebv = imm | ({25'd0, rb[6:0]} << sh);
+    wire [5:0]       sh7 = sh + 6'd7;
+    wire [CS_AW:0]   depth = csp - cb;
+    wire [CS_AW:0]   lab = csp - 1'b1 - imm[CS_AW:0];
+    wire [NF_AW-1:0] cf = imm[NF_AW-1:0];
+
+    always @(posedge clk) begin
+        if (ld_we) case (ld_sel)
+            3'd0: rom[ld_addr[ROM_AW-1:0]] <= ld_data[7:0];
+            3'd1: fnt[ld_addr[NF_AW+1:0]] <= ld_data;
+            3'd2: info[ld_addr[1:0]] <= ld_data;
+            3'd3: mem[ld_addr[MEM_AW-1:0]] <= ld_data[7:0];
+            default: vs[ld_addr[VS_AW-1:0]] <= ld_data;
+        endcase
+        if (!rst_n) begin
+            st <= S_START; halted <= 1'b0; trap <= 4'd0; has_result <= 1'b0; result <= 32'd0;
+            sp <= nargs; lb <= 0; cb <= 0; csp <= 0; fsp <= 0; cur_fn <= start_fn;
+        end else case (st)
+            S_START: begin
+                ob <= nargs + fnt[{cur_fn, 2'd2}][VS_AW:0];
+                zcnt <= fnt[{cur_fn, 2'd2}];
+                pc <= fnt[{cur_fn, 2'd0}][ROM_AW-1:0];
+                st <= S_ZERO;
+            end
+            S_ZERO: if (zcnt == 0) st <= S_FETCH;            // biến cục bộ thêm bắt đầu bằng 0 / extra locals start at 0
+                else if (sp == VS_N) begin trap <= 4'd5; st <= S_HALT; end
+                else begin vs[sp[VS_AW-1:0]] <= 32'd0; sp <= sp + 1'b1; zcnt <= zcnt - 1'b1; end
+            S_FETCH: begin
+                op <= rb; pc <= pc + 1'b1; imm <= 32'd0; sh <= 6'd0; sgn <= ikind(rb) == 3'd2;
+                case (ikind(rb))
+                    3'd7: begin trap <= 4'd6; st <= S_HALT; end
+                    3'd1, 3'd2: begin nleb <= 2'd1; st <= S_LEB; end
+                    3'd4: begin nleb <= 2'd2; st <= S_LEB; end
+                    default: st <= S_EXEC;
+                endcase
+            end
+            S_LEB: begin                                     // đọc LEB128 từng byte / read LEB128 one byte at a time
+                pc <= pc + 1'b1;
+                if (rb[7]) begin imm <= lebv; sh <= sh7; end
+                else if (nleb == 2'd2) begin imm <= 32'd0; sh <= 6'd0; nleb <= 2'd1; end   // bỏ căn lề / drop alignment
+                else begin
+                    imm <= (sgn && sh7 < 6'd32 && rb[6]) ? (lebv | (32'hFFFF_FFFF << sh7)) : lebv;
+                    st <= S_EXEC;
+                end
+            end
+            S_EXEC: if (under) begin trap <= 4'd7; st <= S_HALT; end
+            else begin
+                st <= S_FETCH;
+                case (op)
+                    8'h00: begin trap <= 4'd1; st <= S_HALT; end                 // unreachable
+                    8'h01: ;                                                     // nop
+                    8'h02, 8'h03, 8'h04: begin                                   // block, loop, if
+                        pc <= pc + 1'b1;
+                        if (csp == CS_N) begin trap <= 4'd5; st <= S_HALT; end
+                        else begin
+                            c_loop[csp[CS_AW-1:0]] <= op == 8'h03;
+                            c_ar[csp[CS_AW-1:0]]   <= rb == 8'h7F;
+                            c_pc[csp[CS_AW-1:0]]   <= pc + 1'b1;
+                            c_h[csp[CS_AW-1:0]]    <= (op == 8'h04) ? sp - 1'b1 : sp;
+                            csp <= csp + 1'b1;
+                            if (op == 8'h04) begin
+                                sp <= sp - 1'b1;
+                                if (t0 == 32'd0) begin scan_if <= 1'b1; scan_in <= 0; scan_rem <= 0; st <= S_SCAN; end
+                            end
+                        end
+                    end
+                    8'h05: begin csp <= csp - 1'b1; scan_if <= 1'b0; scan_in <= 0; scan_rem <= 0; st <= S_SCAN; end  // else: nhánh đúng xong / then-branch done
+                    8'h0B: if (csp > cb) csp <= csp - 1'b1; else st <= S_RET;    // end
+                    8'h0C: st <= S_BR;                                           // br
+                    8'h0D: begin sp <= sp - 1'b1; if (t0 != 32'd0) st <= S_BR; end  // br_if
+                    8'h0F: st <= S_RET;                                          // return
+                    8'h10: st <= S_CALL;                                         // call
+                    8'h1A: sp <= sp - 1'b1;                                      // drop
+                    8'h1B: begin vs[sp - 2'd3] <= (t0 != 32'd0) ? t2 : t1; sp <= sp - 2'd2; end  // select
+                    8'h20: if (sp == VS_N) begin trap <= 4'd5; st <= S_HALT; end // local.get
+                           else begin vs[sp[VS_AW-1:0]] <= vs[lb + imm[VS_AW:0]]; sp <= sp + 1'b1; end
+                    8'h21: begin vs[lb + imm[VS_AW:0]] <= t0; sp <= sp - 1'b1; end  // local.set
+                    8'h22: vs[lb + imm[VS_AW:0]] <= t0;                           // local.tee
+                    8'h41: if (sp == VS_N) begin trap <= 4'd5; st <= S_HALT; end // i32.const
+                           else begin vs[sp[VS_AW-1:0]] <= imm; sp <= sp + 1'b1; end
+                    8'h28, 8'h2C, 8'h2D, 8'h2E, 8'h2F:                           // i32.load, load8_s/u, load16_s/u
+                        if (oob) begin trap <= 4'd4; st <= S_HALT; end
+                        else vs[sp - 1'b1] <= (op == 8'h28) ? {m3, m2, m1, m0} :
+                                              (op == 8'h2C) ? {{24{m0[7]}}, m0} : (op == 8'h2D) ? {24'd0, m0} :
+                                              `ifdef LOI_CAI_LOAD16S
+                                              (op == 8'h2E) ? {16'd0, m1, m0} :          // lỗi cài: quên mở rộng dấu / planted: no sign extension
+`endif
+                                              (op == 8'h2E) ? {{16{m1[7]}}, m1, m0} : {16'd0, m1, m0};
+                    8'h36, 8'h3A, 8'h3B:                                         // i32.store, store8, store16
+                        if (oob) begin trap <= 4'd4; st <= S_HALT; end
+                        else begin
+                            mem[ma] <= t0[7:0];
+                            if (msz != 3'd1) mem[ma + 1'b1] <= t0[15:8];
+                            if (msz == 3'd4) begin mem[ma + 2'd2] <= t0[23:16]; mem[ma + 2'd3] <= t0[31:24]; end
+                            sp <= sp - 2'd2;
+                        end
+                    default:                                                     // bộ tính i32 / i32 unit
+                        if (!alu_ok) begin trap <= 4'd6; st <= S_HALT; end
+                        else if (alu_t != 3'd0) begin trap <= {1'b0, alu_t}; st <= S_HALT; end
+                        else if (alu_un) vs[sp - 1'b1] <= alu_r;
+                        else begin vs[sp - 2'd2] <= alu_r; sp <= sp - 1'b1; end
+                endcase
+            end
+            S_BR: begin                                      // nhãn imm / label imm
+                st <= S_FETCH;
+                if (imm[CS_AW:0] == depth && imm[31:CS_AW+1] == 0) st <= S_RET;      // nhãn của thân hàm / function body label
+                else if (imm >= {{(31-CS_AW){1'b0}}, depth}) begin trap <= 4'd7; st <= S_HALT; end
+                else if (c_loop[lab[CS_AW-1:0]]) begin                                // vòng: về đầu / loop: back to start
+                    sp <= c_h[lab[CS_AW-1:0]]; csp <= lab + 1'b1; pc <= c_pc[lab[CS_AW-1:0]];
+                end else begin                                                       // khối, if: tới sau end / block, if: past its end
+`ifndef LOI_CAI_BR_GIA_TRI                                                   // lỗi cài: br làm rơi giá trị / planted: br drops the value
+                    if (c_ar[lab[CS_AW-1:0]]) vs[c_h[lab[CS_AW-1:0]]] <= t0;
+`endif
+                    sp <= c_h[lab[CS_AW-1:0]] + c_ar[lab[CS_AW-1:0]];
+                    csp <= lab; scan_if <= 1'b0; scan_in <= 0; scan_rem <= imm; st <= S_SCAN;
+                end
+            end
+            S_SCAN: begin                                    // quét tới end (hoặc else) đúng tầng / scan to the matching end (or else)
+                pc <= pc + 1'b1;
+                case (rb)
+`ifdef LOI_CAI_QUET                                                         // lỗi cài: quét quên if lồng / planted: scan ignores nested if
+                    8'h04: pc <= pc + 2'd2;
+`endif
+                    8'h02, 8'h03, 8'h04: begin scan_in <= scan_in + 1'b1; pc <= pc + 2'd2; end
+                    8'h0B: if (scan_in != 0) scan_in <= scan_in - 1'b1;
+                           else if (scan_rem != 0) scan_rem <= scan_rem - 1'b1;
+                           else begin if (scan_if) csp <= csp - 1'b1; st <= S_FETCH; end
+                    8'h05: if (scan_in == 0 && scan_if) st <= S_FETCH;              // if sai: vào nhánh else / false if: enter else
+                    default: case (ikind(rb))
+                        3'd1, 3'd2: begin nleb <= 2'd1; st <= S_SKIP; end
+                        3'd4: begin nleb <= 2'd2; st <= S_SKIP; end
+                        3'd7: begin trap <= 4'd6; st <= S_HALT; end
+                        default: ;
+                    endcase
+                endcase
+            end
+            S_SKIP: begin                                    // bỏ qua LEB khi quét / skip LEBs while scanning
+                pc <= pc + 1'b1;
+                if (!rb[7]) begin if (nleb == 2'd1) st <= S_SCAN; nleb <= nleb - 1'b1; end
+            end
+            S_RET: begin                                     // trả về: kết quả về đáy khung / return: result to the frame base
+                if (fnt[{cur_fn, 2'd3}] != 0) vs[lb[VS_AW-1:0]] <= t0;
+                sp <= lb + fnt[{cur_fn, 2'd3}][VS_AW:0];
+                if (fsp == 0) begin
+                    halted <= 1'b1; has_result <= fnt[{cur_fn, 2'd3}] != 0; result <= t0; st <= S_HALT;
+                end else begin
+                    pc <= f_ret[fsp - 1'b1]; lb <= f_lb[fsp - 1'b1]; ob <= f_ob[fsp - 1'b1]; cb <= f_cb[fsp - 1'b1];
+                    cur_fn <= f_fn[fsp - 1'b1]; fsp <= fsp - 1'b1; st <= S_FETCH;
+`ifndef LOI_CAI_KHUNG                                                        // lỗi cài: không trả ngăn xếp khối / planted: block stack not restored
+                    csp <= cb;
+`endif
+                end
+            end
+            S_CALL: begin
+                if (imm >= info[1]) begin trap <= 4'd6; st <= S_HALT; end
+                else if (fsp == FS_N || {1'b0, sp} + {1'b0, fnt[{cf, 2'd2}][VS_AW:0]} > VS_N) begin trap <= 4'd5; st <= S_HALT; end
+                else begin
+                    f_ret[fsp[FS_AW-1:0]] <= pc; f_lb[fsp[FS_AW-1:0]] <= lb; f_ob[fsp[FS_AW-1:0]] <= ob;
+                    f_cb[fsp[FS_AW-1:0]] <= cb; f_fn[fsp[FS_AW-1:0]] <= cur_fn; fsp <= fsp + 1'b1;
+                    lb <= sp - fnt[{cf, 2'd1}][VS_AW:0];
+                    ob <= sp + fnt[{cf, 2'd2}][VS_AW:0];
+                    cb <= csp; cur_fn <= cf;
+                    zcnt <= fnt[{cf, 2'd2}]; pc <= fnt[{cf, 2'd0}][ROM_AW-1:0]; st <= S_ZERO;
+                end
+            end
+            default: halted <= 1'b1;                         // S_HALT: dừng, giữ trap / stop, keep trap
+        endcase
+    end
+endmodule

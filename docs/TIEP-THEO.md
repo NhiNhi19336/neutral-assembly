@@ -32,6 +32,8 @@ Cần Node 18+; bài ARM64 và x86-64 cần thêm `clang` và `ld.lld`. / Node 1
   Side project `chip/`: direct x86-64 and ARM64 instructions, separate from the core, checked byte for byte against GNU as.
 - Dự án phụ `luong-tu/` (`luong-tu/README.md`): mô phỏng mạch lượng tử nhỏ viết bằng @_x (tối đa 20 qubit), kiểm bằng toán và so mô hình JS độc lập. Mô phỏng trên máy thường, không phải lượng tử thật.
   Side project `luong-tu/`: a small quantum circuit simulator written in @_x, checked with math and an independent JS model.
+- Dự án phụ `verilog/` (`verilog/README.md`): lõi Verilog chạy byte WASM tập i32, mô phỏng Icarus khớp Node 9 886 lời gọi và 374 ca `i32.wast`, 6 lỗi cài bị bắt, 15 tính chất bộ tính i32 chứng bằng Yosys sat, tổng hợp thử được.
+  Side project `verilog/`: a Verilog core running WASM bytes (i32 subset), matches Node and the official i32.wast.
 
 ## Còn lại / Still open
 
@@ -44,7 +46,9 @@ Theo thứ tự nên làm / roughly in order:
 3. Thử trên máy khác: Termux, Raspberry Pi, trang 16K/64K, wasm3, WAMR, Wasmtime.
 4. `chip/`: thêm dạng (ô nhớ có chỉ số, số thực), vỏ PE cho Windows, so x86-64 với trình hợp ngữ thứ hai.
 5. `luong-tu/`: thử dịch ra ARM64, x86-64; đo sai số với mạch rất dài; nếu cần thêm cổng (Rx, Ry, SWAP, Toffoli) thì thêm cả vào `tham-chieu.js`.
-6. Những chỗ ghi "chưa kiểm" trong `docs/LIB.md`, `docs/ARM64.md`, `docs/X64.md`, `docs/RUI-RO.md`.
+6. `verilog/`: thêm `br_table`, biến toàn cục, i64; lọc thêm ca từ `br.wast`, `block.wast`; đổi bộ nhớ sang RAM đọc đồng bộ để nạp FPGA thật; chứng đẳng thức chia 32 bit nếu có bộ giải mạnh hơn (mục Chưa làm trong `verilog/README.md`).
+   `verilog/`: br_table, globals, i64, more testsuite files, synchronous RAM for a real FPGA.
+7. Những chỗ ghi "chưa kiểm" trong `docs/LIB.md`, `docs/ARM64.md`, `docs/X64.md`, `docs/RUI-RO.md`.
 
 ## Quy tắc giữ nguyên / Rules that stay
 

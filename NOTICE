@@ -2,3 +2,6 @@
 Copyright 2026 Lê Nguyễn Tuệ Nhi
 
 Bảng mã lệnh dựa trên đặc tả WebAssembly của nhóm cộng đồng W3C.
+
+verilog/ca-dac-ta.json chứa ca thử lấy từ i32.wast của bộ thử WebAssembly (https://github.com/WebAssembly/testsuite), giấy phép Apache-2.0.
+verilog/ca-dac-ta.json holds test cases taken from i32.wast of the WebAssembly testsuite, Apache-2.0.
