@@ -31,7 +31,7 @@ jobs:
       - name: Cài clang, ld.lld (và Node nếu máy chưa có)
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q clang lld
+          sudo apt-get install -y -q clang lld llvm
           command -v node || sudo apt-get install -y -q nodejs
       - name: Máy
         run: uname -a; node --version; clang --version | head -1
