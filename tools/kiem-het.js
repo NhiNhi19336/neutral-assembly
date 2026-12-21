@@ -121,6 +121,7 @@ console.log(`   ✓ không thấy secret trong ${commits} commit và ${files.len
 const ZIP_DUOC_PHEP = {
   "du-lieu/du-lieu-atx-lon.zip": "3790ae15ec3160fccd1ea70b5720eba5912b56b9c54ac8bc2fb37f955d67be84",
   "du-lieu/du-lieu-sua-loi-atx.zip": "9759b168600910b0a47197a55c730b9c84d0b7fe4aabcd23d04e6af61af9c49e",
+  "du-lieu/du-lieu-atx-sohinh.zip": "65901470909fc1455b2d3c74511cda05752a683d2a1467e6b6b6d7ca02623508",
 };
 const duocPhep = f => f in ZIP_DUOC_PHEP && require("crypto").createHash("sha256").update(fs.readFileSync(path.join(ROOT, f))).digest("hex") === ZIP_DUOC_PHEP[f];
 const BIN_EXT = /\.(exe|dll|so|dylib|o|a|obj|lib|wasm|elf|bin|gguf|safetensors|pt|onnx|zip|gz|tgz|xz|7z|rar|jar|class|apk|aab|png|jpe?g|gif|webp|ico|pdf|mp[34]|wav|ogg)$/i;
