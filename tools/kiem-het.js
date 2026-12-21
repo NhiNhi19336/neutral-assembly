@@ -156,7 +156,7 @@ for (const f of files.filter(f => /\.(c?js|mjs)$/.test(f) && !f.startsWith("demo
 // Tệp .sh và workflow: không tải, không cài gói, không chạy mã từ mạng; uses: chỉ actions/* ghim theo thẻ hay mã commit.
 // Shell scripts and workflows: no downloads, no package installs, no code from the network; uses: only actions/* pinned to a tag or commit.
 const NET = /\b(curl|wget|npx|pip3?|pipx|gem|cargo\s+install|go\s+install|brew\s+install|npm\s+(?:i|install|ci|exec)|yarn|pnpm|apt(?:-get)?\s+install|snap\s+install|Invoke-WebRequest|iwr|irm)\b|\|\s*(?:ba|z)?sh\b|\beval\b/;
-const APT_OK = new Set(["clang", "lld", "llvm", "nodejs", "gcc", "iverilog", "yosys"]);   // được ghim "=phiên bản" / may be pinned "=version"
+const APT_OK = new Set(["clang", "lld", "llvm", "nodejs", "gcc", "iverilog", "yosys", "wabt"]);   // được ghim "=phiên bản" / may be pinned "=version"
 // Ngoại lệ hẹp, chỉ cho workflow thử máy WebAssembly (docs/CHAY-O-DAU.md): action chính thức của Deno, Bun, Wasmtime
 // ghim theo mã commit 40 ký tự; git chỉ lấy repo này và wasm3. Không có ngoại lệ cho curl.
 // Narrow exception for the runtime workflow only: official Deno/Bun/Wasmtime actions pinned to a full commit SHA; git

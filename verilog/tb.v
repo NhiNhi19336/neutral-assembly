@@ -4,7 +4,7 @@
 // Bàn thử cho Icarus Verilog: nạp các tệp hex do verilog/nap.js ghi, chạy từng lời gọi trên lõi mới (bộ nhớ nạp lại),
 // in "KQ i số", "KQ i -" (không kết quả), "BAY i mã" hoặc "HET i" (quá số nhịp).
 // Testbench for Icarus Verilog: loads the hex files written by verilog/nap.js, runs each call on a fresh core
-// (memory reloaded), prints "KQ i value", "KQ i -" (no result), "BAY i code" or "HET i" (cycle limit).
+// (memory reloaded, unless +giu=1), prints "KQ i value", "KQ i -" (no result), "BAY i code" or "HET i" (cycle limit).
 `timescale 1ns/1ps
 module tb;
     reg clk = 0, rst_n = 0;
@@ -20,18 +20,22 @@ module tb;
 
     reg [8*1024-1:0] dir;
     reg [31:0] calls [0:262143];
-    integer k, p, ci, n, cyc, limit;
+    integer k, p, ci, n, cyc, limit, giu;
     initial begin
         if (!$value$plusargs("dir=%s", dir)) begin $display("thiếu +dir="); $finish; end
         if (!$value$plusargs("limit=%d", limit)) limit = 2000000;
+        if (!$value$plusargs("giu=%d", giu)) giu = 0;   // giu=1: giữ bộ nhớ giữa các lời gọi (như một bản chạy .wast) / keep memory between calls
         $readmemh({dir, "/rom.hex"}, dut.rom);
         $readmemh({dir, "/fn.hex"}, dut.fnt);
         $readmemh({dir, "/info.hex"}, dut.info);
+        $readmemh({dir, "/tbl.hex"}, dut.tbl);
+        $readmemh({dir, "/fty.hex"}, dut.fty);
+        $readmemh({dir, "/tyc.hex"}, dut.tyc);
         $readmemh({dir, "/calls.hex"}, calls);
         p = 1;
         for (ci = 0; ci < calls[0]; ci = ci + 1) begin
             rst_n = 0;
-            if (dut.info[0] != 0) begin                 // chỉ mô-đun có bộ nhớ / only modules with a memory
+            if (dut.info[0] != 0 && (ci == 0 || giu == 0)) begin   // chỉ mô-đun có bộ nhớ / only modules with a memory
                 for (k = 0; k < dut.info[0]; k = k + 1) dut.mem[k] = 8'd0;
                 $readmemh({dir, "/mem.hex"}, dut.mem);
             end

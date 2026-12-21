@@ -15,15 +15,30 @@ const { load, writeHex } = require("./nap.js");
 const HERE = __dirname, ROOT = path.join(HERE, "..");
 
 // Mã bẫy, khớp loi.v / trap codes, same as loi.v
-const BAY = { 1: "unreachable", 2: "chia 0", 3: "tràn khi chia", 4: "ngoài bộ nhớ", 5: "hết ngăn xếp", 6: "mã ngoài tập", 7: "ngăn xếp tụt", 9: "quá số nhịp" };
+const BAY = { 1: "unreachable", 2: "chia 0", 3: "tràn khi chia", 4: "ngoài bộ nhớ", 5: "hết ngăn xếp", 6: "mã ngoài tập", 7: "ngăn xếp tụt", 8: "ngoài bảng", 9: "quá số nhịp", 10: "ô rỗng hoặc sai kiểu" };
 function nodeTrap(e) {
   const m = String(e && e.message);
   if (e instanceof RangeError || /call stack/i.test(m)) return 5;
   if (/unreachable/.test(m)) return 1;
+  if (/table index is out of bounds/.test(m)) return 8;
+  if (/null function or function signature mismatch/.test(m)) return 10;
   if (/divide by zero|remainder by zero/.test(m)) return 2;
   if (/unrepresentable|overflow/.test(m)) return 3;
   if (/out of bounds/.test(m)) return 4;
   throw new Error("Node bẫy lạ / unknown Node trap: " + m);
+}
+// Ca .wast: một bản chạy cho cả nhóm, gọi đúng thứ tự trong tệp (bộ nhớ giữ giữa các lời gọi, như đặc tả chạy .wast).
+// Giá trị viết bằng chuỗi số không dấu. / .wast cases: one instance per group, calls in file order (memory kept between
+// calls, as the spec runs a .wast). Values as unsigned decimal strings.
+function runNodeSeq(bytes, calls) {
+  const ex = new WebAssembly.Instance(new WebAssembly.Module(bytes), {}).exports;
+  return calls.map(c => {
+    const args = c.wargs.map(v => { const [t, x] = v.split(":"); return t === "i64" ? BigInt.asIntN(64, BigInt(x)) : Number(x) | 0; });
+    try {
+      const r = ex[c.ham](...args);
+      return { kq: r === undefined ? null : typeof r === "bigint" ? BigInt.asUintN(64, r).toString() : String(r >>> 0) };
+    } catch (e) { return { bay: nodeTrap(e) }; }
+  });
 }
 // Node: mỗi lời gọi một bản mới, như lõi nạp lại bộ nhớ / a fresh instance per call, like the core reloading memory
 function runNode(bytes, name, args) {
@@ -42,11 +57,11 @@ function build(defines = []) {                    // dịch lõi một lần / c
   return out;
 }
 // Lõi Verilog: một lần vvp cho cả mô-đun / the Verilog core: one vvp run per module
-function runChip(vvp, mod, calls, limit = 2000000) {
+function runChip(vvp, mod, calls, limit = 2000000, giu = false) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "atx-m-"));
   try {
     writeHex(dir, mod, calls);
-    const r = cp.spawnSync("vvp", ["-n", vvp, "+dir=" + dir, "+limit=" + limit], { encoding: "utf8", maxBuffer: 1 << 28 });
+    const r = cp.spawnSync("vvp", ["-n", vvp, "+dir=" + dir, "+limit=" + limit, "+giu=" + (giu ? 1 : 0)], { encoding: "utf8", maxBuffer: 1 << 28 });
     if (r.status !== 0) throw new Error("vvp lỗi / failed: " + r.stderr);
     const res = [];
     for (const l of r.stdout.split("\n")) {
@@ -96,32 +111,70 @@ function fileTests() {
   }
   return out;
 }
+// Ca từ br_table.wast, call_indirect.wast... (verilog/ca-wast.json, sinh bằng tao-ca-wast.js). Mô-đun nạp kiểu "lỏng tay":
+// hàm ngoài tập được đánh dấu, ca gọi tới nó bỏ qua và đếm theo lý do. / Cases from the other .wast files; modules are
+// loaded leniently: calls into functions outside the subset are skipped and counted by reason.
+const WAST_T = { i32: 1 };                       // kiểu giá trị lõi chạy được / value types the core runs
+function wastTests() {
+  const w = JSON.parse(fs.readFileSync(path.join(HERE, "ca-wast.json"), "utf8"));
+  return w.nhom.map(g => ({
+    ten: `${g.tep} #${g.stt} (bộ thử chính thức / official testsuite)`, bytes: Buffer.from(g.wasm, "hex"), longTay: true,
+    calls: g.ca.map(c => {
+      const vals = c.args.concat(c.kq ? [c.kq] : []);
+      const kieu = vals.find(v => !WAST_T[v.split(":")[0]]);
+      const args = c.args.map(v => Number(v.split(":")[1]) >>> 0);
+      const dacTa = c.bay ? { bay: c.bay } : { kq: c.kq ? c.kq.split(":")[1] : null };
+      return { ham: c.ham, args, wargs: c.args, dacTa, boQua: kieu ? `giá trị ${kieu.split(":")[0]} (lõi chưa chạy / not in the core yet)` : null };
+    }),
+  }));
+}
 function allTests() {
   const t = [{ ten: "bộ tính i32 / i32 unit", src: ALU_SRC, calls: aluCalls() }];
   const spec = JSON.parse(fs.readFileSync(path.join(HERE, "ca-dac-ta.json"), "utf8"));
   t.push({ ten: "i32.wast (bộ thử chính thức / official testsuite)", src: ALU_SRC, calls: spec.ca.map(c => ({ ham: c.ham, args: c.args, dacTa: c })) });
-  return t.concat(fileTests());
+  return t.concat(wastTests(), fileTests());
 }
 
 // So mọi bài / compare everything. Trả / returns { tong, khop, lech: [...], boQua: [...], dacTa: số ca khớp đặc tả }
 function compareAll(vvp, tests = allTests()) {
-  const r = { tong: 0, khop: 0, lech: [], boQua: [], dacTa: 0, bai: 0 };
+  const r = { tong: 0, khop: 0, lech: [], boQua: [], dacTa: 0, bai: 0, boQuaCa: {}, dacTaWast: 0 };
   for (const t of tests) {
-    const bytes = assemble(t.src).bytes;
+    const bytes = t.bytes || assemble(t.src).bytes;
     if (!WebAssembly.validate(bytes)) { new WebAssembly.Module(bytes); }   // ném lỗi có chỗ hỏng / throws with the location
     let mod;
-    try { mod = load(bytes); } catch (e) { if (t.neuCo) { r.boQua.push(`${t.ten}: ${e.message}`); continue; } throw new Error(`${t.ten}: ${e.message}`); }
-    const calls = t.calls.map(c => { const fn = mod.exports[c.ham]; if (fn === undefined) throw new Error(`${t.ten}: không có hàm ${c.ham}`); return { fn, args: c.args }; });
-    const chip = runChip(vvp, mod, calls);
+    try { mod = load(bytes, { longTay: !!t.longTay }); } catch (e) {
+      if (t.longTay) { const k = `cả mô-đun / whole module: ${e.message.replace(/^.*?subset: /, "")}`; r.boQuaCa[k] = (r.boQuaCa[k] || 0) + t.calls.length; continue; }
+      if (t.neuCo) { r.boQua.push(`${t.ten}: ${e.message}`); continue; } throw new Error(`${t.ten}: ${e.message}`); }
+    const run = [];
+    for (const c of t.calls) {
+      const fn = mod.exports[c.ham];
+      if (fn === undefined) throw new Error(`${t.ten}: không có hàm ${c.ham}`);
+      const why = c.boQua || (mod.fns[fn].ngoai && `hàm ngoài tập / function outside: ${mod.fns[fn].ngoai.split(" / ")[0]}`);
+      if (why) { r.boQuaCa[why] = (r.boQuaCa[why] || 0) + 1; continue; }
+      run.push({ c, fn });
+    }
+    if (!run.length) continue;
+    let chip = runChip(vvp, mod, run.map(x => ({ fn: x.fn, args: x.c.args })), undefined, !!t.longTay);
+    let seq = null;
+    if (t.longTay) {                                 // so bằng chuỗi; Node chạy cả nhóm theo thứ tự / compare as strings
+      chip = chip.map(x => x.kq == null ? x : { kq: String(x.kq) });
+      const all = runNodeSeq(bytes, t.calls), at = new Map(t.calls.map((c, i) => [c, i]));
+      seq = c => all[at.get(c)];
+    }
     r.bai++;
-    t.calls.forEach((c, i) => {
-      const node = runNode(bytes, c.ham, c.args);
+    const coNgoai = mod.fns.some(f => f.ngoai);
+    run.map(x => x.c).forEach((c, i) => {
+      if (coNgoai && chip[i].bay === 6) {          // gọi qua bảng tới hàm ngoài tập / indirect call into an outside function
+        const k = "gọi qua bảng tới hàm ngoài tập, biết lúc chạy / indirect call into a function outside, seen at run time";
+        r.boQuaCa[k] = (r.boQuaCa[k] || 0) + 1; return;
+      }
+      const node = seq ? seq(c) : runNode(bytes, c.ham, c.args);
       r.tong++;
       let ok = same(node, chip[i]);
       if (c.dacTa) {                                // ca đặc tả: so cả với kết quả ghi trong đặc tả / spec case: also against the spec
         const want = c.dacTa.bay ? { bay: c.dacTa.bay } : { kq: c.dacTa.kq };
         if (!same(want, node)) throw new Error(`Node lệch đặc tả / Node differs from the spec: ${c.ham}(${c.args}) ${show(node)} ≠ ${show(want)}`);
-        if (same(want, chip[i])) r.dacTa++; else ok = false;
+        if (same(want, chip[i])) { if (t.longTay) r.dacTaWast++; else r.dacTa++; } else ok = false;
       }
       if (ok) r.khop++; else r.lech.push(`${t.ten}: ${c.ham}(${c.args.map(x => x | 0).join(", ")}) Node ${show(node)}, chip ${show(chip[i])}`);
     });
@@ -136,6 +189,8 @@ if (require.main === module) {
   const r = compareAll(build(defs));
   for (const l of r.lech.slice(0, 20)) console.log("✗ " + l);
   for (const l of r.boQua) console.log("- bỏ qua / skipped " + l);
+  for (const [k, n] of Object.entries(r.boQuaCa)) console.log(`- bỏ ${n} ca .wast / skipped ${n} .wast cases: ${k}`);
+  console.log(`${r.dacTaWast} ca từ br_table.wast, call_indirect.wast, i64.wast khớp kết quả ghi trong đặc tả / cases match the spec`);
   console.log(`${r.bai} mô-đun, ${r.tong} lời gọi: ${r.khop} khớp Node, ${r.lech.length} lệch; ${r.dacTa} ca khớp kết quả ghi trong i32.wast` +
     ` / ${r.bai} modules, ${r.tong} calls: ${r.khop} match Node, ${r.lech.length} differ; ${r.dacTa} cases match i32.wast`);
   process.exit(r.lech.length ? 1 : 0);

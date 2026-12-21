@@ -11,20 +11,24 @@
 //
 // Mã bẫy / trap codes: 1 unreachable, 2 chia 0 / divide by zero, 3 tràn khi chia / division overflow,
 // 4 ngoài bộ nhớ / memory out of bounds, 5 hết ngăn xếp / stack exhausted, 6 mã lệnh ngoài tập / opcode outside
-// the subset, 7 ngăn xếp tụt dưới đáy khối / stack below the block base (mã hợp lệ không bao giờ gặp / valid code never hits it).
+// the subset, 7 ngăn xếp tụt dưới đáy khối / stack below the block base (mã hợp lệ không bao giờ gặp / valid code never hits it),
+// 8 call_indirect ngoài bảng / table index out of bounds, 10 call_indirect ô rỗng hoặc sai kiểu / null slot or type mismatch.
 module atx_core #(
     parameter ROM_AW = 16,   // ROM 2^ROM_AW byte
     parameter MEM_AW = 16,   // bộ nhớ / memory 2^MEM_AW byte
     parameter VS_AW  = 12,   // ngăn xếp giá trị (cả biến cục bộ) / value stack (locals included)
     parameter CS_AW  = 8,    // ngăn xếp khối / block stack
     parameter FS_AW  = 8,    // ngăn xếp lời gọi / call stack
-    parameter NF_AW  = 8     // số hàm tối đa 2^NF_AW / max functions
+    parameter NF_AW  = 8,    // số hàm tối đa 2^NF_AW / max functions
+    parameter TB_AW  = 8,    // bảng hàm 0 tối đa 2^TB_AW ô / table 0 entries
+    parameter TY_AW  = 8     // số kiểu tối đa 2^TY_AW / max types
 )(
     input  wire              clk,
     input  wire              rst_n,     // xóa đồng bộ / synchronous reset
     input  wire [NF_AW-1:0]  start_fn,  // hàm chạy đầu / function to run
     input  wire [VS_AW:0]    nargs,     // số đối số, đã đặt sẵn ở vs[0..] / argument count, already in vs[0..]
-    // Cổng nạp / load port: sel 0 ROM, 1 bảng hàm / function table, 2 info, 3 bộ nhớ / memory, 4 ngăn xếp / value stack
+    // Cổng nạp / load port: sel 0 ROM, 1 bảng hàm / function table, 2 info, 3 bộ nhớ / memory, 4 ngăn xếp / value stack,
+    // 5 bảng 0 (call_indirect) / table 0, 6 kiểu của từng hàm / per-function type, 7 kiểu theo chỉ số kiểu / type index map
     input  wire              ld_we,
     input  wire [2:0]        ld_sel,
     input  wire [31:0]       ld_addr,
@@ -38,7 +42,10 @@ module atx_core #(
 
     reg [7:0]  rom  [0:(1<<ROM_AW)-1];
     reg [31:0] fnt  [0:(4<<NF_AW)-1];   // mỗi hàm 4 ô / 4 words per function: đầu thân / body start, số tham số / params, số biến thêm / extra locals, số kết quả / results
-    reg [31:0] info [0:3];              // [0] giới hạn bộ nhớ (byte) / memory limit in bytes, [1] số hàm / function count
+    reg [31:0] info [0:3];              // [0] giới hạn bộ nhớ (byte) / memory limit in bytes, [1] số hàm / function count, [2] số ô bảng 0 / table 0 size
+    reg [31:0] tbl  [0:(1<<TB_AW)-1];   // ô bảng 0: chỉ số hàm, FFFFFFFF = rỗng / table 0: function index, FFFFFFFF = null
+    reg [31:0] fty  [0:(1<<NF_AW)-1];   // kiểu (đã gộp kiểu trùng) của từng hàm / canonical type of each function
+    reg [31:0] tyc  [0:(1<<TY_AW)-1];   // chỉ số kiểu -> kiểu đã gộp / type index -> canonical type
     reg [7:0]  mem  [0:(1<<MEM_AW)-1];
     reg [31:0] vs   [0:VS_N-1];
     reg              c_loop [0:CS_N-1];
@@ -58,25 +65,30 @@ module atx_core #(
     reg [NF_AW-1:0]  cur_fn;
     reg [3:0]        st;
     reg [7:0]        op;
-    reg [31:0]       imm;
+    reg [31:0]       imm, imm2;           // imm2: LEB đầu của lệnh hai LEB / first LEB of a two-LEB op
     reg [5:0]        sh;
-    reg [1:0]        nleb;
+    reg [31:0]       nleb;                // số LEB còn phải đọc, bỏ / LEBs left to read or skip
+    reg              brt_ph;              // br_table: 0 đang đọc số nhãn / reading the count, 1 đang đọc nhãn / reading labels
+    reg [31:0]       brt_n, brt_i, brt_sel, brt_lab;
     reg              sgn, scan_if;
     reg [CS_AW:0]    scan_in;             // độ sâu khối lồng khi quét / nesting depth while scanning
     reg [31:0]       scan_rem;            // số end còn phải vượt / ends still to pass
     reg [31:0]       zcnt;
 
     localparam S_START = 4'd0, S_ZERO = 4'd1, S_FETCH = 4'd2, S_LEB = 4'd3, S_EXEC = 4'd4, S_BR = 4'd5,
-               S_RET = 4'd6, S_CALL = 4'd7, S_SCAN = 4'd8, S_SKIP = 4'd9, S_HALT = 4'd10;
+               S_RET = 4'd6, S_CALL = 4'd7, S_SCAN = 4'd8, S_SKIP = 4'd9, S_HALT = 4'd10, S_BRT = 4'd11, S_SKIPC = 4'd12;
 
     // Loại toán hạng sau mã lệnh / immediate kind: 0 không có / none, 1 một LEB không dấu / one unsigned LEB,
-    // 2 một LEB có dấu / one signed LEB, 3 một byte kiểu khối / one block-type byte, 4 hai LEB (căn lề, độ lệch) / two LEBs.
+    // 2 một LEB có dấu / one signed LEB, 3 một byte kiểu khối / one block-type byte, 4 hai LEB (căn lề, độ lệch; hay kiểu,
+    // bảng của call_indirect) / two LEBs, 5 br_table: số nhãn rồi từng ấy + 1 LEB / a count, then count + 1 LEBs.
     // 7 = ngoài tập / outside the subset.
     function [2:0] ikind(input [7:0] o);
         case (o)
             8'h00, 8'h01, 8'h05, 8'h0B, 8'h0F, 8'h1A, 8'h1B: ikind = 3'd0;
             8'h02, 8'h03, 8'h04: ikind = 3'd3;
             8'h0C, 8'h0D, 8'h10, 8'h20, 8'h21, 8'h22: ikind = 3'd1;
+            8'h0E: ikind = 3'd5;
+            8'h11: ikind = 3'd4;
             8'h41: ikind = 3'd2;
             8'h28, 8'h2C, 8'h2D, 8'h2E, 8'h2F, 8'h36, 8'h3A, 8'h3B: ikind = 3'd4;
             default: ikind = ((o >= 8'h45 && o <= 8'h4F) || (o >= 8'h67 && o <= 8'h78) || o == 8'hC0 || o == 8'hC1) ? 3'd0 : 3'd7;
@@ -93,7 +105,7 @@ module atx_core #(
     // Values an opcode pops, to check the stack never goes below the block base (the WASM validation rule).
     function [1:0] pops(input [7:0] o, input un);
         case (o)
-            8'h04, 8'h0D, 8'h1A, 8'h21, 8'h22, 8'h28, 8'h2C, 8'h2D, 8'h2E, 8'h2F: pops = 2'd1;
+            8'h04, 8'h0D, 8'h0E, 8'h11, 8'h1A, 8'h21, 8'h22, 8'h28, 8'h2C, 8'h2D, 8'h2E, 8'h2F: pops = 2'd1;
             8'h36, 8'h3A, 8'h3B: pops = 2'd2;
             8'h1B: pops = 2'd3;
             default: pops = (o >= 8'h45 && o <= 8'hC1 && ikind(o) == 3'd0) ? (un ? 2'd1 : 2'd2) : 2'd0;
@@ -123,7 +135,10 @@ module atx_core #(
             3'd1: fnt[ld_addr[NF_AW+1:0]] <= ld_data;
             3'd2: info[ld_addr[1:0]] <= ld_data;
             3'd3: mem[ld_addr[MEM_AW-1:0]] <= ld_data[7:0];
-            default: vs[ld_addr[VS_AW-1:0]] <= ld_data;
+            3'd4: vs[ld_addr[VS_AW-1:0]] <= ld_data;
+            3'd5: tbl[ld_addr[TB_AW-1:0]] <= ld_data;
+            3'd6: fty[ld_addr[NF_AW-1:0]] <= ld_data;
+            default: tyc[ld_addr[TY_AW-1:0]] <= ld_data;
         endcase
         if (!rst_n) begin
             st <= S_START; halted <= 1'b0; trap <= 4'd0; has_result <= 1'b0; result <= 32'd0;
@@ -142,18 +157,38 @@ module atx_core #(
                 op <= rb; pc <= pc + 1'b1; imm <= 32'd0; sh <= 6'd0; sgn <= ikind(rb) == 3'd2;
                 case (ikind(rb))
                     3'd7: begin trap <= 4'd6; st <= S_HALT; end
-                    3'd1, 3'd2: begin nleb <= 2'd1; st <= S_LEB; end
-                    3'd4: begin nleb <= 2'd2; st <= S_LEB; end
+                    3'd1, 3'd2: begin nleb <= 32'd1; st <= S_LEB; end
+                    3'd4: begin nleb <= 32'd2; st <= S_LEB; end
+                    3'd5: begin brt_ph <= 1'b0; st <= S_BRT; end
                     default: st <= S_EXEC;
                 endcase
             end
             S_LEB: begin                                     // đọc LEB128 từng byte / read LEB128 one byte at a time
                 pc <= pc + 1'b1;
                 if (rb[7]) begin imm <= lebv; sh <= sh7; end
-                else if (nleb == 2'd2) begin imm <= 32'd0; sh <= 6'd0; nleb <= 2'd1; end   // bỏ căn lề / drop alignment
+                else if (nleb == 32'd2) begin imm2 <= lebv; imm <= 32'd0; sh <= 6'd0; nleb <= 32'd1; end   // LEB đầu vào imm2 / first LEB into imm2
                 else begin
                     imm <= (sgn && sh7 < 6'd32 && rb[6]) ? (lebv | (32'hFFFF_FFFF << sh7)) : lebv;
                     st <= S_EXEC;
+                end
+            end
+            S_BRT: begin                                     // br_table: đọc số nhãn, rồi từng nhãn, giữ nhãn được chọn / read the count, then the labels
+                pc <= pc + 1'b1;
+                if (rb[7]) begin imm <= lebv; sh <= sh7; end
+                else begin
+                    imm <= 32'd0; sh <= 6'd0;
+                    if (!brt_ph) begin
+                        brt_ph <= 1'b1; brt_n <= lebv; brt_i <= 32'd0;
+`ifdef LOI_CAI_BR_TABLE                                                      // lỗi cài: chỉ số lệch một / planted: index off by one
+                        brt_sel <= (t0 < lebv) ? t0 + 1'b1 : lebv;
+`else
+                        brt_sel <= (t0 < lebv) ? t0 : lebv;  // ngoài bảng thì lấy nhãn mặc định / out of range: the default label
+`endif
+                    end else begin
+                        if (brt_i == brt_sel) brt_lab <= lebv;
+                        if (brt_i == brt_n) begin imm <= (brt_i == brt_sel) ? lebv : brt_lab; st <= S_EXEC; end
+                        brt_i <= brt_i + 1'b1;
+                    end
                 end
             end
             S_EXEC: if (under) begin trap <= 4'd7; st <= S_HALT; end
@@ -181,6 +216,15 @@ module atx_core #(
                     8'h0B: if (csp > cb) csp <= csp - 1'b1; else st <= S_RET;    // end
                     8'h0C: st <= S_BR;                                           // br
                     8'h0D: begin sp <= sp - 1'b1; if (t0 != 32'd0) st <= S_BR; end  // br_if
+                    8'h0E: begin sp <= sp - 1'b1; st <= S_BR; end                // br_table: nhãn đã chọn ở imm / label chosen, in imm
+                    8'h11:                                                       // call_indirect: imm2 kiểu, imm bảng (0) / type, table
+                        if (t0 >= info[2]) begin trap <= 4'd8; st <= S_HALT; end // ngoài bảng / table index out of bounds
+                        else if (tbl[t0[TB_AW-1:0]] == 32'hFFFF_FFFF
+`ifndef LOI_CAI_KIEU_GOI                                                     // lỗi cài: không kiểm kiểu / planted: no type check
+                                 || fty[tbl[t0[TB_AW-1:0]][NF_AW-1:0]] != tyc[imm2[TY_AW-1:0]]
+`endif
+                                ) begin trap <= 4'd10; st <= S_HALT; end         // ô rỗng hoặc sai kiểu / null or type mismatch
+                        else begin sp <= sp - 1'b1; imm <= tbl[t0[TB_AW-1:0]]; st <= S_CALL; end
                     8'h0F: st <= S_RET;                                          // return
                     8'h10: st <= S_CALL;                                         // call
                     8'h1A: sp <= sp - 1'b1;                                      // drop
@@ -239,9 +283,10 @@ module atx_core #(
                            else if (scan_rem != 0) scan_rem <= scan_rem - 1'b1;
                            else begin if (scan_if) csp <= csp - 1'b1; st <= S_FETCH; end
                     8'h05: if (scan_in == 0 && scan_if) st <= S_FETCH;              // if sai: vào nhánh else / false if: enter else
+                    8'h0E: begin imm <= 32'd0; sh <= 6'd0; st <= S_SKIPC; end       // br_table: đọc số nhãn rồi bỏ / read the count, then skip
                     default: case (ikind(rb))
-                        3'd1, 3'd2: begin nleb <= 2'd1; st <= S_SKIP; end
-                        3'd4: begin nleb <= 2'd2; st <= S_SKIP; end
+                        3'd1, 3'd2: begin nleb <= 32'd1; st <= S_SKIP; end
+                        3'd4: begin nleb <= 32'd2; st <= S_SKIP; end
                         3'd7: begin trap <= 4'd6; st <= S_HALT; end
                         default: ;
                     endcase
@@ -249,7 +294,12 @@ module atx_core #(
             end
             S_SKIP: begin                                    // bỏ qua LEB khi quét / skip LEBs while scanning
                 pc <= pc + 1'b1;
-                if (!rb[7]) begin if (nleb == 2'd1) st <= S_SCAN; nleb <= nleb - 1'b1; end
+                if (!rb[7]) begin if (nleb == 32'd1) st <= S_SCAN; nleb <= nleb - 1'b1; end
+            end
+            S_SKIPC: begin                                   // số nhãn của br_table khi quét: bỏ tiếp số đó + 1 LEB / br_table count while scanning
+                pc <= pc + 1'b1;
+                if (rb[7]) begin imm <= lebv; sh <= sh7; end
+                else begin nleb <= lebv + 1'b1; st <= S_SKIP; end
             end
             S_RET: begin                                     // trả về: kết quả về đáy khung / return: result to the frame base
                 if (fnt[{cur_fn, 2'd3}] != 0) vs[lb[VS_AW-1:0]] <= t0;

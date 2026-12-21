@@ -8,7 +8,7 @@
 "use strict";
 const cp = require("child_process"), path = require("path");
 const H = __dirname, f = n => path.join(H, n);
-const SMALL = "-set ROM_AW 8 -set MEM_AW 6 -set VS_AW 4 -set CS_AW 3 -set FS_AW 3 -set NF_AW 2";
+const SMALL = "-set ROM_AW 8 -set MEM_AW 6 -set VS_AW 4 -set CS_AW 3 -set FS_AW 3 -set NF_AW 2 -set TB_AW 2 -set TY_AW 2";
 const JOBS = {
   "hinh-thuc": `read_verilog -formal ${f("chia.v")} ${f("alu.v")} ${f("hinh-thuc/tinh-chat.v")}; prep -flatten -top tinh_chat; sat -prove-asserts -verify`,
   "tong-hop": `read_verilog ${f("chia.v")} ${f("alu.v")} ${f("loi.v")}; chparam ${SMALL} atx_core; synth -top atx_core; check -assert; stat`,

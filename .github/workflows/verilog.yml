@@ -34,15 +34,19 @@ jobs:
       - name: Cài Icarus Verilog, Yosys (gói Ubuntu, ghim phiên bản)
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends iverilog=12.0-2build2 yosys=0.33-5build2
+          sudo apt-get install -y -q --no-install-recommends iverilog=12.0-2build2 yosys=0.33-5build2 wabt=1.0.34+dsfg2+~cs1.0.32-1ubuntu2
       - name: Máy
-        run: node --version; iverilog -V 2>&1 | head -1; yosys -V
+        run: node --version; iverilog -V 2>&1 | head -1; yosys -V; wast2json --version
       - name: Ca i32.wast khớp bộ thử chính thức ở commit ghim
         run: |
           git init -q /tmp/ts
           git -C /tmp/ts fetch -q --depth 1 https://github.com/WebAssembly/testsuite "$TESTSUITE_COMMIT"
           git -C /tmp/ts show FETCH_HEAD:i32.wast > /tmp/i32.wast
           node verilog/tao-ca-dac-ta.js /tmp/i32.wast | diff - verilog/ca-dac-ta.json
+      - name: Ca br_table.wast, call_indirect.wast, i64.wast khớp bộ thử chính thức (WABT wast2json)
+        run: |
+          for f in br_table call_indirect i64; do git -C /tmp/ts show FETCH_HEAD:$f.wast > /tmp/ts/$f.wast; done
+          node verilog/tao-ca-wast.js /tmp/ts | diff - verilog/ca-wast.json
       - name: Mô phỏng so với Node và i32.wast, lỗi cài phải bị bắt
         run: node --test tests/verilog.test.js
       - name: Kiểm hình thức bộ tính i32 (Yosys sat)
