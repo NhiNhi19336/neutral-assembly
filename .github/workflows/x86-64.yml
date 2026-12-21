@@ -37,27 +37,31 @@ jobs:
         run: uname -a; node --version; clang --version | head -1
       - name: Bài x86-64
         run: node --test tests/x64.test.js
+      - name: Dựng gói 20 bài .exe cho Windows (cần bản Linux làm mốc nên dựng ở đây)
+        run: node tools/goi-thu-windows.js goi-win
+      - name: Gửi gói sang job Windows (giữ 1 ngày)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: goi-win
+          path: goi-win
+          retention-days: 1
+          if-no-files-found: error
   windows:
-    # Dựng gói 20 bài (như goi-thu-x64-windows) bằng LLVM có sẵn trên máy Windows của GitHub, rồi chạy từng .exe
-    # (chỉ gọi kernel32) và so với WebAssembly của Node trên chính máy đó. Builds the 20-test package with the
-    # runner's preinstalled LLVM, runs each .exe (kernel32 only) and compares with Node's WebAssembly on that machine.
+    # Chạy từng .exe (chỉ gọi kernel32) của gói 20 bài trên Windows thật và so với WebAssembly của Node trên chính
+    # máy đó. Runs each .exe (kernel32 only) of the 20-test package on real Windows, compared with Node's WebAssembly.
+    needs: x64
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash
     steps:
-      - name: Lấy mã (git thường, không qua action ngoài)
-        env:
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-        run: |
-          git init -q .
-          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
-          git checkout -q FETCH_HEAD
+      - name: Nhận gói từ job x64
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: goi-win
+          path: goi-win
       - name: Máy
-        run: uname -a; node --version; clang --version | head -1; lld-link --version; command -v llvm-dlltool
-      - name: Dựng gói .exe
-        run: node tools/goi-thu-windows.js goi-win
+        run: uname -a; node --version
       - name: Chạy .exe, so với Node
         run: node goi-win/kiem-x64.js goi-win
