@@ -30,11 +30,12 @@
 | Deno | 2.9.9 | CI, như trên | 19 | 0 | 0 | 0 |
 | Bun | 1.5.0 | CI, như trên | 19 | 0 | 0 | 0 |
 | Wasmtime | 52.0.0 | CI, như trên | 13 | 1 | 0 | 5 |
+| Wasmtime, sau khi sửa bài mẫu | 52.0.0 | CI, 21/12/2026 (b61b494) | 14 | 0 | 0 | 5 |
 | wasm3 | v0.9.0 | CI, như trên | 13 | 0 | 1 | 5 |
 | wasm3-chu (C nhúng wasm3) | v0.9.0 | CI, như trên | 15 | 0 | 2 | 2 |
 
 Ghi chú / Notes:
-- Wasmtime, bài doi_so: SAI thật ở lần CI đầu. Lỗi nằm ở bài mẫu, không ở Wasmtime: `vi-du/doi-so-wasi.lenh` gửi hai iovec trong một lần `fd_write` và bỏ qua số byte đã ghi. Đặc tả WASI cho phép ghi thiếu, và Wasmtime chỉ ghi iovec đầu, nên mất dấu xuống dòng. Đã sửa bài mẫu thành mỗi lần ghi một iovec; chờ CI lần sau xác nhận.
+- Wasmtime, bài doi_so: SAI thật ở lần CI đầu. Lỗi nằm ở bài mẫu, không ở Wasmtime: `vi-du/doi-so-wasi.lenh` gửi hai iovec trong một lần `fd_write` và bỏ qua số byte đã ghi. Đặc tả WASI cho phép ghi thiếu, và Wasmtime chỉ ghi iovec đầu, nên mất dấu xuống dòng. Đã sửa bài mẫu thành mỗi lần ghi một iovec; CI ở b61b494 xác nhận Wasmtime 14/14 bài chạy được đều đúng.
 - Deno: chạy được cả WASI qua `node:wasi`.
 - Mọi máy không phải JS đều bắt được bài cố ý hỏng (fib 11 so với fib 10).
 - wasm3: bài SIMD báo `Error: incorrect type on stack`. wasm3 không hỗ trợ SIMD 128 bit; các bài khác (số 64 bit, nhiều kết quả, externref, bộ nhớ khối, WASI) đều đúng.
