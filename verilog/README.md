@@ -58,9 +58,21 @@ node verilog/mach.js chia                # chứng bộ chia / prove the divider
   Division identity, proven by induction: one step for all inputs at 32 and 64 bits; machine induction over the loop of that same step, signed too; the combinational divider equals the loop (BMC at 8 bits); cross-check against Yosys's `*` at 8 bits.
 - Yosys `synth`: lõi cỡ nhỏ (ROM 256 byte, bộ nhớ 64 byte, ngăn xếp 16, bảng 4 ô) tổng hợp ra 114 831 ô cổng chung, không chốt. Phần lớn là bộ chia 64 bit tổ hợp (64 tầng) và bộ nhân 64 bit; trước khi có i64: 39 731.
 
+## FPGA (đo, chưa chạy bo thật) / FPGA (measured, never run on a board)
+
+`fpga/vo.v` bọc lõi cỡ nhỏ (ROM 256 byte, bộ nhớ 64 byte, ngăn xếp 16, bảng 4 ô) với 7 chân: nạp qua thanh ghi dịch nối tiếp, đọc kết quả ra nối tiếp, để Yosys không bỏ bớt mạch. `node verilog/mach.js fpga [--dat]`. Công cụ: Yosys 0.33, nextpnr 0.6 (gói Ubuntu 24.04 `nextpnr-ecp5`, `nextpnr-ice40` 0.6-3build5). Không sinh bitstream, không nạp bo.
+`fpga/vo.v` wraps the small core with 7 pins (serial load, serial result). No bitstream, no board.
+
+- iCE40 (`synth_ice40`): 41 665 LUT4, 11 558 bộ cộng nhớ, 3 328 flip-flop. Không vừa chip iCE40 nào: lớn nhất là HX8K, 7 680 LUT.
+  Does not fit any iCE40 (41 665 LUT4; the largest, HX8K, has 7 680).
+- ECP5 (`synth_ecp5`): 57 509 LUT4, 5 916 CCU2C, 2 256 flip-flop, 10 bộ nhân 18x18. nextpnr-ecp5 `--85k` (LFE5U-85F, CABGA381): đặt được, dùng 70 789/83 640 ô logic (84%); tần số ước tính sau khi đặt 1,2 MHz. Đi dây chạy 50 phút chưa xong (còn khoảng 23 000 kết nối) thì dừng, nên chưa có tần số sau đi dây. Chip ECP5 nhỏ hơn (25F, 45F) không đủ ô.
+  ECP5-85F: placed at 84% of the logic cells, 1.2 MHz estimated after placement; routing did not finish in 50 minutes.
+- Lý do chính: bộ chia 64 bit và 32 bit đều là mạch tổ hợp một nhịp (64 và 32 tầng nối liền), cộng bộ nhân 64 bit. Đổi sang bộ chia nhiều nhịp (mỗi nhịp một tầng, đúng mạch đã chứng quy nạp trong `hinh-thuc/chia.v`) và dùng chung bộ chia, bộ nhân cho i32 và i64 thì mạch nhỏ đi nhiều; chưa làm.
+  The single-cycle 64- and 32-bit dividers and the 64-bit multiplier dominate; a multi-cycle divider (one proven step per clock) is not done yet.
+
 ## Chưa làm, chưa kiểm / Not done, not checked
 
-- Chưa nạp FPGA thật, chưa đo tần số, chưa tổng hợp cho chip FPGA cụ thể (chỉ cổng chung của Yosys). Bộ nhớ, ngăn xếp viết dạng đọc không đồng bộ, hợp mô phỏng; nạp FPGA thật cần đổi sang RAM khối đọc đồng bộ.
+- Chưa nạp FPGA thật, chưa có tần số sau đi dây (xem mục FPGA). Bộ nhớ, ngăn xếp viết dạng đọc không đồng bộ, hợp mô phỏng; nạp FPGA thật cần đổi sang RAM khối đọc đồng bộ.
   No real FPGA, no timing, no vendor synthesis; memories use asynchronous reads (fine for simulation, a real FPGA needs block RAM).
 - Phần chứng chia làm bằng tay, không do máy: luật dấu `(-x)·y = -(x·y)` để từ `±(|q|·|b|)` ra `q·b`; và bộ chia tổ hợp 32, 64 bit bằng vòng lặp chỉ dựa vào cách dựng (W bản của cùng module bước, `generate`): BMC chạy quá 8 phút ở 16 bit nên chỉ kiểm ở 8 bit. Chứng thẳng `a = q*b + r` bằng phép `*` của Yosys: 12 bit mất 21 giây, 16 bit quá 8 phút, không dùng được ở 32 bit.
   Done by hand: the sign rule of multiplication, and that the 32/64-bit combinational divider equals the loop (true by construction; BMC only at 8 bits, over 8 minutes at 16). A direct proof with Yosys's `*` does not scale past ~12 bits.

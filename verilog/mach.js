@@ -5,6 +5,7 @@
 //   node verilog/mach.js hinh-thuc   chứng các tính chất trong hinh-thuc/tinh-chat.v / prove the properties
 //   node verilog/mach.js hinh-thuc64 chứng các tính chất bộ tính i64 trong hinh-thuc/tinh-chat64.v / i64 unit properties
 //   node verilog/mach.js tong-hop    tổng hợp lõi cỡ nhỏ ra cổng chung, in số ô, báo nếu có chốt / synthesize a small core
+//   node verilog/mach.js fpga [--dat] tổng hợp cho iCE40, ECP5; --dat: đặt, đi dây trên ECP5-85F / FPGA fit and timing
 //   node verilog/mach.js chia        chứng bộ chia (hinh-thuc/chia.v): bước, quy nạp 32 và 64 bit, nối, kiểm chéo / prove the divider
 "use strict";
 const cp = require("child_process"), path = require("path"), fs = require("fs");
@@ -36,8 +37,36 @@ if (process.argv[2] === "chia") {
   }
   process.exit(bad ? 1 : 0);
 }
+// FPGA: tổng hợp cho iCE40 và ECP5, rồi (cờ --dat) đặt và đi dây bằng nextpnr trên ECP5-85F. Chỉ đo, không sinh bitstream,
+// chưa nạp bo thật. Gói Ubuntu 24.04: nextpnr-ecp5, nextpnr-ice40 0.6-3build5.
+// FPGA: synthesize for iCE40 and ECP5, then (with --dat) place and route with nextpnr on ECP5-85F. Measurement only:
+// no bitstream, never run on a board.
+if (process.argv[2] === "fpga") {
+  const os = require("os"), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "atx-fpga-"));
+  const src = ["chia.v", "alu.v", "alu64.v", "loi.v", "fpga/vo.v"].map(f).join(" ");
+  const stat = (log, names) => names.map(n => [n, +((log.match(new RegExp("^\\s+" + n + "\\s+(\\d+)", "m")) || [])[1] || 0)]);
+  for (const [fam, cells] of [["ice40", ["SB_LUT4", "SB_CARRY", "SB_DFFE", "SB_DFFESR", "SB_RAM40_4K", "SB_MAC16"]],
+                              ["ecp5", ["LUT4", "CCU2C", "TRELLIS_FF", "TRELLIS_DPR16X4", "DP16KD", "MULT18X18D"]]]) {
+    const t = Date.now();
+    const r = cp.spawnSync("yosys", ["-q", "-l", path.join(tmp, fam + ".log"), "-p", `read_verilog ${src}; synth_${fam} -top atx_fpga -json ${path.join(tmp, fam + ".json")}`], { encoding: "utf8" });
+    if (r.status !== 0) { console.error(r.stdout + r.stderr); process.exit(1); }
+    const log = fs.readFileSync(path.join(tmp, fam + ".log"), "utf8");
+    console.log(`✓ synth_${fam} (${((Date.now() - t) / 1000).toFixed(0)} s): ` + stat(log, cells).map(([n, v]) => `${n} ${v}`).join(", "));
+  }
+  if (process.argv.includes("--dat")) {
+    const t = Date.now();
+    const r = cp.spawnSync("nextpnr-ecp5", ["--85k", "--package", "CABGA381", "--json", path.join(tmp, "ecp5.json"), "--freq", "5", "--seed", "1", "--timing-allow-fail"], { encoding: "utf8", maxBuffer: 1 << 28, timeout: 3600e3 });
+    const out = (r.stdout || "") + (r.stderr || "");
+    const util = out.split("\n").filter(l => /^Info:\s+(TRELLIS_SLICE|TRELLIS_FF|TRELLIS_COMB|DP16KD|MULT18X18D|TRELLIS_IO):/.test(l)).map(l => l.replace(/^Info:\s+/, ""));
+    const fmax = [...out.matchAll(/Max frequency for clock\s+'[^']+':\s+([\d.]+) MHz/g)].map(m => m[1]).pop();
+    console.log(`${r.status === 0 ? "✓" : "✗"} nextpnr-ecp5 --85k (${((Date.now() - t) / 60000).toFixed(1)} phút / min): ${util.join("; ")}; tần số tối đa / max frequency ${fmax} MHz`);
+    if (r.status !== 0) process.exit(1);
+  }
+  fs.rmSync(tmp, { recursive: true, force: true });
+  process.exit(0);
+}
 const job = JOBS[process.argv[2]];
-if (!job) { console.error("dùng / usage: node verilog/mach.js hinh-thuc|hinh-thuc64|tong-hop|chia"); process.exit(2); }
+if (!job) { console.error("dùng / usage: node verilog/mach.js hinh-thuc|hinh-thuc64|tong-hop|chia|fpga [--dat]"); process.exit(2); }
 const r = cp.spawnSync("yosys", ["-p", job], { encoding: "utf8", maxBuffer: 1 << 28 });
 const out = (r.stdout || "") + (r.stderr || "");
 if (r.status !== 0) { console.error(out.split("\n").filter(l => /ERROR|fail|FAIL/.test(l)).slice(0, 5).join("\n") || out.slice(-2000)); process.exit(1); }
