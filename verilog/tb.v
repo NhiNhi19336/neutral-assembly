@@ -12,14 +12,14 @@ module tb;
     reg [12:0] nargs = 0;
     wire halted, has_result;
     wire [3:0]  trap;
-    wire [31:0] result;
+    wire [63:0] result;
     atx_core dut (.clk(clk), .rst_n(rst_n), .start_fn(start_fn), .nargs(nargs),
                   .ld_we(1'b0), .ld_sel(3'd0), .ld_addr(32'd0), .ld_data(32'd0),
                   .halted(halted), .trap(trap), .has_result(has_result), .result(result));
     always #5 clk = ~clk;
 
     reg [8*1024-1:0] dir;
-    reg [31:0] calls [0:262143];
+    reg [63:0] calls [0:262143];   // mỗi ô 64 bit / 64-bit words
     integer k, p, ci, n, cyc, limit, giu;
     initial begin
         if (!$value$plusargs("dir=%s", dir)) begin $display("thiếu +dir="); $finish; end

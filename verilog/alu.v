@@ -21,8 +21,10 @@ module atx_alu (
 
     // Chia: một bộ chia khôi phục dùng chung cho 4 phép (chia.v), không dùng / và % của Verilog.
     // Division: one restoring divider shared by the 4 ops (chia.v), not Verilog's / and %.
+    // Đầu vào bộ chia giữ 0 khi không chia: mạch không đổi trạng thái, mô phỏng nhanh hơn / inputs held at 0 when not dividing
+    wire        dv = op >= 8'h6D && op <= 8'h70;
     wire [31:0] cq, cr;
-    atx_chia #(32) chia (.a(a), .b(b), .sgn(op == 8'h6D || op == 8'h6F), .q(cq), .r(cr));
+    atx_chia #(32) chia (.a(dv ? a : 32'd0), .b(dv ? b : 32'd0), .sgn(op == 8'h6D || op == 8'h6F), .q(cq), .r(cr));
 
     integer i;
     reg [5:0] n;

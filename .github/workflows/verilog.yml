@@ -19,7 +19,7 @@ concurrency:
 jobs:
   verilog:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       TESTSUITE_COMMIT: 8e2554a5363cfc97c12b99604cde12bd04c4e11c
     steps:
@@ -49,8 +49,10 @@ jobs:
           node verilog/tao-ca-wast.js /tmp/ts | diff - verilog/ca-wast.json
       - name: Mô phỏng so với Node và i32.wast, lỗi cài phải bị bắt
         run: node --test tests/verilog.test.js
-      - name: Kiểm hình thức bộ tính i32 (Yosys sat)
-        run: node verilog/mach.js hinh-thuc
+      - name: Kiểm hình thức bộ tính i32, i64 (Yosys sat)
+        run: |
+          node verilog/mach.js hinh-thuc
+          node verilog/mach.js hinh-thuc64
       - name: Chứng bộ chia (bước, quy nạp 32 và 64 bit, nối, kiểm chéo)
         run: node verilog/mach.js chia
       - name: Tổng hợp thử lõi cỡ nhỏ (Yosys synth)

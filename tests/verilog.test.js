@@ -17,8 +17,8 @@ test("lõi Verilog khớp Node và i32.wast ở mọi lời gọi / the Verilog 
   t.diagnostic(`${r.bai} mô-đun, ${r.tong} lời gọi, ${r.dacTa} ca i32.wast; bỏ qua ${r.boQua.length} ví dụ ngoài tập`);
   assert.deepStrictEqual(r.lech, []);
   assert.strictEqual(r.dacTa, 374);
-  assert.ok(r.dacTaWast >= 163, "ca .wast khớp đặc tả / .wast cases matching the spec: " + r.dacTaWast);
-  assert.ok(r.bai >= 10 && r.tong > 10000);
+  assert.ok(r.dacTaWast >= 570, "ca .wast khớp đặc tả / .wast cases matching the spec: " + r.dacTaWast);
+  assert.ok(r.bai >= 14 && r.tong > 25000);
 });
 
 // [lỗi cài, phần bài cần chạy, hàm phải lệch] / [planted fault, tests to run, function that must differ]
@@ -33,6 +33,10 @@ const CAI = [
   ["LOI_CAI_CHIA_DAU", "bộ tính", "rem_s("],
   ["LOI_CAI_BR_TABLE", "bai/bang", "chon("],
   ["LOI_CAI_KIEU_GOI", "bai/bang", "goi("],
+  ["LOI_CAI_I64_DICH", "bộ tính i64", "shl("],
+  ["LOI_CAI_I64_TRAN", "bộ tính i64", "div_s("],
+  ["LOI_CAI_I64_MO_RONG", "bộ tính i64", "extend_i32_u("],
+  ["LOI_CAI_I64_LOAD32S", "bai/so64", "doc_rieng("],
 ];
 for (const [d, phan, ham] of CAI) {
   test(`lỗi cài ${d} bị bắt / planted fault ${d} is caught`, t => {

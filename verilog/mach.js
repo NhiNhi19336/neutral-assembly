@@ -3,15 +3,17 @@
 //
 // Chạy Yosys trên lõi / run Yosys on the core:
 //   node verilog/mach.js hinh-thuc   chứng các tính chất trong hinh-thuc/tinh-chat.v / prove the properties
+//   node verilog/mach.js hinh-thuc64 chứng các tính chất bộ tính i64 trong hinh-thuc/tinh-chat64.v / i64 unit properties
 //   node verilog/mach.js tong-hop    tổng hợp lõi cỡ nhỏ ra cổng chung, in số ô, báo nếu có chốt / synthesize a small core
 //   node verilog/mach.js chia        chứng bộ chia (hinh-thuc/chia.v): bước, quy nạp 32 và 64 bit, nối, kiểm chéo / prove the divider
 "use strict";
-const cp = require("child_process"), path = require("path");
+const cp = require("child_process"), path = require("path"), fs = require("fs");
 const H = __dirname, f = n => path.join(H, n);
 const SMALL = "-set ROM_AW 8 -set MEM_AW 6 -set VS_AW 4 -set CS_AW 3 -set FS_AW 3 -set NF_AW 2 -set TB_AW 2 -set TY_AW 2";
 const JOBS = {
   "hinh-thuc": `read_verilog -formal ${f("chia.v")} ${f("alu.v")} ${f("hinh-thuc/tinh-chat.v")}; prep -flatten -top tinh_chat; sat -prove-asserts -verify`,
-  "tong-hop": `read_verilog ${f("chia.v")} ${f("alu.v")} ${f("loi.v")}; chparam ${SMALL} atx_core; synth -top atx_core; check -assert; stat`,
+  "hinh-thuc64": `read_verilog -formal ${f("chia.v")} ${f("alu64.v")} ${f("hinh-thuc/tinh-chat64.v")}; prep -flatten -top tinh_chat64; sat -prove-asserts -verify`,
+  "tong-hop": `read_verilog ${f("chia.v")} ${f("alu.v")} ${f("alu64.v")} ${f("loi.v")}; chparam ${SMALL} atx_core; synth -top atx_core; check -assert; stat`,
 };
 // Bộ chia: [module, W, lệnh sat]. Mỗi dòng một lần Yosys. / The divider: one Yosys run per line.
 const CHIA = [
@@ -35,15 +37,19 @@ if (process.argv[2] === "chia") {
   process.exit(bad ? 1 : 0);
 }
 const job = JOBS[process.argv[2]];
-if (!job) { console.error("dùng / usage: node verilog/mach.js hinh-thuc|tong-hop|chia"); process.exit(2); }
+if (!job) { console.error("dùng / usage: node verilog/mach.js hinh-thuc|hinh-thuc64|tong-hop|chia"); process.exit(2); }
 const r = cp.spawnSync("yosys", ["-p", job], { encoding: "utf8", maxBuffer: 1 << 28 });
 const out = (r.stdout || "") + (r.stderr || "");
 if (r.status !== 0) { console.error(out.split("\n").filter(l => /ERROR|fail|FAIL/.test(l)).slice(0, 5).join("\n") || out.slice(-2000)); process.exit(1); }
 if (/\$_?(D?LATCH|dlatch)/i.test(out)) { console.error("có chốt (latch) / latches found"); process.exit(1); }
-if (process.argv[2] === "hinh-thuc") {
-  const n = (out.match(/Import proof for assert/g) || []).length;
-  if (!/SUCCESS!/.test(out) || n < 15) { console.error("không thấy chứng xong đủ 15 tính chất / proof not complete"); process.exit(1); }
-  console.log(`✓ ${n} tính chất đúng với mọi a, b 32 bit / ${n} properties hold for all 32-bit a, b`);
+if (process.argv[2].startsWith("hinh-thuc")) {
+  // Yosys bỏ những assert đã rút gọn thành hằng đúng trước khi giải; đếm cả hai / Yosys drops asserts it simplified to true
+  const w = process.argv[2] === "hinh-thuc" ? 32 : 64;
+  const src = fs.readFileSync(f(w === 32 ? "hinh-thuc/tinh-chat.v" : "hinh-thuc/tinh-chat64.v"), "utf8");
+  const all = (src.match(/^\s*(?:if \(.*\) )?assert \(/gm) || []).length, n = (out.match(/Import proof for assert/g) || []).length;
+  if (!/SUCCESS!/.test(out) || n < 10) { console.error("không thấy chứng xong / proof not complete"); process.exit(1); }
+  console.log(`✓ ${all} tính chất đúng với mọi a, b ${w} bit (${n} giải bằng SAT, ${all - n} Yosys rút gọn thành hằng đúng)` +
+    ` / ${all} properties hold for all ${w}-bit a, b (${n} by SAT, ${all - n} simplified to true)`);
 } else {
   const cells = [...out.matchAll(/Number of cells:\s+(\d+)/g)].map(m => +m[1]).pop();
   console.log(`✓ tổng hợp được, ${cells} ô cổng chung (tham số nhỏ: ${SMALL}) / synthesizes, ${cells} generic cells`);

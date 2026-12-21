@@ -16,13 +16,13 @@ function ikind(o) {
   if ([0x00, 0x01, 0x05, 0x0b, 0x0f, 0x1a, 0x1b].includes(o)) return 0;
   if ([0x02, 0x03, 0x04].includes(o)) return 3;
   if ([0x0c, 0x0d, 0x10, 0x20, 0x21, 0x22].includes(o)) return 1;
-  if (o === 0x41) return 2;
-  if ([0x28, 0x2c, 0x2d, 0x2e, 0x2f, 0x36, 0x3a, 0x3b, 0x11].includes(o)) return 4;
+  if (o === 0x41 || o === 0x42) return 2;
+  if ((o >= 0x28 && o <= 0x35 && o !== 0x2a && o !== 0x2b) || o === 0x36 || o === 0x37 || (o >= 0x3a && o <= 0x3e) || o === 0x11) return 4;
   if (o === 0x0e) return 5;
-  if ((o >= 0x45 && o <= 0x4f) || (o >= 0x67 && o <= 0x78) || o === 0xc0 || o === 0xc1) return 0;
+  if ((o >= 0x45 && o <= 0x5a) || (o >= 0x67 && o <= 0x8a) || o === 0xa7 || o === 0xac || o === 0xad || (o >= 0xc0 && o <= 0xc4)) return 0;
   return 7;
 }
-const VAL = new Set([0x7f]);                 // kiểu giá trị lõi chạy được / value types the core runs
+const VAL = new Set([0x7f, 0x7e]);           // kiểu giá trị lõi chạy được: i32, i64 / value types the core runs
 
 // Đọc .wasm. opts.longTay = true: hàm nào ngoài tập thì đánh dấu (fns[i].ngoai = lý do), thân thay bằng byte 0xFF (lõi bẫy 6),
 // không bỏ cả mô-đun; mặc định thì báo lỗi ngay. Phần nào làm Node và lõi khác nhau lúc nạp (nhập, khởi động) thì luôn từ chối.
@@ -64,7 +64,7 @@ function load(bytes, opts = {}) {
       if (!ps.every(t => VAL.has(t))) ngoai = "tham số ngoài kiểu lõi chạy / parameter type outside the core";
       else if (!rs.every(t => VAL.has(t))) ngoai = "kết quả ngoài kiểu lõi chạy / result type outside the core";
       else if (rs.length > 1) ngoai = "nhiều kết quả / multiple results";
-      types.push({ np: ps.length, nr: rs.length, sig: ps.join(",") + ">" + rs.join(","), ngoai });
+      types.push({ np: ps.length, nr: rs.length, ps, sig: ps.join(",") + ">" + rs.join(","), ngoai });
     } else if (id === 3) for (let n = uleb(); n--;) funcs.push(uleb());
     else if (id === 4) for (let n = uleb(); n--;) {
       if (ntables++) no("hơn một bảng / more than one table");
@@ -114,7 +114,7 @@ function load(bytes, opts = {}) {
         while (!ngoai && p < fe) {                                             // đi hết thân, kiểm từng lệnh / walk the body, check each op
           const at = p, o = u8(), k = ikind(o);
           if (k === 7) { ngoai = `mã lệnh 0x${o.toString(16)} (@${o})`; break; }
-          if (k === 3) { const bt = u8(); if (bt !== 0x40 && bt !== 0x7f) { ngoai = `kiểu khối 0x${bt.toString(16)}`; break; } depth++; }
+          if (k === 3) { const bt = u8(); if (bt !== 0x40 && bt !== 0x7f && bt !== 0x7e) { ngoai = `kiểu khối 0x${bt.toString(16)}`; break; } depth++; }
           if (k === 1) { const v = uleb(); if (o === 0x10) { if (v >= funcs.length) no("gọi hàm nhập / call to an import"); calls.push(v); } }
           if (k === 2) sleb();
           if (k === 4) { uleb(); const x = uleb(); if (o === 0x11) { if (x !== 0) { ngoai = "call_indirect bảng khác 0 / table other than 0"; break; } indirect = true; } }
@@ -127,7 +127,7 @@ function load(bytes, opts = {}) {
           if (!opts.longTay) no(`${ngoai} ở hàm ${f} / in function ${f}`);
           rom.length = start; rom.push(0xff, 0x0b); p = fe;                      // thân thay bằng mã 0xFF: lõi bẫy 6 / body replaced: the core traps 6
         }
-        fns.push({ start, np: ngoai ? 0 : t.np, nl: ngoai ? 0 : nl, nr: ngoai ? 0 : t.nr, ngoai, calls, indirect, ty: funcs[f] });
+        fns.push({ start, np: ngoai ? 0 : t.np, nl: ngoai ? 0 : nl, nr: ngoai ? 0 : t.nr, ngoai, calls, indirect, ty: funcs[f], pt: t.ps || [] });
       }
     } else if (id === 11) for (let n = uleb(); n--;) {
       if (uleb() !== 0) no("đoạn dữ liệu không phải dạng 0 / data segment not of form 0");
@@ -167,7 +167,8 @@ function writeHex(dir, mod, calls) {
   fs.writeFileSync(path.join(dir, "tyc.hex"), one(mod.tyc));
   const m = Array.from({ length: Math.max(1, mod.mem.length) }, (_, i) => mod.mem[i] || 0);
   fs.writeFileSync(path.join(dir, "mem.hex"), m.map(x => h(x, 2)).join("\n") + "\n");
+  // calls.hex: ô 64 bit; đối số là số (u32) hoặc BigInt / chuỗi số (u64) / 64-bit words; args are u32 numbers or u64
   const c = [calls.length]; for (const x of calls) c.push(x.fn, x.args.length, ...x.args);
-  fs.writeFileSync(path.join(dir, "calls.hex"), c.map(x => h(x, 8)).join("\n") + "\n");
+  fs.writeFileSync(path.join(dir, "calls.hex"), c.map(x => BigInt.asUintN(64, BigInt(x)).toString(16).padStart(16, "0")).join("\n") + "\n");
 }
 module.exports.writeHex = writeHex;

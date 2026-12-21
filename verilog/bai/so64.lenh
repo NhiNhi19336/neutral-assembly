@@ -1,0 +1,125 @@
+# i64: hằng 10 byte LEB, nạp và ghi bộ nhớ 8/16/32/64 bit có dấu và không dấu, đổi kiểu, khối và if trả i64,
+# biến cục bộ i64, gọi hàm i64, chọn (select) giữa hai i64, bẫy ngoài bộ nhớ ở byte cuối.
+# i64: 10-byte LEB constants, 8/16/32/64-bit signed and unsigned loads and stores, conversions, blocks and ifs returning
+# i64, i64 locals, i64 calls, select between two i64, out-of-bounds traps at the last bytes.
+# goi: hang_lon
+# goi: hang_am
+# goi: hang_min
+# goi: ghi_doc 0 -1
+# goi: ghi_doc 8 81985529216486895
+# goi: ghi_doc 65528 -9223372036854775808
+# goi: ghi_doc 65529 1
+# goi: ghi_doc -1 1
+# goi: doc_rieng 0
+# goi: doc_rieng 1
+# goi: doc_rieng 2
+# goi: doc_rieng 3
+# goi: doc_rieng 4
+# goi: doc_rieng 5
+# goi: doc_rieng 6
+# goi: ghi_hep 0 -2401053088876216593
+# goi: ghi_hep 1 -2401053088876216593
+# goi: ghi_hep 2 -2401053088876216593
+# goi: doi -5
+# goi: doi 2147483648
+# goi: doi 4294967295
+# goi: giai_thua 0
+# goi: giai_thua 20
+# goi: giai_thua 21
+# goi: giai_thua 25
+# goi: chon64 1 -1 9223372036854775807
+# goi: chon64 0 -1 9223372036854775807
+# goi: khoi64 0
+# goi: khoi64 1
+# goi: ucln64 9223372036854775806 6
+# goi: ucln64 -1 -1
+@0:5 1
+@0:1 hang_lon : 126            # LEB 10 byte / 10-byte LEB
+@66 9223372036854775807
+@11
+@0:1 hang_am : 126
+@66 -81985529216486895
+@11
+@0:1 hang_min : 126
+@66 -9223372036854775808
+@11
+@0:1 ghi_doc 127 126 : 126     # ghi 8 byte ở địa chỉ a rồi đọc lại / store 8 bytes at a, load back
+@32 0 @32 1 @55
+@32 0 @41
+@11
+@0:1 doc_rieng 127 : 126       # ghi một mẫu cố định rồi đọc theo kiểu k / store a fixed pattern, load by kind k
+@65 0 @66 -2401053088876216593 @55
+@2 126
+  @2 64
+    @2 64
+      @2 64
+        @2 64
+          @2 64
+            @2 64
+              @32 0 @14 0 1 2 3 4 5
+            @11
+            @65 3 @48 @12 6
+          @11
+          @65 3 @49 @12 5
+        @11
+        @65 2 @50 @12 4
+      @11
+      @65 2 @51 @12 3
+    @11
+    @65 0 @52 @12 2
+  @11
+  @65 0 @53 @12 1
+@11
+@11
+@0:1 ghi_hep 127 126 : 126     # ghi 1/2/4 byte (store8/16/32) lên nền FF..FF rồi đọc 8 byte / narrow stores over FF..FF
+@65 16 @66 -1 @55
+@2 64
+  @2 64
+    @2 64
+      @32 0 @14 0 1 2
+    @11
+    @65 16 @32 1 @60 @65 16 @41 @15
+  @11
+  @65 16 @32 1 @61 @65 16 @41 @15
+@11
+@65 16 @32 1 @62 @65 16 @41
+@11
+@0:1 doi 127 : 126             # i32 -> i64 có dấu, không dấu, rồi gói lại / extend s, u, wrap back
+@32 0 @172
+@32 0 @173
+@125
+@32 0 @173 @167 @173
+@124
+@11
+@0:1 giai_thua 126 : 126       # tràn quấn mod 2^64 khi n > 20 / wraps mod 2^64 for n > 20
+@0:2 126
+@66 1 @33 1
+@2 64
+  @3 64
+    @32 0 @80 @13 1
+    @32 1 @32 0 @126 @33 1
+    @32 0 @66 1 @125 @33 0
+    @12 0
+  @11
+@11
+@32 1
+@11
+@0:1 chon64 127 126 126 : 126
+@32 1 @32 2 @32 0 @27
+@11
+@0:1 khoi64 127 : 126          # if trả i64 / if returning i64
+@32 0
+@4 126
+  @66 -2
+@5
+  @66 4294967296
+@11
+@11
+@0:1 ucln64 126 126 : 126      # Euclid trên số không dấu, gọi đệ quy / unsigned Euclid, recursive
+@32 1 @80
+@4 126
+  @32 0
+@5
+  @32 1 @32 0 @32 1 @130 @16 ucln64
+@11
+@11
