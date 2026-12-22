@@ -5,10 +5,13 @@ Tệp này sinh bằng `node chip/tools/tao-bang.js`, đừng sửa tay. / Gener
 Mỗi chip một bảng riêng. Chương trình viết bằng bảng x86-64 không chạy trên ARM64 và ngược lại.
 Each chip has its own table. A program written with one table does not run on the other chip.
 
-## x86-64 (130 dạng / forms)
+## x86-64 (245 dạng / forms)
 
 `r/m` là thanh ghi (0..15) hoặc ô nhớ `[r+d]`, mã hóa luôn bằng disp32. `W` = tiền tố REX.W (0x48, cộng bit R/B khi dùng r8..r15).
 `r/m` is a register (0..15) or memory `[r+d]`, always encoded with disp32. `W` = REX.W prefix.
+Ô nhớ còn viết được `[r+i*s+d]` (s = 1, 2, 4, 8; i khác 4), mã hóa bằng SIB + disp32, ở mọi dạng có ô nhớ. / Memory may also be `[r+i*s+d]` (SIB + disp32).
+Dạng 32 bit có số `@256:…`: mã máy như dạng 64 bit nhưng không có REX.W. Số thực: số gồm cả tiền tố (F2, F3, 66), REX nằm giữa tiền tố và 0F.
+32-bit forms are numbered `@256:…`. Scalar float forms include their prefix byte in the number.
 `R` = tiền tố REX chỉ khi cần (r8..r15, hoặc thanh ghi byte 4..7 = spl, bpl, sil, dil). Thanh ghi byte: 0 al, 1 cl, 2 dl, 3 bl, 4 spl, 5 bpl, 6 sil, 7 dil, 8..15 r8b..r15b.
 `R` = REX prefix only when needed. Byte registers never mean ah/ch/dh/bh.
 
@@ -38,7 +41,7 @@ Each chip has its own table. A program written with one table does not run on th
 | `@131:6` | xor | r/m, imm8 | `W 83 /6 ib` |
 | `@131:7` | cmp | r/m, imm8 | `W 83 /7 ib` |
 | `@199:0` | mov | r/m, imm32 | `W C7 /0 id` |
-| `@184` | movabs | r, imm64 | nhãn | `W B8+r io` |
+| `@184` | movabs | r, imm64 \| nhãn | `W B8+r io` |
 | `@193:4` | shl | r/m, 0..63 | `W C1 /4 ib` |
 | `@193:5` | shr | r/m, 0..63 | `W C1 /5 ib` |
 | `@193:7` | sar | r/m, 0..63 | `W C1 /7 ib` |
@@ -136,16 +139,131 @@ Each chip has its own table. A program written with one table does not run on th
 | `@255:1` | dec | r/m | `W FF /1` |
 | `@247:4` | mul | r/m | `W F7 /4` |
 | `@247:5` | imul | r/m | `W F7 /5` |
-| `@255:2` | call | r/m | `FF /2 (41 khi r ≥ 8)` |
-| `@255:4` | jmp | r/m | `FF /4 (41 khi r ≥ 8)` |
+| `@255:2` | call | r/m | `FF /2 (REX khi cần)` |
+| `@255:4` | jmp | r/m | `FF /4 (REX khi cần)` |
 | `@105` | imul | r, r/m, imm32 | `W 69 /r id` |
 | `@107` | imul | r, r/m, imm8 | `W 6B /r ib` |
 | `@247:0` | test | r/m, imm32 | `W F7 /0 id` |
 | `@104` | push | imm32 | `68 id` |
 | `@106` | push | imm8 | `6A ib` |
 | `@201` | leave | - | `C9` |
+| `@256:1` | add (32 bit) | r/m, r | `R 01 /r` |
+| `@256:9` | or (32 bit) | r/m, r | `R 09 /r` |
+| `@256:33` | and (32 bit) | r/m, r | `R 21 /r` |
+| `@256:41` | sub (32 bit) | r/m, r | `R 29 /r` |
+| `@256:49` | xor (32 bit) | r/m, r | `R 31 /r` |
+| `@256:57` | cmp (32 bit) | r/m, r | `R 39 /r` |
+| `@256:133` | test (32 bit) | r/m, r | `R 85 /r` |
+| `@256:137` | mov (32 bit) | r/m, r | `R 89 /r` |
+| `@256:139` | mov (32 bit) | r, r/m | `R 8B /r` |
+| `@256:141` | lea (32 bit) | r, [r±d] | `R 8D /r` |
+| `@256:15:175` | imul (32 bit) | r, r/m | `R 0F AF /r` |
+| `@256:129:0` | add (32 bit) | r/m, imm32 | `R 81 /0 id` |
+| `@256:129:1` | or (32 bit) | r/m, imm32 | `R 81 /1 id` |
+| `@256:129:4` | and (32 bit) | r/m, imm32 | `R 81 /4 id` |
+| `@256:129:5` | sub (32 bit) | r/m, imm32 | `R 81 /5 id` |
+| `@256:129:6` | xor (32 bit) | r/m, imm32 | `R 81 /6 id` |
+| `@256:129:7` | cmp (32 bit) | r/m, imm32 | `R 81 /7 id` |
+| `@256:131:0` | add (32 bit) | r/m, imm8 | `R 83 /0 ib` |
+| `@256:131:1` | or (32 bit) | r/m, imm8 | `R 83 /1 ib` |
+| `@256:131:4` | and (32 bit) | r/m, imm8 | `R 83 /4 ib` |
+| `@256:131:5` | sub (32 bit) | r/m, imm8 | `R 83 /5 ib` |
+| `@256:131:6` | xor (32 bit) | r/m, imm8 | `R 83 /6 ib` |
+| `@256:131:7` | cmp (32 bit) | r/m, imm8 | `R 83 /7 ib` |
+| `@256:199:0` | mov (32 bit) | r/m, imm32 | `R C7 /0 id` |
+| `@256:193:4` | shl (32 bit) | r/m, 0..63 | `R C1 /4 ib` |
+| `@256:193:5` | shr (32 bit) | r/m, 0..63 | `R C1 /5 ib` |
+| `@256:193:7` | sar (32 bit) | r/m, 0..63 | `R C1 /7 ib` |
+| `@256:247:2` | not (32 bit) | r/m | `R F7 /2` |
+| `@256:247:3` | neg (32 bit) | r/m | `R F7 /3` |
+| `@256:247:6` | div (32 bit) | r/m | `R F7 /6` |
+| `@256:247:7` | idiv (32 bit) | r/m | `R F7 /7` |
+| `@256:3` | add (32 bit) | r, r/m | `R 03 /r` |
+| `@256:11` | or (32 bit) | r, r/m | `R 0B /r` |
+| `@256:19` | adc (32 bit) | r, r/m | `R 13 /r` |
+| `@256:27` | sbb (32 bit) | r, r/m | `R 1B /r` |
+| `@256:35` | and (32 bit) | r, r/m | `R 23 /r` |
+| `@256:43` | sub (32 bit) | r, r/m | `R 2B /r` |
+| `@256:51` | xor (32 bit) | r, r/m | `R 33 /r` |
+| `@256:59` | cmp (32 bit) | r, r/m | `R 3B /r` |
+| `@256:17` | adc (32 bit) | r/m, r | `R 11 /r` |
+| `@256:25` | sbb (32 bit) | r/m, r | `R 19 /r` |
+| `@256:129:2` | adc (32 bit) | r/m, imm32 | `R 81 /2 id` |
+| `@256:129:3` | sbb (32 bit) | r/m, imm32 | `R 81 /3 id` |
+| `@256:131:2` | adc (32 bit) | r/m, imm8 | `R 83 /2 ib` |
+| `@256:131:3` | sbb (32 bit) | r/m, imm8 | `R 83 /3 ib` |
+| `@256:15:182` | movzx (32 bit) | r, r/m8 | `R 0F B6 /r` |
+| `@256:15:183` | movzx (32 bit) | r, r/m16 | `R 0F B7 /r` |
+| `@256:15:190` | movsx (32 bit) | r, r/m8 | `R 0F BE /r` |
+| `@256:15:191` | movsx (32 bit) | r, r/m16 | `R 0F BF /r` |
+| `@256:15:64` | cmovo (32 bit) | r, r/m | `R 0F 40 /r` |
+| `@256:15:65` | cmovno (32 bit) | r, r/m | `R 0F 41 /r` |
+| `@256:15:66` | cmovb (32 bit) | r, r/m | `R 0F 42 /r` |
+| `@256:15:67` | cmovae (32 bit) | r, r/m | `R 0F 43 /r` |
+| `@256:15:68` | cmove (32 bit) | r, r/m | `R 0F 44 /r` |
+| `@256:15:69` | cmovne (32 bit) | r, r/m | `R 0F 45 /r` |
+| `@256:15:70` | cmovbe (32 bit) | r, r/m | `R 0F 46 /r` |
+| `@256:15:71` | cmova (32 bit) | r, r/m | `R 0F 47 /r` |
+| `@256:15:72` | cmovs (32 bit) | r, r/m | `R 0F 48 /r` |
+| `@256:15:73` | cmovns (32 bit) | r, r/m | `R 0F 49 /r` |
+| `@256:15:74` | cmovp (32 bit) | r, r/m | `R 0F 4A /r` |
+| `@256:15:75` | cmovnp (32 bit) | r, r/m | `R 0F 4B /r` |
+| `@256:15:76` | cmovl (32 bit) | r, r/m | `R 0F 4C /r` |
+| `@256:15:77` | cmovge (32 bit) | r, r/m | `R 0F 4D /r` |
+| `@256:15:78` | cmovle (32 bit) | r, r/m | `R 0F 4E /r` |
+| `@256:15:79` | cmovg (32 bit) | r, r/m | `R 0F 4F /r` |
+| `@256:193:0` | rol (32 bit) | r/m, 0..63 | `R C1 /0 ib` |
+| `@256:193:1` | ror (32 bit) | r/m, 0..63 | `R C1 /1 ib` |
+| `@256:211:0` | rol (32 bit) | r/m, cl | `R D3 /0` |
+| `@256:211:1` | ror (32 bit) | r/m, cl | `R D3 /1` |
+| `@256:211:4` | shl (32 bit) | r/m, cl | `R D3 /4` |
+| `@256:211:5` | shr (32 bit) | r/m, cl | `R D3 /5` |
+| `@256:211:7` | sar (32 bit) | r/m, cl | `R D3 /7` |
+| `@256:255:0` | inc (32 bit) | r/m | `R FF /0` |
+| `@256:255:1` | dec (32 bit) | r/m | `R FF /1` |
+| `@256:247:4` | mul (32 bit) | r/m | `R F7 /4` |
+| `@256:247:5` | imul (32 bit) | r/m | `R F7 /5` |
+| `@256:105` | imul (32 bit) | r, r/m, imm32 | `R 69 /r id` |
+| `@256:107` | imul (32 bit) | r, r/m, imm8 | `R 6B /r ib` |
+| `@256:247:0` | test (32 bit) | r/m, imm32 | `R F7 /0 id` |
+| `@256:184` | mov (32 bit) | r, imm32 (có hay không dấu) | `B8+r id` |
+| `@256:153` | cdq (32 bit) | - | `99` |
+| `@242:15:16` | movsd | xmm, xmm \| [r±d] | `F2 R 0F 10 /r` |
+| `@242:15:17` | movsd | xmm \| [r±d], xmm | `F2 R 0F 11 /r` |
+| `@242:15:88` | addsd | xmm, xmm \| [r±d] | `F2 R 0F 58 /r` |
+| `@242:15:89` | mulsd | xmm, xmm \| [r±d] | `F2 R 0F 59 /r` |
+| `@242:15:92` | subsd | xmm, xmm \| [r±d] | `F2 R 0F 5C /r` |
+| `@242:15:94` | divsd | xmm, xmm \| [r±d] | `F2 R 0F 5E /r` |
+| `@242:15:81` | sqrtsd | xmm, xmm \| [r±d] | `F2 R 0F 51 /r` |
+| `@242:15:93` | minsd | xmm, xmm \| [r±d] | `F2 R 0F 5D /r` |
+| `@242:15:95` | maxsd | xmm, xmm \| [r±d] | `F2 R 0F 5F /r` |
+| `@242:15:90` | cvtsd2ss | xmm, xmm \| [r±d] | `F2 R 0F 5A /r` |
+| `@242:15:42` | cvtsi2sdq | xmm, r/m | `F2 W 0F 2A /r` |
+| `@242:15:44` | cvttsd2si | r, xmm \| [r±d] | `F2 W 0F 2C /r` |
+| `@242:15:45` | cvtsd2si | r, xmm \| [r±d] | `F2 W 0F 2D /r` |
+| `@243:15:16` | movss | xmm, xmm \| [r±d] | `F3 R 0F 10 /r` |
+| `@243:15:17` | movss | xmm \| [r±d], xmm | `F3 R 0F 11 /r` |
+| `@243:15:88` | addss | xmm, xmm \| [r±d] | `F3 R 0F 58 /r` |
+| `@243:15:89` | mulss | xmm, xmm \| [r±d] | `F3 R 0F 59 /r` |
+| `@243:15:92` | subss | xmm, xmm \| [r±d] | `F3 R 0F 5C /r` |
+| `@243:15:94` | divss | xmm, xmm \| [r±d] | `F3 R 0F 5E /r` |
+| `@243:15:81` | sqrtss | xmm, xmm \| [r±d] | `F3 R 0F 51 /r` |
+| `@243:15:93` | minss | xmm, xmm \| [r±d] | `F3 R 0F 5D /r` |
+| `@243:15:95` | maxss | xmm, xmm \| [r±d] | `F3 R 0F 5F /r` |
+| `@243:15:90` | cvtss2sd | xmm, xmm \| [r±d] | `F3 R 0F 5A /r` |
+| `@243:15:42` | cvtsi2ssq | xmm, r/m | `F3 W 0F 2A /r` |
+| `@243:15:44` | cvttss2si | r, xmm \| [r±d] | `F3 W 0F 2C /r` |
+| `@102:15:46` | ucomisd | xmm, xmm \| [r±d] | `66 R 0F 2E /r` |
+| `@102:15:47` | comisd | xmm, xmm \| [r±d] | `66 R 0F 2F /r` |
+| `@102:15:87` | xorpd | xmm, xmm \| [r±d] | `66 R 0F 57 /r` |
+| `@102:15:84` | andpd | xmm, xmm \| [r±d] | `66 R 0F 54 /r` |
+| `@102:15:110` | movq | xmm, r | `66 W 0F 6E /r` |
+| `@102:15:126` | movq | r, xmm | `66 W 0F 7E /r` |
+| `@15:46` | ucomiss | xmm, xmm \| [r±d] | `R 0F 2E /r` |
+| `@15:47` | comiss | xmm, xmm \| [r±d] | `R 0F 2F /r` |
+| `@15:87` | xorps | xmm, xmm \| [r±d] | `R 0F 57 /r` |
 
-## ARM64 (73 dạng / forms)
+## ARM64 (146 dạng / forms)
 
 Số là thứ tự hàng, cố định, chỉ thêm vào cuối. Thanh ghi 0..30 = X0..X30; 31 = SP ở cột có ghi sp, XZR ở chỗ khác.
 Numbers are row numbers, fixed, append only. Register 31 = SP where marked sp, XZR elsewhere.
@@ -226,3 +344,76 @@ Numbers are row numbers, fixed, append only. Register 31 = SP where marked sp, X
 | `@71` | clz | r, r | `DAC01000` |  |
 | `@72` | rbit | r, r | `DAC00000` |  |
 | `@73` | rev | r, r | `DAC00C00` |  |
+| `@74` | add | r, r, r | `0B000000` | 32 bit, thanh ghi W |
+| `@75` | sub | r, r, r | `4B000000` | 32 bit, thanh ghi W |
+| `@76` | adds | r, r, r | `2B000000` | 32 bit, thanh ghi W |
+| `@77` | subs | r, r, r | `6B000000` | 32 bit, thanh ghi W |
+| `@78` | and | r, r, r | `0A000000` | 32 bit, thanh ghi W |
+| `@79` | orr | r, r, r | `2A000000` | 32 bit, thanh ghi W |
+| `@80` | eor | r, r, r | `4A000000` | 32 bit, thanh ghi W |
+| `@81` | add | r, r, 0..4095 | `11000000` | 32 bit, thanh ghi W; sp: d, n |
+| `@82` | sub | r, r, 0..4095 | `51000000` | 32 bit, thanh ghi W; sp: d, n |
+| `@83` | adds | r, r, 0..4095 | `31000000` | 32 bit, thanh ghi W; sp: n |
+| `@84` | subs | r, r, 0..4095 | `71000000` | 32 bit, thanh ghi W; sp: n |
+| `@85` | movz | r, 0..65535, 0/16/32/48 | `52800000` | 32 bit, thanh ghi W; dịch 0 hay 16 |
+| `@86` | movk | r, 0..65535, 0/16/32/48 | `72800000` | 32 bit, thanh ghi W; dịch 0 hay 16 |
+| `@87` | movn | r, 0..65535, 0/16/32/48 | `12800000` | 32 bit, thanh ghi W; dịch 0 hay 16 |
+| `@88` | madd | r, r, r, r | `1B000000` | 32 bit, thanh ghi W |
+| `@89` | msub | r, r, r, r | `1B008000` | 32 bit, thanh ghi W |
+| `@90` | sdiv | r, r, r | `1AC00C00` | 32 bit, thanh ghi W |
+| `@91` | udiv | r, r, r | `1AC00800` | 32 bit, thanh ghi W |
+| `@92` | lslv | r, r, r | `1AC02000` | 32 bit, thanh ghi W |
+| `@93` | lsrv | r, r, r | `1AC02400` | 32 bit, thanh ghi W |
+| `@94` | asrv | r, r, r | `1AC02800` | 32 bit, thanh ghi W |
+| `@95` | cbz | r, nhãn | `34000000` | 32 bit, thanh ghi W; ±1 MiB, nhãn cách bội 4 |
+| `@96` | cbnz | r, nhãn | `35000000` | 32 bit, thanh ghi W; ±1 MiB, nhãn cách bội 4 |
+| `@97` | csel | r, r, r, đk 0..15 | `1A800000` | 32 bit, thanh ghi W |
+| `@98` | csinc | r, r, r, đk 0..15 | `1A800400` | 32 bit, thanh ghi W |
+| `@99` | ands | r, r, r | `6A000000` | 32 bit, thanh ghi W |
+| `@100` | bic | r, r, r | `0A200000` | 32 bit, thanh ghi W |
+| `@101` | orn | r, r, r | `2A200000` | 32 bit, thanh ghi W |
+| `@102` | eon | r, r, r | `4A200000` | 32 bit, thanh ghi W |
+| `@103` | rorv | r, r, r | `1AC02C00` | 32 bit, thanh ghi W |
+| `@104` | lsl | r, r, 0..63 | `53000000` | 32 bit, thanh ghi W; s 0..31; là ubfm d, n, #(-s mod 32), #(31-s) |
+| `@105` | lsr | r, r, 0..63 | `53007C00` | 32 bit, thanh ghi W; s 0..31; là ubfm d, n, #s, #31 |
+| `@106` | asr | r, r, 0..63 | `13007C00` | 32 bit, thanh ghi W; s 0..31; là sbfm d, n, #s, #31 |
+| `@107` | csinv | r, r, r, đk 0..15 | `5A800000` | 32 bit, thanh ghi W |
+| `@108` | csneg | r, r, r, đk 0..15 | `5A800400` | 32 bit, thanh ghi W |
+| `@109` | clz | r, r | `5AC01000` | 32 bit, thanh ghi W |
+| `@110` | rbit | r, r | `5AC00000` | 32 bit, thanh ghi W |
+| `@111` | rev | r, r | `5AC00800` | 32 bit, thanh ghi W |
+| `@112` | fmov | r, r | `1E604000` | thanh ghi: D, D |
+| `@113` | fadd | r, r, r | `1E602800` | thanh ghi: D, D, D |
+| `@114` | fsub | r, r, r | `1E603800` | thanh ghi: D, D, D |
+| `@115` | fmul | r, r, r | `1E600800` | thanh ghi: D, D, D |
+| `@116` | fdiv | r, r, r | `1E601800` | thanh ghi: D, D, D |
+| `@117` | fsqrt | r, r | `1E61C000` | thanh ghi: D, D |
+| `@118` | fabs | r, r | `1E60C000` | thanh ghi: D, D |
+| `@119` | fneg | r, r | `1E614000` | thanh ghi: D, D |
+| `@120` | fmin | r, r, r | `1E605800` | thanh ghi: D, D, D |
+| `@121` | fmax | r, r, r | `1E604800` | thanh ghi: D, D, D |
+| `@122` | fcmp | r, r | `1E602000` | thanh ghi: D, D |
+| `@123` | fmov | r, r | `9E670000` | thanh ghi: D, X |
+| `@124` | fmov | r, r | `9E660000` | thanh ghi: X, D |
+| `@125` | scvtf | r, r | `9E620000` | thanh ghi: D, X |
+| `@126` | fcvtzs | r, r | `9E780000` | thanh ghi: X, D |
+| `@127` | ucvtf | r, r | `9E630000` | thanh ghi: D, X |
+| `@128` | fcvtzu | r, r | `9E790000` | thanh ghi: X, D |
+| `@129` | fcvt | r, r | `1E22C000` | thanh ghi: D, S |
+| `@130` | fcvt | r, r | `1E624000` | thanh ghi: S, D |
+| `@131` | fmov | r, r | `1E204000` | thanh ghi: S, S |
+| `@132` | fadd | r, r, r | `1E202800` | thanh ghi: S, S, S |
+| `@133` | fsub | r, r, r | `1E203800` | thanh ghi: S, S, S |
+| `@134` | fmul | r, r, r | `1E200800` | thanh ghi: S, S, S |
+| `@135` | fdiv | r, r, r | `1E201800` | thanh ghi: S, S, S |
+| `@136` | fsqrt | r, r | `1E21C000` | thanh ghi: S, S |
+| `@137` | fcmp | r, r | `1E202000` | thanh ghi: S, S |
+| `@138` | fmov | r, r | `1E270000` | thanh ghi: S, W |
+| `@139` | fmov | r, r | `1E260000` | thanh ghi: W, S |
+| `@140` | scvtf | r, r | `1E220000` | thanh ghi: S, W |
+| `@141` | fcvtzs | r, r | `1E380000` | thanh ghi: W, S |
+| `@142` | fcsel | r, r, r, đk 0..15 | `1E600C00` | thanh ghi: D, D, D |
+| `@143` | ldr | r, [r±d] | `FD400000` | độ dời chia hết 8, 0..32760, thanh ghi D; sp: n |
+| `@144` | str | r, [r±d] | `FD000000` | độ dời chia hết 8, 0..32760, thanh ghi D; sp: n |
+| `@145` | ldr | r, [r±d] | `BD400000` | độ dời chia hết 4, 0..16380, thanh ghi S; sp: n |
+| `@146` | str | r, [r±d] | `BD000000` | độ dời chia hết 4, 0..16380, thanh ghi S; sp: n |

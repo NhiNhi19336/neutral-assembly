@@ -17,17 +17,27 @@ const GOC = 0x400078;                 // địa chỉ byte mã đầu tiên tron
 function doc(tok, loai, chip, nhan) {
   const so = s => { if (!/^-?\d+$/.test(s)) throw new Error(`"${s}" không phải số thập phân`); return BigInt(s); };
   const tg = s => { const v = Number(so(s)); if (v < 0 || v >= chip.so_thanh_ghi) throw new Error(`thanh ghi ${s} ngoài 0..${chip.so_thanh_ghi - 1}`); return { r: v }; };
-  const nho = s => { const m = /^\[(\d+)(?:([+-])(\d+))?\]$/.exec(s); if (!m) throw new Error(`ô nhớ phải viết [r], [r+d] hay [r-d]: "${s}"`);
-    const d = m[3] ? Number(m[3]) * (m[2] === "-" ? -1 : 1) : 0; if (d < -(2 ** 31) || d >= 2 ** 31) throw new Error("độ dời quá 32 bit");
-    return { m: tg(m[1]).r, d }; };
+  // Ô nhớ: [r], [r+d], [r-d]; chip có chỉ số (x86-64) nhận thêm [r+i*s], [r+i*s+d], [r+i*s-d] với s = 1, 2, 4, 8.
+  const nho = s => { const m = /^\[(\d+)(?:\+(\d+)\*(\d+))?(?:([+-])(\d+))?\]$/.exec(s);
+    if (!m) throw new Error(`ô nhớ phải viết [r], [r+d], [r-d]${chip.chi_so ? " hay [r+i*s+d]" : ""}: "${s}"`);
+    const d = m[5] ? Number(m[5]) * (m[4] === "-" ? -1 : 1) : 0; if (d < -(2 ** 31) || d >= 2 ** 31) throw new Error("độ dời quá 32 bit");
+    if (m[2] === undefined) return { m: tg(m[1]).r, d };
+    if (!chip.chi_so) throw new Error(`chip ${chip.ten} không có ô nhớ [r+i*s] (ARM64 dùng dạng nạp/lưu có thanh ghi chỉ số riêng)`);
+    const i = tg(m[2]).r, sc = Number(m[3]);
+    if (![1, 2, 4, 8].includes(sc)) throw new Error(`hệ số chỉ số phải là 1, 2, 4 hay 8: "${s}"`);
+    if (i === 4) throw new Error("chỉ số không được là rsp (4)");
+    return { m: tg(m[1]).r, i, s: sc, d }; };
   const khoang = (lo, hi) => { const v = so(tok); if (v < lo || v > hi) throw new Error(`${tok} ngoài ${lo}..${hi}`); return v; };
   switch (loai) {
     case "r": return tg(tok);
     case "m": return nho(tok);
     case "rm": return tok.startsWith("[") ? nho(tok) : tg(tok);
+    case "x": return tg(tok);                                   // thanh ghi số thực xmm (x86-64)
+    case "xm": return tok.startsWith("[") ? nho(tok) : tg(tok);
     case "i8": return Number(khoang(-128n, 127n));
     case "i6": return Number(khoang(0n, 63n));
     case "i32": return Number(khoang(-(2n ** 31n), 2n ** 31n - 1n));
+    case "i32u": return Number(khoang(-(2n ** 31n), 2n ** 32n - 1n));    // 32 bit, viết có dấu hay không dấu đều được
     case "i64": return /^[^\d-]/.test(tok) ? { nhan: tok } : khoang(-(2n ** 63n), 2n ** 64n - 1n);
     case "u12": return Number(khoang(0n, 4095n));
     case "u16": return Number(khoang(0n, 65535n));
@@ -63,7 +73,7 @@ function tach(chipTen, src) {
       if (m.so === "@0:2") return { du_lieu: m.tk.map(t => { const v = Number(doc(t, "u16", chip)); if (v > 255) throw new Error(`byte ${t} ngoài 0..255`); return v; }), dong: m.dong };
       if (/^@0(:|$)/.test(m.so)) throw new Error("chỉ thị lạ (có @0:1 nhãn, @0:2 dữ liệu)");
       const e = theoSo.get(m.so); if (!e) throw new Error(`không có trong bảng ${chip.ten} (xem chip/BANG-MA.md)`);
-      const loai = chip.TOAN_HANG[e.kieu];
+      const loai = chip.toanHang(e);
       if (m.tk.length !== loai.length) throw new Error(`cần ${loai.length} toán hạng (${loai.join(", ") || "không có"}), có ${m.tk.length}`);
       return { e, ops: m.tk.map((t, j) => doc(t, loai[j], chip)), dong: m.dong };
     } catch (err) { throw new Error(`${viTri}: ${err.message}`); }

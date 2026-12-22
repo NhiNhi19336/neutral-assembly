@@ -1,0 +1,43 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+# x86-64 Linux: băm FNV-1a 32 bit chuỗi "xin chao @_x" bằng lệnh 32 bit, đọc byte qua ô nhớ có chỉ số [rsi + rcx*1], in 8 chữ số hệ 16.
+# h = 2166136261; với mỗi byte: h = (h xor byte) * 16777619 (mod 2^32). Ghi vào thanh ghi 32 bit thì 32 bit cao về 0.
+@256:184 0 2166136261   # mov eax, gốc FNV 32
+@184 6 chu        # movabs rsi, chu
+@256:184 1 0      # mov ecx, 0
+@0:1 lap
+@256:15:182 2 [6+1*1]   # movzx edx, byte [rsi + rcx]
+@256:133 2 2      # test edx, edx
+@15:132 xong      # je xong
+@256:49 0 2       # xor eax, edx
+@256:105 0 0 16777619   # imul eax, eax, 16777619
+@255:0 1          # inc rcx
+@233 lap
+@0:1 xong
+@184 7 bo_dem     # movabs rdi, bo_dem
+@184 1 so_hex     # movabs rcx, so_hex
+@256:184 9 8      # mov r9d, 8
+@0:1 hex_lap
+@256:193:0 0 4    # rol eax, 4
+@256:137 2 0      # mov edx, eax
+@256:131:4 2 15   # and edx, 15
+@15:182 2 [1+2*1] # movzx rdx, byte [rcx + rdx]
+@136 [7+0] 2      # mov [rdi], dl
+@255:0 7          # inc rdi
+@256:255:1 9      # dec r9d
+@15:133 hex_lap
+@198:0 [7+0] 10   # "\n"
+@184 6 bo_dem
+@199:0 2 9        # 9 byte
+@199:0 7 1
+@199:0 0 1        # write
+@15:5
+@199:0 7 0
+@199:0 0 60       # exit(0)
+@15:5
+@0:1 chu          # "xin chao @_x" rồi byte 0
+@0:2 120 105 110 32 99 104 97 111 32 64 95 120 0
+@0:1 so_hex
+@0:2 48 49 50 51 52 53 54 55 56 57 97 98 99 100 101 102
+@0:1 bo_dem
+@0:2 0 0 0 0 0 0 0 0 0

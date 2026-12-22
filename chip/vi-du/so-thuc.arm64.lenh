@@ -1,0 +1,73 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+# ARM64 Linux: số thực (thanh ghi D, S). s = tổng 1/k² với k = 1..1000, p = căn(6s). In phần nguyên của p*1e9 tính bằng số thực 64 bit,
+# rồi của p đổi qua số thực 32 bit và lại về 64 bit, nhân 1e9: "3140638056 3140638113".
+@12 1 1 0         # movz x1, #1       (k)
+@123 0 31         # fmov d0, xzr      (s = 0)
+@12 2 1 0
+@125 1 2          # scvtf d1, x2      (1.0)
+@0:1 lap
+@125 2 1          # scvtf d2, x1      (k)
+@115 2 2 2        # fmul d2, d2, d2   (k*k)
+@116 3 1 2        # fdiv d3, d1, d2   (1/k²)
+@113 0 0 3        # fadd d0, d0, d3
+@8 1 1 1          # add x1, x1, #1
+@11 31 1 1000     # cmp x1, #1000
+@32 13 lap        # b.le lap
+@42 6 o_nho       # adr x6, o_nho
+@144 0 [6+0]      # str d0, [x6]      (lưu s)
+@143 5 [6+0]      # ldr d5, [x6]      (nạp lại)
+@12 2 6 0
+@125 4 2          # d4 = 6.0
+@115 5 5 4        # fmul d5, d5, d4
+@117 5 5          # fsqrt d5, d5      (p)
+@12 2 51712 0     # movz x2, #0xca00
+@13 2 15258 16    # movk x2, #0x3b9a, lsl #16   (1e9)
+@125 4 2          # d4 = 1e9
+@115 6 5 4        # fmul d6, d5, d4
+@126 0 6          # fcvtzs x0, d6     (cắt phần lẻ)
+@12 1 32 0        # " "
+@31 in_so
+@130 7 5          # fcvt s7, d5       (về số thực 32 bit)
+@129 7 7          # fcvt d7, s7
+@115 7 7 4        # fmul d7, d7, d4
+@126 0 7          # fcvtzs x0, d7
+@12 1 10 0        # "\n"
+@31 in_so
+@12 0 0 0
+@12 8 93 0        # exit(0)
+@38 0
+@0:1 in_so        # x0 = số có dấu, w1 = byte theo sau
+@42 2 cuoi_so     # adr x2, cuoi_so
+@25 1 [2+0]       # strb w1, [x2]
+@52 3 0 63        # asr x3, x0, #63   (mặt nạ dấu: 0 hay -1)
+@7 4 0 3          # eor x4, x0, x3
+@2 4 4 3          # sub x4, x4, x3    (trị tuyệt đối)
+@12 5 10 0        # movz x5, #10
+@0:1 in_lap
+@18 6 4 5         # udiv x6, x4, x5
+@16 7 6 5 4       # msub x7, x6, x5, x4
+@8 7 7 48         # add x7, x7, #48
+@9 2 2 1          # sub x2, x2, #1
+@25 7 [2+0]       # strb w7, [x2]
+@6 4 31 6         # mov x4, x6
+@34 4 in_lap
+@55 3 63 in_viet  # tbz x3, #63, in_viet
+@9 2 2 1
+@12 7 45 0        # "-"
+@25 7 [2+0]
+@0:1 in_viet
+@42 3 cuoi_so
+@8 3 3 1
+@2 3 3 2          # x3 = số byte
+@6 1 31 2         # mov x1, x2
+@6 2 31 3         # mov x2, x3
+@12 0 1 0
+@12 8 64 0        # write
+@38 0
+@35 30            # ret
+@0:1 o_nho
+@0:2 0 0 0 0 0 0 0 0
+@0:2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+@0:1 cuoi_so
+@0:2 0

@@ -13,7 +13,9 @@
 //       cb (t, nhãn), rn (n), svc (imm16), cs (d,n,m,điều kiện), adr (d, nhãn), khong,
 //       đợt 2: sh6 (d,n,số bit 0..63: lsl/lsr/asr là ubfm/sbfm), tb (t, bit 0..63, nhãn ±32 KiB), lit (t, nhãn: nạp 64 bit tại nhãn),
 //       o (t,[n+off], off chia hết c, 0..4095*c; t là W hay X theo cột w), rr (t, n, m: ô nhớ [n + m*c]), i9 (t,[n+off] -256..255, ghi lại),
-//       r2 (d, n)
+//       r2 (d, n),
+//       đợt 3: dạng 32 bit (w32: thanh ghi W, 31 là WZR hoặc WSP), fp (thanh ghi số thực theo cột lop), fcs (fcsel d, n, m, điều kiện),
+//       o với cột w là d hay s (nạp/lưu số thực)
 // sp: các trường được hiểu là SP khi bằng 31 (chỉ để in ra hợp ngữ chuẩn; mã máy không đổi)
 const B = [
   ["add", "r3", 0x8b000000], ["sub", "r3", 0xcb000000], ["adds", "r3", 0xab000000], ["subs", "r3", 0xeb000000],
@@ -44,11 +46,39 @@ const B = [
   ["ldrb", "rr", 0x38606800, "n", "", 1, "w"], ["strb", "rr", 0x38206800, "n", "", 1, "w"],
   ["str", "i9", 0xf8000c00, "n", "!"], ["ldr", "i9", 0xf8400400, "n", "sau"],
   ["clz", "r2", 0xdac01000], ["rbit", "r2", 0xdac00000], ["rev", "r2", 0xdac00c00],
-].map(([ten, kieu, goc, sp = "", them = "", c = 0, w = ""], i) => ({ so: "@" + (i + 1), ten, kieu, goc, sp, them, c, w }));
+].map(([ten, kieu, goc, sp = "", them = "", c = 0, w = ""]) => ({ ten, kieu, goc, sp, them, c, w }));
+
+// Đợt 3 (22/12/2026), từ @74: dạng 32 bit (thanh ghi W) cho các phép số nguyên, theo đúng thứ tự hàng 64 bit ở trên.
+// Phần lớn là từ gốc 64 bit bỏ bit 31 (sf = 0); lsl/lsr/asr, rev, cbz/cbnz có từ gốc riêng vì trường khác.
+const RIENG32 = { lsl: 0x53000000, lsr: 0x53007c00, asr: 0x13007c00, rev: 0x5ac00800 };
+const KHONG32 = new Set(["umulh", "smulh", "clz_x"]);
+B.push(...B.filter(e => ["r3", "i12", "m16", "r4", "sh6", "cs", "r2", "cb"].includes(e.kieu) && !KHONG32.has(e.ten))
+  .map(e => ({ ...e, goc: (RIENG32[e.ten] ?? (e.goc & 0x7fffffff)) >>> 0, w32: true })));
+
+// Đợt 3, sau dạng 32 bit: số thực (thanh ghi D = số thực 64 bit, S = 32 bit; số 0..31). Cột lop: loại thanh ghi của Rd, Rn, Rm
+// (d, s, x, w; "-" là không có trường đó).
+B.push(...[
+  ["fmov", "fp", 0x1e604000, "dd-"], ["fadd", "fp", 0x1e602800, "ddd"], ["fsub", "fp", 0x1e603800, "ddd"], ["fmul", "fp", 0x1e600800, "ddd"],
+  ["fdiv", "fp", 0x1e601800, "ddd"], ["fsqrt", "fp", 0x1e61c000, "dd-"], ["fabs", "fp", 0x1e60c000, "dd-"], ["fneg", "fp", 0x1e614000, "dd-"],
+  ["fmin", "fp", 0x1e605800, "ddd"], ["fmax", "fp", 0x1e604800, "ddd"], ["fcmp", "fp", 0x1e602000, "-dd"],
+  ["fmov", "fp", 0x9e670000, "dx-"], ["fmov", "fp", 0x9e660000, "xd-"], ["scvtf", "fp", 0x9e620000, "dx-"], ["fcvtzs", "fp", 0x9e780000, "xd-"],
+  ["ucvtf", "fp", 0x9e630000, "dx-"], ["fcvtzu", "fp", 0x9e790000, "xd-"],
+  ["fcvt", "fp", 0x1e22c000, "ds-"], ["fcvt", "fp", 0x1e624000, "sd-"],
+  ["fmov", "fp", 0x1e204000, "ss-"], ["fadd", "fp", 0x1e202800, "sss"], ["fsub", "fp", 0x1e203800, "sss"], ["fmul", "fp", 0x1e200800, "sss"],
+  ["fdiv", "fp", 0x1e201800, "sss"], ["fsqrt", "fp", 0x1e21c000, "ss-"], ["fcmp", "fp", 0x1e202000, "-ss"],
+  ["fmov", "fp", 0x1e270000, "sw-"], ["fmov", "fp", 0x1e260000, "ws-"], ["scvtf", "fp", 0x1e220000, "sw-"], ["fcvtzs", "fp", 0x1e380000, "ws-"],
+  ["fcsel", "fcs", 0x1e600c00, "ddd"],
+  ["ldr", "o", 0xfd400000, "n", "", 8, "d"], ["str", "o", 0xfd000000, "n", "", 8, "d"],
+  ["ldr", "o", 0xbd400000, "n", "", 4, "s"], ["str", "o", 0xbd000000, "n", "", 4, "s"],
+].map(([ten, kieu, goc, a4 = "", them = "", c = 0, w = ""]) => kieu === "o" ? { ten, kieu, goc, sp: a4, them, c, w } : { ten, kieu, goc, lop: a4, sp: "" }));
+B.forEach((e, i) => { e.so = "@" + (i + 1); });
 
 const TOAN_HANG = { r3: ["r", "r", "r"], i12: ["r", "r", "u12"], m16: ["r", "u16", "dich"], r4: ["r", "r", "r", "r"], o8: ["r", "m"], o1: ["r", "m"],
   cap: ["r", "r", "m"], b26: ["nhan"], bc: ["dk", "nhan"], cb: ["r", "nhan"], rn: ["r"], svc: ["u16"], cs: ["r", "r", "r", "dk"], adr: ["r", "nhan"], khong: [],
-  sh6: ["r", "r", "i6"], tb: ["r", "i6", "nhan"], lit: ["r", "nhan"], o: ["r", "m"], rr: ["r", "r", "r"], i9: ["r", "m"], r2: ["r", "r"] };
+  sh6: ["r", "r", "i6"], tb: ["r", "i6", "nhan"], lit: ["r", "nhan"], o: ["r", "m"], rr: ["r", "r", "r"], i9: ["r", "m"], r2: ["r", "r"],
+  fcs: ["r", "r", "r", "dk"] };
+// Dạng fp có số toán hạng theo cột lop (bỏ "-"). / fp forms take one register per non-"-" letter of lop.
+const toanHang = e => e.kieu === "fp" ? [...e.lop].filter(c => c !== "-").map(() => "r") : TOAN_HANG[e.kieu];
 const DK = ["eq", "ne", "hs", "lo", "mi", "pl", "vs", "vc", "hi", "ls", "ge", "lt", "gt", "le", "al", "nv"];
 
 const tu = w => [w & 255, w >>> 8 & 255, w >>> 16 & 255, w >>> 24 & 255];
@@ -59,7 +89,8 @@ function ma(e, o, cuoi) {
   switch (e.kieu) {
     case "r3": w = g | R(o[2]) << 16 | R(o[1]) << 5 | R(o[0]); break;
     case "i12": w = g | o[2] << 10 | R(o[1]) << 5 | R(o[0]); break;
-    case "m16": loi([0, 16, 32, 48].includes(o[2]), "dịch phải là 0, 16, 32 hay 48"); w = g | (o[2] / 16) << 21 | o[1] << 5 | R(o[0]); break;
+    case "m16": loi((e.w32 ? [0, 16] : [0, 16, 32, 48]).includes(o[2]), e.w32 ? "dịch phải là 0 hay 16 (thanh ghi W)" : "dịch phải là 0, 16, 32 hay 48");
+      w = g | (o[2] / 16) << 21 | o[1] << 5 | R(o[0]); break;
     case "r4": w = g | R(o[2]) << 16 | R(o[3]) << 10 | R(o[1]) << 5 | R(o[0]); break;
     case "o8": loi(o[1].d % 8 === 0 && o[1].d >= 0 && o[1].d <= 32760, "độ dời phải chia hết 8, từ 0 tới 32760");
       w = g | (o[1].d / 8) << 10 | o[1].m << 5 | R(o[0]); break;
@@ -74,7 +105,8 @@ function ma(e, o, cuoi) {
       w = g | ((d >> 2) & 0x7ffff) << 5 | (e.kieu === "bc" ? o[0] : R(o[0])); break; }
     case "tb": { const d = cuoi(4, o[2]) + 4; loi(d % 4 === 0 && d >= -(1 << 15) && d < 1 << 15, "nhảy quá xa (±32 KiB) hoặc lệch 4 byte");
       w = g | (o[1] >> 5) << 31 | (o[1] & 31) << 19 | ((d >> 2) & 0x3fff) << 5 | R(o[0]); break; }
-    case "sh6": { const s = o[2], [immr, imms] = e.ten === "lsl" ? [(64 - s) & 63, 63 - s] : [s, 0];
+    case "sh6": { const s = o[2], n = e.w32 ? 32 : 64; loi(s < n, `số bit dịch phải từ 0 tới ${n - 1}`);
+      const [immr, imms] = e.ten === "lsl" ? [(n - s) & (n - 1), n - 1 - s] : [s, 0];
       w = g | immr << 16 | imms << 10 | R(o[1]) << 5 | R(o[0]); break; }
     case "o": loi(o[1].d % e.c === 0 && o[1].d >= 0 && o[1].d <= 4095 * e.c, `độ dời phải chia hết ${e.c}, từ 0 tới ${4095 * e.c}`);
       w = g | (o[1].d / e.c) << 10 | o[1].m << 5 | R(o[0]); break;
@@ -83,6 +115,10 @@ function ma(e, o, cuoi) {
       loi(o[1].m === 31 || o[1].m !== R(o[0]), "có ghi lại vào thanh ghi gốc thì gốc phải khác thanh ghi dữ liệu");
       w = g | (o[1].d & 0x1ff) << 12 | o[1].m << 5 | R(o[0]); break;
     case "r2": w = g | R(o[1]) << 5 | R(o[0]); break;
+    case "fp": { const f = [...e.lop].map((c, k) => c === "-" ? -1 : k), v = []; let j = 0;
+      for (const k of f) if (k >= 0) v[k] = R(o[j++]);
+      w = g | (v[2] ?? 0) << 16 | (v[1] ?? 0) << 5 | (v[0] ?? 0); break; }
+    case "fcs": w = g | R(o[2]) << 16 | o[3] << 12 | R(o[1]) << 5 | R(o[0]); break;
     case "adr": { const d = cuoi(4, o[1]) + 4; loi(d >= -(1 << 20) && d < 1 << 20, "nhãn quá xa"); w = g | (d & 3) << 29 | ((d >> 2) & 0x7ffff) << 5 | R(o[0]); break; }
     case "rn": w = g | R(o[0]) << 5; break;
     case "svc": w = g | o[0] << 5; break;
@@ -94,7 +130,9 @@ function ma(e, o, cuoi) {
 
 // Viết lại theo cú pháp hợp ngữ chuẩn của Arm (dùng trong bài thử so khớp với trình hợp ngữ).
 function asm(e, o) {
-  const x = (v, i) => v.r === 31 ? (e.sp.includes("dn"[i] || "?") ? "sp" : "xzr") : "x" + v.r;
+  const p = e.w32 ? "w" : "x";
+  const x = (v, i) => v.r === 31 ? (e.sp.includes("dn"[i] || "?") ? (e.w32 ? "wsp" : "sp") : p + "zr") : p + v.r;
+  const ten = (c, v) => c === "x" || c === "w" ? (v.r === 31 ? c + "zr" : c + v.r) : c + v.r;   // d, s không có thanh ghi 0 cố định
   const xn = v => v.r === 31 ? "sp" : "x" + v.r;
   const m = v => `[${v.m === 31 ? "sp" : "x" + v.m}, #${v.d}]`;
   switch (e.kieu) {
@@ -116,7 +154,9 @@ function asm(e, o) {
     case "sh6": return `${e.ten} ${x(o[0])}, ${x(o[1])}, #${o[2]}`;
     case "tb": return `${e.ten} ${o[1] < 32 ? (o[0].r === 31 ? "wzr" : "w" + o[0].r) : x(o[0])}, #${o[1]}, ${o[2]}`;
     case "lit": return `ldr ${x(o[0])}, ${o[1]}`;
-    case "o": return `${e.ten} ${e.w === "w" ? (o[0].r === 31 ? "wzr" : "w" + o[0].r) : x(o[0])}, ${m(o[1])}`;
+    case "o": return `${e.ten} ${e.w === "w" ? (o[0].r === 31 ? "wzr" : "w" + o[0].r) : e.w === "d" || e.w === "s" ? e.w + o[0].r : x(o[0])}, ${m(o[1])}`;
+    case "fp": { const c = [...e.lop].filter(k => k !== "-"); return `${e.ten} ${o.map((v, k) => ten(c[k], v)).join(", ")}`; }
+    case "fcs": return `fcsel d${o[0].r}, d${o[1].r}, d${o[2].r}, ${DK[o[3]]}`;
     case "rr": { const t = e.w === "w" ? (o[0].r === 31 ? "wzr" : "w" + o[0].r) : x(o[0]);
       return `${e.ten} ${t}, [${xn(o[1])}, ${x(o[2])}${e.c === 8 ? ", lsl #3" : ""}]`; }
     case "i9": { const b = o[1].m === 31 ? "sp" : "x" + o[1].m;
@@ -126,4 +166,4 @@ function asm(e, o) {
   }
 }
 
-module.exports = { ten: "arm64", may: 183, bang: B, TOAN_HANG, so_thanh_ghi: 32, ma, asm, DK, canh: 4 };
+module.exports = { ten: "arm64", may: 183, bang: B, TOAN_HANG, toanHang, so_thanh_ghi: 32, ma, asm, DK, canh: 4 };

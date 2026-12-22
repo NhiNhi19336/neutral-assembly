@@ -1,0 +1,44 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+# ARM64 Linux: băm FNV-1a 32 bit chuỗi "xin chao @_x" bằng lệnh 32 bit (thanh ghi W), in 8 chữ số hệ 16.
+@85 0 40389 0     # movz w0, #0x9dc5
+@86 0 33052 16    # movk w0, #0x811c, lsl #16   (w0 = 2166136261)
+@85 9 403 0       # movz w9, #0x193
+@86 9 256 16      # movk w9, #0x100, lsl #16    (w9 = 16777619)
+@42 1 chu         # adr x1, chu
+@12 3 0 0         # movz x3, #0
+@0:1 lap
+@67 2 1 3         # ldrb w2, [x1, x3]
+@95 2 xong        # cbz w2, xong
+@80 0 0 2         # eor w0, w0, w2
+@88 0 0 9 31      # madd w0, w0, w9, wzr    (nhân 32 bit)
+@8 3 3 1          # add x3, x3, #1
+@30 lap
+@0:1 xong
+@42 3 bo_dem      # adr x3, bo_dem
+@42 5 so_hex      # adr x5, so_hex
+@85 4 8 0         # movz w4, #8
+@0:1 hex_lap
+@105 7 0 28       # lsr w7, w0, #28
+@104 0 0 4        # lsl w0, w0, #4
+@67 7 5 7         # ldrb w7, [x5, x7]
+@25 7 [3+0]       # strb w7, [x3]
+@8 3 3 1
+@82 4 4 1         # sub w4, w4, #1
+@96 4 hex_lap     # cbnz w4, hex_lap
+@12 7 10 0
+@25 7 [3+0]       # "\n"
+@12 0 1 0
+@42 1 bo_dem
+@12 2 9 0
+@12 8 64 0        # write(1, bo_dem, 9)
+@38 0
+@12 0 0 0
+@12 8 93 0        # exit(0)
+@38 0
+@0:1 chu          # "xin chao @_x" rồi byte 0
+@0:2 120 105 110 32 99 104 97 111 32 64 95 120 0
+@0:1 so_hex
+@0:2 48 49 50 51 52 53 54 55 56 57 97 98 99 100 101 102
+@0:1 bo_dem
+@0:2 0 0 0 0 0 0 0 0 0

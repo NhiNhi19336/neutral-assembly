@@ -1,0 +1,78 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+# x86-64 Linux: số thực SSE2. s = tổng 1/k² với k = 1..1000, p = căn(6s) (gần pi). In phần nguyên của p*1e9 tính bằng số thực 64 bit,
+# rồi của p đổi qua số thực 32 bit và lại về 64 bit, nhân 1e9: "3140638056 3140638113". Thứ tự phép tính cố định nên kết quả y hệt mọi máy IEEE 754.
+@199:0 1 1        # mov rcx, 1        (k)
+@102:15:87 0 0    # xorpd xmm0, xmm0  (s = 0)
+@199:0 2 1
+@242:15:42 1 2    # cvtsi2sd xmm1, rdx   (1.0)
+@0:1 lap
+@242:15:42 2 1    # cvtsi2sd xmm2, rcx   (k)
+@242:15:89 2 2    # mulsd xmm2, xmm2     (k*k)
+@242:15:16 3 1    # movsd xmm3, xmm1
+@242:15:94 3 2    # divsd xmm3, xmm2     (1/k²)
+@242:15:88 0 3    # addsd xmm0, xmm3
+@255:0 1          # inc rcx
+@129:7 1 1000     # cmp rcx, 1000
+@15:142 lap       # jle lap
+@184 6 o_nho      # movabs rsi, o_nho
+@242:15:17 [6+0] 0   # movsd [rsi], xmm0  (lưu s)
+@242:15:16 5 [6+0]   # movsd xmm5, [rsi]  (nạp lại)
+@199:0 2 6
+@242:15:42 4 2    # xmm4 = 6.0
+@242:15:89 5 4    # mulsd xmm5, xmm4
+@242:15:81 5 5    # sqrtsd xmm5, xmm5    (p)
+@199:0 2 1000000000
+@242:15:42 4 2    # xmm4 = 1e9
+@242:15:16 6 5    # movsd xmm6, xmm5
+@242:15:89 6 4    # mulsd xmm6, xmm4
+@242:15:44 7 6    # cvttsd2si rdi, xmm6  (cắt phần lẻ)
+@199:0 6 32       # " "
+@232 in_so
+@242:15:90 7 5    # cvtsd2ss xmm7, xmm5  (về số thực 32 bit)
+@243:15:90 7 7    # cvtss2sd xmm7, xmm7
+@242:15:89 7 4    # mulsd xmm7, xmm4
+@242:15:44 7 7    # cvttsd2si rdi, xmm7
+@199:0 6 10       # "\n"
+@232 in_so
+@199:0 7 0
+@199:0 0 60       # exit(0)
+@15:5
+@0:1 in_so        # rdi = số có dấu, sil = byte theo sau
+@184 9 cuoi_so    # movabs r9, cuoi_so
+@136 [9+0] 6      # mov [r9], sil     (cần tiền tố REX 0x40)
+@137 0 7          # mov rax, rdi
+@133 0 0          # test rax, rax
+@15:152 12        # sets r12b
+@15:182 12 12     # movzx r12, r12b
+@137 8 0          # mov r8, rax
+@247:3 8          # neg r8
+@133 0 0          # test rax, rax
+@15:72 0 8        # cmovs rax, r8     (trị tuyệt đối)
+@199:0 1 10       # mov rcx, 10
+@0:1 in_lap
+@49 2 2           # xor rdx, rdx
+@247:6 1          # div rcx
+@131:0 2 48       # add rdx, 48
+@255:1 9          # dec r9
+@136 [9+0] 2      # mov [r9], dl
+@133 0 0
+@15:133 in_lap
+@133 12 12        # test r12, r12
+@15:132 in_viet   # je in_viet
+@255:1 9
+@198:0 [9+0] 45   # mov byte [r9], 45 ("-")
+@0:1 in_viet
+@184 2 cuoi_so
+@255:0 2          # inc rdx
+@41 2 9           # sub rdx, r9       (số byte)
+@137 6 9          # mov rsi, r9
+@199:0 7 1
+@199:0 0 1        # write
+@15:5             # syscall (đổi rcx, r11)
+@195
+@0:1 o_nho
+@0:2 0 0 0 0 0 0 0 0
+@0:2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+@0:1 cuoi_so
+@0:2 0

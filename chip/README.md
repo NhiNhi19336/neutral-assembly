@@ -20,14 +20,18 @@ WebAssembly; `chip/` ngang hàng hợp ngữ CPU thật (x86-64, ARM64), đổi 
 
 - **x86-64:** số lấy thẳng từ byte máy. `@137` = byte 0x89 (`mov r/m64, r64`). `@15:132` = hai byte `0F 84` (`je`).
   `@129:5` = byte 0x81 với số 5 ở ô reg của ModRM (dạng `/5` trong sách Intel, `sub r/m64, imm32`).
-- **ARM64:** lệnh là từ 32 bit, không có byte lệnh, nên số là thứ tự hàng trong bảng (`@1` add … `@73` rev), cố định, chỉ thêm vào cuối.
+  Dạng 32 bit: `@256:` + số dạng 64 bit (`@256:1` = `add r/m32, r32`; 256 không phải một byte nên không trùng số nào).
+  Số thực SSE: số gồm cả tiền tố, `@242:15:88` = `F2 0F 58` (addsd).
+- **ARM64:** lệnh là từ 32 bit, không có byte lệnh, nên số là thứ tự hàng trong bảng (`@1` add … `@146` str s), cố định, chỉ thêm vào cuối.
 - `@0:1 tên` đặt nhãn, `@0:2 b b …` chèn byte dữ liệu (0..255). `#` là chú thích. Giống lõi: `@0:k` là khai báo, không sinh lệnh.
-- Mỗi số là đúng một cách mã hóa. x86-64 luôn dùng dạng 64 bit (REX.W) và ô nhớ luôn `[r+disp32]`; dạng ngắn là số khác
+- Mỗi số là đúng một cách mã hóa. Dạng x86-64 số thường luôn dùng REX.W (64 bit), dạng `@256:` không có REX.W (32 bit).
+  Ô nhớ luôn có disp32: `[r+d]`, hoặc `[r+i*s+d]` (s = 1, 2, 4, 8; chỉ số i khác 4) mã hóa thêm byte SIB; dạng ngắn là số khác
   (ví dụ `@131:k` là 0x83 với imm8, `@129:k` là 0x81 với imm32). Lệnh byte (`@136`, `@56`, `@198:0`, `@128:7`, setcc) chỉ thêm
   tiền tố REX khi cần (r8..r15, hoặc thanh ghi byte 4..7 = spl, bpl, sil, dil), giống GNU as; số 4..7 không bao giờ là ah/ch/dh/bh.
 
 Bảng đầy đủ: [`BANG-MA.md`](BANG-MA.md) (sinh bằng `npm run chip-bang`). Toán hạng: thanh ghi là số (x86-64: 0 rax … 15 r15;
-ARM64: 0..30 = X0..X30, 31 = SP hoặc XZR tùy chỗ), ô nhớ `[r]`, `[r+d]`, `[r-d]`, nhãn là tên.
+ARM64: 0..30 = X0..X30 (dạng 32 bit là W), 31 = SP hoặc XZR tùy chỗ; số thực x86-64: 0..15 = xmm0..xmm15, ARM64: 0..31 = D hay S),
+ô nhớ `[r]`, `[r+d]`, `[r-d]`, x86-64 thêm `[r+i*s]`, `[r+i*s+d]`, nhãn là tên.
 
 ```
 # x86-64: thoát với mã 55 (chip/vi-du/fib.x86-64.lenh có bản đầy đủ)
@@ -60,20 +64,31 @@ node chip/ghep.js arm64 vào.lenh ra.bin --tho                                  
   csinv/csneg; tbz/tbnz; ldr theo nhãn (nạp hằng 64 bit); ldr/str 32 bit, ldrsw, ldrh/strh/ldrsh, ldrsb;
   ô nhớ có chỉ số `[n + m*8]` (ldr/str) và `[n + m]` (ldrb/strb); str ghi lại trước, ldr ghi lại sau cho một thanh ghi; clz/rbit/rev.
 - Siết thêm: ARM64 b.cond, cbz/cbnz, ldr theo nhãn báo lỗi khi nhãn không cách lệnh một bội của 4 byte (trước đây âm thầm cắt bớt).
-- Chưa có: số thực, SIMD, lệnh hệ thống, ô nhớ có chỉ số ở x86-64 (`[r+r*k]`), địa chỉ theo RIP, lệnh 32 bit ở x86-64
-  (trừ movsxd), lưu 16/32 bit ở x86-64, nhảy ngắn rel8. Thêm thì thêm dạng mới vào cuối bảng.
+
+## Đợt 3 (22/12/2026) / Third batch
+
+- x86-64 (tổng 245 dạng): ô nhớ có chỉ số `[r+i*s+d]` cho cả 102 dạng có ô nhớ (không thêm số mới, chỉ thêm cách viết ô nhớ).
+  81 dạng 32 bit `@256:…` (mọi phép số nguyên có REX.W ở trên, movzx/movsx từ 8 và 16 bit, `mov r32, imm32`, cdq).
+  34 dạng số thực SSE/SSE2: movsd/movss nạp và lưu, add/sub/mul/div/sqrt/min/max (sd, ss), đổi sd↔ss, cvtsi2sd/ss, cvttsd2si,
+  cvtsd2si, cvttss2si, ucomisd/comisd/ucomiss/comiss, xorpd/andpd/xorps, movq giữa xmm và r64.
+- ARM64 (tổng 146 dạng, `@74`..`@146`): 38 dạng 32 bit (thanh ghi W) cho các phép số nguyên, cbz/cbnz, csel…, clz/rbit/rev;
+  35 dạng số thực: fmov, fadd/fsub/fmul/fdiv/fsqrt/fabs/fneg/fmin/fmax/fcmp (D, phần lớn cả S), scvtf/ucvtf/fcvtzs/fcvtzu,
+  fcvt D↔S, fcsel, ldr/str D và S.
+- Chưa có: SIMD/vector, lệnh hệ thống, địa chỉ theo RIP, lưu 16 bit ở x86-64, nhảy ngắn rel8, x87, số thực 32 bit đổi với
+  thanh ghi 32 bit ở x86-64. Thêm thì thêm dạng mới vào cuối bảng.
 
 ## Kiểm / Checks
 
 `npm run chip-kiem` (và `tests/chip.test.js` trong `npm test`):
 
 1. **So từng byte:** mọi dạng, với thanh ghi và số biên, ghép bằng `chip/ghep.js` và bằng trình hợp ngữ chuẩn rồi so.
-   21/12/2026: x86-64 13 188 lệnh, 130/130 dạng khớp GNU as 2.42; ARM64 2 502 lệnh, 73/73 dạng khớp GNU as 2.42 (aarch64).
-   Bài thử báo hỏng nếu có dạng nào không vào được bài so.
-2. **So chéo với trình hợp ngữ thứ hai:** cùng bài, ghép bằng llvm-mc (LLVM 18.1.3): x86-64 12 945 lệnh, 130/130 dạng khớp
-   (bỏ các dòng `{load}` thanh ghi với thanh ghi vì LLVM không có tiền tố này; mỗi dạng đó vẫn so qua dòng có ô nhớ); ARM64 2 502 lệnh khớp.
-3. **Cài lỗi cố ý:** đổi một bit trong bảng hoặc làm hỏng byte cuối của một dạng (16 ca); bài so phải báo đúng dạng đó.
-4. **Chạy thật:** 7 ví dụ chạy thẳng trên Linux x86-64; bản ARM64 chạy trong `tools/gia-lap-arm64.js` và qemu-aarch64 8.2.2.
+   22/12/2026: x86-64 33 624 lệnh, 245/245 dạng khớp GNU as 2.42 (cả 102/102 dạng có ô nhớ đều so với ô nhớ có chỉ số);
+   ARM64 4 185 lệnh, 146/146 dạng khớp GNU as 2.42 (aarch64). Bài thử báo hỏng nếu có dạng nào không vào được bài so.
+2. **So chéo với trình hợp ngữ thứ hai:** cùng bài, ghép bằng llvm-mc (LLVM 18.1.3): x86-64 33 030 lệnh, 245/245 dạng khớp
+   (bỏ các dòng `{load}`/`{store}` thanh ghi với thanh ghi vì LLVM không có tiền tố này; mỗi dạng đó vẫn so qua dòng có ô nhớ);
+   ARM64 4 185 lệnh khớp.
+3. **Cài lỗi cố ý:** đổi một bit trong bảng, làm hỏng byte cuối của một dạng, hoặc đổi hệ số chỉ số trong SIB (22 ca); bài so phải báo đúng dạng đó.
+4. **Chạy thật:** 9 ví dụ chạy thẳng trên Linux x86-64; bản ARM64 chạy trong `tools/gia-lap-arm64.js` và qemu-aarch64 8.2.2.
    Workflow ARM64 của repo chạy chúng thẳng trên chip ARM64 thật. Kết quả mong đợi tính độc lập (fib(20) = 6765, mảng đã xếp,
    chuỗi chữ hoa, FNV-1a tính bằng BigInt trong bài thử).
    - `chao`, `fib`, `tong`: in chữ, vòng lặp, cộng mảng.
@@ -81,13 +96,18 @@ node chip/ghep.js arm64 vào.lenh ra.bin --tho                                  
    - `sap-xep`: sắp 8 số có dấu, đổi chỗ bằng cmovg / csel, in số âm (sets, movzx, cmovs / asr, tbz), ô nhớ có chỉ số ở ARM64.
    - `chu-hoa`: đọc ghi từng byte tới byte 0, so không dấu (ja / b.hi), thoát với mã = số byte.
    - `bam`: băm FNV-1a 64 bit (imul / madd, xor, rol / lsr, lsl), hằng 64 bit nạp từ nhãn ở ARM64, in hệ 16.
+   - `bam32`: băm FNV-1a 32 bit bằng lệnh 32 bit, x86-64 đọc byte qua ô nhớ có chỉ số `[rsi+rcx*1]`, `[rcx+rdx*1]`.
+   - `so-thuc`: tổng 1/k² với k = 1..1000, căn(6s), in phần nguyên ×1e9 với số thực 64 bit và qua số thực 32 bit
+     (`3140638056 3140638113`, tính lại bằng JavaScript trong bài thử); có lưu và nạp số thực qua bộ nhớ.
 5. **Từ chối mã sai:** số lạ, thiếu toán hạng, thanh ghi ngoài khoảng, nhãn thiếu hay trùng, ldp hai đích trùng, lệnh ARM64 lệch hàng,
-   nhãn lệch bội 4, độ dời ngoài khoảng, ghi lại vào chính thanh ghi dữ liệu, mov byte với số mà không phải ô nhớ.
+   nhãn lệch bội 4, độ dời ngoài khoảng, ghi lại vào chính thanh ghi dữ liệu, mov byte với số mà không phải ô nhớ,
+   chỉ số là rsp, hệ số chỉ số khác 1/2/4/8, ô nhớ có chỉ số ở ARM64, dịch 32 bit quá 31, movz W dịch 32.
 
 Ngoài bài so: trình hợp ngữ chuẩn tự chọn dạng ngắn hơn ở vài chỗ (cùng nghĩa, khác byte), nên bài so bỏ đúng các ca đó:
 `@129:k` và test `@247:0` với thanh ghi rax (dạng tích lũy 05/0D/…/A9), cmp `@128:7` với al (3C), dịch đúng 1 bit (D1).
 Bộ ghép của ta vẫn ghép đúng dạng bạn viết. Trong bài so, push imm32 chỉ dùng số ngoài -128..127 và imul ba toán hạng imm32 cũng vậy,
-vì trình hợp ngữ chuẩn tự chọn dạng imm8 (6A, 6B) cho số nhỏ.
+vì trình hợp ngữ chuẩn tự chọn dạng imm8 (6A, 6B) cho số nhỏ. `@256:199:0` (`mov r/m32, imm32`) chỉ so với ô nhớ vì với thanh ghi
+trình hợp ngữ chuẩn chọn `B8+r` (có sẵn là `@256:184`). Dạng dịch 32 bit nhận số 0..63 như bản 64 bit; CPU chỉ lấy 5 bit thấp.
 
 Chưa kiểm: chạy thật trên Windows (chỉ có vỏ ELF Linux), macOS, Termux. Ví dụ chạy thật chỉ dùng một phần các dạng mới;
-các dạng còn lại (vd adc/sbb, mul, rorv, csneg, clz) mới được kiểm ở mức byte máy, chưa có chương trình chạy dùng tới.
+các dạng còn lại (vd adc/sbb, mul, rorv, csneg, clz, min/max, fcsel, ucomisd) mới được kiểm ở mức byte máy, chưa có chương trình chạy dùng tới.
