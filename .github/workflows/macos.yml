@@ -1,0 +1,39 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Chạy tầng WebAssembly của @_x trên máy macOS của GitHub (macos-latest, chip Apple, ARM64): ghép .lenh ra .wasm, chạy
+# trên Node của máy, so với cách tính riêng; dự án phụ chip/ chỉ chạy phần không cần Linux (bộ giả lập ARM64 viết bằng JS).
+# Tệp ELF Linux không chạy thẳng trên macOS, nên ở đây không có bài chạy thẳng trên chip.
+# Không dùng action của bên thứ ba, không đọc secret, chỉ có quyền đọc repo, không cài thêm gì.
+# Runs the WebAssembly layer on GitHub's macOS runner (Apple silicon). Linux ELF files do not run natively on macOS.
+# No third-party actions, no secrets, read-only, nothing installed.
+name: macOS (tầng WebAssembly)
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  wasm:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Lấy mã (git thường, không qua action ngoài)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Máy
+        run: uname -a; sw_vers; node --version
+      - name: Bài tầng WebAssembly (ghép, nghĩa, 2.0, SIMD, WASI, luong-tu, giai-ma)
+        run: node --test tests/thu.test.js tests/nghia.test.js tests/chay-2.test.js tests/simd.test.js tests/wasi.test.js tests/luong-tu.test.js tests/giai-ma.test.js
+      - name: Dự án phụ chip/ (bộ giả lập ARM64; phần cần Linux tự bỏ qua)
+        run: node --test tests/chip.test.js
