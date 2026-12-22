@@ -166,14 +166,15 @@ function allTests() {
 }
 
 // So mọi bài / compare everything. Trả / returns { tong, khop, lech: [...], boQua: [...], dacTa: số ca khớp đặc tả }
-function compareAll(vvp, tests = allTests()) {
+// opts.chiI32: lõi dịch với ATX_CHI_I32; hàm dùng i64 tính là ngoài tập. / core built with ATX_CHI_I32; i64 functions count as outside.
+function compareAll(vvp, tests = allTests(), opts = {}) {
   const r = { tong: 0, khop: 0, lech: [], boQua: [], dacTa: 0, bai: 0, boQuaCa: {}, dacTaWast: 0 };
   for (const t of tests) {
     const bytes = t.bytes || assemble(t.src).bytes;
     if (!WebAssembly.validate(bytes)) { new WebAssembly.Module(bytes); }   // ném lỗi có chỗ hỏng / throws with the location
     let mod;
-    try { mod = load(bytes, { longTay: !!t.longTay }); } catch (e) {
-      if (t.longTay) { const k = `cả mô-đun / whole module: ${e.message.replace(/^.*?subset: /, "")}`; r.boQuaCa[k] = (r.boQuaCa[k] || 0) + t.calls.length; continue; }
+    try { mod = load(bytes, { longTay: !!t.longTay || !!opts.chiI32, chiI32: !!opts.chiI32 }); } catch (e) {
+      if (t.longTay || opts.chiI32) { const k = `cả mô-đun / whole module: ${e.message.replace(/^.*?subset: /, "")}`; r.boQuaCa[k] = (r.boQuaCa[k] || 0) + t.calls.length; continue; }
       if (t.neuCo) { r.boQua.push(`${t.ten}: ${e.message}`); continue; } throw new Error(`${t.ten}: ${e.message}`); }
     const run = [];
     for (const c of t.calls) {
@@ -217,7 +218,7 @@ module.exports = { build, runChip, runNode, compareAll, allTests, hasTool, ALU_S
 if (require.main === module) {
   if (!hasTool("iverilog") || !hasTool("vvp")) { console.error("cần Icarus Verilog (iverilog, vvp) / needs Icarus Verilog"); process.exit(2); }
   const defs = []; for (let i = 2; i < process.argv.length; i++) if (process.argv[i] === "-D") defs.push(process.argv[++i]);
-  const r = compareAll(build(defs));
+  const r = compareAll(build(defs), allTests(), { chiI32: defs.includes("ATX_CHI_I32") });
   for (const l of r.lech.slice(0, 20)) console.log("✗ " + l);
   for (const l of r.boQua) console.log("- bỏ qua / skipped " + l);
   for (const [k, n] of Object.entries(r.boQuaCa)) console.log(`- bỏ ${n} ca .wast / skipped ${n} .wast cases: ${k}`);

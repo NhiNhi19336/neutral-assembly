@@ -57,25 +57,31 @@ node verilog/mach.js chia                # chứng bộ chia / prove the divider
 - Nhân, chia, dư (cả i32 lẫn i64) chạy trên một bộ chia và một bộ nhân nhiều nhịp rộng 64 bit: bộ chia 64 nhịp, mỗi nhịp đúng một bước `atx_chia_buoc`; bộ nhân dời-cộng, dừng sớm khi phần còn lại của số nhân bằng 0. Lõi đứng chờ ở trạng thái `S_CHO`. Bẫy (chia 0, `MIN/-1`) vẫn do bộ tính quyết trước khi chạy.
 - Đẳng thức chia, chứng theo quy nạp (`hinh-thuc/chia.v`, Yosys 0.33 `sat`, mỗi phần dưới 10 giây): (1) một bước của bộ chia đúng với mọi đầu vào ở 64 bit: nếu `A = P + R`, `R < b` thì sau bước vẫn vậy; (2) quy nạp bằng máy (`sat -tempinduct`) ngay trên module `atx_chia_nhip` mà lõi dùng, 64 bit, mọi a, b, có dấu và không dấu, bắt đầu lúc nào cũng được: mỗi nhịp `A = P + R`, `R < |b|`; khi xong `A = |a|`, `a = ±P + r` theo mô-đun 2^64, số dư cùng dấu số bị chia, với `P = Σ q_k·|b|·2^k` (định nghĩa `q·b` theo các bit của `q`); (3) kiểm chéo bộ chia với phép `*` của Yosys ở 8 bit (BMC); (4) bộ nhân bằng phép `*` của Yosys ở 8 bit (BMC). Lỗi cài `LOI_CAI_CHIA_BUOC` (so sánh lệch một), `LOI_CAI_CHIA_DAU` (số dư theo dấu số chia), `LOI_CAI_NHAN` (bỏ bit 1 cao nhất của số nhân) làm phép chứng hỏng và lệch Node.
   Division identity, proven by induction: one step for all inputs at 32 and 64 bits; machine induction over the loop of that same step, signed too; the combinational divider equals the loop (BMC at 8 bits); cross-check against Yosys's `*` at 8 bits.
-- Yosys `synth`: lõi cỡ nhỏ (ROM 256 byte, bộ nhớ 64 byte, ngăn xếp 16, bảng 4 ô) tổng hợp ra 40 465 ô cổng chung, không chốt (bản bộ chia, bộ nhân một nhịp: 114 831).
+- Yosys `synth`: lõi cỡ nhỏ (ROM 256 byte, bộ nhớ 64 byte, ngăn xếp 16, bảng 4 ô) tổng hợp ra 31 056 ô cổng chung, không chốt (trước khi dời ngăn xếp, bộ nhớ sang RAM khối: 40 465; bản bộ chia, bộ nhân một nhịp: 114 831).
 
 ## FPGA (đo, chưa chạy bo thật) / FPGA (measured, never run on a board)
 
 `fpga/vo.v` bọc lõi cỡ nhỏ (ROM 256 byte, bộ nhớ 64 byte, ngăn xếp 16, bảng 4 ô) với 7 chân: nạp qua thanh ghi dịch nối tiếp, đọc kết quả ra nối tiếp, để Yosys không bỏ bớt mạch. `node verilog/mach.js fpga [--dat]`. Công cụ: Yosys 0.33, nextpnr 0.6 (gói Ubuntu 24.04 `nextpnr-ecp5`, `nextpnr-ice40` 0.6-3build5). Không sinh bitstream, không nạp bo.
 `fpga/vo.v` wraps the small core with 7 pins (serial load, serial result). No bitstream, no board.
 
-- iCE40 (`synth_ice40`): 17 364 LUT4, 1 527 bộ cộng nhớ, 3 757 flip-flop. Vẫn không vừa chip iCE40 nào (lớn nhất HX8K, 7 680 LUT). Phần lớn giờ là ngăn xếp giá trị 16 × 64 bit nằm trong thanh ghi với các cổng đọc không đồng bộ; muốn vừa iCE40 cần đưa ngăn xếp vào RAM khối, chưa làm.
-  Still does not fit any iCE40 (17 364 LUT4); the 64-bit register-file stack now dominates.
-- ECP5 (`synth_ecp5`): 22 360 LUT4, 801 CCU2C, 2 717 flip-flop, không dùng bộ nhân 18x18. nextpnr-ecp5 `--45k` (LFE5U-45F, CABGA381): đặt và đi dây xong (đi dây 194 giây), dùng 24 630/43 848 ô logic (56%), tần số tối đa sau đi dây 24,8 MHz (mục tiêu 10 MHz: đạt). `--25k` (LFE5U-25F): không vừa, cần 101% ô logic.
-  ECP5-45F: placed and routed, 56% of the logic cells, 24.8 MHz after routing. 25F: does not fit (101%).
-- So với bản bộ chia, bộ nhân một nhịp: iCE40 41 665 → 17 364 LUT; ECP5 57 509 → 22 360 LUT; trước đó ECP5-85F đi dây 50 phút không xong, ước tính 1,2 MHz.
-  Against the single-cycle divider and multiplier: 41 665 → 17 364 LUT on iCE40, 57 509 → 22 360 on ECP5.
-- Cái giá: nhân và chia giờ mất tới 64 nhịp mỗi lệnh (nhân dừng sớm khi được).
+- Ngăn xếp giá trị và bộ nhớ trong nằm ở RAM khối: mỗi thứ một cổng đọc đồng bộ, một cổng ghi. Lõi đọc ba ô đỉnh vào `t0`, `t1`, `t2` ở trạng thái `S_NAP` (chỉ đọc số ô lệnh cần), ghi một ô mỗi nhịp, nạp và ghi bộ nhớ một byte mỗi nhịp (`S_MEM`), `local.get` qua `S_LGET`. Cái giá: chậm hơn, `fib(20)` từ 875 637 lên 1 280 613 nhịp.
+  Value stack and memory now sit in block RAM (one synchronous read port, one write port); the top three slots are loaded in `S_NAP`. Cost: `fib(20)` went from 875 637 to 1 280 613 cycles.
+- Bản chỉ i32 (`-D ATX_CHI_I32`, tham số `I64 = 0`): bỏ bộ tính i64, ngăn xếp 32 bit, bộ chia, bộ nhân 32 bit; lệnh i64 bẫy 6, bộ nạp coi hàm dùng i64 là ngoài tập. Khớp Node 10 097/10 097 lời gọi, 374/374 ca `i32.wast`; lỗi cài `LOI_CAI_LOAD16S` vẫn bị bắt.
+  i32-only build: no i64 unit, 32-bit stack, divider and multiplier; i64 ops trap 6. Matches Node on 10 097/10 097 calls and 374/374 `i32.wast` cases.
+- iCE40 bản chỉ i32: `synth_ice40` 5 001 LUT4, 1 103 bộ cộng nhớ, 4 RAM khối. nextpnr-ice40 `--hx8k` (CT256): đặt và đi dây xong, 7 074/7 680 ô logic (92%), tần số tối đa sau đi dây 36,9 MHz (mục tiêu 10 MHz: đạt). Thử thêm bộ nhớ 4 KB, ngăn xếp 256 ô (chưa thành mặc định): 7 487 ô (97%), 11 RAM khối, 35,6 MHz.
+  iCE40 i32-only: HX8K placed and routed, 7 074/7 680 logic cells (92%), 36.9 MHz. With 4 KB memory and a 256-slot stack: 97%, 35.6 MHz.
+- iCE40 bản đủ i64: 7 780 LUT4 nhưng cần 9 993/7 680 ô logic (130%, tính cả flip-flop và bộ cộng nhớ): vẫn không vừa. Còn chiếm chỗ: bộ tính i64 (~2 100 LUT), bộ chia 64 bit (~1 070), bộ tính i32 (~970), các bảng nhỏ trong thanh ghi (bảng hàm, bảng 0, kiểu).
+  iCE40 full i64: needs 9 993/7 680 logic cells (130%), still does not fit.
+- ECP5 bản đủ i64: `synth_ecp5` 8 855 LUT4, 803 CCU2C, 1 560 flip-flop, 4 DP16KD. nextpnr-ecp5 `--45k` (CABGA381): 11 137/43 848 ô logic (25%), 38,6 MHz. `--25k` (CABGA256): giờ vừa, 11 137/24 288 (45%), 37,3 MHz.
+  ECP5 full i64: 45F 25% at 38.6 MHz; now also fits 25F (45%, 37.3 MHz).
+- Trước khi dùng RAM khối: iCE40 17 364 LUT4, ECP5 22 360 LUT4, ECP5-45F 56% ở 24,8 MHz, 25F không vừa. Trước nữa (bộ chia, bộ nhân một nhịp): iCE40 41 665, ECP5 57 509.
+  Before block RAM: 17 364 LUT4 on iCE40, 22 360 on ECP5 (45F 56% at 24.8 MHz). Before that, with the single-cycle divider: 41 665 and 57 509.
+- Nhân và chia mất tới 64 nhịp mỗi lệnh (32 ở bản chỉ i32; nhân dừng sớm khi được).
 
 ## Chưa làm, chưa kiểm / Not done, not checked
 
-- Chưa nạp FPGA thật: chưa sinh bitstream, chưa chạy trên bo (xem mục FPGA). Bộ nhớ, ngăn xếp viết dạng đọc không đồng bộ, hợp mô phỏng; nạp FPGA thật cần đổi sang RAM khối đọc đồng bộ.
-  No real FPGA, no timing, no vendor synthesis; memories use asynchronous reads (fine for simulation, a real FPGA needs block RAM).
+- Chưa nạp FPGA thật: chưa sinh bitstream, chưa chạy trên bo (xem mục FPGA). Tần số là số nextpnr ước, chưa đo trên bo. ROM và các bảng nhỏ vẫn đọc không đồng bộ, nằm trong thanh ghi.
+  No real FPGA: no bitstream, never run on a board; frequencies are nextpnr estimates. The ROM and small tables still use asynchronous reads.
 - Phần làm bằng tay, không do máy: luật dấu `(-x)·y = -(x·y)` để từ `±(|q|·|b|)` ra `q·b`. Bộ nhân 64 bit chỉ được chứng ở 8 bit, ở 64 bit kiểm bằng mô phỏng (Node, `i32.wast`, `i64.wast`). Chứng thẳng `a = q*b + r` bằng phép `*` của Yosys không chạy nổi quá khoảng 12 bit (16 bit quá 8 phút).
   Done by hand: the sign rule of multiplication. The 64-bit multiplier is proven only at 8 bits, checked by simulation at 64.
 - Chưa kiểm hình thức lõi (chỉ bộ tính). Không có SymbiYosys trong gói Ubuntu 24.04 nên chưa dùng.

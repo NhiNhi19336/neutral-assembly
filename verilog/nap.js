@@ -12,7 +12,14 @@ const fs = require("fs"), path = require("path");
 const ROM_MAX = 1 << 16, MEM_MAX = 1 << 16, NF_MAX = 1 << 8, TB_MAX = 1 << 8, TY_MAX = 1 << 8;
 const NULL = 0xffffffff;
 // Loại toán hạng, khớp hàm ikind trong loi.v / immediate kind, same as ikind in loi.v
-function ikind(o) {
+// Lệnh dùng i64, khớp op64 trong loi.v; bản lõi chỉ i32 (ATX_CHI_I32) coi là ngoài tập.
+// Ops that use i64, same as op64 in loi.v; the i32-only core (ATX_CHI_I32) treats them as outside the subset.
+function op64(o) {
+  return o === 0x29 || (o >= 0x30 && o <= 0x35) || o === 0x37 || (o >= 0x3c && o <= 0x3e) || o === 0x42 ||
+    (o >= 0x50 && o <= 0x5a) || (o >= 0x79 && o <= 0x8a) || o === 0xa7 || o === 0xac || o === 0xad || (o >= 0xc2 && o <= 0xc4);
+}
+function ikind(o, chiI32 = false) {
+  if (chiI32 && op64(o)) return 7;
   if ([0x00, 0x01, 0x05, 0x0b, 0x0f, 0x1a, 0x1b].includes(o)) return 0;
   if ([0x02, 0x03, 0x04].includes(o)) return 3;
   if ([0x0c, 0x0d, 0x10, 0x20, 0x21, 0x22].includes(o)) return 1;
@@ -22,7 +29,8 @@ function ikind(o) {
   if ((o >= 0x45 && o <= 0x5a) || (o >= 0x67 && o <= 0x8a) || o === 0xa7 || o === 0xac || o === 0xad || (o >= 0xc0 && o <= 0xc4)) return 0;
   return 7;
 }
-const VAL = new Set([0x7f, 0x7e]);           // kiểu giá trị lõi chạy được: i32, i64 / value types the core runs
+const VAL64 = new Set([0x7f, 0x7e]);         // kiểu giá trị lõi chạy được: i32, i64 / value types the core runs
+const VAL32 = new Set([0x7f]);               // bản chỉ i32 / the i32-only build
 
 // Đọc .wasm. opts.longTay = true: hàm nào ngoài tập thì đánh dấu (fns[i].ngoai = lý do), thân thay bằng byte 0xFF (lõi bẫy 6),
 // không bỏ cả mô-đun; mặc định thì báo lỗi ngay. Phần nào làm Node và lõi khác nhau lúc nạp (nhập, khởi động) thì luôn từ chối.
@@ -30,6 +38,7 @@ const VAL = new Set([0x7f, 0x7e]);           // kiểu giá trị lõi chạy đ
 // replaced by the byte 0xFF (the core traps 6 there) instead of refusing the module; by default refuse at once. Anything that would make
 // Node and the core differ at instantiation (imports, start) is always refused.
 function load(bytes, opts = {}) {
+  const VAL = opts.chiI32 ? VAL32 : VAL64;
   const b = Uint8Array.from(bytes);
   let p = 0;
   const no = why => { throw new Error("ngoài tập lõi Verilog / outside the Verilog subset: " + why); };
@@ -112,9 +121,9 @@ function load(bytes, opts = {}) {
         const start = rom.length, calls = [];
         let depth = 0, indirect = false;
         while (!ngoai && p < fe) {                                             // đi hết thân, kiểm từng lệnh / walk the body, check each op
-          const at = p, o = u8(), k = ikind(o);
+          const at = p, o = u8(), k = ikind(o, !!opts.chiI32);
           if (k === 7) { ngoai = `mã lệnh 0x${o.toString(16)} (@${o})`; break; }
-          if (k === 3) { const bt = u8(); if (bt !== 0x40 && bt !== 0x7f && bt !== 0x7e) { ngoai = `kiểu khối 0x${bt.toString(16)}`; break; } depth++; }
+          if (k === 3) { const bt = u8(); if (bt !== 0x40 && !VAL.has(bt)) { ngoai = `kiểu khối 0x${bt.toString(16)}`; break; } depth++; }
           if (k === 1) { const v = uleb(); if (o === 0x10) { if (v >= funcs.length) no("gọi hàm nhập / call to an import"); calls.push(v); } }
           if (k === 2) sleb();
           if (k === 4) { uleb(); const x = uleb(); if (o === 0x11) { if (x !== 0) { ngoai = "call_indirect bảng khác 0 / table other than 0"; break; } indirect = true; } }

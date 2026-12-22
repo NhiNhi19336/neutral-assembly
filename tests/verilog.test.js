@@ -21,6 +21,17 @@ test("lõi Verilog khớp Node và i32.wast ở mọi lời gọi / the Verilog 
   assert.ok(r.bai >= 14 && r.tong > 25000);
 });
 
+test("bản chỉ i32 (ATX_CHI_I32, cho iCE40) khớp Node, bắt lỗi cài / the i32-only build matches Node, catches a planted fault", t => {
+  if (NO) return t.skip(SKIP);
+  const r = V.compareAll(V.build(["ATX_CHI_I32"]), V.allTests(), { chiI32: true });
+  t.diagnostic(`${r.bai} mô-đun, ${r.tong} lời gọi, ${r.dacTa} ca i32.wast`);
+  assert.deepStrictEqual(r.lech, []);
+  assert.strictEqual(r.dacTa, 374);
+  assert.ok(r.tong > 10000);
+  const h = V.compareAll(V.build(["ATX_CHI_I32", "LOI_CAI_LOAD16S"]), V.allTests().filter(x => x.ten.includes("bai/bo-nho")), { chiI32: true });
+  assert.ok(h.lech.some(l => l.includes("doc16s(")), "lỗi cài không bị bắt / planted fault not caught");
+});
+
 // [lỗi cài, phần bài cần chạy, hàm phải lệch] / [planted fault, tests to run, function that must differ]
 const CAI = [
   ["LOI_CAI_DIV_TRAN", "i32.wast", "div_s("],
