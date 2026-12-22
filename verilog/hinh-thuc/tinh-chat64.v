@@ -24,8 +24,6 @@ module tinh_chat64 (input wire [7:0] op, input wire [63:0] a, input wire [63:0] 
         assert ((ds_t == 3'd2) == (b == 64'd0) && (du_t == 3'd2) == (b == 64'd0) && (ru_t == 3'd2) == (b == 64'd0) && (rs_t == 3'd2) == (b == 64'd0));
         assert ((ds_t == 3'd3) == (a == MIN && b == M1));
         assert (du_t != 3'd3 && ru_t != 3'd3 && rs_t != 3'd3);
-        if (a == MIN && b == M1) assert (rs == 64'd0);
-        if (b != 64'd0) assert (rs == 64'd0 || rs[63] == a[63]);
         // So sánh: 0 hay 1 (kết quả i32, 63 bit cao bằng 0), khớp nhau như quan hệ thứ tự. / Comparisons: 0/1, an order.
         assert (lts[63:1] == 0 && ltu[63:1] == 0 && eq[63:1] == 0 && ez[63:1] == 0);
         assert (lts == gts && les == (lts | eq) && ges == (lts ^ 64'd1) && eq == (ne ^ 64'd1));

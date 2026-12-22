@@ -24,12 +24,12 @@ test("lõi Verilog khớp Node và i32.wast ở mọi lời gọi / the Verilog 
 // [lỗi cài, phần bài cần chạy, hàm phải lệch] / [planted fault, tests to run, function that must differ]
 const CAI = [
   ["LOI_CAI_DIV_TRAN", "i32.wast", "div_s("],
-  ["LOI_CAI_REM_S", "bộ tính", "rem_s("],
   ["LOI_CAI_LOAD16S", "bai/bo-nho", "doc16s("],
   ["LOI_CAI_BR_GIA_TRI", "bai/dieu-khien", "bo_thua("],
   ["LOI_CAI_QUET", "bai/bo-nho", "quet("],
   ["LOI_CAI_KHUNG", "bai/goi-ham", "tong_tim("],
   ["LOI_CAI_CHIA_BUOC", "bộ tính", "div_u("],
+  ["LOI_CAI_NHAN", "bộ tính", "mul("],
   ["LOI_CAI_CHIA_DAU", "bộ tính", "rem_s("],
   ["LOI_CAI_BR_TABLE", "bai/bang", "chon("],
   ["LOI_CAI_KIEU_GOI", "bai/bang", "goi("],
@@ -56,8 +56,8 @@ test("bộ chia: chứng hình thức qua, lỗi cài làm chứng hỏng / divi
   const run = (...a) => cp.spawnSync(process.execPath, [path.join(__dirname, "../verilog/mach.js"), "chia", ...a], { encoding: "utf8" });
   const ok = run();
   assert.strictEqual(ok.status, 0, ok.stdout + ok.stderr);
-  assert.strictEqual((ok.stdout.match(/✓/g) || []).length, 6);
-  for (const d of ["-DLOI_CAI_CHIA_BUOC", "-DLOI_CAI_CHIA_DAU"]) {
+  assert.strictEqual((ok.stdout.match(/✓/g) || []).length, 5);
+  for (const d of ["-DLOI_CAI_CHIA_BUOC", "-DLOI_CAI_CHIA_DAU", "-DLOI_CAI_NHAN"]) {
     const r = run(d);
     assert.notStrictEqual(r.status, 0, d + " không làm chứng hỏng / did not break the proof");
   }

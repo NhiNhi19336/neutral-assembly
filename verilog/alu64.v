@@ -22,11 +22,8 @@ module atx_alu64 (
     assign known = (op >= 8'h50 && op <= 8'h5A) || (op >= 8'h79 && op <= 8'h8A) || op == 8'hA7 || op == 8'hAC || op == 8'hAD ||
                    (op >= 8'hC2 && op <= 8'hC4);
 
-    // Chia: dùng chung một bộ chia 64 bit cho 4 phép (chia.v) / one 64-bit divider shared by the 4 ops
-    // Đầu vào bộ chia giữ 0 khi không chia: mạch không đổi trạng thái, mô phỏng nhanh hơn / inputs held at 0 when not dividing
-    wire        dv = op >= 8'h7F && op <= 8'h82;
-    wire [63:0] cq, cr;
-    atx_chia #(64) chia (.a(dv ? a : 64'd0), .b(dv ? b : 64'd0), .sgn(op == 8'h7F || op == 8'h81), .q(cq), .r(cr));
+    // Nhân, chia, dư: kết quả do bộ nhân, bộ chia nhiều nhịp trong lõi tính (chia.v); ở đây chỉ còn phần bẫy.
+    // mul, div, rem: the result comes from the core's multi-cycle units (chia.v); only the traps are decided here.
 `ifdef LOI_CAI_I64_DICH                                      // lỗi cài: số dời lấy mod 32 / planted: shift count mod 32
     wire [5:0] s = {1'b0, b[4:0]};
 `else
@@ -65,21 +62,13 @@ module atx_alu64 (
             end
             8'h7C: r = a + b;                                        // i64.add
             8'h7D: r = a - b;                                        // i64.sub
-            8'h7E: r = a * b;                                        // i64.mul (64 bit thấp / low 64 bits)
             8'h7F: begin                                             // i64.div_s
                 if (b == 64'd0) trap = 3'd2;
 `ifndef LOI_CAI_I64_TRAN                                      // lỗi cài: quên bẫy MIN/-1 / planted: no MIN/-1 trap
                 else if (a == MIN && b == M1) trap = 3'd3;
 `endif
-                else r = cq;
             end
-            8'h80: if (b == 64'd0) trap = 3'd2; else r = cq;         // i64.div_u
-            8'h81: begin                                             // i64.rem_s: MIN rem -1 = 0, không bẫy / no trap
-                if (b == 64'd0) trap = 3'd2;
-                else if (b == M1) r = 64'd0;
-                else r = cr;
-            end
-            8'h82: if (b == 64'd0) trap = 3'd2; else r = cr;         // i64.rem_u
+            8'h80, 8'h81, 8'h82: if (b == 64'd0) trap = 3'd2;      // i64.div_u, rem_s (MIN rem -1 = 0), rem_u
             8'h83: r = a & b;                                        // i64.and
             8'h84: r = a | b;                                        // i64.or
             8'h85: r = a ^ b;                                        // i64.xor

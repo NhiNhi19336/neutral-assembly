@@ -5,30 +5,31 @@
 //   node verilog/mach.js hinh-thuc   chứng các tính chất trong hinh-thuc/tinh-chat.v / prove the properties
 //   node verilog/mach.js hinh-thuc64 chứng các tính chất bộ tính i64 trong hinh-thuc/tinh-chat64.v / i64 unit properties
 //   node verilog/mach.js tong-hop    tổng hợp lõi cỡ nhỏ ra cổng chung, in số ô, báo nếu có chốt / synthesize a small core
-//   node verilog/mach.js fpga [--dat] tổng hợp cho iCE40, ECP5; --dat: đặt, đi dây trên ECP5-85F / FPGA fit and timing
+//   node verilog/mach.js fpga [--dat] tổng hợp cho iCE40, ECP5; --dat: đặt, đi dây trên ECP5-45F / FPGA fit and timing
 //   node verilog/mach.js chia        chứng bộ chia (hinh-thuc/chia.v): bước, quy nạp 32 và 64 bit, nối, kiểm chéo / prove the divider
 "use strict";
 const cp = require("child_process"), path = require("path"), fs = require("fs");
 const H = __dirname, f = n => path.join(H, n);
 const SMALL = "-set ROM_AW 8 -set MEM_AW 6 -set VS_AW 4 -set CS_AW 3 -set FS_AW 3 -set NF_AW 2 -set TB_AW 2 -set TY_AW 2";
 const JOBS = {
-  "hinh-thuc": `read_verilog -formal ${f("chia.v")} ${f("alu.v")} ${f("hinh-thuc/tinh-chat.v")}; prep -flatten -top tinh_chat; sat -prove-asserts -verify`,
-  "hinh-thuc64": `read_verilog -formal ${f("chia.v")} ${f("alu64.v")} ${f("hinh-thuc/tinh-chat64.v")}; prep -flatten -top tinh_chat64; sat -prove-asserts -verify`,
+  "hinh-thuc": `read_verilog -formal ${f("alu.v")} ${f("hinh-thuc/tinh-chat.v")}; prep -flatten -top tinh_chat; sat -prove-asserts -verify`,
+  "hinh-thuc64": `read_verilog -formal ${f("alu64.v")} ${f("hinh-thuc/tinh-chat64.v")}; prep -flatten -top tinh_chat64; sat -prove-asserts -verify`,
   "tong-hop": `read_verilog ${f("chia.v")} ${f("alu.v")} ${f("alu64.v")} ${f("loi.v")}; chparam ${SMALL} atx_core; synth -top atx_core; check -assert; stat`,
 };
 // Bộ chia: [module, W, lệnh sat]. Mỗi dòng một lần Yosys. / The divider: one Yosys run per line.
 const CHIA = [
-  ["chia_buoc_chung", 32, "-prove-asserts", "một bước, mọi đầu vào / one step, all inputs"],
   ["chia_buoc_chung", 64, "-prove-asserts", "một bước, mọi đầu vào / one step, all inputs"],
-  ["chia_quy_nap", 32, "-tempinduct -prove-asserts -set-assumes", "quy nạp, có dấu và không dấu / induction, signed and unsigned"],
-  ["chia_quy_nap", 64, "-tempinduct -prove-asserts -set-assumes", "quy nạp, có dấu và không dấu / induction, signed and unsigned"],
-  ["chia_noi", 8, "-seq 9 -prove-asserts", "vòng lặp = bộ chia tổ hợp (BMC) / loop = combinational divider (BMC)"],
-  ["chia_tron", 8, "-prove-asserts", "kiểm chéo với phép * của Yosys / cross-check with Yosys's *"],
+  ["chia_nhip", 8, "-tempinduct -prove-asserts -set-assumes", "quy nạp trên module bộ chia của lõi / induction on the core's divider module"],
+  ["chia_nhip", 64, "-tempinduct -prove-asserts -set-assumes", "quy nạp trên module bộ chia của lõi / induction on the core's divider module"],
+  ["chia_tron", 8, "-seq 10 -prove-asserts -set-assumes", "kiểm chéo với phép * của Yosys (BMC) / cross-check with Yosys's *"],
+  ["nhan_tron", 8, "-seq 10 -prove-asserts", "bộ nhân = phép * của Yosys (BMC) / multiplier = Yosys's *"],
 ];
 if (process.argv[2] === "chia") {
   const def = process.argv.slice(3).filter(x => /^-D\w+$/.test(x)).join(" ");      // -DLOI_CAI_... để thử lỗi cài / planted faults
   let bad = 0;
-  for (const [m, w, cmd, what] of CHIA) {
+  // Có lỗi cài thì bỏ dòng 64 bit: quy nạp hỏng sẽ tăng độ dài tới 65 nhịp, rất lâu / with a planted fault skip the
+  // 64-bit rows: a failing induction keeps growing towards 65 steps
+  for (const [m, w, cmd, what] of CHIA.filter(x => !def || x[1] <= 8)) {
     const t = Date.now();
     const r = cp.spawnSync("yosys", ["-p", `read_verilog -formal ${def} ${f("chia.v")} ${f("hinh-thuc/chia.v")}; chparam -set W ${w} ${m}; prep -flatten -top ${m}; sat ${cmd} -verify`], { encoding: "utf8", maxBuffer: 1 << 28 });
     const ok = r.status === 0 && /SUCCESS!/.test(r.stdout);
@@ -37,9 +38,9 @@ if (process.argv[2] === "chia") {
   }
   process.exit(bad ? 1 : 0);
 }
-// FPGA: tổng hợp cho iCE40 và ECP5, rồi (cờ --dat) đặt và đi dây bằng nextpnr trên ECP5-85F. Chỉ đo, không sinh bitstream,
+// FPGA: tổng hợp cho iCE40 và ECP5, rồi (cờ --dat) đặt và đi dây bằng nextpnr trên ECP5-45F. Chỉ đo, không sinh bitstream,
 // chưa nạp bo thật. Gói Ubuntu 24.04: nextpnr-ecp5, nextpnr-ice40 0.6-3build5.
-// FPGA: synthesize for iCE40 and ECP5, then (with --dat) place and route with nextpnr on ECP5-85F. Measurement only:
+// FPGA: synthesize for iCE40 and ECP5, then (with --dat) place and route with nextpnr on ECP5-45F. Measurement only:
 // no bitstream, never run on a board.
 if (process.argv[2] === "fpga") {
   const os = require("os"), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "atx-fpga-"));
@@ -55,11 +56,11 @@ if (process.argv[2] === "fpga") {
   }
   if (process.argv.includes("--dat")) {
     const t = Date.now();
-    const r = cp.spawnSync("nextpnr-ecp5", ["--85k", "--package", "CABGA381", "--json", path.join(tmp, "ecp5.json"), "--freq", "5", "--seed", "1", "--timing-allow-fail"], { encoding: "utf8", maxBuffer: 1 << 28, timeout: 3600e3 });
+    const r = cp.spawnSync("nextpnr-ecp5", ["--45k", "--package", "CABGA381", "--json", path.join(tmp, "ecp5.json"), "--freq", "10", "--seed", "1", "--timing-allow-fail"], { encoding: "utf8", maxBuffer: 1 << 28, timeout: 3600e3 });
     const out = (r.stdout || "") + (r.stderr || "");
     const util = out.split("\n").filter(l => /^Info:\s+(TRELLIS_SLICE|TRELLIS_FF|TRELLIS_COMB|DP16KD|MULT18X18D|TRELLIS_IO):/.test(l)).map(l => l.replace(/^Info:\s+/, ""));
     const fmax = [...out.matchAll(/Max frequency for clock\s+'[^']+':\s+([\d.]+) MHz/g)].map(m => m[1]).pop();
-    console.log(`${r.status === 0 ? "✓" : "✗"} nextpnr-ecp5 --85k (${((Date.now() - t) / 60000).toFixed(1)} phút / min): ${util.join("; ")}; tần số tối đa / max frequency ${fmax} MHz`);
+    console.log(`${r.status === 0 ? "✓" : "✗"} nextpnr-ecp5 --45k (${((Date.now() - t) / 60000).toFixed(1)} phút / min): ${util.join("; ")}; tần số tối đa / max frequency ${fmax} MHz`);
     if (r.status !== 0) process.exit(1);
   }
   fs.rmSync(tmp, { recursive: true, force: true });

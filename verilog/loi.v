@@ -79,7 +79,8 @@ module atx_core #(
     reg [31:0]       zcnt;
 
     localparam S_START = 4'd0, S_ZERO = 4'd1, S_FETCH = 4'd2, S_LEB = 4'd3, S_EXEC = 4'd4, S_BR = 4'd5,
-               S_RET = 4'd6, S_CALL = 4'd7, S_SCAN = 4'd8, S_SKIP = 4'd9, S_HALT = 4'd10, S_BRT = 4'd11, S_SKIPC = 4'd12;
+               S_RET = 4'd6, S_CALL = 4'd7, S_SCAN = 4'd8, S_SKIP = 4'd9, S_HALT = 4'd10, S_BRT = 4'd11, S_SKIPC = 4'd12,
+               S_CHO = 4'd13;                     // chờ bộ nhân, bộ chia nhiều nhịp / wait for the multi-cycle units
 
     // Loại toán hạng sau mã lệnh / immediate kind: 0 không có / none, 1 một LEB không dấu / one unsigned LEB,
     // 2 một LEB có dấu / one signed LEB, 3 một byte kiểu khối / one block-type byte, 4 hai LEB (căn lề, độ lệch; hay kiểu,
@@ -112,6 +113,25 @@ module atx_core #(
     wire [2:0]  au_t  = a64_k ? a64_t : alu_t;
     wire        au_un = a64_k ? a64_un : alu_un;
     wire        au_ok = a64_k | alu_k;
+
+    // Nhân, chia, dư (i32 và i64) chạy trên bộ nhân, bộ chia nhiều nhịp dùng chung, rộng 64 bit (chia.v). Toán hạng i32
+    // mở rộng lên 64 bit (có dấu cho div_s, rem_s), kết quả lấy 32 bit thấp. Bẫy vẫn do bộ tính quyết trước khi chạy.
+    // mul, div, rem (i32 and i64) run on shared 64-bit multi-cycle units (chia.v). i32 operands are extended to 64 bits
+    // (sign-extended for div_s, rem_s), the result is the low 32 bits. Traps are still decided by the units above first.
+    wire        is_mul = op == 8'h6C || op == 8'h7E;
+    wire        is_div = (op >= 8'h6D && op <= 8'h70) || (op >= 8'h7F && op <= 8'h82);
+    wire        is_rem = op == 8'h6F || op == 8'h70 || op == 8'h81 || op == 8'h82;
+    wire        w32    = op <= 8'h78;                                         // phép i32 / an i32 op
+    wire        dsgn   = op == 8'h6D || op == 8'h6F || op == 8'h7F || op == 8'h81;
+    wire [63:0] ma64   = w32 ? (dsgn ? {{32{t1[31]}}, t1[31:0]} : {32'd0, t1[31:0]}) : t1;
+    wire [63:0] mb64   = w32 ? (dsgn ? {{32{t0[31]}}, t0[31:0]} : {32'd0, t0[31:0]}) : t0;
+    wire        go     = st == S_EXEC && !under && au_ok && au_t == 3'd0 && (is_mul || is_div);
+    wire        d_busy, m_busy;
+    wire [63:0] d_q, d_r, m_p;
+    atx_chia_nhip #(64) chia (.clk(clk), .start(go && is_div), .a(ma64), .b(mb64), .sgn(dsgn), .busy(d_busy), .q(d_q), .r(d_r),
+                              .dbg_R(), .dbg_Q(), .dbg_X(), .dbg_ub(), .dbg_k(), .dbg_sa(), .dbg_sb());
+    atx_nhan_nhip #(64) nhan (.clk(clk), .start(go && is_mul), .a(ma64), .b(mb64), .busy(m_busy), .p(m_p));
+    wire [63:0] cham   = is_mul ? m_p : is_rem ? d_r : d_q;                   // kết quả chậm / slow result
 
     // Số giá trị lệnh lấy khỏi ngăn xếp, để kiểm không tụt dưới đáy khối (đúng quy tắc kiểm hợp lệ của WASM).
     // Values an opcode pops, to check the stack never goes below the block base (the WASM validation rule).
@@ -213,6 +233,9 @@ module atx_core #(
                     st <= S_EXEC;
                 end
             end
+            S_CHO: if (!d_busy && !m_busy) begin                 // xong: ghi kết quả như phép hai ngôi / done: write as a binary op
+                vs[sp - 2'd2] <= w32 ? {32'd0, cham[31:0]} : cham; sp <= sp - 1'b1; st <= S_FETCH;
+            end
             S_BRT: begin                                     // br_table: đọc số nhãn, rồi từng nhãn, giữ nhãn được chọn / read the count, then the labels
                 pc <= pc + 1'b1;
                 if (rb[7]) begin imm <= lebv; sh <= sh7; end
@@ -294,6 +317,7 @@ module atx_core #(
                     default:                                                     // bộ tính i32, i64 / i32, i64 units
                         if (!au_ok) begin trap <= 4'd6; st <= S_HALT; end
                         else if (au_t != 3'd0) begin trap <= {1'b0, au_t}; st <= S_HALT; end
+                        else if (is_mul || is_div) st <= S_CHO;                  // bộ nhân, bộ chia bắt đầu ở nhịp này / units start now
                         else if (au_un) vs[sp - 1'b1] <= au_r;
                         else begin vs[sp - 2'd2] <= au_r; sp <= sp - 1'b1; end
                 endcase

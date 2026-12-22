@@ -46,8 +46,8 @@ Theo thứ tự nên làm / roughly in order:
 3. Thử trên máy khác: Termux, Raspberry Pi, trang 16K/64K, wasm3, WAMR, Wasmtime.
 4. `chip/`: thêm dạng (ô nhớ có chỉ số ở x86-64, lệnh 32 bit, số thực), vỏ PE cho Windows, chương trình chạy dùng tới các dạng mới còn lại.
 5. `luong-tu/`: thử dịch ra ARM64, x86-64; đo sai số với mạch rất dài; nếu cần thêm cổng (Rx, Ry, SWAP, Toffoli) thì thêm cả vào `tham-chieu.js`.
-6. `verilog/`: biến toàn cục, `memory.size/grow`; lọc thêm ca từ `br.wast`, `block.wast`; bộ chia nhiều nhịp và RAM đọc đồng bộ để nạp FPGA thật (mục Chưa làm trong `verilog/README.md`).
-   `verilog/`: globals, memory.size/grow, more testsuite files, a multi-cycle divider and synchronous RAM for a real FPGA.
+6. `verilog/`: biến toàn cục, `memory.size/grow`; lọc thêm ca từ `br.wast`, `block.wast`; đưa ngăn xếp vào RAM khối đọc đồng bộ để vừa iCE40 và nạp FPGA thật (mục Chưa làm trong `verilog/README.md`).
+   `verilog/`: globals, memory.size/grow, more testsuite files, the stack in synchronous block RAM for iCE40 and a real FPGA.
 7. Những chỗ ghi "chưa kiểm" trong `docs/LIB.md`, `docs/ARM64.md`, `docs/X64.md`, `docs/RUI-RO.md`.
 
 ## Quy tắc giữ nguyên / Rules that stay

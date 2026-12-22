@@ -5,8 +5,8 @@
 // Formal check of the i32 unit with Yosys sat: every property holds for ALL 32-bit a, b (2^64 pairs), not a few samples.
 //   yosys -p "read_verilog -formal verilog/chia.v verilog/alu.v verilog/hinh-thuc/tinh-chat.v; prep -flatten -top tinh_chat; sat -prove-asserts -verify"
 //
-// Chứng thêm: số dư rem_s cùng dấu số bị chia. Đẳng thức chia a = q·b + r chứng riêng theo quy nạp trong hinh-thuc/chia.v.
-// Also: the rem_s remainder has the dividend's sign. The division identity is proven by induction in hinh-thuc/chia.v.
+// Kết quả nhân, chia, dư do bộ nhân, bộ chia nhiều nhịp tính: chứng ở hinh-thuc/chia.v (đẳng thức chia, dấu số dư).
+// mul, div, rem results come from the multi-cycle units: proven in hinh-thuc/chia.v (division identity, remainder sign).
 module tinh_chat (input wire [7:0] op, input wire [31:0] a, input wire [31:0] b);
     `define ALU(n, o, x, y) wire [31:0] n; wire [2:0] n``_t; wire n``_u, n``_k; \
         atx_alu i_``n (.op(o), .a(x), .b(y), .r(n), .trap(n``_t), .unary(n``_u), .known(n``_k));
@@ -26,8 +26,6 @@ module tinh_chat (input wire [7:0] op, input wire [31:0] a, input wire [31:0] b)
         assert ((ds_t == 3'd2) == (b == 32'd0) && (du_t == 3'd2) == (b == 32'd0) && (ru_t == 3'd2) == (b == 32'd0) && (rs_t == 3'd2) == (b == 32'd0));
         assert ((ds_t == 3'd3) == (a == 32'h8000_0000 && b == 32'hFFFF_FFFF));
         assert (du_t != 3'd3 && ru_t != 3'd3 && rs_t != 3'd3);
-        if (a == 32'h8000_0000 && b == 32'hFFFF_FFFF) assert (rs == 32'd0);   // MIN rem_s -1 = 0
-        if (b != 32'd0) assert (rs == 32'd0 || rs[31] == a[31]);          // số dư cùng dấu số bị chia / remainder has the dividend's sign
         // Kết quả so sánh chỉ là 0 hoặc 1, và khớp nhau như quan hệ thứ tự. / Comparisons give 0/1 and agree as an order.
         assert (lts[31:1] == 0 && ltu[31:1] == 0 && eq[31:1] == 0);
         assert (lts == gts && les == (lts | eq) && ges == (lts ^ 32'd1) && eq == (ne ^ 32'd1));

@@ -1,30 +1,26 @@
 // @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
 // SPDX-License-Identifier: Apache-2.0
 //
-// Chứng hình thức bộ chia trong chia.v (dùng cho i32, i64 của lõi). Chạy: node verilog/mach.js chia
-// Formal proof of the divider in chia.v (used by the core's i32 and i64). Run: node verilog/mach.js chia
+// Chứng hình thức bộ chia nhiều nhịp trong chia.v (lõi dùng cho cả i32, i64). Chạy: node verilog/mach.js chia
+// Formal proof of the multi-cycle divider in chia.v (used by the core for i32 and i64). Run: node verilog/mach.js chia
 //
-// Vì sao không chứng thẳng "a = q*b + r" ở 32 bit: SAT phải gỡ một phép nhân 32x32, chạy quá 8 phút ở 16 bit và không
-// xong ở 32 bit. Nên chứng theo quy nạp, không có phép nhân nào trong mạch chứng:
-// Why not prove "a = q*b + r" at 32 bits directly: SAT must untangle a 32x32 multiply (over 8 minutes at 16 bits, no end
-// at 32). So we prove it by induction, with no multiplier in the proof circuit:
+// Vì sao không chứng thẳng "a = q*b + r" ở 64 bit: SAT phải gỡ một phép nhân, chạy quá 8 phút từ 16 bit. Nên chứng theo
+// quy nạp, không có phép nhân nào trong mạch chứng:
+// Why not prove "a = q*b + r" at 64 bits directly: SAT must untangle a multiply (over 8 minutes from 16 bits). So:
 //
 //  (1) chia_buoc_chung  Một bước, mọi đầu vào: nếu A = P + R, R < b thì sau bước A' = 2A + x, P' = 2P + q·b, R' < b, A' = P' + R'.
 //                       One step, all inputs.
-//  (2) chia_quy_nap     Quy nạp bằng máy (Yosys sat -tempinduct) trên vòng lặp W bước của đúng module bước đó, cả có dấu:
-//                       khi xong, A = a, P = Σ q_k·b·2^k (đây chính là định nghĩa q·b theo các bit của q), R < |b|, và
-//                       a = ±P + r theo mô-đun 2^W, số dư cùng dấu số bị chia. Machine induction over W steps, signed too.
-//  (3) chia_noi         Bộ chia tổ hợp atx_chia_u cho đúng thương, số dư như vòng lặp sau W bước. Bộ chia là W bản của
-//                       cùng module bước nối liền (generate), nên điều này đúng theo cách dựng; máy kiểm (BMC) ở W nhỏ.
-//                       The combinational divider equals W iterations; true by construction (W copies of the same step);
-//                       checked by BMC at small W only: at 16 bits it ran over 8 minutes.
-//  (4) chia_tron        Kiểm chéo: chứng thẳng a = q*b + r (phép * của Yosys) ở W nhỏ. Cross-check with Yosys's * at small W.
+//  (2) chia_nhip        Quy nạp bằng máy (Yosys sat -tempinduct) trên chính module atx_chia_nhip của lõi, mọi a, b, sgn, mọi
+//                       lúc bắt đầu: mỗi nhịp A = P + R, R < |b|; khi xong A = |a|, P = Σ q_k·|b|·2^k (định nghĩa q·b theo các bit
+//                       của q), a = ±P + r theo mô-đun 2^W, số dư cùng dấu số bị chia. Machine induction on the core's own module.
+//  (3) chia_tron        Kiểm chéo: sau W nhịp, q*b + r = a bằng phép * của Yosys, ở W nhỏ (BMC). Cross-check with Yosys's *.
+//  (4) nhan_tron        Bộ nhân dời-cộng atx_nhan_nhip = phép * của Yosys, ở W nhỏ (BMC). The multiplier against Yosys's *.
 //
-// Phần viết tay, không do máy chứng / done by hand, not by the machine: luật dấu (-x)·y = -(x·y) để từ ±(|q|·|b|) ra q·b;
-// nối (3) ở 32, 64 bit dựa vào cách dựng generate, không có BMC ở cỡ đó.
+// Phần viết tay, không do máy chứng / by hand: luật dấu (-x)·y = -(x·y) để từ ±(|q|·|b|) ra q·b. Bộ nhân 64 bit chỉ kiểm
+// bằng mô phỏng (Node, i32.wast, i64.wast); phép chứng (4) chỉ ở W nhỏ.
 
 // (1) Một bước / one step
-module chia_buoc_chung #(parameter W = 32) (input wire [W-1:0] r_in, input wire [W-1:0] b, input wire x,
+module chia_buoc_chung #(parameter W = 64) (input wire [W-1:0] r_in, input wire [W-1:0] b, input wire x,
                                           input wire [2*W-1:0] A, input wire [2*W-1:0] P);
     wire q; wire [W-1:0] r_out;
     atx_chia_buoc #(W) s (.r_in(r_in), .b(b), .x(x), .q(q), .r_out(r_out));
@@ -36,71 +32,69 @@ module chia_buoc_chung #(parameter W = 32) (input wire [W-1:0] r_in, input wire 
     end
 endmodule
 
-// (2) Quy nạp / induction. a, b, sgn không gán đầu nên bất kỳ / no initial value, so arbitrary.
-module chia_quy_nap #(parameter W = 32) (input wire clk);
-    reg [W-1:0] a, b;
-    reg sgn;
-    reg [W-1:0] R = 0, Q = 0;
-    reg [2*W-1:0] A = 0, P = 0;
-    reg [7:0] k = 0;
-    wire sa = sgn & a[W-1], sb = sgn & b[W-1];
-    wire [W-1:0] ua = sa ? -a : a, ub = sb ? -b : b;          // như atx_chia / as in atx_chia
-    wire q; wire [W-1:0] r_out;
-    atx_chia_buoc #(W) s (.r_in(R), .b(ub), .x(ua[W-1-k]), .q(q), .r_out(r_out));
+// (2) Quy nạp trên module thật / induction on the real module. start, a, b, sgn là đầu vào tự do mọi nhịp / free inputs.
+module chia_nhip #(parameter W = 64) (input wire clk, input wire start, input wire [W-1:0] a_in, input wire [W-1:0] b_in, input wire sgn_in);
+    wire busy; wire [W-1:0] q, r, R, Q, X, ub; wire [7:0] k; wire sa, sb;
+    atx_chia_nhip #(W) d (.clk(clk), .start(start), .a(a_in), .b(b_in), .sgn(sgn_in), .busy(busy), .q(q), .r(r),
+                          .dbg_R(R), .dbg_Q(Q), .dbg_X(X), .dbg_ub(ub), .dbg_k(k), .dbg_sa(sa), .dbg_sb(sb));
+    reg v = 1'b0, sgn;                                     // v: đã bắt đầu ít nhất một lần / started at least once
+    reg [W-1:0] a, b, Qs;
+    reg [2*W-1:0] A, P;
+    wire qb; wire [W-1:0] rn;
+    atx_chia_buoc #(W) s (.r_in(R), .b(ub), .x(X[W-1]), .q(qb), .r_out(rn));   // bước của nhịp này / this clock's step
     always @(posedge clk) begin
-        a <= a; b <= b; sgn <= sgn;
-        if (k < W) begin
-            R <= r_out; Q <= {Q[W-2:0], q}; k <= k + 1'b1;
-            A <= {A[2*W-2:0], ua[W-1-k]};
-            P <= {P[2*W-2:0], 1'b0} + (q ? {{W{1'b0}}, ub} : {2*W{1'b0}});
+        if (start) begin v <= 1'b1; a <= a_in; b <= b_in; sgn <= sgn_in; A <= 0; P <= 0; Qs <= 0; end
+        else if (busy) begin
+            A <= {A[2*W-2:0], X[W-1]};
+            P <= {P[2*W-2:0], 1'b0} + (qb ? {{W{1'b0}}, ub} : {2*W{1'b0}});
+            Qs <= {Qs[W-2:0], qb};
         end
     end
-    wire [W-1:0] rs = sa ? -R : R;                            // số dư có dấu / signed remainder
-    wire [W-1:0] Ps = sa ? -P[W-1:0] : P[W-1:0];              // ±(|q|·|b|), dấu theo a / sign of a
+    wire          sa0 = sgn & a[W-1], sb0 = sgn & b[W-1];
+    wire [W-1:0]  ua = sa0 ? -a : a, ub0 = sb0 ? -b : b;
     always @* begin
-        assume (b != 0);
-        assert (k <= W);
-        assert (R < ub);
-        assert (A == ({{W{1'b0}}, ua} >> (W - k)));
-        assert (A == P + {{W{1'b0}}, R});
-        if (k == W) begin
-            assert (A == {{W{1'b0}}, ua});                    // không dư bit nào / no bit left over
-            assert (a == Ps + rs);                             // a = ±P + r (mod 2^W)
-            if (sgn) assert (rs == 0 || rs[W-1] == a[W-1]);    // số dư cùng dấu số bị chia / remainder has a's sign
+        if (start) assume (b_in != 0);
+        if (v) begin
+            assert (sa == sa0 && sb == sb0 && ub == ub0 && Q == Qs);
+            assert (busy ? k < W : k == W);
+            assert (X == (ua << k));
+            assert (A == ({{W{1'b0}}, ua} >> (W - k)));
+            assert (A == P + {{W{1'b0}}, R});
+            assert (R < ub);
+            if (!busy) begin
+                assert (A == {{W{1'b0}}, ua});                               // đủ mọi bit / every bit used
+                assert (a == (sa ? -P[W-1:0] : P[W-1:0]) + r);               // a = ±P + r (mod 2^W)
+                if (sgn) assert (r == 0 || r[W-1] == a[W-1]);                // số dư cùng dấu số bị chia / remainder has a's sign
+                assert (q == ((sa ^ sb) ? -Q : Q));
+            end
         end
     end
 endmodule
 
-// (3) Nối vòng lặp với bộ chia tổ hợp / link the loop to the combinational divider (BMC, W+1 bước / steps)
-module chia_noi #(parameter W = 8) (input wire clk);
-    reg [W-1:0] a, b;
-    reg sgn;
-    reg [W-1:0] R = 0, Q = 0;
-    reg [7:0] k = 0;
-    wire sa = sgn & a[W-1], sb = sgn & b[W-1];
-    wire [W-1:0] ua = sa ? -a : a, ub = sb ? -b : b;
-    wire q; wire [W-1:0] r_out, qc, rc;
-    atx_chia_buoc #(W) s (.r_in(R), .b(ub), .x(ua[W-1-k]), .q(q), .r_out(r_out));
-    atx_chia #(W) d (.a(a), .b(b), .sgn(sgn), .q(qc), .r(rc));
-    always @(posedge clk) begin
-        a <= a; b <= b; sgn <= sgn;
-        if (k < W) begin R <= r_out; Q <= {Q[W-2:0], q}; k <= k + 1'b1; end
-    end
-    always @* if (k == W) assert (qc == ((sa ^ sb) ? -Q : Q) && rc == (sa ? -R : R));
-endmodule
-
-// (4) Kiểm chéo với phép * của Yosys / cross-check with Yosys's *
-module chia_tron #(parameter W = 8) (input wire [W-1:0] a, input wire [W-1:0] b, input wire sgn);
-    wire [W-1:0] q, r;
-    atx_chia #(W) d (.a(a), .b(b), .sgn(sgn), .q(q), .r(r));
-    wire [W-1:0] qb = q * b;                                  // mô-đun 2^W / modulo 2^W
-    wire [2*W-1:0] uqb = {{W{1'b0}}, q} * {{W{1'b0}}, b};
-    always @* if (b != 0) begin
-        assert (qb + r == a);
-        if (!sgn) begin assert (r < b); assert (uqb + {{W{1'b0}}, r} == {{W{1'b0}}, a}); end
-        else begin
-            assert ((r[W-1] ? -r : r) < (b[W-1] ? -b : b));
-            assert (r == 0 || r[W-1] == a[W-1]);
+// (3) Kiểm chéo bộ chia với phép * / divider cross-check (BMC W+2 nhịp, bắt đầu ở nhịp đầu / starts at the first clock)
+module chia_tron #(parameter W = 8) (input wire clk, input wire [W-1:0] a_in, input wire [W-1:0] b_in, input wire sgn_in);
+    reg first = 1'b1, sgn; reg [W-1:0] a, b;
+    wire busy; wire [W-1:0] q, r;
+    atx_chia_nhip #(W) d (.clk(clk), .start(first), .a(a_in), .b(b_in), .sgn(sgn_in), .busy(busy), .q(q), .r(r),
+                          .dbg_R(), .dbg_Q(), .dbg_X(), .dbg_ub(), .dbg_k(), .dbg_sa(), .dbg_sb());
+    always @(posedge clk) begin first <= 1'b0; if (first) begin a <= a_in; b <= b_in; sgn <= sgn_in; end end
+    wire [W-1:0] qb = q * b;
+    always @* begin
+        if (first) assume (b_in != 0);
+        if (!first && !busy) begin
+            assert (qb + r == a);
+            if (!sgn) assert (r < b);
+            else begin assert ((r[W-1] ? -r : r) < (b[W-1] ? -b : b)); assert (r == 0 || r[W-1] == a[W-1]); end
         end
     end
+endmodule
+
+// (4) Bộ nhân với phép * / multiplier against Yosys's * (BMC W+2 nhịp)
+module nhan_tron #(parameter W = 8) (input wire clk, input wire [W-1:0] a_in, input wire [W-1:0] b_in);
+    reg first = 1'b1; reg [W-1:0] a, b;
+    wire busy; wire [W-1:0] p;
+    atx_nhan_nhip #(W) m (.clk(clk), .start(first), .a(a_in), .b(b_in), .busy(busy), .p(p));
+    always @(posedge clk) begin first <= 1'b0; if (first) begin a <= a_in; b <= b_in; end end
+    wire [W-1:0] ab = a * b;
+    always @* if (!first && !busy) assert (p == ab);
 endmodule

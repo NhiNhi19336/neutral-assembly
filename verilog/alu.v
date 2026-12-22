@@ -19,12 +19,8 @@ module atx_alu (
     assign unary = op == 8'h45 || op == 8'h67 || op == 8'h68 || op == 8'h69 || op == 8'hC0 || op == 8'hC1;
     assign known = (op >= 8'h45 && op <= 8'h4F) || (op >= 8'h67 && op <= 8'h78) || op == 8'hC0 || op == 8'hC1;
 
-    // Chia: một bộ chia khôi phục dùng chung cho 4 phép (chia.v), không dùng / và % của Verilog.
-    // Division: one restoring divider shared by the 4 ops (chia.v), not Verilog's / and %.
-    // Đầu vào bộ chia giữ 0 khi không chia: mạch không đổi trạng thái, mô phỏng nhanh hơn / inputs held at 0 when not dividing
-    wire        dv = op >= 8'h6D && op <= 8'h70;
-    wire [31:0] cq, cr;
-    atx_chia #(32) chia (.a(dv ? a : 32'd0), .b(dv ? b : 32'd0), .sgn(op == 8'h6D || op == 8'h6F), .q(cq), .r(cr));
+    // Nhân, chia, dư: kết quả do bộ nhân, bộ chia nhiều nhịp trong lõi tính (chia.v); ở đây chỉ còn phần bẫy.
+    // mul, div, rem: the result comes from the core's multi-cycle units (chia.v); only the traps are decided here.
 
     integer i;
     reg [5:0] n;
@@ -58,24 +54,15 @@ module atx_alu (
             end
             8'h6A: r = a + b;                                        // i32.add (theo mô-đun 2^32 / modulo 2^32)
             8'h6B: r = a - b;                                        // i32.sub
-            8'h6C: r = a * b;                                        // i32.mul (32 bit thấp / low 32 bits)
             8'h6D: begin                                             // i32.div_s: cắt về 0 / truncate toward zero
                 if (b == 32'd0) trap = 3'd2;
 `ifndef LOI_CAI_DIV_TRAN                                      // lỗi cài: quên bẫy MIN/-1 / planted: no MIN/-1 trap
                 else if (a == MIN && b == 32'hFFFF_FFFF) trap = 3'd3;
 `endif
-                else r = cq;
             end
-            8'h6E: if (b == 32'd0) trap = 3'd2; else r = cq;      // i32.div_u
-            8'h6F: begin                                             // i32.rem_s: dấu theo số bị chia / sign of dividend
-                if (b == 32'd0) trap = 3'd2;
-                else if (b == 32'hFFFF_FFFF) r = 32'd0;              // MIN rem -1 = 0, không bẫy / no trap
-                else r = cr;
-`ifdef LOI_CAI_REM_S                                                 // lỗi cài: dấu theo số chia / planted: sign of divisor
-                if (r != 32'd0 && r[31] != b[31]) r = r + b;
-`endif
-            end
-            8'h70: if (b == 32'd0) trap = 3'd2; else r = cr;      // i32.rem_u
+            8'h6E: if (b == 32'd0) trap = 3'd2;                      // i32.div_u
+            8'h6F: if (b == 32'd0) trap = 3'd2;                      // i32.rem_s: MIN rem -1 = 0, không bẫy / no trap
+            8'h70: if (b == 32'd0) trap = 3'd2;                      // i32.rem_u
             8'h71: r = a & b;                                        // i32.and
             8'h72: r = a | b;                                        // i32.or
             8'h73: r = a ^ b;                                        // i32.xor
