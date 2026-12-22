@@ -35,7 +35,25 @@ node --test tests/luong-tu.test.js                   # bài thử / tests
 - Bài cố ý hỏng: 4 mô hình tham chiếu sai và 4 bản @_x sửa sai (CNOT đảo nhầm qubit, H sai dấu, Rz sai chiều, cos lệch góc phần tư...) đều bị bắt 10/10 mạch.
   Deliberately broken models and broken @_x sources are each caught on 10/10 circuits.
 
+## Đo thêm ngày 22/12/2026 / Extra measurements, 22 Dec 2026
+
+Chạy tay, không nằm trong bài thử. / Run by hand, not part of the tests.
+
+- 30 mạch ngẫu nhiên (1..8 qubit, 80 cổng): kết quả trên Node, x86-64 (`chay-x64`) và ARM64 (`chay-arm64`, bộ giả lập của repo) khớp từng chữ số.
+  30 random circuits give digit-for-digit identical results on Node, x86-64 and ARM64 (the repo's emulator).
+- Bẫy đúng trên cả ba: qubit sai, CNOT cùng qubit, góc |θ| > 1e6; `q_init(21)` trả -1. 20 qubit chạy được trên x86-64.
+  Traps behave the same on all three; 20 qubits run on x86-64.
+- Sai số làm tròn cộng dồn (Node, f64) / accumulated rounding error:
+
+| Mạch / circuit | Lệch tổng xác suất / total probability error | Lệch mô hình JS / vs JS model |
+|---|---|---|
+| 10 qubit, 20 000 cổng | 5.2e-13 | 1.2e-14 |
+| 16 qubit, 100 000 cổng | 2.6e-12 | không so / not compared |
+| 10 qubit, 1 000 000 cổng | 2.6e-11 | không so / not compared |
+
+  Không phải lỗi mà là giới hạn của f64: mạch trên khoảng 100 000 cổng vượt sai số 1e-12 mà bài thử dùng.
+  Not a bug but the limit of f64: circuits beyond about 100 000 gates exceed the 1e-12 tolerance used by the tests.
+
 ## Chưa kiểm / Not checked yet
 
-- Chưa dịch ra ARM64, x86-64 (`chay-arm64`, `chay-x64`), chưa chạy trên runtime khác ngoài Node.
-- Sai số cộng dồn với mạch rất dài (hàng chục nghìn cổng) chưa đo.
+- ARM64 trên qemu hay chip thật; runtime khác ngoài Node. / ARM64 on qemu or real chips; runtimes other than Node.
