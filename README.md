@@ -213,6 +213,11 @@ We tried teaching a small model to write @_x: Qwen2.5-Coder-0.5B with LoRA, trai
 
 </div>
 
+## Tác giả / Author
+
+NhiNhi19336 tạo và thiết kế @_x: ý tưởng lệnh bằng số, cách đặt lõi, hướng đi và các quyết định. Claude (Anthropic) hỗ trợ viết mã, bài thử và tài liệu theo yêu cầu.
+NhiNhi19336 created and designed @_x; Claude (Anthropic) helped write the code, tests and docs.
+
 ## Ghi công
 
 Bảng mã dựa trên đặc tả WebAssembly của nhóm cộng đồng W3C. Phần nghiên cứu chip tham khảo WABT, WAMR, wasm3, wasm2c và Wasmtime. Ý tưởng `@` số và các gói tên cũ đến từ repo neutral-language.
