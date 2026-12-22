@@ -99,7 +99,14 @@ node chip/ghep.js arm64 vào.lenh ra.bin --tho                                  
    - `bam32`: băm FNV-1a 32 bit bằng lệnh 32 bit, x86-64 đọc byte qua ô nhớ có chỉ số `[rsi+rcx*1]`, `[rcx+rdx*1]`.
    - `so-thuc`: tổng 1/k² với k = 1..1000, căn(6s), in phần nguyên ×1e9 với số thực 64 bit và qua số thực 32 bit
      (`3140638056 3140638113`, tính lại bằng JavaScript trong bài thử); có lưu và nạp số thực qua bộ nhớ.
-5. **Từ chối mã sai:** số lạ, thiếu toán hạng, thanh ghi ngoài khoảng, nhãn thiếu hay trùng, ldp hai đích trùng, lệnh ARM64 lệch hàng,
+5. **Chạy nghĩa** (`node chip/nghia.js x86-64`, `node chip/nghia.js arm64 [qemu]`): mỗi dạng chạy thật với nhiều bộ số
+   (số biên, số dấu, ±0, vô cực, NaN), ghi thanh ghi, cờ và thanh ghi số thực ra, so với cách tính riêng viết bằng JavaScript.
+   22/12/2026: x86-64 242/245 dạng, 16 797 ca, chạy thẳng trên Linux x86-64; ARM64 143/146 dạng, 7 900 ca, khớp trên qemu-aarch64;
+   bộ giả lập khớp 142 dạng, chưa chạy được fcsel. pop/ret/syscall và svc/adr/ldr nhãn không có ca riêng nhưng chương trình nào
+   cũng dùng. Cờ không so ở dạng dịch bit (x86-64); mul/imul chỉ so CF, OF; chia chỉ dùng số không gây bẫy. Cài lỗi cố ý
+   (ghép một dạng thành mã dạng khác cùng kiểu, vd minsd thành maxsd, csinv thành csneg, add 32 bit thành 64 bit) phải bị bắt.
+   Run-time semantic check: every form runs on real hardware/qemu and is compared with an independent JavaScript model.
+6. **Từ chối mã sai:** số lạ, thiếu toán hạng, thanh ghi ngoài khoảng, nhãn thiếu hay trùng, ldp hai đích trùng, lệnh ARM64 lệch hàng,
    nhãn lệch bội 4, độ dời ngoài khoảng, ghi lại vào chính thanh ghi dữ liệu, mov byte với số mà không phải ô nhớ,
    chỉ số là rsp, hệ số chỉ số khác 1/2/4/8, ô nhớ có chỉ số ở ARM64, dịch 32 bit quá 31, movz W dịch 32.
 
@@ -109,5 +116,5 @@ Bộ ghép của ta vẫn ghép đúng dạng bạn viết. Trong bài so, push 
 vì trình hợp ngữ chuẩn tự chọn dạng imm8 (6A, 6B) cho số nhỏ. `@256:199:0` (`mov r/m32, imm32`) chỉ so với ô nhớ vì với thanh ghi
 trình hợp ngữ chuẩn chọn `B8+r` (có sẵn là `@256:184`). Dạng dịch 32 bit nhận số 0..63 như bản 64 bit; CPU chỉ lấy 5 bit thấp.
 
-Chưa kiểm: chạy thật trên Windows (chỉ có vỏ ELF Linux), macOS, Termux. Ví dụ chạy thật chỉ dùng một phần các dạng mới;
-các dạng còn lại (vd adc/sbb, mul, rorv, csneg, clz, min/max, fcsel, ucomisd) mới được kiểm ở mức byte máy, chưa có chương trình chạy dùng tới.
+Chưa kiểm: chạy thật trên Windows (chỉ có vỏ ELF Linux), macOS, Termux. Chạy nghĩa trên chip ARM64 thật mới chạy qua workflow
+của repo; cách tính riêng là của ta, viết theo tài liệu Intel/Arm, nên hai bên cùng hiểu sai một chỗ thì không bắt được.

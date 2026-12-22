@@ -87,6 +87,37 @@ for (const [ten, m] of Object.entries(MONG)) {
   });
 }
 
+// Chạy nghĩa (chip/nghia.js): mỗi dạng chạy thật với nhiều bộ số, so với cách tính riêng bằng JS; cài lỗi cố ý (dạng X ghép
+// thành mã dạng Y) phải bị bắt. pop/ret/syscall (x86) và svc/adr/ldr nhãn (ARM) không có ca riêng: chương trình nào cũng dùng.
+const { kiemNghia } = require("../chip/nghia.js");
+const chayElf = lenh => bin => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "atx-nghia-")), f = path.join(tmp, "a.elf");
+  try { fs.writeFileSync(f, bin, { mode: 0o755 }); const r = lenh ? cp.spawnSync(lenh, [f], { maxBuffer: 1 << 28 }) : cp.spawnSync(f, [], { maxBuffer: 1 << 28 });
+    if (r.status !== 0) throw new Error(`mã thoát ${r.status} ${r.signal || ""}`); return r.stdout; }
+  finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+};
+const giaLap = bin => { const g = run(bin); if (g.code !== 0) throw new Error("bộ giả lập: mã thoát " + g.code); return Buffer.from(g.stdout); };
+const hongDang = (ten, X, Y) => { const c = CHIP[ten], ex = c.bang.find(e => e.so === X), ey = c.bang.find(e => e.so === Y);
+  assert.ok(ex && ey && ex.kieu === ey.kieu); return { ...c, ma: (e, o, k) => c.ma(e === ex ? ey : e, o, k) }; };
+const soCua = (ten, t) => CHIP[ten].bang.find(e => e.ten === t && !e.w32).so;
+const xongNghia = (t, r, it) => { t.diagnostic(`${r.so_dang - r.khong_chay.length} dạng, ${r.so_ca} ca`); assert.deepStrictEqual(r.loi, []); assert.ok(r.so_dang - r.khong_chay.length >= it); };
+test("chạy nghĩa x86-64: chạy thẳng, so cách tính riêng", t => {
+  if (!linux || os.arch() !== "x64") return t.skip("máy không phải Linux x86-64");
+  xongNghia(t, kiemNghia("x86-64", chayElf()), 242);
+  for (const [X, Y] of [["@242:15:93", "@242:15:95"], ["@15:76", "@15:79"], ["@256:1", "@1"], ["@15:142", "@15:143"]])
+    assert.ok(kiemNghia("x86-64", chayElf(), {}, hongDang("x86-64", X, Y)).so_loi > 0, `cài lỗi ${X} → ${Y} không bị bắt`);
+});
+test("chạy nghĩa ARM64: bộ giả lập, qemu, chip thật", t => {
+  const g = kiemNghia("arm64", giaLap, { tungDang: true });
+  assert.ok(g.khong_chay.every(l => l.startsWith(soCua("arm64", "fcsel") + " ")), "bộ giả lập không chạy được: " + g.khong_chay.join("; "));
+  xongNghia(t, g, 142);
+  for (const [X, Y] of [[soCua("arm64", "csinv"), soCua("arm64", "csneg")], [soCua("arm64", "fmin"), soCua("arm64", "fmax")], ["@60", "@58"]])
+    assert.ok(kiemNghia("arm64", giaLap, { tungDang: true }, hongDang("arm64", X, Y)).so_loi > 0, `cài lỗi ${X} → ${Y} không bị bắt`);
+  const q = ["qemu-aarch64-static", "qemu-aarch64"].find(co);
+  if (q && !(linux && os.arch() === "arm64")) { xongNghia(t, kiemNghia("arm64", chayElf(q)), 143); t.diagnostic("qemu: qua"); }
+  if (linux && os.arch() === "arm64") { xongNghia(t, kiemNghia("arm64", chayElf()), 143); t.diagnostic("chip thật: qua"); }
+});
+
 test("bộ ghép từ chối mã sai, báo đúng dòng", () => {
   const sai = [
     ["x86-64", "@2 0 0", /dòng 1 @2: không có trong bảng/], ["x86-64", "@1 0", /cần 2 toán hạng/], ["x86-64", "@1 16 0", /thanh ghi 16/],
