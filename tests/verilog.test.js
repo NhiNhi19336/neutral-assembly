@@ -73,3 +73,36 @@ test("bộ chia: chứng hình thức qua, lỗi cài làm chứng hỏng / divi
     assert.notStrictEqual(r.status, 0, d + " không làm chứng hỏng / did not break the proof");
   }
 });
+
+// Vỏ UART và chương trình máy chủ: may-chu.js dựng dòng byte, tb_uart.v gửi từng bit vào vỏ, kết quả đọc về phải khớp Node.
+// UART wrapper and host program: may-chu.js builds the byte stream, tb_uart.v sends it bit by bit, the replies must match Node.
+test("vỏ UART + máy chủ: kết quả qua đường nối tiếp khớp Node / UART wrapper + host: results over serial match Node", t => {
+  if (NO) return t.skip(SKIP);
+  const cp = require("child_process"), fs = require("fs"), os = require("os"), path = require("path");
+  const H = path.join(__dirname, "..", "verilog"), M = require("../verilog/fpga/may-chu.js");
+  const { assemble } = require("../src/ghep.js"), { load } = require("../verilog/nap.js");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "atx-uart-"));
+  const TS = { ROM_AW: 16, MEM_AW: 16, VS_AW: 10, NF_AW: 8, TB_AW: 8, TY_AW: 8 };   // khớp tb_uart.v / same as tb_uart.v
+  const dich = d => { const o = path.join(tmp, d + ".vvp");
+    const r = cp.spawnSync("iverilog", ["-g2005", "-Wall", "-o", o, ...(d ? ["-D", d] : []), ...["chia.v", "alu.v", "alu64.v", "loi.v", "fpga/vo_uart.v", "fpga/tb_uart.v"].map(f => path.join(H, f))], { encoding: "utf8" });
+    assert.strictEqual(r.status, 0, r.stderr); return o; };
+  const chay = (vvp, src, calls) => {
+    const bytes = src.endsWith(".lenh") ? assemble(fs.readFileSync(path.join(H, src), "utf8")).bytes : assemble(src).bytes;
+    const mod = load(bytes), d = M.taoDong(mod, calls.map(([h, ...a]) => ({ fn: mod.exports[h], args: a.map(BigInt) })), TS);
+    const hex = path.join(tmp, "dong.hex"); fs.writeFileSync(hex, [...d].map(x => x.toString(16).padStart(2, "0")).join("\n") + "\n");
+    const o = cp.spawnSync("vvp", ["-n", vvp, "+tep=" + hex, "+n=" + d.length], { encoding: "utf8", maxBuffer: 1 << 26 }).stdout;
+    assert.ok(o.includes("XONG"), "bàn thử UART không xong / UART testbench did not finish");
+    const res = M.docTraLoi(Buffer.from(o.split("\n").filter(l => l.startsWith("RX ")).map(l => parseInt(l.slice(3), 16))));
+    return calls.map(([h, ...a], i) => ({ ten: `${h}(${a.join(", ")})`, chip: res[i], node: V.runNode(bytes, h, a, mod.fns[mod.exports[h]].pt) }));
+  };
+  const BAI = [[V.ALU_SRC, [["add", 1, 2], ["div_s", 7, 0], ["div_s", -2147483648, -1], ["div_s", -7, 2], ["rem_u", 100, 7], ["mul", 123456, 789], ["clz", 1]]],
+               ["bai/goi-ham.lenh", [["fib", 10]]],
+               ["bai/bo-nho.lenh", [["doc8u", 12], ["ghi16", 1, -1], ["tong", 4], ["doc32", 65532], ["doc8u", 65536]]]];
+  try {
+    const vvp = dich(""); let n = 0;
+    for (const [src, calls] of BAI) for (const x of chay(vvp, src, calls)) { assert.deepStrictEqual(x.chip, x.node, x.ten); n++; }
+    t.diagnostic(`${n} lời gọi qua UART khớp Node / calls over UART match Node`);
+    const hong = chay(dich("LOI_CAI_DIV_TRAN"), BAI[0][0], BAI[0][1]);
+    assert.ok(hong.some(x => JSON.stringify(x.chip) !== JSON.stringify(x.node)), "lỗi cài không bị bắt qua UART / planted fault not caught over UART");
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});

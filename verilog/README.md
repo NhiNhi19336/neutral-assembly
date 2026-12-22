@@ -78,6 +78,14 @@ node verilog/mach.js chia                # chứng bộ chia / prove the divider
   Before block RAM: 17 364 LUT4 on iCE40, 22 360 on ECP5 (45F 56% at 24.8 MHz). Before that, with the single-cycle divider: 41 665 and 57 509.
 - Nhân và chia mất tới 64 nhịp mỗi lệnh (32 ở bản chỉ i32; nhân dừng sớm khi được).
 
+## Máy chủ UART / UART host
+
+`fpga/vo_uart.v` bọc lõi với UART 8N1 (2 chân rx, tx, mặc định 115200 baud ở 12 MHz): lệnh `L` ghi một ô qua cổng nạp, `Z` xóa bộ nhớ, `R` chạy một hàm và trả 11 byte (bẫy, có kết quả, kết quả 64 bit), `P` hỏi thăm. `fpga/may-chu.js` là chương trình máy chủ: ghép tệp `.lenh` (hoặc đọc `.wasm`), kiểm vừa vỏ, gửi qua cổng nối tiếp (chỉ Node và `stty`, không thư viện ngoài), in kết quả từ bo cạnh kết quả Node. Kiểm bằng mô phỏng (`fpga/tb_uart.v` gửi từng bit): 13 lời gọi (bộ tính i32, bẫy chia, đệ quy, bộ nhớ, ngoài bộ nhớ) khớp Node; lỗi cài `LOI_CAI_DIV_TRAN` bị bắt qua đường UART. Tổng hợp có UART: iCE40-HX8K bản chỉ i32 7 241/7 680 ô (94%), 35,4 MHz; ECP5-25F bản đủ 34,0 MHz.
+`fpga/vo_uart.v` wraps the core with an 8N1 UART; `fpga/may-chu.js` is the host (Node and `stty` only). Checked in simulation: 13 calls over UART match Node, a planted fault is caught. HX8K i32-only with UART: 94% of cells, 35.4 MHz.
+
+Giới hạn: cổng nạp 32 bit nên đối số tối đa 32 bit; vỏ mặc định bộ nhớ 64 byte nên chương trình có bộ nhớ (64 KB) cần dựng lại với `MEM_AW = 16` (iCE40-HX8K không đủ RAM khối cho 64 KB; ECP5-25F đủ). Chưa thử trên bo thật, chưa thử cổng nối tiếp trên Windows.
+Limits: 32-bit arguments; programs with a memory need `MEM_AW = 16` (too big for HX8K block RAM). Not tried on a real board or on Windows.
+
 ## Chưa làm, chưa kiểm / Not done, not checked
 
 - Chưa nạp FPGA thật: chưa sinh bitstream, chưa chạy trên bo (xem mục FPGA). Tần số là số nextpnr ước, chưa đo trên bo. ROM và các bảng nhỏ vẫn đọc không đồng bộ, nằm trong thanh ghi.
