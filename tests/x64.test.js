@@ -1161,3 +1161,9 @@ test("cố ý làm hỏng phần WASI bước 2 của Windows (6 kiểu lỗi): 
     assert.ok(detect(asm), `${name}: bài so không phát hiện`);
   }
 });
+
+test("kiem-x64: câu báo bẫy bảng hàm của Node 22 và Node 26 đều xếp vào ô rỗng hoặc sai chữ ký", () => {
+  for (const m of ["null function or function signature mismatch", "function signature mismatch"]) assert.equal(K.kindOf(new WebAssembly.RuntimeError(m)), "nullsig", m);
+  assert.equal(K.kindOf(new WebAssembly.RuntimeError("table index is out of bounds")), "table");
+  assert.equal(K.kindOf(new WebAssembly.RuntimeError("unreachable")), "unreachable");
+});

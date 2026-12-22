@@ -90,7 +90,9 @@ function kindOf(e) {
   if (/float unrepresentable/i.test(s)) return "unrepr";       // V8 dùng một câu cho cả NaN lẫn ngoài khoảng
   if (/unrepresentable|overflow/i.test(s)) return "overflow";
   if (/table index is out of bounds|element segment out of bounds/i.test(s)) return "table";
-  if (/null function or function signature mismatch/i.test(s)) return "nullsig";   // V8 gộp ô rỗng và sai chữ ký
+  // V8 gộp ô rỗng và sai chữ ký: Node 22 báo "null function or function signature mismatch", Node 26 (Windows thật,
+  // 22/12/2026) báo "function signature mismatch" cho cả ô rỗng
+  if (/function signature mismatch/i.test(s)) return "nullsig";
   if (/out of bounds/i.test(s)) return "oob";
   if (/unreachable/i.test(s)) return "unreachable";
   return "khác: " + s;
