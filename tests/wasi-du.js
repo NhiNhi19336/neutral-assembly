@@ -221,7 +221,10 @@ function duHang() {
     poll([[50 + id, 0, id, 1, 1]]); expect(1); b.r64(EV); expect(50 + id); b.r32(EV + 8); expect(0);
   }
   poll([[60, 0, 1, 1, 3]]); expect(1); b.r64(EV); expect(60);               // cờ 3: bit ABSTIME vẫn được nhận
-  poll([[61, 1, 99], [62, 2, 1]]); expect(2);                               // fd sai rồi fd ghi được: hai sự kiện theo thứ tự đăng ký
+  // fd sai rồi fd ghi được: hai sự kiện theo thứ tự đăng ký. Dùng fd 2, không dùng fd 1: stdout của tiến trình con là ổ cắm UNIX
+  // (Node tạo bằng socketpair) đang chứa kết quả chưa đọc; ổ cắm UNIX tắt POLLOUT khi phần chưa đọc chiếm quá 1/4 bộ đệm gửi
+  // (thử: tắt sau khoảng 70 lần ghi 16 byte), nên khi máy bận fd 1 có thể chưa ghi được và bài thử chập chờn. fd 2 không ai ghi.
+  poll([[61, 1, 99], [62, 2, 2]]); expect(2);
   b.r64(EV); expect(61); b.r32(EV + 8); expect(8 + (1 << 16)); b.r64(EV + 32); expect(62); b.r32(EV + 40); expect(2 << 16);
   poll([[63, 1, 99]]); expect(1); b.r64(EV); expect(63); b.r32(EV + 8); expect(8 + (1 << 16));
   const [a, l] = b.str("a.txt");
