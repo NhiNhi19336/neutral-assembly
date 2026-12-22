@@ -17,6 +17,7 @@
 @0:5 1 256
 @0:7 2 0 memory                     # xuất bộ nhớ để đọc cả vectơ trạng thái / export memory to read the whole state
 @0:6 127 1 0                        # biến toàn cục 0: số qubit n, 0 = chưa khởi tạo / global 0: n, 0 = not initialized
+@0:6 126 1 0                        # biến toàn cục 1: trạng thái bộ số ngẫu nhiên / global 1: random generator state
 
 # ---------------- khởi tạo, kiểm / init, checks ----------------
 
@@ -225,4 +226,106 @@
 @0:2 127 124
 @32 0 @16 reduce @33 2 @33 1
 @32 1 @65 1 @106 @32 2 @16 sin_q
+@11
+
+# ---------------- nhiễu / noise ----------------
+# Bộ số ngẫu nhiên giả splitmix64 (Steele, Lea, Flood 2014), hạt giống cố định nên chạy lại ra y hệt.
+# Nhiễu Pauli: noise(q, px, pz) tung hai lần; lần một < px thì áp X (lật bit), lần hai < pz thì áp Z (lật pha).
+# Luôn tung đủ hai lần, nên dãy số không phụ thuộc kết quả. Trả mặt nạ: 1 = đã áp X, 2 = đã áp Z.
+# Đây là mô hình nhiễu đơn giản trên máy thường, không phải nhiễu của một máy lượng tử thật nào.
+# splitmix64 pseudo-random generator with a fixed seed, so runs repeat exactly. Pauli noise: two draws, X if the
+# first < px, Z if the second < pz; always two draws. Returns a mask: 1 = X applied, 2 = Z applied.
+# A simple noise model on a normal machine, not the noise of any real quantum device.
+
+@0:1 noise_seed 127                 # (hạt giống) đặt trạng thái = hạt giống không dấu / state = unsigned seed
+@32 0 @173 @36 1
+@11
+
+@0:1 rand : 124                     # số thực đều trong [0, 1), 53 bit / uniform double in [0, 1), 53 bits
+@0:2 126
+@35 1 @66 -7046029254386353131 @124 @34 0 @36 1
+@32 0 @32 0 @66 30 @136 @133 @66 -4658895280553007687 @126 @33 0
+@32 0 @32 0 @66 27 @136 @133 @66 -7723592293110705685 @126 @33 0
+@32 0 @32 0 @66 31 @136 @133
+@66 11 @136 @186 @68 1.1102230246251565e-16 @162
+@11
+
+@0:1 -check_p 124                   # bẫy nếu không có 0 <= p <= 1 (cả NaN) / trap unless 0 <= p <= 1
+@32 0 @68 0 @102 @32 0 @68 1 @101 @113 @69 @4 64 @0 @11
+@11
+
+@0:1 noise 127 124 124 : 127        # (q, px, pz) -> mặt nạ / mask
+@0:2 127 124                        # 3 mặt nạ / mask, 4 số tung / draw
+@32 0 @16 check_q @32 1 @16 check_p @32 2 @16 check_p
+@16 rand @33 4 @16 rand
+@32 4 @32 1 @99 @4 64 @32 0 @16 x @65 1 @33 3 @11
+@32 2 @99 @4 64 @32 0 @16 z @32 3 @65 2 @114 @33 3 @11
+@32 3
+@11
+
+# ---------------- nhiễu từ thông số vật lý / noise from physical parameters ----------------
+# q_exp: e^x tự viết (WebAssembly không có): k = làm tròn(x/ln2), r = x - k·ln2 (ln2 hai phần của fdlibm), Taylor tới r^13,
+#   nhân 2^k bằng cách ghép thẳng phần mũ f64. Nhận |x| <= 700, ngoài đó hay NaN thì bẫy.
+# noise_pauli(q, px, py, pz): một lần tung, áp X, Y hay Z; mặt nạ 1 = X, 3 = Y, 2 = Z, 0 = không.
+# idle_px, idle_pz, noise_idle: xấp xỉ Pauli (Pauli twirling) cho qubit để yên thời gian t với T1 (rơi 1 -> 0), T2 (mất pha):
+#   px = py = (1 - e^(-t/T1)) / 4, pz = (1 - e^(-t/T2)) / 2 - px. Cần 0 < T2 <= 2·T1. Đúng tốc độ mất pha e^(-t/T2);
+#   KHÔNG đúng chiều rơi 1 -> 0 (bản xấp xỉ lật đều hai chiều). e^(-t/T) với t/T > 700 tính như e^-700.
+# thermal_p1(f, T): tỉ lệ qubit hai mức tần số f (Hz) bị nhiệt đẩy lên mức 1 ở nhiệt độ T (K): 1 / (1 + e^(hf/kT)),
+#   phân bố Boltzmann; h, k là giá trị đúng của SI 2019. hf/kT > 700 thì trả 0.
+# e^x written here; Pauli noise with one draw; Pauli-twirled T1/T2 idle noise (correct dephasing rate, NOT the
+# direction of 1 -> 0 decay); two-level Boltzmann excited fraction with exact SI 2019 h and k.
+
+@0:1 q_exp 124 : 124                # e^x, |x| <= 700
+#ok doikieu: |x| <= 700 và không NaN đã kiểm trước, nên |k| <= 1010 / checked first, so |k| <= 1010
+@0:2 124 127 124                    # 1 k số thực / as float, 2 k, 3 r
+@32 0 @153 @68 700 @101 @69 @4 64 @0 @11
+@32 0 @68 1.4426950408889634 @162 @158 @34 1 @170 @33 2
+@32 0 @32 1 @68 0.6931471803691238 @162 @161 @32 1 @68 1.9082149292705877e-10 @162 @161 @33 3
+@68 1.6059043836821613e-10 @32 3 @162 @68 2.08767569878681e-9 @160 @32 3 @162 @68 2.505210838544172e-8 @160
+@32 3 @162 @68 2.755731922398589e-7 @160 @32 3 @162 @68 0.0000027557319223985893 @160
+@32 3 @162 @68 0.0000248015873015873 @160 @32 3 @162 @68 0.0001984126984126984 @160
+@32 3 @162 @68 0.001388888888888889 @160 @32 3 @162 @68 0.008333333333333333 @160
+@32 3 @162 @68 0.041666666666666664 @160 @32 3 @162 @68 0.16666666666666666 @160
+@32 3 @162 @68 0.5 @160 @32 3 @162 @68 1 @160 @32 3 @162 @68 1 @160
+@32 2 @172 @66 1023 @124 @66 52 @134 @191 @162      # nhân 2^k / times 2^k
+@11
+
+@0:1 noise_pauli 127 124 124 124 : 127   # (q, px, py, pz) -> 0, 1 X, 3 Y, 2 Z; px + py + pz > 1 thì bẫy / traps
+@0:2 124
+@32 0 @16 check_q @32 1 @16 check_p @32 2 @16 check_p @32 3 @16 check_p
+@32 1 @32 2 @160 @32 3 @160 @68 1 @100 @4 64 @0 @11
+@16 rand @33 4
+@32 4 @32 1 @99 @4 64 @32 0 @16 x @65 1 @15 @11
+@32 4 @32 1 @32 2 @160 @99 @4 64 @32 0 @16 y @65 3 @15 @11
+@32 4 @32 1 @32 2 @160 @32 3 @160 @99 @4 64 @32 0 @16 z @65 2 @15 @11
+@65 0
+@11
+
+@0:1 -check_time 124 124 124        # (t, T1, T2): t >= 0, T1 > 0, 0 < T2 <= 2·T1, không NaN / no NaN
+@32 0 @68 0 @102 @32 1 @68 0 @100 @113 @32 2 @68 0 @100 @113 @32 2 @32 1 @68 2 @162 @101 @113 @69 @4 64 @0 @11
+@11
+
+@0:1 idle_px 124 124 124 : 124      # (t, T1, T2) -> px = py = (1 - e^(-t/T1)) / 4
+@32 0 @32 1 @32 2 @16 check_time
+@68 1 @32 0 @154 @32 1 @163 @68 -700 @165 @16 q_exp @161 @68 0.25 @162
+@11
+
+@0:1 idle_pz 124 124 124 : 124      # (t, T1, T2) -> pz = (1 - e^(-t/T2)) / 2 - px, không âm / never negative
+@32 0 @32 1 @32 2 @16 check_time
+@68 1 @32 0 @154 @32 2 @163 @68 -700 @165 @16 q_exp @161 @68 0.5 @162
+@32 0 @32 1 @32 2 @16 idle_px @161 @68 0 @165
+@11
+
+@0:1 noise_idle 127 124 124 124 : 127    # (q, t, T1, T2) -> mặt nạ như noise_pauli / mask as noise_pauli
+@0:2 124
+@32 1 @32 2 @32 3 @16 idle_px @33 4
+@32 0 @32 4 @32 4 @32 1 @32 2 @32 3 @16 idle_pz @16 noise_pauli
+@11
+
+@0:1 thermal_p1 124 124 : 124       # (f Hz, T K) -> 1 / (1 + e^(hf/kT))
+@0:2 124
+@32 0 @68 0 @100 @32 1 @68 0 @100 @113 @69 @4 64 @0 @11
+@32 0 @68 6.62607015e-34 @162 @32 1 @68 1.380649e-23 @162 @163 @34 2
+@68 700 @100 @4 64 @68 0 @15 @11
+@68 1 @68 1 @32 2 @16 q_exp @160 @163
 @11

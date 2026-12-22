@@ -33,4 +33,36 @@ class State {
   apply(op) { if (op[0] === "cnot") this.cnot(op[1], op[2]); else if (op[0] === "rz") this.gate(rzMatrix(op[2]), op[1]); else this.gate(GATES[op[0]], op[1]); }
   probs() { return this.amp.map(([r, i]) => r * r + i * i); }
 }
-module.exports = { State, GATES, rzMatrix };
+// splitmix64 viết lại bằng BigInt, độc lập với bản @_x / splitmix64 in BigInt, independent of the @_x version.
+class Rng {
+  constructor(seed) { this.s = BigInt(seed >>> 0); }
+  next() {
+    const M = (1n << 64n) - 1n;
+    this.s = (this.s + 0x9E3779B97F4A7C15n) & M;
+    let z = this.s;
+    z = ((z ^ (z >> 30n)) * 0xBF58476D1CE4E5B9n) & M;
+    z = ((z ^ (z >> 27n)) * 0x94D049BB133111EBn) & M;
+    return Number((z ^ (z >> 31n)) >> 11n) / 2 ** 53;
+  }
+}
+// Nhiễu Pauli như noise() của bản @_x: luôn tung hai lần / Pauli noise as in noise(): always two draws.
+function noise(state, rng, q, px, pz) {
+  const a = rng.next(), b = rng.next();
+  let m = 0;
+  if (a < px) { state.apply(["x", q]); m |= 1; }
+  if (b < pz) { state.apply(["z", q]); m |= 2; }
+  return m;
+}
+// Một lần tung: X, Y hay Z, như noise_pauli / one draw: X, Y or Z, as noise_pauli.
+function noisePauli(state, rng, q, px, py, pz) {
+  const a = rng.next();
+  if (a < px) { state.apply(["x", q]); return 1; }
+  if (a < px + py) { state.apply(["y", q]); return 3; }
+  if (a < px + py + pz) { state.apply(["z", q]); return 2; }
+  return 0;
+}
+// Công thức vật lý viết lại bằng Math.exp / physics formulas with Math.exp.
+const H = 6.62607015e-34, KB = 1.380649e-23;                       // SI 2019, giá trị đúng / exact values
+const idle = (t, T1, T2) => { const px = (1 - Math.exp(-t / T1)) / 4; return { px, pz: Math.max(0, (1 - Math.exp(-t / T2)) / 2 - px) }; };
+const thermalP1 = (f, T) => 1 / (1 + Math.exp(H * f / (KB * T)));
+module.exports = { State, GATES, rzMatrix, Rng, noise, noisePauli, idle, thermalP1 };
