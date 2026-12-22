@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>@_x Life</title>
+<body style="margin:0;background:#000;color:#999;font:14px sans-serif">
+<canvas id="c" style="width:100%;image-rendering:pixelated;touch-action:none"></canvas>
+<p style="margin:8px">Space: chạy/dừng · N: một bước · R: gieo lại · C: xóa · bấm/kéo: vẽ ô</p>
+<script>
+function hx(bytes, cv) {
+  const e = new WebAssembly.Instance(new WebAssembly.Module(bytes), {}).exports;
+  const w = e.hx_w(), h = e.hx_h(), g = cv.getContext("2d");
+  cv.width = w; cv.height = h;
+  if (e.hx_key) for (const t of ["keydown", "keyup"]) addEventListener(t, v => e.hx_key(v.keyCode, t == "keydown" ? 1 : 0));
+  if (e.hx_ptr) for (const t of ["pointerdown", "pointermove", "pointerup"]) cv.addEventListener(t, v => {
+    const r = cv.getBoundingClientRect();
+    e.hx_ptr(Math.floor((v.clientX - r.left) * w / r.width), Math.floor((v.clientY - r.top) * h / r.height), v.buttons);
+  });
+  const draw = t => {
+    if (e.hx_frame) e.hx_frame(t | 0);
+    g.putImageData(new ImageData(new Uint8ClampedArray(e.memory.buffer, e.hx_fb(), w * h * 4), w, h), 0, 0);
+    requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+  return e;
+}
+hx(Uint8Array.from(atob("AGFzbQEAAAABHQZgAAF/YAAAYAF/AGACf38AYAN/f38AYAJ/fwF/AxIRAAAAAQECAwQABAUFBAEAAgEFAwEAAgYkB38BQQALfwFBAAt/AUEAC38BQQALfwFBAAt/AUEAC38BQQELB0QIBGh4X3cAAARoeF9oAAEFaHhfZmIAAghoeF9mcmFtZQAFBmh4X2tleQAGBmh4X3B0cgAHBGdyaWQACAZtZW1vcnkCAAgBAwqoBREFAEGAAQsFAEHgAAsEAEEACxgAQYABQeAAQYCAAxAJQQEQD0EBJAAQBAtDAQJ/IwIjA2whAUEAIQACQANAIAAgAU4NASAAQQJ0IwQgAGotAAAEf0H4zLN8BUGUsIB5CzYCACAAQQFqIQAMAAsLCxsAIwAEQCAAIwFrQeQATgRAEBAgACQBCwsQBAs7ACABRQRADwsgAEEgRgRAIwBFJAALIABBzgBGBEAQEAsgAEHSAEYEQCMGEA8LIABBwwBGBEAQDQsQBAsoACACQQFxRQRADwsgACMCTwRADwsgASMDTwRADwsgACABQQEQDBAECwQAIwQLQQAgAEEBa0H/B0sEQAALIAFBAWtB/wdLBEAACyAAJAIgASQDIAIkBCACIAAgAWxqJAUgAkEAIAAgAWxBAXT8CwALHwAjBCABIwNvIwNqIwNvIwJsaiAAIwJvIwJqIwJvagsLACAAIAEQCi0AAAsPACAAIAEQCiACRUU6AAALDgAjBEEAIwIjA2z8CwALKgEBfyMGIQAgACAAQQ10cyEAIAAgAEERdnMhACAAIABBBXRzIgAkBiAACzsBAn8gACAARXIkBiMCIwNsIQJBACEBAkADQCABIAJODQEjBCABahAOQQNxRToAACABQQFqIQEMAAsLC70BAQN/QQAhAQJAA0AgASMDTg0BQQAhAAJAA0AgACMCTg0BIABBf2ogAUF/ahALIAAgAUF/ahALaiAAQQFqIAFBf2oQC2ogAEF/aiABEAtqIABBAWogARALaiAAQX9qIAFBAWoQC2ogACABQQFqEAtqIABBAWogAUEBahALaiECIwUgASMCbGogAGogAkEDRiACQQJGIAAgARALcXI6AAAgAEEBaiEADAALCyABQQFqIQEMAAsLIwQjBSQEJAUL"), c => c.charCodeAt(0)), document.getElementById("c"));
+</script>

@@ -1,0 +1,131 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# hien-thi/life-tty.lenh: Game of Life vẽ trên terminal bằng mã màu ANSI qua WASI fd_write (đường 2). Không cần JS riêng.
+# Game of Life drawn on a terminal with ANSI colour codes through WASI fd_write (path 2). No page-specific JS.
+#   node lenh.js wasi hien-thi/life-tty.lenh --lib hien-thi/life-loi.lenh [số thế hệ=100] [ms mỗi bước=100] [hạt=1]
+#
+# Lưới 40x24, mỗi ký tự là hai ô chồng nhau (▀ ▄ █ hoặc dấu cách), nên ra 40 cột x 12 dòng, vừa màn hình Termux.
+# 40x24 grid, each character shows two stacked cells (▀ ▄ █ or a space): 40 columns x 12 rows, fits a Termux screen.
+# Mỗi khung bắt đầu bằng ESC[H (về góc trái trên). Thoát / exit: 0 được, 1 lỗi ghi hay ngủ / write or sleep error, 2 đối số sai / bad args.
+#
+# Bộ nhớ / memory: 0 iovec, 8 số byte đã ghi, 16 argc, 20 cỡ đối số, 64 đăng ký chờ (48 byte), 128 sự kiện, 160 số sự kiện,
+# 256 chuỗi hằng, 1024 hai lưới Life, 4096 bộ đệm ra, 8192 con trỏ đối số (tối đa 64), 16384 chữ đối số (tối đa 49 152 byte).
+
+@0:3 fd_write wasi_snapshot_preview1 fd_write 127 127 127 127 : 127
+@0:3 args_sizes_get wasi_snapshot_preview1 args_sizes_get 127 127 : 127
+@0:3 args_get wasi_snapshot_preview1 args_get 127 127 : 127
+@0:3 poll_oneoff wasi_snapshot_preview1 poll_oneoff 127 127 127 127 : 127
+@0:3 proc_exit wasi_snapshot_preview1 proc_exit 127 :
+@0:5 1
+@0:7 2 0 memory
+@0:6 127 1 0 o_pos                  # số byte đang chờ trong bộ đệm ra / bytes waiting in the output buffer
+
+@0:11 256 27 91 50 74 27 91 63 50 53 108                           # ESC[2J ESC[?25l: xóa màn hình, ẩn con trỏ / clear, hide cursor
+@0:11 272 27 91 72                                                  # ESC[H: về góc / cursor home
+@0:11 280 27 91 51 56 59 53 59 49 49 52 59 52 56 59 53 59 50 51 53 109   # ESC[38;5;114;48;5;235m: chữ xanh lá, nền xám tối
+@0:11 304 27 91 48 109 10                                           # ESC[0m \n
+@0:11 312 27 91 48 109 27 91 63 50 53 104                          # ESC[0m ESC[?25h: bỏ màu, hiện con trỏ / reset, show cursor
+@0:11 324 226 150 136 226 150 128 226 150 132                       # █ ▀ ▄ (UTF-8)
+@0:11 336 "Đối số sai. Dùng: [số thế hệ] [ms mỗi bước] [hạt], đều là số nguyên 0..1000000000\n"   # 108 byte
+
+@0:1 -o_copy 127 127                # (nguồn, n) chép vào bộ đệm ra / append to the output buffer
+@65 4096 @35 o_pos @106 @32 0 @32 1 @252:10
+@35 o_pos @32 1 @106 @36 o_pos
+@11
+
+@0:1 -o_flush                       # ghi hết bộ đệm ra màn hình (fd 1), ghi thiếu thì ghi tiếp; lỗi thì thoát 1
+@0:2 127 127                        # 0 địa chỉ, 1 còn lại / address, remaining
+@65 4096 @33 0 @35 o_pos @33 1
+@2 64 @3 64
+  @32 1 @69 @13 1
+  @65 0 @32 0 @54 2 0 @65 4 @32 1 @54 2 0
+  @65 1 @65 0 @65 1 @65 8 @16 fd_write @4 64 @65 1 @16 proc_exit @11
+  @65 8 @40 2 0 @69 @4 64 @65 1 @16 proc_exit @11       # ghi 0 byte mà không lỗi: dừng thay vì lặp mãi / 0 bytes: stop
+  @32 0 @65 8 @40 2 0 @106 @33 0
+  @32 1 @65 8 @40 2 0 @107 @33 1
+  @12 0
+@11 @11
+@65 0 @36 o_pos
+@11
+
+@0:1 -ve_tty                        # một khung: về góc, 12 dòng x 40 ký tự / one frame: home, 12 rows x 40 chars
+@0:2 127 127 127                    # 0 x, 1 dòng / row, 2 loại ô đôi / pair kind
+@65 272 @65 3 @16 o_copy
+@65 0 @33 1
+@2 64 @3 64
+  @32 1 @65 12 @78 @13 1
+  @65 280 @65 20 @16 o_copy
+  @65 0 @33 0
+  @2 64 @3 64
+    @32 0 @65 40 @78 @13 1
+    @32 0 @32 1 @65 1 @116 @16 life_get @65 1 @116
+    @32 0 @32 1 @65 1 @116 @65 1 @106 @16 life_get @114 @33 2      # 2 trên / top, 1 dưới / bottom
+    @32 2 @69 @4 64
+      @65 4096 @35 o_pos @106 @65 32 @58 0 0 @35 o_pos @65 1 @106 @36 o_pos
+    @5
+      @65 333 @32 2 @65 3 @108 @107 @65 3 @16 o_copy   # 333 - 3k: 3 -> 324 █, 2 -> 327 ▀, 1 -> 330 ▄
+    @11
+    @32 0 @65 1 @106 @33 0 @12 0
+  @11 @11
+  @65 304 @65 5 @16 o_copy
+  @32 1 @65 1 @106 @33 1 @12 0
+@11 @11
+@16 o_flush
+@11
+
+@0:1 -so 127 : 127                  # (địa chỉ chuỗi kết thúc bằng 0) số thập phân 0..1e9; rỗng, ký tự lạ, quá lớn: -1
+@0:2 127 127 127                    # 1 kết quả, 2 byte, 3 số chữ số / result, byte, digit count
+@2 64 @3 64
+  @32 0 @45 0 0 @34 2 @69 @13 1
+  @32 2 @65 48 @107 @65 9 @75 @4 64 @65 -1 @15 @11       # không phải 0..9 / not a digit
+  @32 3 @65 10 @79 @4 64 @65 -1 @15 @11                  # quá 10 chữ số / more than 10 digits
+  @32 1 @173 @66 10 @126 @32 2 @65 48 @107 @173 @124 @66 1000000000 @86 @4 64 @65 -1 @15 @11
+  @32 1 @65 10 @108 @32 2 @65 48 @107 @106 @33 1
+  @32 3 @65 1 @106 @33 3
+  @32 0 @65 1 @106 @33 0 @12 0
+@11 @11
+@32 3 @69 @4 64 @65 -1 @15 @11
+@32 1
+@11
+
+@0:1 -ngu 127                       # (ms) ngủ bằng poll_oneoff, đồng hồ đơn điệu, mốc tương đối; 0 thì không ngủ
+@32 0 @69 @4 64 @15 @11
+@65 64 @65 0 @65 48 @252:11
+@65 64 @65 1 @54 2 16                                  # id đồng hồ 1 = đơn điệu / clock id 1 = monotonic
+@65 64 @32 0 @173 @66 1000000 @126 @55 3 24            # hạn chờ (ns) / timeout in ns
+@65 64 @65 128 @65 1 @65 160 @16 poll_oneoff @4 64 @65 1 @16 proc_exit @11
+@11
+
+@0:1 -sai_doi_so                    # in hướng dẫn ra luồng lỗi rồi thoát 2 / usage to stderr, exit 2
+@65 0 @65 336 @54 2 0 @65 4 @65 108 @54 2 0
+@65 2 @65 0 @65 1 @65 8 @16 fd_write @26
+@65 2 @16 proc_exit
+@11
+
+@0:1 _start
+@0:2 127 127 127 127 127            # 0 argc, 1 số thế hệ, 2 ms, 3 hạt, 4 thế hệ đã vẽ / gens, ms, seed, done
+@65 16 @65 20 @16 args_sizes_get @4 64 @16 sai_doi_so @11
+@65 16 @40 2 0 @65 64 @75 @4 64 @16 sai_doi_so @11
+@65 20 @40 2 0 @65 49152 @75 @4 64 @16 sai_doi_so @11
+@65 8192 @65 16384 @16 args_get @4 64 @16 sai_doi_so @11
+@65 16 @40 2 0 @33 0
+@65 100 @33 1 @65 100 @33 2 @65 1 @33 3
+@32 0 @65 1 @74 @4 64 @65 8196 @40 2 0 @16 so @34 1 @65 0 @72 @4 64 @16 sai_doi_so @11 @11
+@32 0 @65 2 @74 @4 64 @65 8200 @40 2 0 @16 so @34 2 @65 0 @72 @4 64 @16 sai_doi_so @11 @11
+@32 0 @65 3 @74 @4 64 @65 8204 @40 2 0 @16 so @34 3 @65 0 @72 @4 64 @16 sai_doi_so @11 @11
+@65 40 @65 24 @65 1024 @16 life_init
+@32 3 @16 life_random
+@65 256 @65 10 @16 o_copy
+@16 ve_tty
+@65 0 @33 4
+@2 64 @3 64
+  @32 4 @32 1 @79 @13 1
+  @32 2 @16 ngu
+  @16 life_step
+  @16 ve_tty
+  @32 4 @65 1 @106 @33 4 @12 0
+@11 @11
+@65 312 @65 10 @16 o_copy
+@16 o_flush
+@11

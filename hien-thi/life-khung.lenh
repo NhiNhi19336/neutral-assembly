@@ -1,0 +1,77 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# hien-thi/life-khung.lenh: Game of Life tự vẽ vào khung hình trong bộ nhớ (đường 1, xem hien-thi/README.md).
+# Game of Life drawing itself into an in-memory frame buffer (path 1, see hien-thi/README.md).
+# Ghép / assemble: node lenh.js ghep hien-thi/life-khung.lenh --lib hien-thi/life-loi.lenh
+#
+# Bộ nhớ / memory: khung 128x96 RGBA ở byte 0 (49 152 byte), hai lưới Life từ byte 49 152. Không nhập gì / no imports.
+# Phím / keys: Space chạy/dừng (run/pause), N một bước (one step), R gieo lại (reseed), C xóa (clear). Bấm/kéo: vẽ ô sống.
+
+@0:5 2
+@0:7 2 0 memory
+@0:6 127 1 0 k_run                  # 1 = đang chạy / running
+@0:6 127 1 0 k_last                 # mốc (ms) của bước trước / time of the last step
+
+@0:1 hx_w : 127                     # rộng khung (điểm ảnh) / frame width
+@65 128
+@11
+@0:1 hx_h : 127                     # cao khung / frame height
+@65 96
+@11
+@0:1 hx_fb : 127                    # địa chỉ khung RGBA, hàng trên trước / RGBA frame address, top row first
+@65 0
+@11
+
+@0:1 -khoi                          # chạy lúc nạp: gieo hạt 1, bật chạy, vẽ / runs at load: seed 1, run, draw
+@65 128 @65 96 @65 49152 @16 life_init
+@65 1 @16 life_random
+@65 1 @36 k_run
+@16 ve
+@11
+@0:8 khoi
+
+@0:1 -ve                            # lưới -> khung: sống (120, 230, 140), chết (20, 24, 32), alpha 255 / grid -> frame
+#ok nhan: lưới 128x96 do khoi đặt, tích 12 288 / grid set to 128x96 by khoi
+@0:2 127 127                        # 0 i, 1 số ô / cell count
+@35 life_w @35 life_h @108 @33 1
+@65 0 @33 0
+@2 64 @3 64
+  @32 0 @32 1 @78 @13 1
+  @32 0 @65 2 @116
+  @35 life_a @32 0 @106 @45 0 0
+  @4 127 @65 -7543176 @5 @65 -14673900 @11     # 0xFF8CE678, 0xFF201814: byte thấp là R / low byte is R
+  @54 2 0
+  @32 0 @65 1 @106 @33 0 @12 0
+@11 @11
+@11
+
+@0:1 hx_frame 127                   # (t ms) gọi mỗi khung hình; đang chạy thì 100 ms một bước / every frame; a step per 100 ms
+@35 k_run @4 64
+  @32 0 @35 k_last @107 @65 100 @78 @4 64
+    @16 life_step @32 0 @36 k_last
+  @11
+@11
+@16 ve
+@11
+
+@0:1 hx_key 127 127                 # (mã phím, 1 nhấn / 0 nhả) mã như keyCode / (key code, 1 down / 0 up)
+@32 1 @69 @4 64 @15 @11
+@32 0 @65 32 @70 @4 64 @35 k_run @69 @36 k_run @11
+@32 0 @65 78 @70 @4 64 @16 life_step @11
+@32 0 @65 82 @70 @4 64 @35 life_rng @16 life_random @11
+@32 0 @65 67 @70 @4 64 @16 life_clear @11
+@16 ve
+@11
+
+@0:1 hx_ptr 127 127 127             # (x, y, nút) theo điểm ảnh khung; nút trái giữ thì vẽ ô sống / left button held paints
+@32 2 @65 1 @113 @69 @4 64 @15 @11
+@32 0 @35 life_w @79 @4 64 @15 @11
+@32 1 @35 life_h @79 @4 64 @15 @11
+@32 0 @32 1 @65 1 @16 life_set
+@16 ve
+@11
+
+@0:1 grid : 127                     # địa chỉ lưới hiện tại, cho bài thử / current grid address, for tests
+@35 life_a
+@11

@@ -1,0 +1,96 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# hien-thi/life-loi.lenh: luật Game of Life (B3/S23, lưới cuộn tròn), dùng chung cho cả hai đường hiển thị.
+# Game of Life rules (B3/S23, wrapping grid), shared by both display paths.
+# Nạp như thư viện / load as a library: --lib hien-thi/life-loi.lenh (chương trình phải khai bộ nhớ / program declares memory).
+#
+# Lưới hiện tại w*h byte ở life_a, lưới phụ ở life_b (mỗi ô 0 hay 1, ô (x, y) ở byte y*w + x). Bước xong thì đổi chỗ hai lưới.
+# Current grid: w*h bytes at life_a, scratch grid at life_b (each cell 0 or 1, cell (x, y) at byte y*w + x). Swapped after a step.
+
+@0:6 127 1 0 life_w
+@0:6 127 1 0 life_h
+@0:6 127 1 0 life_a                 # địa chỉ lưới hiện tại / current grid address
+@0:6 127 1 0 life_b                 # địa chỉ lưới phụ / scratch grid address
+@0:6 127 1 1 life_rng               # trạng thái xorshift32, không bao giờ 0 / xorshift32 state, never 0
+
+@0:1 -life_init 127 127 127         # (w, h, base) hai lưới từ base, xóa sạch; w hay h ngoài 1..1024 thì bẫy / w, h outside 1..1024 trap
+#ok nhan: w, h đã kiểm 1..1024 ở hai dòng dưới, w*h*2 <= 2^21 / checked on the next two lines
+@32 0 @65 1 @107 @65 1023 @75 @4 64 @0 @11
+@32 1 @65 1 @107 @65 1023 @75 @4 64 @0 @11
+@32 0 @36 life_w @32 1 @36 life_h
+@32 2 @36 life_a
+@32 2 @32 0 @32 1 @108 @106 @36 life_b
+@32 2 @65 0 @32 0 @32 1 @108 @65 1 @116 @252:11
+@11
+
+@0:1 -life_cell 127 127 : 127       # (x, y) địa chỉ ô trong lưới hiện tại, x và y cuộn tròn / cell address, x and y wrap
+#ok chia0: w, h là 1..1024 sau life_init; chưa gọi life_init thì w = h = 0 và bẫy là chủ ý / nonzero after life_init, trapping before it is intended
+#ok nhan: y mod h < 1024 và w <= 1024, tích dưới 2^20 / product below 2^20
+@35 life_a
+@32 1 @35 life_h @111 @35 life_h @106 @35 life_h @111 @35 life_w @108 @106
+@32 0 @35 life_w @111 @35 life_w @106 @35 life_w @111 @106
+@11
+
+@0:1 -life_get 127 127 : 127        # (x, y) 1 = sống, 0 = chết / 1 alive, 0 dead
+@32 0 @32 1 @16 life_cell @45 0 0
+@11
+
+@0:1 -life_set 127 127 127          # (x, y, v) v khác 0 = sống / nonzero = alive
+@32 0 @32 1 @16 life_cell @32 2 @69 @69 @58 0 0
+@11
+
+@0:1 -life_clear                    # mọi ô chết / all cells dead
+#ok nhan: life_init giới hạn w, h trong 1..1024 nên w*h và y*w dưới 2^21 / bounded by life_init, below 2^21
+@35 life_a @65 0 @35 life_w @35 life_h @108 @252:11
+@11
+
+@0:1 -life_rand : 127               # xorshift32 (13, 17, 5)
+@0:2 127
+@35 life_rng @33 0
+@32 0 @32 0 @65 13 @116 @115 @33 0
+@32 0 @32 0 @65 17 @118 @115 @33 0
+@32 0 @32 0 @65 5 @116 @115 @34 0 @36 life_rng
+@32 0
+@11
+
+@0:1 -life_random 127               # (hạt) gieo lại: ô sống khi (rand & 3) = 0, khoảng 1/4; hạt 0 coi là 1 / seed 0 means 1
+#ok nhan: life_init giới hạn w, h trong 1..1024 nên w*h và y*w dưới 2^21 / bounded by life_init, below 2^21
+@0:2 127 127                        # 1 i, 2 số ô / cell count
+@32 0 @32 0 @69 @114 @36 life_rng
+@35 life_w @35 life_h @108 @33 2
+@65 0 @33 1
+@2 64 @3 64
+  @32 1 @32 2 @78 @13 1
+  @35 life_a @32 1 @106 @16 life_rand @65 3 @113 @69 @58 0 0
+  @32 1 @65 1 @106 @33 1 @12 0
+@11 @11
+@11
+
+@0:1 -life_step                     # một thế hệ / one generation
+#ok nhan: life_init giới hạn w, h trong 1..1024 nên w*h và y*w dưới 2^21 / bounded by life_init, below 2^21
+@0:2 127 127 127                    # 0 x, 1 y, 2 số hàng xóm sống / live neighbours
+@65 0 @33 1
+@2 64 @3 64
+  @32 1 @35 life_h @78 @13 1
+  @65 0 @33 0
+  @2 64 @3 64
+    @32 0 @35 life_w @78 @13 1
+    @32 0 @65 -1 @106 @32 1 @65 -1 @106 @16 life_get
+    @32 0 @32 1 @65 -1 @106 @16 life_get @106
+    @32 0 @65 1 @106 @32 1 @65 -1 @106 @16 life_get @106
+    @32 0 @65 -1 @106 @32 1 @16 life_get @106
+    @32 0 @65 1 @106 @32 1 @16 life_get @106
+    @32 0 @65 -1 @106 @32 1 @65 1 @106 @16 life_get @106
+    @32 0 @32 1 @65 1 @106 @16 life_get @106
+    @32 0 @65 1 @106 @32 1 @65 1 @106 @16 life_get @106
+    @33 2
+    @35 life_b @32 1 @35 life_w @108 @106 @32 0 @106      # ô mới ở lưới phụ / new cell in the scratch grid
+    @32 2 @65 3 @70 @32 2 @65 2 @70 @32 0 @32 1 @16 life_get @113 @114   # n = 3, hoặc n = 2 mà đang sống / or n = 2 and alive
+    @58 0 0
+    @32 0 @65 1 @106 @33 0 @12 0
+  @11 @11
+  @32 1 @65 1 @106 @33 1 @12 0
+@11 @11
+@35 life_a @35 life_b @36 life_a @36 life_b   # đổi chỗ hai lưới / swap grids
+@11

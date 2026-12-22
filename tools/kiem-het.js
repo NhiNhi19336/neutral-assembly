@@ -38,6 +38,7 @@ const GEN = [
   ["tools/tao-goi-tham-chieu.js", "goi/tham-chieu.json"],
   ["tools/tao-so-lon.js", "lib/big.lenh"],
   ["chip/tools/tao-bang.js", "chip/BANG-MA.md"],
+  ["hien-thi/tao-trang.js", "hien-thi/life.html"],
 ];
 console.log("1. Sinh lại / Regenerate");
 for (const [gen, out] of GEN) {
@@ -198,11 +199,11 @@ console.log("   ✓ không có phụ thuộc ngoài, kể cả .sh và workflow 
 // 3d. Demo không tải gì từ ngoài: không địa chỉ http(s) hay //, không fetch, XMLHttpRequest, WebSocket, import(), <link>, <iframe>.
 // The demo loads nothing from outside: no http(s) or // addresses, no fetch, XMLHttpRequest, WebSocket, import(), <link>, <iframe>.
 const EXT = /https?:\/\/|\b(?:src|href)\s*=\s*["']\/\/|\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|\bimport\s*\(|<link\b|<iframe\b|<object\b|<embed\b/i;
-for (const f of files.filter(f => f.startsWith("demo/"))) {
+for (const f of files.filter(f => f.startsWith("demo/") || /^hien-thi\/.*\.(html|js)$/.test(f))) {
   const m = fs.readFileSync(path.join(ROOT, f), "utf8").match(EXT);
   if (m) fail(3, `${f} có thể tải từ ngoài: "${m[0]}" / may load from outside`);
 }
-console.log("   ✓ demo không tải gì từ ngoài / the demo loads nothing from outside");
+console.log("   ✓ demo và hien-thi/ không tải gì từ ngoài / the demo and hien-thi/ load nothing from outside");
 done.push("quét an toàn sạch");
 
 console.log(`KIỂM HẾT: QUA (${done.join(", ")}) / ALL CHECKS PASSED`);
