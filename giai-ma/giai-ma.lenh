@@ -1,0 +1,78 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# giai-ma/giai-ma.lenh: giải mã sửa lỗi lượng tử từ hội chứng, phần việc máy thường làm cho máy lượng tử.
+# Classical decoding of quantum error correction from syndromes, the job a normal computer does for a quantum one.
+# Chỉ là phép tính bit trên máy thường; không có qubit thật, không có nhiễu thật.
+# Plain bit arithmetic on a normal machine; no real qubits, no real noise.
+#
+# rep_decode(d, s): mã lặp d qubit (d lẻ, 3..63). Hội chứng s có d-1 bit, bit i = e_i xor e_(i+1).
+#   Trả về sửa lỗi c có trọng số nhỏ nhất (đúng bằng ghép cặp trọng số nhỏ nhất trên đường thẳng).
+#   Repetition code, d odd 3..63. Returns the minimum-weight correction (exact matching on a line).
+# mw_row(i, hàng), mw_syndrome(m, e), mw_decode(n, m, s): giải mã trọng số nhỏ nhất bằng vét cạn cho mã
+#   nhỏ bất kỳ (n <= 20 qubit, m <= 32 phép kiểm, mỗi hàng là mặt nạ bit). Hòa thì lấy e nhỏ nhất. Không có thì -1.
+#   Brute-force minimum-weight decoding for any small code; ties give the smallest e; unreachable syndrome gives -1.
+# Gọi sai (d chẵn hay ngoài khoảng, s thừa bit, i >= 32, n hay m ngoài khoảng) thì bẫy (@0).
+
+@0:5 1 1
+
+# ---------------- mã lặp / repetition code ----------------
+
+@0:1 rep_decode 127 126 : 126       # (d, s) -> c
+@0:2 127 126 126 126                # 2 i, 3 acc, 4 c, 5 mask
+@32 0 @65 3 @107 @65 60 @75 @4 64 @0 @11          # d ngoài 3..63 / d out of 3..63
+@32 0 @65 1 @113 @69 @4 64 @0 @11                 # d chẵn / d even
+@32 1 @32 0 @65 1 @107 @173 @136 @80 @69 @4 64 @0 @11   # s có bit từ d-1 trở lên / s has bits >= d-1
+@66 1 @32 0 @173 @134 @66 1 @125 @33 5            # mask = 2^d - 1
+@2 64 @3 64                         # c_0 = 0, c_(i+1) = c_i xor s_i
+  @32 2 @32 0 @65 1 @107 @79 @13 1
+  @32 3 @32 1 @32 2 @173 @136 @66 1 @131 @133 @33 3
+  @32 4 @32 3 @32 2 @65 1 @106 @173 @134 @132 @33 4
+  @32 2 @65 1 @106 @33 2
+  @12 0
+@11 @11
+@32 4 @123 @167 @65 1 @116 @32 0 @75 @4 64       # 2·w(c) > d: lấy phần bù / take the complement
+  @32 4 @32 5 @133 @33 4
+@11
+@32 4
+@11
+
+# ---------------- mã nhỏ bất kỳ / any small code ----------------
+
+@0:1 mw_row 127 127                 # (i, hàng) lưu hàng i của ma trận kiểm ở byte 4i / store check row i
+@32 0 @65 32 @79 @4 64 @0 @11
+@32 0 @65 2 @116 @32 1 @54 2 0
+@11
+
+@0:1 mw_syndrome 127 127 : 127      # (m, e) bit r = chẵn lẻ của hàng r and e / bit r = parity of row r & e
+@0:2 127 127                        # 2 r, 3 syn
+@32 0 @65 1 @107 @65 31 @75 @4 64 @0 @11
+@2 64 @3 64
+  @32 2 @32 0 @79 @13 1
+  @32 3 @32 2 @65 2 @116 @40 2 0 @32 1 @113 @105 @65 1 @113 @32 2 @116 @114 @33 3
+  @32 2 @65 1 @106 @33 2
+  @12 0
+@11 @11
+@32 3
+@11
+
+@0:1 mw_decode 127 127 127 : 127    # (n, m, s) -> e trọng số nhỏ nhất, hay -1 / min-weight e, or -1
+@0:2 127 127 127 127                # 3 e, 4 lim, 5 best, 6 bw
+@32 0 @65 1 @107 @65 19 @75 @4 64 @0 @11          # n ngoài 1..20 / n out of 1..20
+@32 1 @65 1 @107 @65 31 @75 @4 64 @0 @11          # m ngoài 1..32 / m out of 1..32
+@32 1 @65 32 @73 @4 64 @32 2 @32 1 @118 @4 64 @0 @11 @11   # s thừa bit / s has extra bits
+@65 -1 @33 5
+@32 0 @65 1 @106 @33 6
+@65 1 @32 0 @116 @33 4
+@2 64 @3 64
+  @32 3 @32 4 @79 @13 1
+  @32 3 @105 @32 6 @73 @4 64        # chỉ xét khi nhẹ hơn cái tốt nhất / only if lighter than the best so far
+    @32 1 @32 3 @16 mw_syndrome @32 2 @70 @4 64
+      @32 3 @33 5 @32 3 @105 @33 6
+    @11
+  @11
+  @32 3 @65 1 @106 @33 3
+  @12 0
+@11 @11
+@32 5
+@11
