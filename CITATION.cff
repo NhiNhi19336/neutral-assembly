@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "Nếu bạn sử dụng hoặc tham khảo dự án này, vui lòng trích dẫn theo thông tin dưới đây."
+type: software
+title: "@_x (neutral-assembly): Language-neutral low-level assembly for WebAssembly"
+authors:
+  - family-names: "Nhi"
+    given-names: "Tuệ"
+    alias: "NhiNhi19336"
+repository-code: "https://github.com"
+license: Apache-2.0
+version: "0.1.0"
+date-released: 2026-12-25
+abstract: "An experimental, language-neutral low-level assembly notation for WebAssembly 2.0 where each @N represents a decimal opcode byte, enabling human-language vocabulary packs, direct compilation to ARM64 and x86-64, and Verilog hardware execution."
+keywords:
+  - webassembly
+  - neutral-assembly
+  - compiler
+  - arm64
+  - x86-64
+  - verilog
+  - language-neutral
