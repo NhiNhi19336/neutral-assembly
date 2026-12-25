@@ -5,7 +5,8 @@
 [![macOS](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/macos.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/macos.yml)
 [![Chạy ở đâu](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/chay-o-dau.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/chay-o-dau.yml)
 [![Verilog](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/verilog.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/verilog.yml)
-.(https://doi.org/10.5281/zenodo.25633228)
+[![DOI](https://zenodo.org)](https://doi.org)
+
 <div align="justify">
 
 **An experimental, language-neutral assembly for WebAssembly. Each instruction is written as a number (`@106` = `i32.add`), so that any human language could, we hope, put its own words on top.**
