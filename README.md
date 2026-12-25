@@ -5,7 +5,7 @@
 [![macOS](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/macos.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/macos.yml)
 [![Chạy ở đâu](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/chay-o-dau.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/chay-o-dau.yml)
 [![Verilog](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/verilog.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/verilog.yml)
-[![DOI](https://zenodo.org)](https://doi.org/10.5281/zenodo.25633229)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25633229.svg)](https://doi.org/10.5281/zenodo.25633229)
 
 <div align="justify">
 
