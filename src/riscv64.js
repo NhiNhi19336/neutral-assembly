@@ -82,6 +82,8 @@ function compile(bytes, opts = {}) {
   if (typeof WebAssembly !== "undefined" && !WebAssembly.validate(bytes)) throw new Riscv64Error("mô-đun không hợp lệ theo WebAssembly (sai kiểu trên ngăn xếp?)");
   let m;
   try { m = A.parse(bytes); } catch (e) { throw e instanceof A.Arm64Error ? new Riscv64Error(e.message) : e; }
+  // bộ đọc chung bỏ mất ký tự U+FEFF ở đầu tên hàm xuất, lấy lại tên đúng / the shared parser drops a leading U+FEFF from export names
+  if (typeof WebAssembly !== "undefined") WebAssembly.Module.exports(new WebAssembly.Module(bytes)).forEach((e, i) => { m.exports[i].name = e.name; });
   if (m.types.some(t => t.params.includes(V128) || t.results.includes(V128)) || m.codes.some(c => c.locals.includes(V128)) || m.globals.some(g => g.type === V128)) noSimd();
   W.checkImports(m, Riscv64Error);
   // chế độ như ARM64: "wasi" = tự gọi _start của mô-đun; "goi" = đọc lệnh gọi từ stdin / same two modes as ARM64
@@ -91,10 +93,11 @@ function compile(bytes, opts = {}) {
   if (m.mode !== "wasi" && m.mode !== "goi") throw new Riscv64Error(`chế độ ${m.mode} không có (wasi hoặc goi)`);
   if (m.mode === "wasi" && !isCmd) throw new Riscv64Error("chế độ wasi cần hàm xuất _start không tham số, không kết quả");
   m.startFn = isCmd ? startExp.index : null;
-  m.cap = Math.min(opts.maxPages ?? (m.memory ? (m.memory.max ?? 256) : 0), 65536);
+  // trần memory.grow: số đã khai; không khai thì opts.maxPages hay 256 trang / growth limit: the declared maximum, else maxPages or 256
+  m.cap = m.memory ? Math.min(m.memory.max ?? opts.maxPages ?? 256, opts.maxPages ?? 65536, 65536) : 0;
   if (m.memory && m.memory.min > m.cap) throw new Riscv64Error(`bộ nhớ cần ${m.memory.min} trang, vượt trần ${m.cap}`);
   for (const d of m.data) {
-    if (!m.memory && (d.mode === "active" || d.bytes.length)) throw new Riscv64Error("có đoạn dữ liệu mà không có bộ nhớ");
+    if (d.mode === "active" && !m.memory) throw new Riscv64Error("có đoạn dữ liệu chủ động mà không có bộ nhớ");
     if (d.mode === "active" && d.offset + d.bytes.length > m.memory.min * PAGE) throw new Riscv64Error("đoạn dữ liệu vượt bộ nhớ ban đầu (WebAssembly cũng báo lỗi khi nạp)");
   }
   m.tables.forEach((t, i) => {

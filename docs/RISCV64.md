@@ -7,7 +7,7 @@
 node tools/riscv64.js dich vi-du/fibonacci.lenh -o fib.s --elf fib   # hợp ngữ và ELF / assembly and ELF
 node tools/riscv64.js chay vi-du/giai-thua.lenh giai_thua 20         # chạy một hàm / run one function
 node tools/riscv64.js wasi vi-du/doi-so-wasi.lenh mot hai            # chương trình WASI / a WASI program
-node --test tests/riscv64.test.js                                    # bài thử, khoảng 2 phút / tests, about 2 minutes
+node --test tests/riscv64.test.js                                    # bài thử, khoảng 3 phút / tests, about 3 minutes
 ```
 
 Cần `clang`, `ld.lld`; chạy thì cần thêm `qemu-riscv64` (gói `qemu-user` của Ubuntu) hoặc máy RISC-V. Cần gói tên hay thư viện thì ghép ra `.wasm` bằng `lenh.js ghep` trước rồi đưa tệp đó vào.
@@ -39,10 +39,14 @@ Trên `qemu-riscv64` 8.2.2, so từng kết quả và từng bẫy với Node. /
 - Bài thử cũ của x86-64 và thư viện chạy lại nguyên văn với bộ dịch RISC-V thế chỗ (`tools/riscv64-qemu.js`): 19 bài lõi và WASI (23 469 lệnh gọi số nguyên, 70 829 lệnh gọi số thực), 6 tệp thư viện `math`, `mem`, `str`, `alloc`, `io`, `big`.
   The existing x86-64 and library tests, unmodified, with the RISC-V translator in place.
 - Riêng RISC-V / RISC-V only: không lệnh nào nạp ghi địa chỉ lệch hàng, khung và nhánh vượt tầm số tức thời, danh sách lệnh trong tệp đã ghép.
-- 28 bản cố ý hỏng đều bị bắt. / All 28 planted faults are caught.
+- 200 chương trình ngẫu nhiên có hạt giống cố định, 80 000 lệnh gọi, 0 lệch. Chạy lại: `ATX_SO_HAT=200 node --test --test-name-pattern="ngẫu nhiên" tests/riscv64.test.js` (mặc định 40 chương trình; `ATX_HAT` đổi hạt đầu).
+  200 seeded random programs, 80,000 calls, no mismatch.
+- [Bộ thử chính thức của WebAssembly](RISCV64-DAC-TA.md), bản 2.0 cuối cùng (commit `821a208`, 26/6/2025; `if.wast`, `comments.wast` lấy ở `c2a67a5` vì WABT 1.0.34 không đọc được bản mới): 26 479 ca đúng, 0 sai. **Bỏ 27 497 ca**, trong đó 24 684 là SIMD; tệp kia ghi đủ lý do và số ca từng tệp. Cần thêm `wast2json` (gói `wabt`): `node tools/riscv64-dac-ta.js <thư mục bộ thử> [thư mục bản cũ]`.
+  The official WebAssembly 2.0 testsuite: 26,479 passed, 0 failed, **27,497 skipped** (24,684 of them SIMD), each with its reason.
+- 31 bản cố ý hỏng đều bị bắt. / All 31 planted faults are caught.
+- Tất cả chạy trong `.github/workflows/riscv64.yml`. / All of the above run in CI.
 
 ## Chưa kiểm / Not checked
 
 - Chip RISC-V thật (VisionFive, Milk-V...). / Real RISC-V hardware.
-- Bài thử chưa nằm trong CI: các workflow chưa gọi `tests/riscv64.test.js` và chưa cài `qemu-user`. / Not in CI yet: no workflow runs this test or installs `qemu-user`.
 - Một thân hàm dịch ra hơn 1 MiB mã máy: lệnh `j` không tới, LLVM báo lỗi khi ghép. / A single function over 1 MiB of machine code fails to assemble.

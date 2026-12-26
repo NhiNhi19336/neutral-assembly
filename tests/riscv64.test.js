@@ -12,7 +12,7 @@ const test = require("node:test"), assert = require("node:assert/strict");
 const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");
 const { RUNNER, NATIVE, QEMU } = require("../tools/riscv64-qemu.js");      // từ đây spawnSync chạy được ELF RISC-V / patches spawnSync
 const { assemble } = require("../src/ghep.js"), R = require("../src/riscv64.js"), K = require("../tools/kiem-x64.js"), WX = require("./x64/wasi.js");
-const { opModule, opCalls, CTRL, LD, ST, memAll, tableCalls, TBL, BULK, bulkCalls, TPROBE, XREF, xrefCalls, XFIXED, FOPS, fname, fopsSrc, fcalls } = require("./x64/bai-thu.js");
+const { opModule, opCalls, CTRL, LD, ST, memAll, tableCalls, TBL, BULK, bulkCalls, TPROBE, XREF, xrefCalls, XFIXED, FOPS, fname, fopsSrc, fcalls, V32, V64, BIN32, BIN64, CMP64, UN32, UN64, RES, rng } = require("./x64/bai-thu.js");
 
 const ROOT = path.join(__dirname, ".."), E = 65536;
 const has = c => process.env.PATH.split(path.delimiter).some(d => fs.existsSync(path.join(d, c)));
@@ -112,7 +112,84 @@ test("thứ chưa dịch được thì báo rõ, không dịch đại: SIMD (k�
   ]) assert.throws(() => R.compile(assemble(src).bytes, opts), e => e instanceof R.Riscv64Error && re.test(e.message), src);
 });
 
-// ---------------- 3. cố ý làm hỏng / planted faults ----------------
+// ---------------- 3. chương trình ngẫu nhiên / random programs ----------------
+// Mỗi hạt giống sinh một mô-đun 24 hàm trộn mọi phép tính, khối, nhánh, gọi hàm, bộ nhớ, rồi gọi 400 lần. Cùng hạt thì cùng chương trình.
+// Each seed gives one module of 24 functions mixing arithmetic, blocks, branches, calls and memory, then 400 calls. Repeatable.
+// NaN: đặc tả không định bit nào của NaN ra, nên hai bên cùng ra NaN là khớp, và không dùng phép làm lộ bit NaN (reinterpret, copysign, ghi số thực).
+const SEEDS = Number(process.env.ATX_SO_HAT || 40), FIRST = Number(process.env.ATX_HAT || 1), T = [127, 126, 125, 124];
+const MAY_TRAP = new Set([109, 110, 111, 112, 127, 128, 129, 130, 168, 169, 170, 171, 174, 175, 176, 177]);
+function program(seed) {
+  const r = rng(seed), pick = a => a[r() % a.length], by = { 127: [], 126: [], 125: [], 124: [] }, add = (code, out, ...ins) => by[out].push({ code, ins });
+  BIN32.forEach(o => add(o, 127, 127, 127)); BIN64.forEach(o => add(o, 126, 126, 126)); CMP64.forEach(o => add(o, 127, 126, 126));
+  UN32.forEach(o => add(o, RES[o] || 127, 127)); UN64.forEach(o => add(o, RES[o] || 126, 126)); FOPS.forEach(o => { if (o.code !== 152 && o.code !== 166) add(o.code, o.out, ...o.ins); });
+  add(190, 125, 127); add(191, 124, 126); for (const [o, [t]] of Object.entries(LD)) add(`65 32767 @113 @${o} 0 ${o % 9}`, t, 127);
+  const local = t => T.indexOf(t) + 4 * (r() % 2), num = v => BigInt(v);        // biến 0..3 là tham số, 4..7 là biến cục bộ, cùng thứ tự kiểu
+  const constant = t => ({ 127: `@65 ${num(pick(V32))}`, 126: `@66 ${num(pick(V64))}`, 125: `@65 ${num(pick(V32))} @178`, 124: `@66 ${num(pick(V64))} @185` })[t];
+  let nf = 0;
+  const expr = (t, d) => {
+    if (d <= 0 || r() % 8 === 0) return r() % 3 ? `@32 ${local(t)}` : constant(t);
+    const e = (x = t) => expr(x, d - 1);
+    switch (r() % 14) {
+      case 0: return `${e(127)} @4 ${t} ${stmt(d - 1)} ${e()} @5 ${e()} @11`;
+      case 1: return `${e()} ${e()} ${e(127)} @28 ${t}`;
+      case 2: return `@2 ${t} ${e()} ${e(127)} @13 0 ${stmt(d - 1)} @26 ${e()} @11`;
+      case 3: { const f = nf ? r() % nf : -1; if (f >= 0 && T[f % 4] === t) return `${T.map(x => expr(x, d - 2)).join(" ")} @16 f${f}`; break; }
+      case 4: return `${e()} @34 ${local(t)}`;
+      case 5: return `${e(pick(T))} @26 ${e()}`;
+    }
+    let o = pick(by[t]); while (MAY_TRAP.has(o.code) && r() % 40) o = pick(by[t]);          // phép có thể bẫy để thưa, không thì đa số lệnh gọi chỉ là bẫy / keep trapping operations rare
+    return `${o.ins.map(e).join(" ")} @${o.code}`;
+  };
+  const stmt = d => {
+    const t = pick(T); if (r() % 2) return `${expr(t, d)} @33 ${local(t)}`;
+    const [o, [v]] = pick(Object.entries(ST)); return `${expr(127, d)} @65 32767 @113 ${expr(v, d)} @${o} 0 ${r() % 9}`;
+  };
+  let src = "@0:5 1\n";
+  for (; nf < 24; nf++) src += `@0:1 f${nf} 127 126 125 124 : ${T[nf % 4]}\n@0:2 127 126 125 124\n${stmt(4)} ${stmt(4)} ${expr(T[nf % 4], 6)}\n@11\n`;
+  return { src, calls: Array.from({ length: 400 }, () => [`f${r() % 24}`, [pick(V32), pick(V64), pick(V32), pick(V64)]]) };
+}
+function randomBad(b, calls) {
+  const x = K.runX(b, calls), n = K.runNode(b, calls);
+  return calls.map((c, i) => {
+    const t = b.funcs.find(f => f.name === c[0]).results[0], both = !x[i].trap && !n[i].trap;
+    const same = K.show(x[i]) === K.show(n[i]) || (n[i].trap === "unrepr" && /^(conv|overflow)$/.test(x[i].trap)) || (both && t < 126 && K.isNaNb(x[i].vals[0], t) && K.isNaNb(n[i].vals[0], t));
+    return same ? null : `${c[0]}(${c[1].join(", ")}): RISC-V ${K.show(x[i])}, Node ${K.show(n[i])}`;
+  }).filter(Boolean);
+}
+test(`${SEEDS} chương trình ngẫu nhiên từ hạt ${FIRST}, mỗi chương trình 400 lệnh gọi, khớp Node; bản hỏng bị bắt (ATX_HAT, ATX_SO_HAT đổi hạt)`, { skip, timeout: 900000 }, t => {
+  assert.equal(program(7).src, program(7).src);
+  let n = 0, traps = 0;
+  for (let seed = FIRST; seed < FIRST + SEEDS; seed++) {
+    const { src, calls } = program(seed), b = build(src);
+    assert.deepEqual(randomBad(b, calls).slice(0, 3), [], `hạt ${seed}`);
+    n += calls.length; traps += K.runNode(b, calls).filter(x => x.trap).length; fs.rmSync(path.dirname(b.elf), { recursive: true });
+  }
+  t.diagnostic(`${n} lệnh gọi, ${traps} bẫy`);
+  const { src, calls } = program(1), b = build(src);
+  for (const [re, to] of [[/sw zero, \d+\((sp|t6)\)/g, "nop"], [/bnez t0, (\.L\d+)\n {4}j/g, "beqz t0, $1\n    j"], [/addw /g, "subw "]]) {
+    const asm = b.asm.replace(re, to); assert.notEqual(asm, b.asm);
+    let bad; try { bad = randomBad({ ...b, elf: elfOf(asm) }, calls).length; } catch { bad = 1; }
+    assert.ok(bad, `${re}: không bị bắt`);
+  }
+});
+
+// ---------------- 4. bộ chạy bộ thử chính thức / the official testsuite runner ----------------
+// Bộ chạy (tools/riscv64-dac-ta.js) phải đếm đúng và phải báo khi kết quả lệch. / The runner must count correctly and must report mismatches.
+test("bộ chạy bộ thử chính thức: đếm đúng, sai, bỏ; ghi sai kết quả mong đợi thì báo hỏng; trạng thái còn nguyên sau bẫy", { skip: skip || (has("wast2json") ? false : "thiếu wast2json (WABT)") }, () => {
+  const run = want => {
+    const d = newDir();
+    fs.writeFileSync(path.join(d, "a.wast"), `(module (global $g (mut i32) (i32.const 0)) (memory 1) (data "x")
+  (func (export "tang") (result i32) (global.set $g (i32.add (global.get $g) (i32.const 1))) (global.get $g)) (func (export "bay") (unreachable)))
+(assert_return (invoke "tang") (i32.const 1)) (assert_trap (invoke "bay") "unreachable") (assert_return (invoke "tang") (i32.const ${want}))
+(module (func (export "v") (result v128) (v128.const i32x4 1 2 3 4))) (assert_return (invoke "v") (v128.const i32x4 1 2 3 4))
+(assert_invalid (module (func (result i32))) "type mismatch")`);
+    const r = cp.spawnSync(process.execPath, [path.join(ROOT, "tools", "riscv64-dac-ta.js"), d], { encoding: "utf8" });
+    return [r.status, ...["Đúng", "Sai", "Bỏ"].map(k => Number(r.stdout.match(new RegExp(`^- ${k} / \\w+: (\\d+)`, "m"))[1]))];
+  };
+  assert.deepEqual(run(2), [0, 5, 0, 2]); assert.deepEqual(run(3), [1, 4, 1, 2]);
+});
+
+// ---------------- 5. cố ý làm hỏng / planted faults ----------------
 // Mỗi dòng sửa một chỗ dễ sai trong hợp ngữ; bản hỏng vẫn phải ghép được, và bài so phải thấy khác Node. / Each fault must be caught.
 test("cố ý làm hỏng 28 chỗ trong mã RISC-V sinh ra: lần nào bài so với Node cũng phát hiện", { skip, timeout: 900000 }, () => {
   const cmp = (b, calls) => elf => K.compare({ ...b, elf }, calls).bad.length;
