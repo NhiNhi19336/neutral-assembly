@@ -204,6 +204,27 @@ test("hằng số thực: thập phân, -0, vô cực và NaN bằng mẫu bit",
   roundTrip(`@0:1 c : 124\n@68 0x7FF8000000000001\n@11\n@0:1 a : 124\n@68 -0.0\n@11\n`);
 });
 
+// Điểm giữa hai f32 liền nhau viết đúng từng chữ số, rồi nhích 10^-160 về mỗi phía: biết trước đáp án, không cần phép tính số thực nào.
+// The exact midpoint of two adjacent f32 values, then nudged by 10^-160 each way: the answer is known without any float arithmetic.
+test("hằng f32 thập phân: làm tròn đúng một lần, kể cả sát điểm giữa, số dưới chuẩn, tràn", () => {
+  const f32 = (s, src = `@0:1 a : 125\n@67 ${s}\n@11`) => Buffer.from(assemble(src).bytes).readUInt32LE(32);
+  assert.equal(f32("1.000000059604644775390626"), 0x3F800001);
+  const units = b => { const e = b >> 23, m = BigInt(b & 0x7FFFFF); return e ? (m | 0x800000n) << BigInt(e - 1) : m; };   // giá trị tính theo 2^-149
+  let seed = 1;
+  const rnd = () => (seed = Math.imul(seed, 48271) >>> 0) % 0x7F800000;
+  for (const b of [0, 1, 0x7FFFFF, 0x800000, 0x3F800000, 0x3F800001, 0x7F7FFFFE, 0x7F7FFFFF, ...Array.from({ length: 2000 }, rnd)]) {
+    const mid = (units(b) + units(b + 1)) * 5n ** 150n * 10n ** 10n;   // nhân 10^160 / times 10^160
+    for (const [d, want] of [[-1n, b], [0n, b + (b & 1)], [1n, b + 1]]) {
+      const n = String(mid + d).padStart(161, "0"), dot = n.slice(0, -160) + "." + n.slice(-160);
+      assert.equal(f32(n + "e-160"), want, `${b} ${d}`);
+      assert.equal(f32("-" + dot), (want | 0x80000000) >>> 0, `-${b} ${d}`);
+    }
+  }
+  for (const [s, want] of [["1e400", 0x7F800000], ["-1e400", 0xFF800000], ["1e-400", 0], ["-1e-400", 0x80000000], ["1.5e+3", 0x44BB8000], [".5", 0x3F000000], ["1.", 0x3F800000]]) assert.equal(f32(s), want, s);
+  const glb = Buffer.from(assemble("@0:6 125 0 1.000000059604644775390626").bytes);   // giá trị đầu của biến toàn cục đi cùng đường
+  assert.equal(glb.readUInt32LE(glb.length - 5), 0x3F800001);
+});
+
 // ---------- 5. Báo lỗi rõ ràng, có số dòng ----------
 test("báo lỗi: mã không thuộc MVP, sai toán hạng, sai cấu trúc", () => {
   const bad = (src, re) => assert.throws(() => assemble(src), re);
@@ -251,6 +272,8 @@ test("báo lỗi: mã không thuộc MVP, sai toán hạng, sai cấu trúc", ()
   bad("@0:1 f\n@11\n@0:3 x m n", /phải đứng trước mọi @0:1/);
   bad("@0:13 1", /không có chỉ thị @0:13/);
   bad("@0:12 1", /@0:12 không nhận toán hạng/);
+  bad("@0:1 f\n@11\n@0:7 0 f g thừa", /Dòng 3: @0:7 chỉ nhận/);
+  bad("@0:1 f\n@11\n@0:8 f thừa", /Dòng 3: @0:8 chỉ nhận/);
   bad("@2:1", /tầng trên/);
 });
 

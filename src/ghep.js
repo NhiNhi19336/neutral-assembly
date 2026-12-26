@@ -88,6 +88,25 @@
   }
   function isNumTok(tok) { return tok && !tok.str && /^[+-]?(\d|0x)/.test(tok.s); }
 
+  // Số thập phân -> số mà setFloat32 làm tròn ra đúng f32 gần nhất. Number() đã làm tròn một lần sang f64; nếu lần đó có
+  // phần dư thì để bit cuối của f64 lẻ (round to odd), nhờ vậy lần làm tròn thứ hai không rơi nhầm vào điểm giữa hai f32.
+  // Decimal -> a value that setFloat32 rounds to the nearest f32. Number() already rounded once; when that was inexact,
+  // force the last f64 bit odd (round to odd), so the second rounding cannot land on a false tie.
+  function decimalForF32(s) {
+    const n = Number(s);
+    if (n === 0 || !Number.isFinite(n)) return n;
+    const dv = new DataView(new ArrayBuffer(8));
+    dv.setFloat64(0, Math.abs(n));
+    const b = dv.getBigUint64(0), e = b >> 52n;           // |n| = m · 2^q
+    const m = BigInt.asUintN(52, b) | (e ? 1n << 52n : 0n), q = (e || 1n) - 1075n;
+    const [, int, frac = "", exp = "0"] = s.match(/^[+-]?(\d*)\.?(\d*)(?:[eE](.+))?$/);
+    const p = BigInt(exp) - BigInt(frac.length);          // |s| = d · 10^p
+    const pow = (x, k) => k > 0n ? x ** k : 1n;
+    const rest = BigInt(int + frac) * pow(10n, p) * pow(2n, -q) - m * pow(2n, q) * pow(10n, -p);
+    if (rest && !(b & 1n)) dv.setBigUint64(0, rest > 0n ? b + 1n : b - 1n);
+    return Math.sign(n) * dv.getFloat64(0);
+  }
+
   function floatBytes(tok, line, bits) {
     if (!tok || tok.str) throw new LenhError(line, "thiếu hằng số thực");
     const s = tok.s;
@@ -97,8 +116,7 @@
       if (v >= 1n << BigInt(bits)) throw new LenhError(line, `mẫu bit quá ${bits} bit: ${s}`);
       if (bits === 32) buf.setUint32(0, Number(v), true); else buf.setBigUint64(0, v, true);
     } else if (/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) {
-      const n = Number(s);
-      if (bits === 32) buf.setFloat32(0, n, true); else buf.setFloat64(0, n, true);
+      if (bits === 32) buf.setFloat32(0, decimalForF32(s), true); else buf.setFloat64(0, Number(s), true);
     } else throw new LenhError(line, `hằng số thực không hợp lệ: "${s}" (viết số thập phân, hoặc 0x + mẫu bit)`);
     return Array.from(new Uint8Array(buf.buffer));
   }
@@ -258,6 +276,7 @@
           return;
         }
         case 7: {
+          if (args.length > 3) throw new LenhError(line, "@0:7 chỉ nhận: loại chỉ-số-hoặc-tên [tên-xuất]");
           const kind = uint(args[0], line, "loại xuất (0 hàm, 1 bảng, 2 bộ nhớ, 3 biến toàn cục)", 3);
           const r = kind === 0 ? ref("fn", args[1], line) : kind === 3 ? ref("glb", args[1], line) : { idx: uint(args[1], line, "chỉ số") };
           if (kind === 0) declared.push(r);
@@ -266,7 +285,10 @@
           exports.push({ name, kind, ref: r, line });
           return;
         }
-        case 8: if (start) throw new LenhError(line, "chỉ có một hàm khởi động"); start = ref("fn", args[0], line); return;
+        case 8:
+          if (args.length > 1) throw new LenhError(line, "@0:8 chỉ nhận: hàm");
+          if (start) throw new LenhError(line, "chỉ có một hàm khởi động");
+          start = ref("fn", args[0], line); return;
         case 9: {
           // Dạng f = số cờ của đoạn phần tử trong tệp nhị phân (0..7):
           //   bit 0: bị động/khai báo (không đặt vào bảng lúc nạp)   bit 1: ghi rõ bảng (khi chủ động) / khai báo (khi bị động)
