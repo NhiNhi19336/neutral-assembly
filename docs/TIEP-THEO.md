@@ -37,6 +37,8 @@ Cần Node 18+; bài ARM64 và x86-64 cần thêm `clang` và `ld.lld`. / Node 1
 
 - 26/12: `luong-tu/` có đo làm sụp trạng thái, nhiễu đo, nhiễu hai qubit, rơi đúng chiều 1 → 0; `luong-tu/`, `giai-ma/`, `hien-thi/` khớp Node khi dịch ra x86-64 và ARM64; `giai-ma/` chạy trên lõi Verilog mô phỏng; 437 mã khớp WABT; `alloc` ở mép 4 GiB và `io` đọc lỗi, ghi thiếu đã có bài. Workflow riêng: `du-an-phu.yml`.
   26 Dec: measurement and the missing noise in `luong-tu/`; the side projects match Node as machine code; all 437 opcodes agree with WABT; library edge cases tested. Separate workflow `du-an-phu.yml`.
+- 26/12: bản thử `gpu/` (`gpu/README.md`): dịch một hàm @_x chạy thẳng (24 mã, i32 và f32) ra WGSL, trang `gpu/cong-mang.html` cộng hai mảng trên GPU và so với CPU. Mới chạy trên GPU giả lập, chưa có card thật.
+  26 Dec: the `gpu/` trial translates one straight-line @_x function to WGSL; only run on software GPUs so far.
 
 ## Còn lại / Still open
 

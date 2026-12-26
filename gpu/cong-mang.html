@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>@_x trên GPU: cộng hai mảng</title>
+<style>
+:root { color-scheme: light dark }
+body { max-width: 44rem; margin: 2rem auto; padding: 0 1rem; font: 16px/1.5 system-ui, sans-serif }
+table { border-collapse: collapse; width: 100% } th, td { text-align: right; padding: .4rem .5rem; border-bottom: 1px solid #8885 } th:first-child, td:first-child { text-align: left }
+pre { overflow: auto; padding: .8rem; background: #8882; font-size: 13px } button, select { font: inherit; padding: .3rem .7rem }
+.dung { color: light-dark(#17692f, #6fd08c) } .sai { color: light-dark(#b3261e, #ff8a80) } .nho { opacity: .75; font-size: .9em } #bang { overflow-x: auto }
+</style>
+<h1>Cộng hai mảng bằng @_x, trên GPU</h1>
+<p>Cùng một hàm viết bằng <code>@</code>: CPU gọi nó lần lượt từng ô, GPU cho mỗi luồng gọi một ô. Trang này so kết quả từng ô và đo giờ.<br>
+<span class="nho">The same @_x function: the CPU calls it cell by cell, the GPU runs one call per thread. Every cell is compared.</span></p>
+<p id="may" role="status">Đang tìm GPU…</p>
+<p><label>Số ô mỗi mảng <select id="n"><option value="1000">1 000<option value="65536">65 536<option value="1048576" selected>1 048 576<option value="8388608">8 388 608</select></label>
+<button id="chay" disabled>Chạy lại</button> <button id="chep" disabled>Chép kết quả</button></p>
+<div id="bang"></div>
+<p id="ket" role="status"></p>
+<p class="nho">Giờ là trung vị 5 lần, sau một lần chạy nháp. "GPU cả chép" tính từ lúc chép hai mảng lên tới lúc cầm được kết quả; chưa tính lần dịch WGSL đầu tiên. "GPU không chép" vẫn gồm cả gửi lệnh và chờ báo xong. CPU là WebAssembly một luồng, không SIMD. Cộng là phép rất nhẹ, nên GPU thua CPU ở bài này là bình thường.</p>
+<p class="nho">Tới 26/12/2026 trang này mới chạy trên GPU giả lập, chưa chạy trên card đồ họa thật nào. / So far only run on a software GPU, never on a real card.</p>
+<details><summary>Mã @_x</summary><pre id="ma"></pre></details>
+<details><summary>WGSL dịch ra (bản i32)</summary><pre id="wgsl"></pre></details>
+<script>
+async function moGpu(device, wgsl, soTu) {
+  const NHOM = 64, U = { STORAGE: 128, UNIFORM: 64, COPY_DST: 8, COPY_SRC: 4, MAP_READ: 1 };
+  device.pushErrorScope("validation");
+  const module = device.createShaderModule({ code: wgsl });
+  const sai = (await module.getCompilationInfo()).messages.filter(m => m.type === "error").map(m => `${m.lineNum}: ${m.message}`);
+  const pipeline = sai.length ? null : await device.createComputePipelineAsync({ layout: "auto", compute: { module, entryPoint: "main" } }).catch(e => { sai.push(e.message); });
+  const scope = await device.popErrorScope();
+  if (sai.length || scope) throw new Error("WGSL bị từ chối / rejected: " + (sai.join("; ") || scope.message));
+  const nho = device.createBuffer({ size: soTu * 4, usage: U.STORAGE | U.COPY_DST | U.COPY_SRC });
+  const co = device.createBuffer({ size: 4, usage: U.STORAGE | U.COPY_DST | U.COPY_SRC });
+  const so = device.createBuffer({ size: 64, usage: U.UNIFORM | U.COPY_DST });
+  const bind = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [nho, co, so].map((buffer, binding) => ({ binding, resource: { buffer } })) });
+  const xong = () => device.queue.onSubmittedWorkDone();
+
+  async function chay(n, p, vao, tuRa, dai) {
+    device.pushErrorScope("validation"); device.pushErrorScope("out-of-memory");
+    const nhom = Math.ceil(n / NHOM), x = Math.min(nhom, device.limits.maxComputeWorkgroupsPerDimension), y = x && Math.ceil(nhom / x);
+    const ve = device.createBuffer({ size: dai * 4 + 4, usage: U.COPY_DST | U.MAP_READ });
+    const tinhGpu = enc => { const q = enc.beginComputePass(); q.setPipeline(pipeline); q.setBindGroup(0, bind); q.dispatchWorkgroups(x, y); q.end(); };
+    // xóa kết quả lần trước, không tính giờ: chạy hụt thì phải lộ ra / clear old results untimed, so a run that did nothing is noticed
+    const xoa = device.createCommandEncoder(); xoa.clearBuffer(nho); xoa.clearBuffer(co); device.queue.submit([xoa.finish()]);
+    device.queue.writeBuffer(so, 0, Int32Array.of(n, ...p)); await xong();
+
+    const t0 = performance.now();
+    device.queue.writeBuffer(nho, 0, vao);
+    const enc = device.createCommandEncoder();
+    tinhGpu(enc); enc.copyBufferToBuffer(nho, tuRa * 4, ve, 0, dai * 4); enc.copyBufferToBuffer(co, 0, ve, dai * 4, 4);
+    device.queue.submit([enc.finish()]);
+    const loiNho = await device.popErrorScope(), loiSai = await device.popErrorScope();
+    if (loiNho || loiSai) throw new Error((loiNho || loiSai).message);
+    await ve.mapAsync(1);
+    const ra = new Uint32Array(ve.getMappedRange().slice(0)), t1 = performance.now();
+    ve.destroy();
+
+    const lai = device.createCommandEncoder(); tinhGpu(lai);
+    const t2 = performance.now(); device.queue.submit([lai.finish()]); await xong();
+    return { ra: ra.subarray(0, dai), loi: ra[dai], tong: t1 - t0, tinh: performance.now() - t2 };
+  }
+  return { chay, dong: () => [nho, co, so].forEach(d => d.destroy()) };
+}
+
+const thuTu = b => b >>> 31 ? -(b & 0x7fffffff) : b;
+function so(ra, dung, f32) {
+  let khac = 0, xa = 0;
+  for (let i = 0; i < dung.length; i++) if (ra[i] !== dung[i]) { khac++; xa = Math.max(xa, f32 ? Math.abs(thuTu(ra[i]) - thuTu(dung[i])) : Infinity); }
+  return { khac, xa, dat: xa <= 1 && ra.length === dung.length };
+}
+const D = {"ma":"# Cộng hai mảng: c[i] = a[i] + b[i]. Hàm cong_i, cong_f tính đúng một ô, và là thứ được dịch ra GPU: mỗi luồng gọi một lần.\n# Add two arrays. cong_i, cong_f compute exactly one cell and are what goes to the GPU: one call per thread.\n# Tham số / parameters: i (số thứ tự luồng / thread number), pa, pb, pc (địa chỉ byte của ba mảng / byte addresses)\n@0:5 1\n@0:7 2 0 memory\n\n@0:1 cong_i 127 127 127 127\n@32 3 @32 0 @65 2 @116 @106              # địa chỉ c[i] = pc + (i \u003c\u003c 2)\n@32 1 @32 0 @65 2 @116 @106 @40 2 0      # a[i]\n@32 2 @32 0 @65 2 @116 @106 @40 2 0      # b[i]\n@106                                     # i32.add\n@54 2 0\n@11\n\n@0:1 cong_f 127 127 127 127\n@32 3 @32 0 @65 2 @116 @106\n@32 1 @32 0 @65 2 @116 @106 @42 2 0\n@32 2 @32 0 @65 2 @116 @106 @42 2 0\n@146                                     # f32.add\n@56 2 0\n@11\n\n# CPU: gọi hàm trên cho i = 0 .. n-1, một luồng. Tham số: n, pa, pb, pc. / the CPU side: the same function in a loop, one thread\n@0:1 cong_i_het 127 127 127 127\n@0:2 127\n@2 64 @3 64\n  @32 4 @32 0 @79 @13 1                  # i >= n (không dấu) thì thoát\n  @32 4 @32 1 @32 2 @32 3 @16 cong_i\n  @32 4 @65 1 @106 @33 4\n  @12 0\n@11 @11\n@11\n\n@0:1 cong_f_het 127 127 127 127\n@0:2 127\n@2 64 @3 64\n  @32 4 @32 0 @79 @13 1\n  @32 4 @32 1 @32 2 @32 3 @16 cong_f\n  @32 4 @65 1 @106 @33 4\n  @12 0\n@11 @11\n@11\n","wgsl":{"cong_i":"// sinh bởi gpu/dich.js / generated by gpu/dich.js\nstruct So { n: u32, p1: i32, p2: i32, p3: i32, }\n@group(0) @binding(0) var\u003cstorage, read_write> nho: array\u003cu32>;\n@group(0) @binding(1) var\u003cstorage, read_write> loi: atomic\u003cu32>;\n@group(0) @binding(2) var\u003cuniform> so: So;\nconst HONG = 0xffffffffu;\n\nfn o(goc: i32, lech: u32) -> u32 {\n  let g = bitcast\u003cu32>(goc);\n  let d = g + lech;\n  if (d \u003c g || (d >> 2u) >= arrayLength(&nho)) { atomicOr(&loi, 1u); return HONG; }\n  if ((d & 3u) != 0u) { atomicOr(&loi, 2u); return HONG; }\n  return d >> 2u;\n}\n\n@compute @workgroup_size(64)\nfn main(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) nhom: vec3u) {\n  let luong = id.x + id.y * nhom.x * 64u;\n  if (luong >= so.n) { return; }\n  var b0: i32 = bitcast\u003ci32>(luong);\n  var b1: i32 = so.p1;\n  var b2: i32 = so.p2;\n  var b3: i32 = so.p3;\n  let t0: i32 = b3;\n  let t1: i32 = b0;\n  let t2: i32 = i32(2);\n  let t3: i32 = t1 \u003c\u003c (bitcast\u003cu32>(t2) & 31u);\n  let t4: i32 = t0 + t3;\n  let t5: i32 = b1;\n  let t6: i32 = b0;\n  let t7: i32 = i32(2);\n  let t8: i32 = t6 \u003c\u003c (bitcast\u003cu32>(t7) & 31u);\n  let t9: i32 = t5 + t8;\n  let k10 = o(t9, 0u); if (k10 == HONG) { return; }\n  let t11: i32 = bitcast\u003ci32>(nho[k10]);\n  let t12: i32 = b2;\n  let t13: i32 = b0;\n  let t14: i32 = i32(2);\n  let t15: i32 = t13 \u003c\u003c (bitcast\u003cu32>(t14) & 31u);\n  let t16: i32 = t12 + t15;\n  let k17 = o(t16, 0u); if (k17 == HONG) { return; }\n  let t18: i32 = bitcast\u003ci32>(nho[k17]);\n  let t19: i32 = t11 + t18;\n  let k20 = o(t4, 0u); if (k20 == HONG) { return; }\n  nho[k20] = bitcast\u003cu32>(t19);\n}\n","cong_f":"// sinh bởi gpu/dich.js / generated by gpu/dich.js\nstruct So { n: u32, p1: i32, p2: i32, p3: i32, }\n@group(0) @binding(0) var\u003cstorage, read_write> nho: array\u003cu32>;\n@group(0) @binding(1) var\u003cstorage, read_write> loi: atomic\u003cu32>;\n@group(0) @binding(2) var\u003cuniform> so: So;\nconst HONG = 0xffffffffu;\n\nfn o(goc: i32, lech: u32) -> u32 {\n  let g = bitcast\u003cu32>(goc);\n  let d = g + lech;\n  if (d \u003c g || (d >> 2u) >= arrayLength(&nho)) { atomicOr(&loi, 1u); return HONG; }\n  if ((d & 3u) != 0u) { atomicOr(&loi, 2u); return HONG; }\n  return d >> 2u;\n}\n\n@compute @workgroup_size(64)\nfn main(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) nhom: vec3u) {\n  let luong = id.x + id.y * nhom.x * 64u;\n  if (luong >= so.n) { return; }\n  var b0: i32 = bitcast\u003ci32>(luong);\n  var b1: i32 = so.p1;\n  var b2: i32 = so.p2;\n  var b3: i32 = so.p3;\n  let t0: i32 = b3;\n  let t1: i32 = b0;\n  let t2: i32 = i32(2);\n  let t3: i32 = t1 \u003c\u003c (bitcast\u003cu32>(t2) & 31u);\n  let t4: i32 = t0 + t3;\n  let t5: i32 = b1;\n  let t6: i32 = b0;\n  let t7: i32 = i32(2);\n  let t8: i32 = t6 \u003c\u003c (bitcast\u003cu32>(t7) & 31u);\n  let t9: i32 = t5 + t8;\n  let k10 = o(t9, 0u); if (k10 == HONG) { return; }\n  let t11: f32 = bitcast\u003cf32>(nho[k10]);\n  let t12: i32 = b2;\n  let t13: i32 = b0;\n  let t14: i32 = i32(2);\n  let t15: i32 = t13 \u003c\u003c (bitcast\u003cu32>(t14) & 31u);\n  let t16: i32 = t12 + t15;\n  let k17 = o(t16, 0u); if (k17 == HONG) { return; }\n  let t18: f32 = bitcast\u003cf32>(nho[k17]);\n  let t19: f32 = t11 + t18;\n  let k20 = o(t4, 0u); if (k20 == HONG) { return; }\n  nho[k20] = bitcast\u003cu32>(t19);\n}\n"},"wasm":"AGFzbQEAAAABCAFgBH9/f38AAwUEAAAAAAUDAQABBzYFBmNvbmdfaQAABmNvbmdfZgABCmNvbmdfaV9oZXQAAgpjb25nX2ZfaGV0AAMGbWVtb3J5AgAKlQEEJAAgAyAAQQJ0aiABIABBAnRqKAIAIAIgAEECdGooAgBqNgIACyQAIAMgAEECdGogASAAQQJ0aioCACACIABBAnRqKgIAkjgCAAskAQF/AkADQCAEIABPDQEgBCABIAIgAxAAIARBAWohBAwACwsLJAEBfwJAA0AgBCAATw0BIAQgASACIAMQASAEQQFqIQQMAAsLCw=="};
+const $ = id => document.getElementById(id), viet = (id, s, lop = "") => { $(id).textContent = s; $(id).className = lop; };
+const giua = a => a.sort((x, y) => x - y)[a.length >> 1], ms = v => v < 0.1 ? "< 0,1" : v.toFixed(1).replace(".", ",");
+$("ma").textContent = D.ma; $("wgsl").textContent = D.wgsl.cong_i;
+
+// Dữ liệu cố định theo hạt: i32 đủ 32 bit (có tràn); f32 cỡ 2^-20 tới 2^20, không có số dưới chuẩn
+// fixed seed: full-range i32 (overflow happens); f32 between 2^-20 and 2^20, never subnormal
+function gieo(o, f32) {
+  let s = 2463534242;
+  for (let i = 0; i < o.length; i++) {
+    s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
+    o[i] = f32 ? (s & 0x807fffff) | (107 + (s >>> 23 & 0xff) % 40) << 23 : s;
+  }
+}
+async function motBai(device, ten, n) {
+  const f32 = ten === "cong_f", e = new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(D.wasm), c => c.charCodeAt(0)))).exports;
+  e.memory.grow(Math.max(0, Math.ceil(12 * n / 65536) - 1));
+  const m = new Uint32Array(e.memory.buffer), vao = m.subarray(0, 2 * n), dung = m.subarray(2 * n, 3 * n), p = [0, 4 * n, 8 * n], cpu = [], tong = [], tinh = [];
+  gieo(vao, f32);
+  for (let k = 0; k < 6; k++) { const t = performance.now(); e[ten + "_het"](n, ...p); if (k) cpu.push(performance.now() - t); }
+  const g = await moGpu(device, D.wgsl[ten], m.length); let kq = { khac: 0, xa: 0, dat: true }, r;
+  try {
+    for (let k = 0; k < 6; k++) {
+      r = await g.chay(n, p, vao, 2 * n, n);
+      if (r.loi) throw new Error("GPU báo địa chỉ sai, mã / bad address flag " + r.loi);
+      if (k) { tong.push(r.tong); tinh.push(r.tinh); }
+      const s = so(r.ra, dung, f32); if (!s.dat || s.khac > kq.khac) kq = s;
+    }
+  } finally { g.dong(); }
+  const hong = r.ra.slice(); hong[n >> 1] ^= 4;                // phép so phải bắt được một ô cố ý sai / the check must catch one bad cell
+  if (so(hong, dung, f32).dat) throw new Error("phép so bị hỏng / the comparison is broken");
+  return { ...kq, f32, cpu: giua(cpu), tong: giua(tong), tinh: giua(tinh) };
+}
+
+let baoCao = "";
+async function chayHet(device) {
+  const n = +$("n").value; $("chay").disabled = $("chep").disabled = $("n").disabled = true; viet("ket", "Đang chạy…"); $("bang").textContent = "";
+  try {
+    const kq = [];
+    for (const ten of ["cong_i", "cong_f"]) kq.push(await motBai(device, ten, n));
+    const hang = [["", "Khớp CPU?", "CPU (ms)", "GPU cả chép (ms)", "GPU không chép (ms)"], ...kq.map(k => [k.f32 ? "f32" : "i32",
+      !k.dat ? `SAI ${k.khac} ô` : k.khac ? `lệch ≤ 1 ULP ở ${k.khac} ô` : "từng bit", ms(k.cpu), ms(k.tong), ms(k.tinh)])];
+    const b = document.createElement("table");
+    hang.forEach((h, i) => { const r = b.insertRow(); h.forEach((c, j) => { const o = document.createElement(i ? "td" : "th"); o.textContent = c; if (i && j === 1) o.className = kq[i - 1].dat ? "dung" : "sai"; r.append(o); }); });
+    $("bang").replaceChildren(b);
+    const dat = kq.every(k => k.dat), nhanh = kq[0].tong < kq[0].cpu;
+    viet("ket", !dat ? "GPU và CPU KHÔNG khớp. Chép kết quả gửi lại giúp nhé." : `GPU và CPU khớp cả ${n.toLocaleString("vi")} ô${kq[1].khac ? " (f32 lệch không quá 1 ULP, đặc tả cho phép)" : ""}. Bản i32: tính cả chép thì ${nhanh ? "GPU nhanh hơn" : "GPU chậm hơn"} CPU ở cỡ này.`, dat ? "dung" : "sai");
+    baoCao = [$("may").textContent, `n = ${n}`, ...hang.map(h => h.join(" | ")), $("ket").textContent, navigator.userAgent].join("\n"); $("chep").disabled = false;
+  } catch (e) { viet("ket", "Hỏng: " + e.message, "sai"); }
+  $("chay").disabled = $("n").disabled = false;
+}
+
+(async () => {
+  if (!navigator.gpu) return viet("may", "Trình duyệt này không có WebGPU nên không chạy được. Hãy mở trang bằng Chrome hoặc Edge bản mới. / No WebGPU here; open this page in a recent Chrome or Edge.", "sai");
+  const a = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+  if (!a) return viet("may", "Có WebGPU nhưng không mở được GPU nào. Vào Cài đặt > Hệ thống, bật tăng tốc đồ họa, rồi mở lại trình duyệt. / No GPU adapter; turn on graphics acceleration in the browser settings.", "sai");
+  const i = a.info, ten = [i.vendor, i.architecture, i.device, i.description].filter(Boolean).join(" · ") || "trình duyệt không cho biết tên";
+  const gia = i.isFallbackAdapter, khac = !gia && !/nvidia/i.test(ten) && /Windows/.test(navigator.userAgent);
+  viet("may", `GPU: ${ten}` + (gia ? ". Đây là GPU giả lập bằng CPU, không phải card đồ họa thật." : khac ? ". Nếu máy có thêm card Nvidia thì trình duyệt đang không dùng nó. Mở chrome://flags/#force-high-performance-gpu, chọn Enabled, mở lại trình duyệt." : ""), gia || khac ? "sai" : "");
+  const device = await a.requestDevice();
+  device.lost.then(l => viet("ket", "Mất kết nối GPU, tải lại trang: " + l.message, "sai"));
+  $("chay").onclick = $("n").onchange = () => chayHet(device);
+  $("chep").onclick = () => navigator.clipboard.writeText(baoCao).then(() => viet("ket", "Đã chép."), () => prompt("Chép dòng này:", baoCao));
+  await chayHet(device);
+})().catch(e => viet("ket", "Hỏng: " + e.message, "sai"));
+</script>

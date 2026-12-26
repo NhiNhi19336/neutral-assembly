@@ -1,0 +1,42 @@
+# Cộng hai mảng: c[i] = a[i] + b[i]. Hàm cong_i, cong_f tính đúng một ô, và là thứ được dịch ra GPU: mỗi luồng gọi một lần.
+# Add two arrays. cong_i, cong_f compute exactly one cell and are what goes to the GPU: one call per thread.
+# Tham số / parameters: i (số thứ tự luồng / thread number), pa, pb, pc (địa chỉ byte của ba mảng / byte addresses)
+@0:5 1
+@0:7 2 0 memory
+
+@0:1 cong_i 127 127 127 127
+@32 3 @32 0 @65 2 @116 @106              # địa chỉ c[i] = pc + (i << 2)
+@32 1 @32 0 @65 2 @116 @106 @40 2 0      # a[i]
+@32 2 @32 0 @65 2 @116 @106 @40 2 0      # b[i]
+@106                                     # i32.add
+@54 2 0
+@11
+
+@0:1 cong_f 127 127 127 127
+@32 3 @32 0 @65 2 @116 @106
+@32 1 @32 0 @65 2 @116 @106 @42 2 0
+@32 2 @32 0 @65 2 @116 @106 @42 2 0
+@146                                     # f32.add
+@56 2 0
+@11
+
+# CPU: gọi hàm trên cho i = 0 .. n-1, một luồng. Tham số: n, pa, pb, pc. / the CPU side: the same function in a loop, one thread
+@0:1 cong_i_het 127 127 127 127
+@0:2 127
+@2 64 @3 64
+  @32 4 @32 0 @79 @13 1                  # i >= n (không dấu) thì thoát
+  @32 4 @32 1 @32 2 @32 3 @16 cong_i
+  @32 4 @65 1 @106 @33 4
+  @12 0
+@11 @11
+@11
+
+@0:1 cong_f_het 127 127 127 127
+@0:2 127
+@2 64 @3 64
+  @32 4 @32 0 @79 @13 1
+  @32 4 @32 1 @32 2 @32 3 @16 cong_f
+  @32 4 @65 1 @106 @33 4
+  @12 0
+@11 @11
+@11

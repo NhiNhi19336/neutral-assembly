@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>@_x trên GPU: cộng hai mảng</title>
+<style>
+:root { color-scheme: light dark }
+body { max-width: 44rem; margin: 2rem auto; padding: 0 1rem; font: 16px/1.5 system-ui, sans-serif }
+table { border-collapse: collapse; width: 100% } th, td { text-align: right; padding: .4rem .5rem; border-bottom: 1px solid #8885 } th:first-child, td:first-child { text-align: left }
+pre { overflow: auto; padding: .8rem; background: #8882; font-size: 13px } button, select { font: inherit; padding: .3rem .7rem }
+.dung { color: light-dark(#17692f, #6fd08c) } .sai { color: light-dark(#b3261e, #ff8a80) } .nho { opacity: .75; font-size: .9em } #bang { overflow-x: auto }
+</style>
+<h1>Cộng hai mảng bằng @_x, trên GPU</h1>
+<p>Cùng một hàm viết bằng <code>@</code>: CPU gọi nó lần lượt từng ô, GPU cho mỗi luồng gọi một ô. Trang này so kết quả từng ô và đo giờ.<br>
+<span class="nho">The same @_x function: the CPU calls it cell by cell, the GPU runs one call per thread. Every cell is compared.</span></p>
+<p id="may" role="status">Đang tìm GPU…</p>
+<p><label>Số ô mỗi mảng <select id="n"><option value="1000">1 000<option value="65536">65 536<option value="1048576" selected>1 048 576<option value="8388608">8 388 608</select></label>
+<button id="chay" disabled>Chạy lại</button> <button id="chep" disabled>Chép kết quả</button></p>
+<div id="bang"></div>
+<p id="ket" role="status"></p>
+<p class="nho">Giờ là trung vị 5 lần, sau một lần chạy nháp. "GPU cả chép" tính từ lúc chép hai mảng lên tới lúc cầm được kết quả; chưa tính lần dịch WGSL đầu tiên. "GPU không chép" vẫn gồm cả gửi lệnh và chờ báo xong. CPU là WebAssembly một luồng, không SIMD. Cộng là phép rất nhẹ, nên GPU thua CPU ở bài này là bình thường.</p>
+<p class="nho">Tới 26/12/2026 trang này mới chạy trên GPU giả lập, chưa chạy trên card đồ họa thật nào. / So far only run on a software GPU, never on a real card.</p>
+<details><summary>Mã @_x</summary><pre id="ma"></pre></details>
+<details><summary>WGSL dịch ra (bản i32)</summary><pre id="wgsl"></pre></details>
+<script>
+{{CHAY}}
+const D = {{DU_LIEU}};
+const $ = id => document.getElementById(id), viet = (id, s, lop = "") => { $(id).textContent = s; $(id).className = lop; };
+const giua = a => a.sort((x, y) => x - y)[a.length >> 1], ms = v => v < 0.1 ? "< 0,1" : v.toFixed(1).replace(".", ",");
+$("ma").textContent = D.ma; $("wgsl").textContent = D.wgsl.cong_i;
+
+// Dữ liệu cố định theo hạt: i32 đủ 32 bit (có tràn); f32 cỡ 2^-20 tới 2^20, không có số dưới chuẩn
+// fixed seed: full-range i32 (overflow happens); f32 between 2^-20 and 2^20, never subnormal
+function gieo(o, f32) {
+  let s = 2463534242;
+  for (let i = 0; i < o.length; i++) {
+    s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
+    o[i] = f32 ? (s & 0x807fffff) | (107 + (s >>> 23 & 0xff) % 40) << 23 : s;
+  }
+}
+async function motBai(device, ten, n) {
+  const f32 = ten === "cong_f", e = new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(D.wasm), c => c.charCodeAt(0)))).exports;
+  e.memory.grow(Math.max(0, Math.ceil(12 * n / 65536) - 1));
+  const m = new Uint32Array(e.memory.buffer), vao = m.subarray(0, 2 * n), dung = m.subarray(2 * n, 3 * n), p = [0, 4 * n, 8 * n], cpu = [], tong = [], tinh = [];
+  gieo(vao, f32);
+  for (let k = 0; k < 6; k++) { const t = performance.now(); e[ten + "_het"](n, ...p); if (k) cpu.push(performance.now() - t); }
+  const g = await moGpu(device, D.wgsl[ten], m.length); let kq = { khac: 0, xa: 0, dat: true }, r;
+  try {
+    for (let k = 0; k < 6; k++) {
+      r = await g.chay(n, p, vao, 2 * n, n);
+      if (r.loi) throw new Error("GPU báo địa chỉ sai, mã / bad address flag " + r.loi);
+      if (k) { tong.push(r.tong); tinh.push(r.tinh); }
+      const s = so(r.ra, dung, f32); if (!s.dat || s.khac > kq.khac) kq = s;
+    }
+  } finally { g.dong(); }
+  const hong = r.ra.slice(); hong[n >> 1] ^= 4;                // phép so phải bắt được một ô cố ý sai / the check must catch one bad cell
+  if (so(hong, dung, f32).dat) throw new Error("phép so bị hỏng / the comparison is broken");
+  return { ...kq, f32, cpu: giua(cpu), tong: giua(tong), tinh: giua(tinh) };
+}
+
+let baoCao = "";
+async function chayHet(device) {
+  const n = +$("n").value; $("chay").disabled = $("chep").disabled = $("n").disabled = true; viet("ket", "Đang chạy…"); $("bang").textContent = "";
+  try {
+    const kq = [];
+    for (const ten of ["cong_i", "cong_f"]) kq.push(await motBai(device, ten, n));
+    const hang = [["", "Khớp CPU?", "CPU (ms)", "GPU cả chép (ms)", "GPU không chép (ms)"], ...kq.map(k => [k.f32 ? "f32" : "i32",
+      !k.dat ? `SAI ${k.khac} ô` : k.khac ? `lệch ≤ 1 ULP ở ${k.khac} ô` : "từng bit", ms(k.cpu), ms(k.tong), ms(k.tinh)])];
+    const b = document.createElement("table");
+    hang.forEach((h, i) => { const r = b.insertRow(); h.forEach((c, j) => { const o = document.createElement(i ? "td" : "th"); o.textContent = c; if (i && j === 1) o.className = kq[i - 1].dat ? "dung" : "sai"; r.append(o); }); });
+    $("bang").replaceChildren(b);
+    const dat = kq.every(k => k.dat), nhanh = kq[0].tong < kq[0].cpu;
+    viet("ket", !dat ? "GPU và CPU KHÔNG khớp. Chép kết quả gửi lại giúp nhé." : `GPU và CPU khớp cả ${n.toLocaleString("vi")} ô${kq[1].khac ? " (f32 lệch không quá 1 ULP, đặc tả cho phép)" : ""}. Bản i32: tính cả chép thì ${nhanh ? "GPU nhanh hơn" : "GPU chậm hơn"} CPU ở cỡ này.`, dat ? "dung" : "sai");
+    baoCao = [$("may").textContent, `n = ${n}`, ...hang.map(h => h.join(" | ")), $("ket").textContent, navigator.userAgent].join("\n"); $("chep").disabled = false;
+  } catch (e) { viet("ket", "Hỏng: " + e.message, "sai"); }
+  $("chay").disabled = $("n").disabled = false;
+}
+
+(async () => {
+  if (!navigator.gpu) return viet("may", "Trình duyệt này không có WebGPU nên không chạy được. Hãy mở trang bằng Chrome hoặc Edge bản mới. / No WebGPU here; open this page in a recent Chrome or Edge.", "sai");
+  const a = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+  if (!a) return viet("may", "Có WebGPU nhưng không mở được GPU nào. Vào Cài đặt > Hệ thống, bật tăng tốc đồ họa, rồi mở lại trình duyệt. / No GPU adapter; turn on graphics acceleration in the browser settings.", "sai");
+  const i = a.info, ten = [i.vendor, i.architecture, i.device, i.description].filter(Boolean).join(" · ") || "trình duyệt không cho biết tên";
+  const gia = i.isFallbackAdapter, khac = !gia && !/nvidia/i.test(ten) && /Windows/.test(navigator.userAgent);
+  viet("may", `GPU: ${ten}` + (gia ? ". Đây là GPU giả lập bằng CPU, không phải card đồ họa thật." : khac ? ". Nếu máy có thêm card Nvidia thì trình duyệt đang không dùng nó. Mở chrome://flags/#force-high-performance-gpu, chọn Enabled, mở lại trình duyệt." : ""), gia || khac ? "sai" : "");
+  const device = await a.requestDevice();
+  device.lost.then(l => viet("ket", "Mất kết nối GPU, tải lại trang: " + l.message, "sai"));
+  $("chay").onclick = $("n").onchange = () => chayHet(device);
+  $("chep").onclick = () => navigator.clipboard.writeText(baoCao).then(() => viet("ket", "Đã chép."), () => prompt("Chép dòng này:", baoCao));
+  await chayHet(device);
+})().catch(e => viet("ket", "Hỏng: " + e.message, "sai"));
+</script>
