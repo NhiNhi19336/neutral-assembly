@@ -1,0 +1,37 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# verilog/rieng/: lõi cắt theo bài và hàm thành mạch, so với Node, lỗi cài, chứng bằng Yosys. Tệp riêng, không đụng workflow có sẵn.
+# Gói Ubuntu 24.04 ghim phiên bản. Không action ngoài, không secret, chỉ đọc repo.
+# verilog/rieng/: the trimmed core and functions as circuits against Node, planted faults, Yosys proofs. A separate file; the
+# existing workflows are untouched. Pinned Ubuntu packages, no third-party actions, read-only.
+name: Mạch riêng
+on:
+  push:
+    branches: [main]
+    paths: ["verilog/**", "src/**", "vi-du/**", "tests/mach-rieng.test.js", ".github/workflows/mach-rieng.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mach-rieng-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mach-rieng:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Lấy mã (git thường, không qua action ngoài)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Cài Icarus Verilog, Yosys (gói Ubuntu, ghim phiên bản)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends iverilog=12.0-2build2 yosys=0.33-5build2
+      - name: So với Node, lỗi cài, chứng hình thức
+        run: node --test tests/mach-rieng.test.js

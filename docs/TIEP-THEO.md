@@ -34,6 +34,8 @@ Cần Node 18+; bài ARM64 và x86-64 cần thêm `clang` và `ld.lld`. / Node 1
   Side project `luong-tu/`: a small quantum circuit simulator written in @_x, checked with math and an independent JS model.
 - Dự án phụ `verilog/` (`verilog/README.md`): lõi Verilog chạy byte WASM tập i32, i64, có `br_table`, `call_indirect`; mô phỏng Icarus khớp Node và bộ thử chính thức (`i32.wast`, `i64.wast`, phần lớn `br_table.wast`, `call_indirect.wast`), lỗi cài đều bị bắt; đẳng thức chia chứng theo quy nạp bằng Yosys; tổng hợp thử được.
   Side project `verilog/`: a Verilog core running WASM bytes (i32, i64, br_table, call_indirect), matches Node and the official testsuite.
+- `verilog/rieng/` (`verilog/rieng/README.md`): cắt lõi Verilog còn đúng các lệnh một bài dùng, và biến một hàm i32, i64 không bộ nhớ thành mạch riêng không cần lõi. Khớp Node trong mô phỏng, chưa chạy bo thật.
+  `verilog/rieng/`: trims the Verilog core to the ops a program uses, and turns an i32/i64 function without memory into its own circuit. Matches Node in simulation, never run on a board.
 
 - 26/12: `luong-tu/` có đo làm sụp trạng thái, nhiễu đo, nhiễu hai qubit, rơi đúng chiều 1 → 0; `luong-tu/`, `giai-ma/`, `hien-thi/` khớp Node khi dịch ra x86-64 và ARM64; `giai-ma/` chạy trên lõi Verilog mô phỏng; 437 mã khớp WABT; `alloc` ở mép 4 GiB và `io` đọc lỗi, ghi thiếu đã có bài. Workflow riêng: `du-an-phu.yml`.
   26 Dec: measurement and the missing noise in `luong-tu/`; the side projects match Node as machine code; all 437 opcodes agree with WABT; library edge cases tested. Separate workflow `du-an-phu.yml`.
@@ -56,6 +58,7 @@ Theo thứ tự nên làm / roughly in order:
 5. `luong-tu/`: còn nhiễu có nhiệt độ (chiều 0 → 1); ARM64 trên chip thật xem kết quả `du-an-phu.yml`; `giai-ma/` còn lỗi đo nhiều vòng, ghép cặp tổng quát; nếu cần thêm cổng (Rx, Ry, SWAP, Toffoli) thì thêm cả vào `tham-chieu.js`.
 6. `verilog/`: biến toàn cục, `memory.size/grow`; lọc thêm ca từ `br.wast`, `block.wast`; sinh bitstream, nạp bo thật (iCE40-HX8K hoặc ECP5, đều vừa bản đủ i64). Mạch đã thu nhỏ 26/12, số đo trong `verilog/README.md`.
    `verilog/`: globals, memory.size/grow, more testsuite files; a bitstream and a real board (the full i64 core now fits both iCE40-HX8K and ECP5).
+   `verilog/rieng/` nấc 2: bộ nhớ, tự chia khối dài ra nhiều nhịp, dùng chung bộ dời; chạy trên bo thật. / Level 2: memory, splitting long blocks over clocks, sharing shifters; a real board.
 7. Những chỗ ghi "chưa kiểm" trong `docs/LIB.md`, `docs/ARM64.md`, `docs/X64.md`, `docs/RUI-RO.md`.
 
 ## Quy tắc giữ nguyên / Rules that stay
