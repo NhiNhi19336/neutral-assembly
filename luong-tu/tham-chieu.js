@@ -65,4 +65,72 @@ function noisePauli(state, rng, q, px, py, pz) {
 const H = 6.62607015e-34, KB = 1.380649e-23;                       // SI 2019, giá trị đúng / exact values
 const idle = (t, T1, T2) => { const px = (1 - Math.exp(-t / T1)) / 4; return { px, pz: Math.max(0, (1 - Math.exp(-t / T2)) / 2 - px) }; };
 const thermalP1 = (f, T) => 1 / (1 + Math.exp(H * f / (KB * T)));
-module.exports = { State, GATES, rzMatrix, Rng, noise, noisePauli, idle, thermalP1 };
+// ---- đo, nhiễu đo, nhiễu hai qubit, rơi 1 -> 0 / measurement, readout error, two-qubit noise, decay ----
+// Cách viết khác bản @_x: chọn nhánh theo xác suất đã chuẩn hóa, rồi áp toán tử Kraus và chia cho chuẩn của vectơ.
+// Written differently from the @_x version: pick a branch, apply the Kraus operator, divide by the vector's norm.
+const PAULI = { 1: "x", 2: "z", 3: "y" };
+const real = m => m.map(r => r.map(v => [v, 0]));
+const p1Of = (state, q) => { const p = state.probs(), one = p.filter((_, k) => (k >> q) & 1).reduce((a, b) => a + b, 0); return one / p.reduce((a, b) => a + b, 0); };
+function kraus(state, q, m) {
+  state.gate(real(m), q);
+  const norm = Math.hypot(...state.amp.flat());
+  state.amp = state.amp.map(([a, b]) => [a / norm, b / norm]);
+}
+function measure(state, rng, q) {
+  const bit = rng.next() < p1Of(state, q) ? 1 : 0;
+  kraus(state, q, bit ? [[0, 0], [0, 1]] : [[1, 0], [0, 0]]);
+  return bit;
+}
+function measureNoisy(state, rng, q, p01, p10) {
+  const bit = measure(state, rng, q), wrong = rng.next() < (bit ? p10 : p01);
+  return wrong ? 1 - bit : bit;
+}
+function noise2(state, rng, a, b, p) {
+  const u = rng.next();
+  if (u >= p) return 0;
+  const k = 1 + Math.min(14, Math.floor(u / p * 15));
+  if (k & 3) state.apply([PAULI[k & 3], a]);
+  if (k >> 2) state.apply([PAULI[k >> 2], b]);
+  return k;
+}
+function damp(state, rng, q, g) {
+  const jump = rng.next() < g * p1Of(state, q);
+  kraus(state, q, jump ? [[0, Math.sqrt(g)], [0, 0]] : [[1, 0], [0, Math.sqrt(1 - g)]]);
+  return jump ? 1 : 0;
+}
+const t1t2 = (t, T1, T2) => ({ g: 1 - Math.exp(-t / T1), pz: (1 - Math.exp(-t * Math.max(0, 1 / T2 - 1 / (2 * T1)))) / 2 });
+function noiseT1T2(state, rng, q, t, T1, T2) {
+  const { g, pz } = t1t2(t, T1, T2), fell = damp(state, rng, q, g);
+  if (rng.next() < pz) { state.apply(["z", q]); return fell | 2; }
+  return fell;
+}
+// Ma trận mật độ: phép tính đúng (không ngẫu nhiên) mà trung bình các quỹ đạo phải tiến tới.
+// Density matrix: the exact, non-random result that the average over trajectories must approach.
+class Density {
+  constructor(n) { this.n = n; this.N = 2 ** n; this.rho = Array.from({ length: this.N }, (_, i) => Array.from({ length: this.N }, (_, j) => [i + j === 0 ? 1 : 0, 0])); }
+  // rho -> tổng K·rho·K†, mỗi K là tích các phép một qubit [[ma trận, qubit], ...] / sum of K rho K†, each K a product of one-qubit maps
+  channel(ks) {
+    const out = this.rho.map(r => r.map(() => [0, 0]));
+    const left = (rho, m, q) => rho.map((_, i) => rho.map((_, j) => add(mul(m[(i >> q) & 1][0], rho[i & ~(1 << q)][j]), mul(m[(i >> q) & 1][1], rho[i | (1 << q)][j]))));
+    const dagger = rho => rho.map((_, i) => rho.map((_, j) => [rho[j][i][0], -rho[j][i][1]]));
+    for (const k of ks) {
+      let r = this.rho;
+      for (const [m, q] of k) r = dagger(left(dagger(left(r, m, q)), m, q));
+      r.forEach((row, i) => row.forEach((v, j) => { out[i][j] = add(out[i][j], v); }));
+    }
+    this.rho = out;
+  }
+  cnot(c, t) { const f = k => ((k >> c) & 1) ? k ^ (1 << t) : k; this.rho = this.rho.map((_, i) => this.rho.map((_, j) => this.rho[f(i)][f(j)].slice())); }
+  apply(op) { if (op[0] === "cnot") this.cnot(op[1], op[2]); else this.channel([[[op[0] === "rz" ? rzMatrix(op[2]) : GATES[op[0]], op[1]]]]); }
+  noise2(a, b, p) {
+    const I = real([[1, 0], [0, 1]]), P = [I, GATES.x, GATES.z, GATES.y], w = (m, s) => m.map(r => r.map(([x, y]) => [x * s, y * s])), ks = [];
+    for (let k = 0; k < 16; k++) ks.push([[w(P[k & 3], Math.sqrt(k ? p / 15 : 1 - p)), a], [P[k >> 2], b]]);
+    this.channel(ks);
+  }
+  t1t2(q, t, T1, T2) {
+    const { g, pz } = t1t2(t, T1, T2);
+    this.channel([[[real([[1, 0], [0, Math.sqrt(1 - g)]]), q]], [[real([[0, Math.sqrt(g)], [0, 0]]), q]]]);
+    this.channel([[[real([[Math.sqrt(1 - pz), 0], [0, Math.sqrt(1 - pz)]]), q]], [[real([[Math.sqrt(pz), 0], [0, -Math.sqrt(pz)]]), q]]]);
+  }
+}
+module.exports = { State, GATES, rzMatrix, Rng, noise, noisePauli, idle, thermalP1, measure, measureNoisy, noise2, damp, noiseT1T2, t1t2, Density };

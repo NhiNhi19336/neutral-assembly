@@ -329,3 +329,93 @@
 @68 700 @100 @4 64 @68 0 @15 @11
 @68 1 @68 1 @32 2 @16 q_exp @160 @163
 @11
+
+# ---------------- đo, nhiễu đo, nhiễu hai qubit, rơi 1 -> 0 / measurement, readout error, two-qubit noise, decay ----------------
+# Quỹ đạo lượng tử: mỗi lần chạy tung số ngẫu nhiên để chọn một nhánh rồi chuẩn hóa lại vectơ trạng thái; trung bình nhiều
+# lần chạy ra đúng ma trận mật độ. / Quantum trajectories: each run draws one branch and renormalizes; the average over
+# many runs is the exact density matrix.
+# measure(q): đo qubit q, trạng thái sụp theo kết quả 0 hay 1. Một lần tung. / Collapsing measurement, one draw.
+# measure_noisy(q, p01, p10): đo như trên rồi máy đọc có thể đọc sai: 0 đọc thành 1 với xác suất p01, 1 đọc thành 0 với p10.
+#   Trả số ĐỌC được; trạng thái sụp theo kết quả thật (prob1 cho biết). Luôn hai lần tung.
+#   Returns the READING; the state collapses to the true outcome. Always two draws.
+# noise2(a, b, p): nhiễu khử cực hai qubit: với xác suất p áp đều một trong 15 cặp Pauli khác I⊗I. Trả k = 0..15: 2 bit thấp
+#   cho qubit a, 2 bit cao cho b, 1 = X, 2 = Z, 3 = Y. / Two-qubit depolarizing noise, one of 15 Pauli pairs. One draw.
+# damp(q, γ): tắt dần biên độ, ĐÚNG chiều rơi 1 -> 0. Trả 1 nếu lần này rơi. Một lần tung.
+#   Amplitude damping with the correct 1 -> 0 direction. Returns 1 if the qubit decayed in this run.
+# noise_t1t2(q, t, T1, T2): damp với γ = 1 - e^(-t/T1), rồi lật pha với pz = (1 - e^(-t/Tφ)) / 2, 1/Tφ = 1/T2 - 1/(2·T1).
+#   Trả mặt nạ 1 = rơi, 2 = lật pha. Luôn hai lần tung. Nhiệt độ coi như 0 (không có chiều 0 -> 1).
+#   Mask 1 = decayed, 2 = phase flip. Always two draws. Zero temperature: no 0 -> 1 excitation.
+
+@0:1 -mass 127 127 : 124            # (q, b) tổng |amp[k]|^2 với bit q của k bằng b / sum over k whose bit q equals b
+@0:2 127 127 124 124                # 2 dim, 3 k, 4 tổng / sum, 5 tạm / tmp
+@65 1 @35 0 @116 @33 2
+@2 64 @3 64
+  @32 3 @32 2 @79 @13 1
+  @32 3 @32 0 @118 @65 1 @113 @32 1 @70 @4 64
+    @32 3 @65 4 @116 @43 3 0 @34 5 @32 5 @162 @32 4 @160 @33 4
+    @32 3 @65 4 @116 @43 3 8 @34 5 @32 5 @162 @32 4 @160 @33 4
+  @11
+  @32 3 @65 1 @106 @33 3 @12 0
+@11 @11
+@32 4
+@11
+
+@0:1 measure 127 : 127              # (q) -> 0 hay 1 / 0 or 1
+@0:2 124 124                        # 1 m0, 2 m1
+@32 0 @16 check_q
+@32 0 @65 0 @16 mass @33 1  @32 0 @65 1 @16 mass @33 2
+@16 rand @32 1 @32 2 @160 @162 @32 2 @99 @4 127    # u·(m0 + m1) < m1: ra 1. m1 = 0 thì không bao giờ ra 1 / never 1 when m1 = 0
+  @32 0 @68 0 @68 0 @68 0 @68 0 @68 0 @68 0 @68 1 @32 2 @159 @163 @68 0 @16 gate1
+  @65 1
+@5
+  @32 0 @68 1 @32 1 @159 @163 @68 0 @68 0 @68 0 @68 0 @68 0 @68 0 @68 0 @16 gate1
+  @65 0
+@11
+@11
+
+@0:1 measure_noisy 127 124 124 : 127    # (q, p01, p10) -> số đọc được / the reading
+@0:2 127                            # 3 kết quả thật / true outcome
+@32 0 @16 check_q @32 1 @16 check_p @32 2 @16 check_p
+@32 0 @16 measure @33 3
+@16 rand @32 2 @32 1 @32 3 @27 @99 @32 3 @115
+@11
+
+@0:1 noise2 127 127 124 : 127       # (a, b, p) -> k = 0..15
+@0:2 124 127                        # 3 số tung / draw, 4 k
+@32 0 @16 check_q @32 1 @16 check_q @32 2 @16 check_p
+@32 0 @32 1 @70 @4 64 @0 @11        # a = b thì bẫy / trap when a = b
+@16 rand @34 3 @32 2 @99 @69 @4 64 @65 0 @15 @11
+#ok doikieu: 0 <= số tung < p nên 0 <= thương <= 1, kết quả 0..14 / 0 <= draw < p, so the result is 0..14
+@32 3 @32 2 @163 @68 15 @162 @68 14 @164 @170 @65 1 @106 @33 4
+@32 0 @32 4 @65 3 @113 @16 pauli
+@32 1 @32 4 @65 2 @118 @16 pauli
+@32 4
+@11
+
+@0:1 -pauli 127 127                 # (q, k) 0 = I, 1 = X, 2 = Z, 3 = Y
+@32 1 @65 3 @70 @4 64 @32 0 @16 y @15 @11
+@32 1 @65 1 @70 @4 64 @32 0 @16 x @11
+@32 1 @65 2 @70 @4 64 @32 0 @16 z @11
+@11
+
+@0:1 damp 127 124 : 127             # (q, γ) -> 1 = rơi / decayed. K0 = diag(1, √(1-γ)), K1 = √γ |0><1|
+@0:2 124 124 124                    # 2 m0, 3 m1, 4 hệ số / factor
+@32 0 @16 check_q @32 1 @16 check_p
+@32 0 @65 0 @16 mass @33 2  @32 0 @65 1 @16 mass @33 3
+@16 rand @32 2 @32 3 @160 @162 @32 1 @32 3 @162 @99 @4 64          # u·(m0 + m1) < γ·m1: rơi / decay
+  @32 0 @68 0 @68 0 @68 1 @32 3 @159 @163 @68 0 @68 0 @68 0 @68 0 @68 0 @16 gate1
+  @65 1 @15
+@11
+@68 1 @32 2 @68 1 @32 1 @161 @32 3 @162 @160 @159 @163 @33 4       # 1 / √(m0 + (1-γ)·m1)
+@32 0 @32 4 @68 0 @68 0 @68 0 @68 0 @68 0 @32 4 @68 1 @32 1 @161 @159 @162 @68 0 @16 gate1
+@65 0
+@11
+
+@0:1 noise_t1t2 127 124 124 124 : 127    # (q, t, T1, T2) -> mặt nạ / mask
+@0:2 127 124                        # 4 mặt nạ / mask, 5 pz
+@32 0 @16 check_q @32 1 @32 2 @32 3 @16 check_time
+@68 1 @32 1 @68 1 @32 3 @163 @68 0.5 @32 2 @163 @161 @68 0 @165 @162 @154 @68 -700 @165 @16 q_exp @161 @68 0.5 @162 @33 5
+@32 0 @68 1 @32 1 @154 @32 2 @163 @68 -700 @165 @16 q_exp @161 @16 damp @33 4
+@16 rand @32 5 @99 @4 64 @32 0 @16 z @32 4 @65 2 @114 @33 4 @11
+@32 4
+@11
