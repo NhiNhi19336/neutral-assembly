@@ -1,14 +1,14 @@
 # Ký hiệu gọn cho @_x / Compact symbols for @_x
 
-Một cách viết ngắn đi song song với dạng số: `l.g` là `@32`, `n32.+` là `@106`. Ghép ra cùng một tệp `.wasm`, đúng từng byte. Đây chỉ là gói tên; lõi không đổi.
-A short notation alongside the number form: `l.g` is `@32`, `n32.+` is `@106`. Both assemble to the same `.wasm`, byte for byte. It is only a name pack; the core is unchanged.
+Một cách viết ngắn đi song song với dạng số: `@l.g` là `@32`, `@n32.+` là `@106`. Ghép ra cùng một tệp `.wasm`, đúng từng byte. Đây chỉ là gói tên; lõi không đổi.
+A short notation alongside the number form: `@l.g` is `@32`, `@n32.+` is `@106`. Both assemble to the same `.wasm`, byte for byte. It is only a name pack; the core is unchanged.
 
 ```
-f cộng 2        # @0:1 cộng 2
-l.g 0           # @32 0
-l.g 1           # @32 1
-n32.+           # @106
-end             # @11
+@f cộng 2       # @0:1 cộng 2
+@l.g 0          # @32 0
+@l.g 1          # @32 1
+@n32.+          # @106
+@end            # @11
 ```
 
 ## Quy tắc đặt tên / Naming rules
@@ -42,7 +42,7 @@ Locked names never change or disappear. If the core gains codes later, new names
 
 ## Giới hạn / Limits
 
-- Không có `@` ở đầu (`l.g`, không phải `@l.g`): trong lõi, `@` chỉ đi với số. / No leading `@`: in the core `@` is only for numbers.
+- `@` rồi chữ số luôn là mã, `@` rồi chữ là ký hiệu gọn; bỏ `@` (`l.g`) vẫn đọc được. Phải có `--goi`, thiếu thì báo lỗi. / `@` + digit is always a code, `@` + letter a symbol; the `@` may be left out. Without `--goi` it is an error.
 - Chưa có tên biến như `$a`; biến và kiểu ở toán hạng vẫn viết bằng số (`l.g 0`, `if 127`). / No variable names; operands stay numeric.
 - Mỗi dòng một lệnh. / One instruction per line.
 - Giá trị đầu viết dính như `@0:6 111 1 @208.111` chỉ có ở dạng số; tệp có dòng này thì `tach --goi` và `doi --sang` báo lỗi. Đây là giới hạn chung của mọi gói tên. / Glued initial values exist only in number form; `tach --goi` and `doi --sang` report an error on such files. This applies to every name pack.

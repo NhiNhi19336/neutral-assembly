@@ -61,8 +61,14 @@ test("không lẫn với dạng số: từ nào cũng mở đầu bằng chữ c
 });
 test("viết sai thì báo lỗi, đúng số dòng, không lặng lẽ ra lệnh khác", () => {
   const ghep = (dong, goi = P) => () => assemble(goi ? G.toNeutral(`f a 2\nl.g 0\n${dong}\nend`, goi) : `@0:1 a 2\n@32 0\n${dong}\n@11`);
-  for (const d of ["@l.g 0", "@n32.+", "l.x 0", "n32./", "n32.<", "N32.+", "32 0", "l.g 0 l.g 1", "n32.c 5 n32.+", "drop drop", "l.g $a", "l.g @32", "+"]) assert.throws(ghep(d), /Dòng 3\b/, d);
-  for (const w of P.toCode.keys()) assert.throws(ghep(w, null), /Dòng 3\b/, w);      // quên --goi / forgot --goi
+  for (const d of ["@l.x 0", "@", "@-", "@@l.g 0", "@6", "@1:1", "@2:1", "@l.g 0 @l.g 1", "l.x 0", "n32./", "n32.<", "N32.+", "32 0", "l.g 0 l.g 1", "n32.c 5 n32.+", "drop drop", "l.g $a", "l.g @32", "+"]) assert.throws(ghep(d), /Dòng 3\b/, d);
+  for (const w of P.toCode.keys()) for (const d of [w, "@" + w]) assert.throws(ghep(d, null), /Dòng 3\b/, d);      // quên --goi / forgot --goi
+});
+test("có @ ở đầu hay không đều là một lệnh; @ rồi chữ số luôn là mã", () => {
+  for (const [w, k] of P.toCode) for (const d of [w, "@" + w, k]) assert.equal(G.toNeutral(`  ${d}.1 2  # @x`, P), `  ${k}.1 2  # @x`);
+  const vi = G.loadPack(read("goi/vi-mau.json"));
+  assert.equal(G.toNeutral("@hàm a 2".normalize("NFD"), vi), "@0:1 a 2");
+  assert.equal(G.fromNeutral("@32 0", vi), "lấy 0");      // gói khác in ra như cũ / other packs print as before
 });
 
 // ---- Từng ô một / every cell ----
@@ -76,7 +82,7 @@ test("từng lệnh: viết bằng từ gọn ghép ra đúng byte lệnh và c�
     assert.ok(!o.imm || ARG[o.imm] || o.imm === "z" || o.imm === "zz", `thiếu toán hạng mẫu cho ${o.at} (${o.imm})`);
     const body = o.imm === "bt" ? [line, "@11"] : o.ref === "else" ? ["@4 64", line, "@11"] : o.ref === "end" ? ["@2 64", line] : [line];
     const neutral = [...head, ...body, "@11"].join("\n"), gon = G.fromNeutral(neutral, P);
-    assert.doesNotMatch(gon, /@/);
+    assert.doesNotMatch(gon, /@\d/);
     assert.equal(G.toNeutral(gon, P), neutral);
     const r = assemble(G.toNeutral(gon, P)), at = head.length + body.indexOf(line) + 1;
     same(r.bytes, assemble(neutral).bytes, o.at);
@@ -86,7 +92,7 @@ test("từng lệnh: viết bằng từ gọn ghép ra đúng byte lệnh và c�
 });
 test("từng khai báo: đổi qua đổi về không mất chữ nào", () => {
   for (const k of G.DIRECTIVE_KEYS) {
-    assert.equal(G.fromNeutral(k + " 1 2", P), RAW.ma[k] + " 1 2");
+    assert.equal(G.fromNeutral(k + " 1 2", P), "@" + RAW.ma[k] + " 1 2");
     assert.equal(G.toNeutral(RAW.ma[k] + " 1 2", P), k + " 1 2");
   }
 });
@@ -109,14 +115,14 @@ test("mọi bài mẫu, thư viện và bài thử .lenh: đổi sang gọn, đ�
     const src = NEED[f] ? join({ name: f, text: (STUB[f] || "") + read(f) }, NEED[f].map(n => ({ name: n, text: read(n) }))).text : read(f);
     const want = assemble(src).bytes, neutral = disassemble(want);
     const gon = neutral.split("\n").map(l => KEEP.test(l) ? (kept++, l) : G.fromNeutral(l, P)).join("\n");
-    for (const l of gon.split("\n")) assert.ok(!/^\s*@/.test(l) || KEEP.test(l), `${f}: ${l}`);
+    for (const l of gon.split("\n")) assert.ok(!/^\s*@\d/.test(l) || KEEP.test(l), `${f}: ${l}`);
     same(assemble(G.toNeutral(gon, P)).bytes, want, f);
     bytes += want.length;
   }
   t.diagnostic(`${files.length} tệp, ${bytes} byte khớp; ${kept} dòng giữ dạng số`);
 });
 test("bài cộng viết tay bằng ký hiệu gọn ra đúng 44 byte và chạy 2 + 3 = 5", () => {
-  const b = assemble(G.toNeutral("f cộng 2\nl.g 0\nl.g 1\nn32.+\nend\n", P)).bytes;
+  const b = assemble(G.toNeutral("@f cộng 2\n@l.g 0\n@l.g 1\n@n32.+\n@end\n", P)).bytes;
   assert.equal(b.length, 44);
   same(b, assemble(read("vi-du/cong.lenh")).bytes);
   assert.equal(new WebAssembly.Instance(new WebAssembly.Module(b)).exports["cộng"](2, 3), 5);

@@ -119,13 +119,13 @@ local.set 3   21 03   00100001 00000011   @33 3
 ## Ký hiệu gọn / Compact symbols
 
 ```
-f tinh_toan 2   @0:1 tinh_toan 2
-l.g 0           @32 0
-l.g 1           @32 1
-n32.+           @106
-n32.c 2         @65 2
-n32.*           @108
-end             @11
+@f - 2      @0:1 - 2
+@l.g 0      @32 0
+@l.g 1      @32 1
+@n32.+      @106
+@n32.c 2    @65 2
+@n32.*      @108
+@end        @11
 ```
 
 [437 lệnh / instructions](goi-gon/BANG.md)

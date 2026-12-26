@@ -52,6 +52,6 @@ Gói tên đổi chữ của lệnh; lời giải thích nghĩa của lệnh là
 
 ## Giới hạn hiện tại
 
-- Dạng có gói viết mỗi dòng một lệnh; chỉ từ đầu dòng được dịch. Dạng `@` thì viết nhiều lệnh một dòng được.
+- Dạng có gói viết mỗi dòng một lệnh; chỉ từ đầu dòng được dịch. Khi viết bài, thêm `@` trước từ cũng được (`@cộng` = `cộng`); gói có `"dau": "@"` thì in ra kèm `@`. Dạng `@` thì viết nhiều lệnh một dòng được.
 - Toán hạng (số, tên hàm) giữ nguyên, không dịch.
 - Có hai gói mẫu: `goi/tham-chieu.json` (tên trong đặc tả WebAssembly) và `goi/vi-mau.json` (29 từ tiếng Việt lấy từ repo cũ). Gói tiếng Việt đủ 182 ô và các tiếng khác làm ở bước sau.

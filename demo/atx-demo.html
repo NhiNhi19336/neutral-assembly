@@ -1168,6 +1168,7 @@
 // Khóa "@N.a" = lệnh N với toán hạng đầu cố định là a (ví dụ @4.127 "nếu có kết quả i32", @4.64 "nếu không kết quả").
 // Mã nào gói chưa đặt tên thì vẫn hiện bằng @N. Đổi gói không đổi một bit nào của .wasm.
 // Trong dạng có gói, mỗi dòng một lệnh: chỉ từ đầu dòng được dịch, phần sau là toán hạng.
+// Viết từ có @ ở đầu cũng được (@l.g = l.g): @ rồi chữ số là mã, @ rồi chữ là từ. Gói ghi "dau": "@" thì in ra kèm @.
 (function (root) {
   "use strict";
   const BM = typeof require === "function" ? require("./bang-ma.js") : root.AtxBangMa;
@@ -1192,7 +1193,7 @@
       if (toCode.has(w)) throw new Error(`Gói "${pack.ten}": từ "${w}" bị dùng cho cả ${toCode.get(w)} và ${code}`);
       toWord.set(code, w); toCode.set(w, code);
     }
-    return { name: pack.ten || "(không tên)", toWord, toCode };
+    return { name: pack.ten || "(không tên)", dau: pack.dau === "@" ? "@" : "", toWord, toCode };
   }
 
   // Tách phần lệnh đầu dòng khỏi phần còn lại, giữ nguyên thụt lề và chú thích.
@@ -1205,8 +1206,8 @@
   function toNeutral(source, pack) {
     return source.split(/\r?\n/).map((line, i) => {
       const h = splitHead(line); if (!h) return line;
-      const head = h.head.normalize("NFC");
-      if (head.startsWith("@")) return line;
+      if (/^@\d/.test(h.head)) return line;
+      const head = h.head.normalize("NFC").replace(/^@/, "");
       // dạng dính: từ.127 (như @4.127); chọn tiền tố dài nhất có trong gói, vì từ cũng có thể chứa dấu chấm
       let word = head;
       while (!pack.toCode.has(word) && word.includes(".")) word = word.slice(0, word.lastIndexOf("."));
@@ -1233,7 +1234,7 @@
         if (k && !ops.slice(0, k).every(t => /^[+-]?\d+$/.test(t))) continue;
         const key = [code, ...ops.slice(0, k).map(t => String(BigInt(t)))].join(".");
         const w = pack.toWord.get(key);
-        if (w) { const restOps = ops.slice(k).join(" "); return h.indent + w + (restOps ? " " + restOps : "") + (tail ? (restOps ? "  " : "  ") + tail : ""); }
+        if (w) { const restOps = ops.slice(k).join(" "); return h.indent + pack.dau + w + (restOps ? " " + restOps : "") + (tail ? (restOps ? "  " : "  ") + tail : ""); }
       }
       return line;
     }).join("\n");

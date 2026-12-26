@@ -55,7 +55,7 @@ function name(op) {
   throw new Error(`Chưa có quy tắc cho / no rule for ${op.at} ${op.ref}`);
 }
 
-const pack = packSkeleton("Ký hiệu gọn / compact symbols");
+const pack = { ...packSkeleton("Ký hiệu gọn / compact symbols"), dau: "@" };
 Object.assign(pack.ma, DECL);
 for (const o of BM.OPS) pack.ma[o.at] = name(o);
 
@@ -64,7 +64,7 @@ else {
   const ref = require("../goi/tham-chieu.json").ma, nhom = new Map();
   for (const [k, w] of Object.entries(pack.ma)) {
     const n = k.startsWith("@0:") ? "Khai báo / Declarations" : (w.match(/^([nf]\d+(x\d+)?|v)(?=\.)/) || ["Lệnh chung / General"])[0];
-    nhom.set(n, (nhom.get(n) || "") + `${w.padEnd(22)}${k.padEnd(10)}${ref[k]}\n`);
+    nhom.set(n, (nhom.get(n) || "") + `${("@" + w).padEnd(22)}${k.padEnd(10)}${ref[k]}\n`);
   }
   process.stdout.write(`# Bảng ký hiệu gọn / Compact symbol table\n\n${BM.OPS.length} lệnh / instructions, ${Object.keys(DECL).length} khai báo / declarations.\n`
     + [...nhom].map(([n, t]) => `\n## ${n}\n\n\`\`\`\n${t}\`\`\`\n`).join(""));
