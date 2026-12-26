@@ -2,6 +2,7 @@
 
 [![ARM64 trên chip thật](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/arm64-chip.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/arm64-chip.yml)
 [![x86-64 trên Linux và Windows](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/x86-64.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/x86-64.yml)
+[![RISC-V trên qemu, chưa có SIMD](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/riscv64.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/riscv64.yml)
 [![macOS](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/macos.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/macos.yml)
 [![Chạy ở đâu](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/chay-o-dau.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/chay-o-dau.yml)
 [![Verilog](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/verilog.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/verilog.yml)
