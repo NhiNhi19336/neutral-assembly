@@ -124,6 +124,31 @@ test("mọi mã lệnh: ghép ra .wasm mà WebAssembly của Node xác nhận h�
 test("mọi mã lệnh: ghép -> tách -> ghép lại ra đúng từng byte", () => {
   for (const op of BM.OPS) roundTrip(moduleFor(op));
 });
+// WABT là bộ công cụ WebAssembly chính thức, viết độc lập với repo này: nó phải nhận mọi mô-đun, đọc mỗi byte ra đúng tên
+// lệnh trong bảng mã, và dịch chữ của nó ngược lại ra đúng byte phần mã. Không có WABT thì bỏ qua.
+// WABT is independent of this repo: it must accept every module, read each opcode as the name in our table, and turn its own
+// text back into the same code bytes. Skipped without WABT.
+test("WABT: 437 mã đọc ra đúng tên, mọi mô-đun hợp lệ, dịch ngược lại đúng byte / WABT agrees on all 437 opcodes and every sample", t => {
+  const cp = require("child_process"), os = require("os");
+  if (["wasm-validate", "wasm2wat", "wat2wasm"].some(c => cp.spawnSync(c, ["--version"]).status !== 0)) return t.skip("chưa cài WABT / WABT not installed");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "atx-wabt-")), f = n => path.join(dir, n);
+  const tool = (c, ...a) => { const r = cp.spawnSync(c, a, { encoding: "utf8", maxBuffer: 1 << 28 }); assert.equal(r.status, 0, `${c}: ${r.stderr}`); return r.stdout; };
+  const code = u => { for (let p = 8; p < u.length;) { const id = u[p++]; let n = 0, s = 0, y; do { y = u[p++]; n |= (y & 127) << s; s += 7; } while (y & 128); if (id === 10) return Buffer.from(u.subarray(p, p + n)); p += n; } return Buffer.alloc(0); };
+  const check = (bytes, what) => {
+    fs.writeFileSync(f("a.wasm"), bytes); tool("wasm-validate", f("a.wasm"));
+    const wat = tool("wasm2wat", f("a.wasm")); fs.writeFileSync(f("a.wat"), wat); tool("wat2wasm", f("a.wat"), "-o", f("b.wasm"));
+    assert.equal(Buffer.compare(code(bytes), code(fs.readFileSync(f("b.wasm")))), 0, what); return wat;
+  };
+  const words = wat => new Set(wat.split(/[\s()]+/));
+  try {
+    for (const op of BM.OPS) assert.ok(words(check(assemble(moduleFor(op)).bytes, op.at)).has(op.ref), `${op.at}: WABT không đọc ra / does not read ${op.ref}`);
+    let n = 0;
+    for (const d of ["vi-du", "tests/arm64", "luong-tu", "giai-ma", "verilog/bai"]) for (const x of fs.readdirSync(path.join(ROOT, d)).filter(x => x.endsWith(".lenh"))) { check(assemble(read(d + "/" + x)).bytes, x); n++; }
+    // bảng cố ý sai phải bị bắt: đổi i32.add thành i32.sub / a wrong table must be caught
+    assert.ok(!words(check(assemble(moduleFor(BM.BY_CODE.get(107))).bytes, "")).has(BM.BY_CODE.get(106).ref));
+    t.diagnostic(`437 mã, ${n} chương trình / programs`);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
 
 // ---------- 3. Bài mẫu chạy đúng ----------
 test("bài mẫu: cộng (dạng cũ) ra đúng 44 byte như tang4.js viết tay của repo cũ", () => {

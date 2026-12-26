@@ -61,8 +61,8 @@ The ARM64 count is lower because a run stops at a trap and the counter adds only
 
 ## Not checked / Chưa kiểm
 
-- `alloc`: the case where an allocation ends exactly at 2^32 bytes needs 4 GiB of memory.
-- `io`: the read-error path (code 3) and short writes, because Node never produces them.
+- Checked since 26 Dec 2026 in `tests/lib-bien.test.js`, on Node only: `alloc` at the 4 GiB edge (a block ending exactly at 2^32 is refused, one ending 16 bytes earlier works), and `io` read errors (code 3) and short writes, with a fake JS host.
+  Đã kiểm từ 26/12/2026, chỉ trên Node: `alloc` ở mép 4 GiB, `io` đọc lỗi (mã 3) và ghi thiếu, bằng máy chủ JS giả.
 - x86-64 ran only on Linux. The Windows `.exe` path of the library was not run.
 - `big`: one deliberate break was not caught, the extra top bit `H` in `divmod`. It turned out it can never be 1: before each shift the remainder is at most `a >> 1`, below 2^(w-1). The guard is kept because it is harmless; a test cannot catch its removal.
 - Wasmtime and browsers: not run. Termux, Raspberry Pi and 16K/64K pages: not run.

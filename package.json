@@ -7,7 +7,7 @@
   "private": true,
   "bin": { "lenh": "lenh.js" },
   "scripts": {
-    "test": "node --test tests/thu.test.js tests/nghia.test.js tests/chay-2.test.js tests/simd.test.js tests/wasi.test.js tests/arm64.test.js tests/x64.test.js tests/lib.test.js tests/chip.test.js tests/luong-tu.test.js tests/giai-ma.test.js tests/verilog.test.js tests/hien-thi.test.js",
+    "test": "node --test tests/thu.test.js tests/nghia.test.js tests/chay-2.test.js tests/simd.test.js tests/wasi.test.js tests/arm64.test.js tests/x64.test.js tests/lib.test.js tests/chip.test.js tests/luong-tu.test.js tests/luong-tu-do.test.js tests/giai-ma.test.js tests/verilog.test.js tests/hien-thi.test.js tests/du-an-phu-may.test.js tests/lib-bien.test.js",
     "doi-chieu": "node tools/doi-chieu-dac-ta.js",
     "bang-ma": "node tools/tao-bang-ma.js > docs/BANG-MA.md",
     "simd-x64": "node tools/tao-simd-x64.js > docs/X64-SIMD.md",

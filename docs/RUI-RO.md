@@ -277,7 +277,7 @@ Ba bài WASI của ARM64 hỏng khi máy không có qemu (chỉ có bộ giả l
 - Trang demo `atx-demo.html` đã chạy trên trình duyệt thật trên Windows (ảnh chụp ngày 15/12/2026): mã và bảng byte hiện đúng, bài `xin-chao-wasi.lenh` bấm chạy in "Xin chào, @_x!" và báo `_start` kết thúc, mã thoát 0. Các bài khác trên trình duyệt thật chưa xác nhận. Máy dựng không có trình duyệt nên không tự kiểm được.
 - Bản ARM64 (số nguyên, số thực, bảng hàm, bộ nhớ khối, 46 hàm WASI) đã chạy trên qemu-aarch64 (cả mô hình Cortex-A53), bộ giả lập tự viết và một loại chip ARM64 thật: máy chủ ARM64 của GitHub, lõi Arm Neoverse N2, ngày 15/12/2026, 0 hỏng, 11 942 lần chạy tệp ELF khớp ([lần chạy](https://github.com/NhiNhi19336/neutral-assembly/actions/runs/49595833594)). Workflow `.github/workflows/arm64-chip.yml` chạy lại mỗi lần đẩy. Android thật (seccomp, Termux), Raspberry Pi, nhân trang 16K, 64K chưa thử. SIMD sang NEON có đủ 236 lệnh. WASI trên ARM64 mới so với Node; ổ cắm chưa chạy trên ổ cắm thật.
 - Bộ giả lập ARM64 có số nguyên, số thực vô hướng, NEON số nguyên và số thực, và 41 lời gọi hệ thống; phần NEON chỉ đối chiếu với qemu; phần số nguyên đối chiếu với x86-64 thật, phần số thực chỉ đối chiếu với qemu (chưa có mốc thứ ba).
-- Chưa đối chiếu chéo với WABT (`wat2wasm`, `wasm-validate`): việc cài WABT trên máy dựng bị chặn. Đối chiếu hiện dựa vào đặc tả và bộ kiểm của V8.
+- Đã đối chiếu chéo với WABT 1.0.34 (26/12/2026, mục 24): 437 mã đọc ra đúng tên. WABT ghi đoạn phần tử dạng 6, 7 thành dạng ngắn hơn 2, 3 (cùng nghĩa), nên chỉ so phần mã từng byte.
 - Tệp `.wasm` lạ (không do `ghep.js` sinh) khi tách rồi ghép lại có thể gộp biến cục bộ khác nhóm: đúng nghĩa nhưng không chắc giống từng byte.
 - Phép so `f32.convert_i64` tránh ca làm tròn hai lần trong cách tính tham chiếu; ca đó chưa có phép so riêng.
 - Các đề xuất mới hơn 2.0 (SIMD nới lỏng, ngoại lệ, gọi đuôi, GC, nhiều bộ nhớ) chưa có.
@@ -365,3 +365,17 @@ Chưa kiểm: UDP (cờ cắt cụt `ro_flags`), IPv6, mạng ngoài máy, Windo
 | Không có tương đương trên Windows (chế độ chặn, tín hiệu, ổ cắm không có `ws2_32`) | Trả errno chuẩn: 52, 57, 58; `proc_raise` 2, 3, 9, 15 thoát mã 1 | Ghi rõ ở `docs/X64.md` |
 
 Chưa kiểm: Windows thật (lỗi thật của `ReadFile`/`WriteFile` trên ống, cửa sổ lệnh, `GetFileType` với tay cầm chuyển hướng); thư mục mở sẵn và ổ cắm thật trên Windows chưa làm.
+
+## 24. Đo và nhiễu cho luong-tu/, dự án phụ ra mã máy, đối chiếu WABT, chỗ biên của lib/ (26/12/2026)
+
+| Rủi ro | Cách kiểm | Kết quả |
+|---|---|---|
+| Bản @_x và bản JS cùng hiểu sai vật lý nên vẫn khớp nhau | Lớp thứ hai không dùng quỹ đạo: ma trận mật độ tính đúng, so với trung bình 20 000 lần chạy; thêm hai mốc tính tay e^(-t/T1), e^(-t/T2) | Khớp trong 5 độ lệch chuẩn |
+| Lỗi kinh điển của quỹ đạo lượng tử: lần không rơi thì để nguyên trạng thái | Cố ý làm sai đúng chỗ đó | Cả hai lớp đều bắt được |
+| Chuẩn hóa chia cho 0 khi nhánh có xác suất 0 (đo trạng thái chắc chắn, γ = 1) | So `u·(m0 + m1) < m1` với tổng tính riêng từng nửa, nên nhánh khối lượng 0 không bao giờ được chọn; thử 200 lần ở biên | Không ra NaN, đúng trạng thái |
+| Hàm mới làm đổi kết quả hàm cũ của luong-tu/ | Chỉ thêm ở cuối tệp, không sửa dòng mã cũ; 19 bài cũ chạy lại | Qua |
+| Dịch ra mã máy làm lệch số thực | 5 140 lệnh gọi so từng bit trên x86-64, qemu, bộ giả lập | Khớp; bản cố ý hỏng bị báo |
+| Bảng mã sai mà vẫn tự khớp vì cùng một nguồn | WABT (viết độc lập) đọc từng mã ra tên và dịch ngược lại phần mã | 437/437 tên khớp; phần mã của 34 chương trình khớp từng byte |
+| Máy chủ WASI ghi thiếu hay đọc lỗi, Node không bao giờ gây ra | Máy chủ giả bằng JS: nhận 1, 7, 4 999 byte mỗi lần, lỗi giữa chừng, nhận 0 byte | Đúng; 3 bản hỏng bị bắt |
+
+Còn chưa kiểm ở bước này: chip ARM64 thật (chờ `du-an-phu.yml` chạy trên GitHub); chỗ biên của lib/ trên mã máy ARM64, x86-64; nhiễu có nhiệt độ.

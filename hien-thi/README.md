@@ -83,6 +83,6 @@ The sample page `game.html` (not in this repo) is 48 687 bytes; most of it is th
 ## Chưa kiểm / not checked yet
 
 - Chưa mở `life.html` trên trình duyệt thật; vỏ chỉ mới chạy với canvas giả trong Node. / Not yet opened in a real browser.
-- Chưa chạy đường 2 trên Termux thật, chưa chạy trên runtime khác ngoài Node, chưa dịch ra ARM64 / x86-64.
+- Chưa chạy đường 2 trên Termux thật, chưa chạy trên runtime khác ngoài Node. Dịch ra x86-64 và ARM64 thì chữ in ra giống Node từng byte (`tests/du-an-phu-may.test.js`). / Compiled to x86-64 and ARM64, path 2 prints the same bytes as Node.
 - `keyCode` đã cũ nhưng trình duyệt vẫn hỗ trợ; vỏ chép cả khung mỗi lần, chưa bỏ qua khung không đổi.
   `keyCode` is deprecated but still supported; the shell copies the whole frame every time.

@@ -41,7 +41,9 @@ node --test tests/giai-ma.test.js      # cũng chạy trong npm test và npm run
 ## Chưa kiểm / Not checked yet
 
 - Chỉ là lỗi bit trên mã, chưa có lỗi đo (nhiều vòng đo, ghép cặp 2D theo thời gian), chưa có nhiễu thật hay dữ liệu thật.
-- Chưa có ghép cặp tổng quát (blossom) hay union-find; chưa chạy trên ARM64, x86-64, Verilog.
+- Chưa có ghép cặp tổng quát (blossom) hay union-find. / No general matching (blossom) or union-find yet.
+  Trên x86-64 (chạy thẳng), ARM64 (qemu, bộ giả lập) và lõi Verilog (mô phỏng Icarus): khớp Node, xem `tests/du-an-phu-may.test.js`. Chưa đo tốc độ.
+  Matches Node on x86-64, ARM64 (qemu, emulator) and the simulated Verilog core; speed not measured.
 
 ## Nguồn / Sources
 
