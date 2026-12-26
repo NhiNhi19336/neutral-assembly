@@ -40,6 +40,9 @@ Cần Node 18+; bài ARM64 và x86-64 cần thêm `clang` và `ld.lld`. / Node 1
 - 26/12: bản thử `gpu/` (`gpu/README.md`): dịch một hàm @_x chạy thẳng (24 mã, i32 và f32) ra WGSL, trang `gpu/cong-mang.html` cộng hai mảng trên GPU và so với CPU. Mới chạy trên GPU giả lập, chưa có card thật.
   26 Dec: the `gpu/` trial translates one straight-line @_x function to WGSL; only run on software GPUs so far.
 
+- 26/12: dự án phụ `soi-tep/` (`soi-tep/README.md`): soi tệp `.wasm` lạ mà không chạy, 8 dấu hiệu có nguồn và tỉ lệ báo trên 133 gói npm. Còn: mã băm viết gọn trong vòng lặp, component, GC; firmware và `.exe` ngoài phạm vi.
+  26 Dec: side project `soi-tep/`: inspects an unknown `.wasm` without running it; 8 sourced findings with measured rates on harmless files.
+
 ## Còn lại / Still open
 
 Theo thứ tự nên làm / roughly in order:

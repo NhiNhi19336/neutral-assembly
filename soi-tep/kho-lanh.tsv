@@ -1,0 +1,286 @@
+nua	goi	tep	sha256	byte	ham	dau
+hieuChinh	ywasm@0.28.2	package/ywasm_bg.wasm	e070983e84325ec3d6f467c4d748d10d921459244cb3f3c7d818fbbff4ef130b	1006644	1377	
+hieuChinh	yoga-wasm-web@0.3.3	package/dist/yoga.wasm	47fb4f81d274932184cd19c75ed34f902d13f0519301590789a37f7077977e27	88658	219	matTen
+hieuChinh	xxhash-wasm@1.1.0	package/workerd/xxhash.wasm	70c5a91a447af44fa45f11a7d707d1850ecc44f20d5deea58cdd3bfb33213c2a	3105	10	
+hieuChinh	webp-wasm@1.0.6	package/webp_node_enc.wasm	86ad63e3a82b3011a55779264042152bc37c99360ef9140dd8eed543b35c080a	298327	224	matTen
+hieuChinh	webp-wasm@1.0.6	package/webp_node_dec.wasm	5b8c98c0eaabc876b01f10d35edb5f384c53bc3a3a57fba9440d03c42fb41b43	148687	171	matTen
+hieuChinh	web-tree-sitter@0.27.3	package/web-tree-sitter.wasm	b64cf74c14a04c90fd4fc8a343632fd25a29ef9d91ae0ada0fe3eaf80cdcd658	212756	282	khoiDong
+hieuChinh	web-tree-sitter@0.27.3	package/debug/web-tree-sitter.wasm	2d8cd8dc1cb0dbc1005122e6dfcbffb8e57aa87ceabe26561beddbfc7073a5c0	848024	768	khoiDong
+hieuChinh	web-ifc@0.0.81	package/web-ifc.wasm	401f95450d584a8ccacfa7f59572c520e92c87cac3c5842479a7af2a9ecb7569	1721836	1921	
+hieuChinh	web-ifc@0.0.81	package/web-ifc-node.wasm	6636f2668572fa70a434b3720feb47bd87b0bf773007821df851f5575af5145e	1649114	1688	matTen
+hieuChinh	web-ifc@0.0.81	package/web-ifc-mt.wasm	f84c21e636abb5ed6cb7d760ddc49bc2e6481c612691f07c9f15cd0b89746a5f	1685289	1767	khoiDong,matTen
+hieuChinh	wasm-vips@0.0.20	package/lib/vips.wasm	a057b101e3f3796146fb7bcacb63903d3b42dc783d187deeaecdca2dfc9b4349	4932574	9007	tron-bit,xor-tai-cho,khoi-mo,khoiDong
+hieuChinh	wasm-vips@0.0.20	package/lib/vips-resvg.wasm	5aeb905604eb855492b04794019c2956549a07fad2721690b7740735bca4fa67	1193277	2612	xor-tai-cho,khoiDong
+hieuChinh	wasm-vips@0.0.20	package/lib/vips-jxl.wasm	4f90280eae1125ab2d0d6758829f5b8ab251c0a8c53eabd7cbc5d88d84e19151	1762450	1656	chay-js,khoiDong
+hieuChinh	wasm-vips@0.0.20	package/lib/vips-heif.wasm	4fec007c584a40b2960217a8ebd0242c470ecf34209d1e312b454ed1b3a52ad3	3572049	5016	khoiDong
+hieuChinh	wasm-flate@1.0.2-browser	package/wasm_flate_bg.wasm	ac117124a64442a4edce59ac6d8b74d50834affd03254734f2e2cd4e4826d760	161047	541	
+hieuChinh	wa-sqlite@1.0.0	package/dist/wa-sqlite.wasm	5384bc7d80d7981c2516f3ad6b02d886629985d178e5037e765d655f440bbf9f	558343	1591	matTen
+hieuChinh	wa-sqlite@1.0.0	package/dist/wa-sqlite-async.wasm	91376096fe56ddd9594db83074704f08fc2566edea2cb121aa624f72a67a86b5	1139398	1595	matTen
+hieuChinh	vscode-oniguruma@2.0.1	package/release/onig.wasm	76ebc1f0d87b2e7449a45ff3cd1a1546a9f05f54bdac44ee03e8a2b8348897be	473151	227	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-zig.wasm	59cc4531aa661e2de4c5bc04e4045b6bdd5d2bfa75045cbda5f673102d140eef	690754	5	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-yaml.wasm	5dea7cfff83d41d8f87fb8e434e1a5b292c0d670bfcdc42cb2af420ef490dde5	182936	123	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-vue.wasm	6244521bb3fb60f34ce5f677f2af81facb2c38691193985ca5fa85e1b6f29250	23895	14	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-typescript.wasm	8515404dceed38e1ed86aa34b09fcf3379fff1b4ff9dd3967bcd6d1eb5ac3d8f	2342690	20	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-tsx.wasm	6aa3b2c70e76f5d48eafef1093e9c4de383e13f2fdde2f4e9b98a378f6a8f1b6	2411272	22	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-toml.wasm	7849ac8ce9d10a4684ca189ea8ad3654c20c38acb2d674a014a164398cbd37a2	25436	10	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-tlaplus.wasm	72a07f94b0bc88b9123a6e41058e37ab9ca70d84a03b79511b25af7f435129b5	4878724	33	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-systemrdl.wasm	09129542bbea6d19aa33b54f93bae2b41128144970be13ce09af6697146c4527	82495	5	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-swift.wasm	41c4fdb2249a3aa6d87eed0d383081ff09725c2248b4977043a43825980ffcc7	3147876	25	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-solidity.wasm	160745e470f234cae903a9ba445d19e758d0b02e1197401fc765976c6254d2b6	423940	5	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-scala.wasm	160cfbb8ff7220886e99ed9699abceb6d837b4cd28993b9282c7f445a0554abd	215264	15	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-rust.wasm	4409921a70d0aa5bec7d1d7ce809a557a8ee1cf6ace901e3ac6a76e62cfea903	818756	15	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-ruby.wasm	93a5022855314cdb45458c7bb026a24a0ebc3a5ff6439e542e881f14dfa13a39	2106447	15	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-rescript.wasm	ae18d46336768b6c0eea07eb0b003408848766b3b67df1d807b40cbd93017bda	677948	16	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-ql.wasm	836b2a51f6b2b4605ef7bfa908b978fed0fe838afb4eabaa9451552f12e953c1	544940	4	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-python.wasm	9056d0fb0c337810d019fae350e8167786119da98f0f282aceae7ab89ee8253b	476105	23	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-php.wasm	55bb617b6f01e14bab997861f0b20a2420cf6ba3199ffeb295b9ec398966d8a3	812594	19	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-ocaml.wasm	60849b6320ee956233d77b017c65c45660e507d03ae70aa1bd5783458e2e9e18	5018068	24	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-objc.wasm	7c1b5bfdca7e64b6c63b6040bb7ba0afc347df116f9030ca32f8535d7377f6ff	7708264	9	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-lua.wasm	75ef809136d610068c5b2135741d89f5df62690a3d55169203351cb7cc85727d	43539	14	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-kotlin.wasm	b5cb00c8d06ed0f10f1dbe497205b437809d7e87db1f638721a8cfb30e044449	4052705	18	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-json.wasm	fdb5219abe058369e16897aaa11eecf47ef4f546752c3ddbac339cdd89e1e667	5961	4	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-javascript.wasm	63812b9e275d26851264734868d27a1656bd44a2ef6eb3e85e6b03728c595ab5	647334	23	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-java.wasm	637aac4415fb39a211a4f4292d63c66b5ce9c32fa2cd35464af4f681d91b9a1f	430239	9	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-html.wasm	11b3405c1543fb012f5ed7f8ee73125076dce8b168301e1e787e4c717da6b456	18468	19	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-go.wasm	9963ca89b616eaf04b08a43bc1fb0f07b85395bec313330851f1f1ead2f755b6	235957	6	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-embedded_template.wasm	68584527f712dbf2cc39776c56980c08516991f184a4a17bb67c2f436f0fc373	5124	4	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-elm.wasm	962b8668a0e16a6fb1fe232ba3e07ba4537a6b72c47293fddea0f6ea6ff9912e	148886	137	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-elixir.wasm	82e91b9759ddca30d8978ebbfa8e347b4451b64c931f9ae62112e6db9b8fac20	1617756	22	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-elisp.wasm	deedb03ccf150329ddfcc4ed92861c235bbae6f9692be6b93cac71617a4d42ab	53740	5	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-dart.wasm	7f5364e4256cf7e55efd01dd52421ef2663caa8061b82659b7e4bf61064545ec	984666	11	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-css.wasm	5fc615467b1b98420ed7517e5bf9e1f88468132dd903d842dfb13714f6a1cb0c	98133	13	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-cpp.wasm	f6afdf53bfd6de76557bb7edb624a3a3869e14d9a83b78433f93617ecee42527	4662978	35	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-c_sharp.wasm	6266a7e32d68a3459104d994dc848df15d5672b0ea8e86d327274b694f8e6991	3978594	11	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-c.wasm	056b25072382f72deee2c64ec238ffc4bb8cf42844ef21502c0e70f03a8a0d66	792959	11	
+hieuChinh	tree-sitter-wasms@0.1.13	package/out/tree-sitter-bash.wasm	807dcdb1380a59befb112ed8fbd3d3872c7fadaf5903a769282b50973b30696d	1400214	23	
+hieuChinh	tiny-secp256k1@2.2.5	package/lib/secp256k1.wasm	d5238297a4dc75c761f0cf0057d3f55e014ea84992d935869a46ad4f0df31ada	1242474	69	tron-bit,khoi-mo
+hieuChinh	three@0.188.0	package/examples/jsm/libs/draco/gltf/draco_decoder.wasm	a680d927bed9cb864ddbd63521868891af2bfbe755092761b4837487618df8ac	192420	433	matTen
+hieuChinh	three@0.188.0	package/examples/jsm/libs/draco/draco_decoder.wasm	c55a594e8ffd18426d36b27fea9618af3df5e173640a3e56d46f09d76f0574f2	285747	515	matTen
+hieuChinh	three@0.188.0	package/examples/jsm/libs/basis/basis_transcoder.wasm	6cf17dc889352c42e9acf8897107978d127005fe3386c36a0e3845e27967630a	527333	256	matTen
+hieuChinh	tesseract.js-core@6.1.2	package/tesseract-core.wasm	740f7e466a2f026e1f1e54a2e0d9957e386d8166110d1290224abd3d08986106	3468788	4075	xor-tai-cho,matTen
+hieuChinh	tesseract.js-core@6.1.2	package/tesseract-core-simd.wasm	ca11ee92a02023e4f5083eefd0966fb83b297416da54e997b9f6ce445f719c9b	3469078	4075	xor-tai-cho,matTen
+hieuChinh	tesseract.js-core@6.1.2	package/tesseract-core-simd-lstm.wasm	187d76742dfc0d8929f0b49a619f145bb6370730776c7bd0d3e20c6b2098808d	2871377	3628	xor-tai-cho,matTen
+hieuChinh	tesseract.js-core@6.1.2	package/tesseract-core-lstm.wasm	220e2e87551edccb85519796a170469f8ab2a8055216789e3b8b1ada18b7bc2b	2871085	3628	xor-tai-cho,matTen
+hieuChinh	sql.js@1.17.0	package/dist/sql-wasm.wasm	6918fd54c1192011b85af0365a819411285bb5579b9ae6a7308778a1750a2765	688280	1970	matTen
+hieuChinh	sql.js@1.17.0	package/dist/sql-wasm-debug.wasm	63bdbac8c164b610163bc7bef41d8bd96b07688e98b58fb3463e9e21eb558f1d	770636	2218	
+hieuChinh	source-map@0.8.0	package/lib/mappings.wasm	37cefcf2a41eb27127de929980441657b7443c3fecfe7adeb69b1eb2e45e2abe	48526	67	
+hieuChinh	scrypt-wasm@0.1.1	package/scrypt_wasm_bg.wasm	fcd06e74754d2f995bebbc54299a32279e739b4987674d26075e0a0c63ef6721	53347	115	tron-bit,xor-tai-cho
+hieuChinh	satori@0.67.1	package/layout.wasm	8294b973ccd6ee2c36776e1d3b2bb65ac327affea460c82218bb792c90cdda47	1183931	1982	web-giau
+hieuChinh	ruby-3_2-wasm-wasi@2.3.0	package/dist/ruby.wasm	d550879623e271a8d3f47a1d0183f306357008e7901c4ebf099b2a8f8dc316d2	14788871	16706	chay-js,tron-bit,xor-tai-cho
+hieuChinh	ruby-3_2-wasm-wasi@2.3.0	package/dist/ruby.debug+stdlib.wasm	8cca1db8656163ff8ad623f647ea4b56e71d037499cfd6dcb50b481012bf8bc0	48358108	16706	chay-js,tron-bit,xor-tai-cho,web-giau,khoi-mo
+hieuChinh	ruby-3_2-wasm-wasi@2.3.0	package/dist/ruby+stdlib.wasm	040d447e6c4f52c63f3bc925e64201db173f1f2a19fa0cd499fe91f57684171f	31618539	16706	chay-js,tron-bit,xor-tai-cho,web-giau,khoi-mo
+hieuChinh	pyodide@314.0.8	package/pyodide.asm.wasm	e14d49ceca9b4a0e274ea918f3a898de2d3880b6e5573a6cfe1a2267ecc70329	9597892	16959	chay-js,tron-bit,web-giau
+hieuChinh	php-wasm@0.2.0	package/680a122bfdab5d7d3e949a54f8e97cc99bc7b305.wasm	e1a416ef223923fc0b472e7967adec01e639cc1be8940f0fda70c2a8ffc05eb4	16153042	13271	chay-js
+hieuChinh	php-wasm@0.2.0	package/6733ae879e026f8b36961884052b87de4def4e15.wasm	7da04fb61f9be008c79eb1eee385dab5ed3d3702f7bed07dd65fd82ba3bf3729	12868946	11368	chay-js
+hieuChinh	php-wasm@0.2.0	package/65786cdc80e7db09baff2c52e788bd270d8fdf51.wasm	fc79144c23e4d6999f89ff1aa5af617e38290d6ee89138ca362672d3f0cfff32	11238431	10319	chay-js
+hieuChinh	php-wasm@0.2.0	package/5840bf8b8c2fdd088bf166046c29f540f1332bb5.wasm	a28dc3db8c3435908934280d0a4d99b6f2ec52fc810e3aeb1c77349a8bd2133d	12370956	10969	chay-js
+hieuChinh	php-wasm@0.2.0	package/48514e92b9e34a0f473b6546e54ae4cc92c0db9e.wasm	a26dbd7decb7004096387a24ca25c1b85f43bb99617c4c62a6c202a0cbc929ed	12047036	10772	chay-js
+hieuChinh	php-wasm@0.2.0	package/1b0372a2c42bfce11af8ba65b5cf84b7ef4c15ee.wasm	c05f0ca6676b1a81e00da0fc0008f3b5e31ba07ba0599ed963c0d7ec1121f32b	12222482	11067	chay-js
+hieuChinh	pdfjs-dist@6.5.438	package/wasm/quickjs-eval.wasm	7bcacc9f22cacf7e9b23866d2a6d1639693d40c7f144e41b7c69ed37ba9cbe8f	469105	1229	matTen
+hieuChinh	pdfjs-dist@6.5.438	package/wasm/qcms_bg.wasm	663d86126d5f5fcb1c61490f94353e2a8375660b8c5498ab3ebab5a34b08800e	96589	141	
+hieuChinh	pdfjs-dist@6.5.438	package/wasm/openjpeg.wasm	7ea4b2b04613370ad4e9c1162da750cc88b4b176eac0d0c164b3caff23fc0a46	220817	192	matTen
+hieuChinh	pdfjs-dist@6.5.438	package/wasm/jbig2.wasm	466f45c2a61a698152fb5400c27e56ff2ceb73dcb71fde3fc366a502308eaab0	103671	119	xor-tai-cho,matTen
+hieuChinh	opus-recorder@8.0.5	package/dist/decoderWorker.min.wasm	cd1d29c43b3fa05719c3d024ed9b9f1528be92415bd6d39d413b262a61d1891f	149534	93	matTen
+hieuChinh	opencascade.js@1.1.1	package/dist/opencascade.wasm.wasm	6cc2f3fa1611d32ad7563f7092aa1bf58741124302630cef7d21561ecd7b7284	65864037	82541	matTen
+hieuChinh	onnxruntime-web@1.31.1	package/dist/ort-wasm-simd-threaded.wasm	4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d	14848852	17733	khoiDong,matTen
+hieuChinh	onnxruntime-web@1.31.1	package/dist/ort-wasm-simd-threaded.jspi.wasm	b89a3efceeb6df2ba29a66fef59f48fd7b7c22a62af54c3cfe05e63863a07fd5	17920659	16346	chay-js,khoiDong
+hieuChinh	onnxruntime-web@1.31.1	package/dist/ort-wasm-simd-threaded.jsep.wasm	5ab8361783822d02a57d1e97cf2514bceb451a628f2b29ae0d7b6e618201ff8f	29520971	18677	khoiDong,matTen
+hieuChinh	onnxruntime-web@1.31.1	package/dist/ort-wasm-simd-threaded.asyncify.wasm	ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec	28747738	16083	khoiDong,matTen
+hieuChinh	ogv@1.9.0	package/dist/ogv-demuxer-webm-wasm.wasm	d55b525bf960f9bbbdf6570fa455a482da6deed2be4fc32b89fc89fc0ae68b60	42947	53	matTen
+hieuChinh	ogv@1.9.0	package/dist/ogv-demuxer-ogg-wasm.wasm	b0d8a51bfcd9f0bb8fbb787aa14fe6f1483f06ac7444ee09a179ce3c196774c9	37699	106	matTen
+hieuChinh	ogv@1.9.0	package/dist/ogv-decoder-video-vp9-wasm.wasm	79efca8f980458be2abadfc0531a17036326685102ba281f172e2c9eb683bdcb	230038	261	matTen
+hieuChinh	ogv@1.9.0	package/dist/ogv-decoder-video-vp9-simd-wasm.wasm	cbda2405504e14adfd2d2b7c18e4516c114c81f24cbd937e1f1376aafaa76fed	245451	260	matTen
+hieuChinh	ogv@1.9.0	package/dist/ogv-decoder-video-vp9-simd-mt-wasm.wasm	7c1a839019e67f29e5e1706ee36d2a4feacc901623147737430bc5cf852e0818	268729	333	khoiDong,matTen
+hieuChinh	ogv@1.9.0	package/dist/ogv-decoder-video-vp9-mt-wasm.wasm	9f1f145cd16753e431a48f881cdd1a7b3b3dbcf9caf23006b98b0abfc191bca1	253346	334	khoiDong,matTen
+hieuChinh	ogv@1.9.0	package/dist/ogv-decoder-video-vp8-wasm.wasm	3175074b9bfd47317a550bbab287ca876ff66f71dfa5aa43ab1ab8897dc5252d	110097	119	matTen
+hieuChinh	ogv@1.9.0	package/dist/ogv-decoder-video-vp8-mt-wasm.wasm	496f65a3e89389e0e784ef0c28455290c19ad8924687a2fd2a4f9c88b0b1671b	141086	218	khoiDong,matTen
+hieuChinh	ogv@1.9.0	package/dist/ogv-decoder-video-theora-wasm.wasm	087ba269053062da57ca14053a2f5a5f47956cf1cd30ea912c2ef66bcfa932d2	47242	39	matTen
+hieuChinh	ogv@1.9.0	package/dist/ogv-decoder-video-av1-wasm.wasm	b9be6531beaae756d5a5e2a65d301a46d64d26dca00fbce77cad60ea4cb7d8b0	407384	421	matTen
+hieuChinh	ogv@1.9.0	package/dist/ogv-decoder-video-av1-simd-wasm.wasm	89a59e8cd67e5fd04890c6d49c2410f039a901c8424560a48fedadfff531f4a3	472161	446	matTen
+hieuChinh	ogv@1.9.0	package/dist/ogv-decoder-video-av1-simd-mt-wasm.wasm	73ab8a6ac3c2d5a72e11a3b904f1a535b81dfc676552a9f6aace0ee896716274	487062	518	khoiDong,matTen
+hieuChinh	ogv@1.9.0	package/dist/ogv-decoder-video-av1-mt-wasm.wasm	2af7ed03ca87b0c26c3c6f851e76c937665961ef2ee908705166d25ebc68ed5f	422253	493	khoiDong,matTen
+hieuChinh	ogv@1.9.0	package/dist/ogv-decoder-audio-vorbis-wasm.wasm	20d79eb52184217d179da225bd18a0c14574e12c04d6b9b990ea9b42167c43d8	156306	94	matTen
+hieuChinh	ogv@1.9.0	package/dist/ogv-decoder-audio-opus-wasm.wasm	af1acdfa07f389d261d13b5a6b58d8dc44e6d9dff1265ae760ae8b1470cc5fa0	154322	86	matTen
+hieuChinh	occt-import-js@0.0.23	package/dist/occt-import-js.wasm	33391fc9d94ea5c869a6718488bf0a9a464222bac9bdc764dfe1690cef281952	7604031	20422	matTen
+hieuChinh	mupdf@1.28.6	package/dist/mupdf-wasm.wasm	931bc5fd7bda904582289e4f1428d0c89d95a90d2bba0be99a773cdbb446e027	10416688	7410	tron-bit,xor-tai-cho,matTen
+hieuChinh	mediainfo.js@0.3.9	package/dist/MediaInfoModule.wasm	8849ed8de015e78349a262f08ea9995ae67aa2af5678f80c011cb7e8117c46bd	2637071	4013	tron-bit,matTen
+hieuChinh	manifold-3d@4.0.0	package/manifold.wasm	9d749c9e04e6c2af502f2748b4f2fc667e10ecb10ed04ecd63148d8a8f001695	601953	1124	matTen
+hieuChinh	lz4-wasm@0.9.2	package/lz4_wasm_bg.wasm	c858f9884d964ec49294b0c09d3330d6b0a640da850dbeb5f9c491e1a3dd58cb	25404	101	
+hieuChinh	loro-crdt@1.21.3	package/web/loro_wasm_bg.wasm	601b5d1e6ae7ee708b0cef63a24213729151443f78006e6c5f6ed99a9e9e3540	2496066	8116	chay-js,xor-tai-cho
+hieuChinh	loro-crdt@1.21.3	package/nodejs/loro_wasm_bg.wasm	41cf8f2d7696ace6aef31a5eece8b1865daa6ec3fcb5eb3a1a47afc902e56aee	2499114	8116	chay-js,xor-tai-cho
+hieuChinh	loro-crdt@1.21.3	package/bundler/loro_wasm_bg.wasm	3f4d19825a5ef3c803e0fc993230be8f156746b8f23b7deab0d2cf40d941ca8a	2498100	8116	chay-js,xor-tai-cho
+hieuChinh	loro-crdt@1.21.3	package/browser/loro_wasm_bg.wasm	f507a0e1b66e6b0949f54b39a607a18d6d3f7ea8608193c9acab4f61c6bfd1f8	2498100	8116	chay-js,xor-tai-cho
+hieuChinh	lightningcss-wasm@1.33.0	package/lightningcss_node.wasm	479c64bb651164b6fd9a834055e65ab507d3e39f8d8a8b683b7e83787a69e7b1	15844785	5483	
+hieuChinh	libheif-js@1.23.7	package/libheif-wasm/libheif.wasm	9bf5bc3831018db9c8a44772afe4bdd4580d958564284178de141985606e3ede	1456884	2918	matTen
+hieuChinh	libarchive.js@2.0.2	package/src/webworker/wasm-gen/libarchive.wasm	8a66066ed3ea1e6db0469ec752d8fca888a6bf737c6cff21fdbcb62241a72424	1002547	1167	tron-bit,matTen
+hieuChinh	harfbuzzjs@1.6.4	package/dist/harfbuzz.wasm	6eeed8e1bc9ad7773038e48ff8f9e07e0ad228572c594b45e5357e9c2f7a0b2e	444394	1039	
+hieuChinh	harfbuzzjs@1.6.4	package/dist/harfbuzz-subset.wasm	62415fe6bad92ef16f3e5d2dbed6c66a4adec7f5a59c6d27084811c92cce1ba5	683531	1807	
+hieuChinh	fasttext.wasm.js@1.0.0	package/dist/fastText/fastText.common.wasm	769a1f97cf23bedf6267d3a2ffb0339d9ef5ed1a2455f08470c701d11b268a66	350157	1081	
+hieuChinh	fasttext.wasm.js@1.0.0	package/dist/core/fastText.node.wasm	12f043d0d0f60dec58bdd0b77a9cd1d12ee3095a9e8b90233629be782562574e	343372	1072	matTen
+hieuChinh	fasttext.wasm.js@1.0.0	package/dist/core/fastText.common.wasm	eaaba4481d3bc9763a82de0600da4b17c527ad9e247456986c805ae9ba40eb41	432293	1161	
+hieuChinh	esbuild-wasm@0.28.2	package/esbuild.wasm	b1831a5c0f6cf688034fb94d0419812f165ea316a3380d3fc00a151e562d2eaf	13978850	5307	tron-bit,khoi-mo
+hieuChinh	canvaskit-wasm@0.42.0	package/bin/profiling/canvaskit.wasm	2b49b51704b3286c537c3089c7653aece1e8305d1510cb08b062f736bf8c6700	9589139	13681	xor-tai-cho,web-giau,matTen
+hieuChinh	canvaskit-wasm@0.42.0	package/bin/full/canvaskit.wasm	aca7fa6019f95d3de98d4a49ae60a3d66a09e9d5ca74091fbc369b9be959f959	8242911	13681	xor-tai-cho,web-giau,matTen
+hieuChinh	canvaskit-wasm@0.42.0	package/bin/canvaskit.wasm	25ebed8e60158c5854f8dc807b936daca21354f8bfb6a2231266b0a93812f301	7317345	12190	xor-tai-cho,web-giau,matTen
+hieuChinh	brotli-wasm@3.0.1	package/pkg.web/brotli_wasm_bg.wasm	9ef0a025046bf7d87b7cdb8eac3f73a5c8fea2f1adb848cc9768345573fcd8a9	1056860	944	web-giau
+hieuChinh	brotli-wasm@3.0.1	package/pkg.node/brotli_wasm_bg.wasm	6d5e77ad86911b665421dc98e6cedecb0977637afe5cf73d574758d9a2cade90	1057070	944	web-giau
+hieuChinh	brotli-wasm@3.0.1	package/pkg.bundler/brotli_wasm_bg.wasm	dee8e4f7038e41844b85e9b18a1251074056b47bd427c719493b91b176242b16	1057020	944	web-giau
+hieuChinh	box2d-wasm@7.0.0	package/dist/umd/Box2D.wasm	c8f283be5ab39e79d4c0ec99fef55beb144c3abcba57fc36bfa3a206cb97de2d	161347	739	matTen
+hieuChinh	box2d-wasm@7.0.0	package/dist/umd/Box2D.simd.wasm	860ae5ed50a6139ee6034b3a2463217b11efa24f8975ae58e13f8864e22b3b76	162582	739	matTen
+hieuChinh	blake3-wasm@3.0.0	package/esm/wasm/blake3.wasm	7bc38ed8b469117059b43ab04c70b2a5506ab313a9ae2926dd338f072dbd310d	43943	23	tron-bit,matTen
+hieuChinh	argon2id@1.0.1	package/dist/simd.wasm	50647e10fc8e0adba4f60726f3f0d77db0e3c73516b05a83ad10390b3a8b4b0e	4416	9	tron-bit
+hieuChinh	argon2id@1.0.1	package/dist/no-simd.wasm	1f16d8de5a6d8a3a4fad5885c4784f57713d3626fd7d55f852fd79ecadbc4f8e	3667	10	
+hieuChinh	argon2-browser@1.18.0	package/dist/argon2.wasm	0c2149886c13e4eae4a6ca25ee71d47423c5c8740a874cf04ff816d1b2c901d7	25725	59	matTen
+hieuChinh	argon2-browser@1.18.0	package/dist/argon2-simd.wasm	b1a948019a8f4a798401f3f6abc669d8ed5b2ffb3f6b59d08b7f74b6834f8620	26176	56	tron-bit,matTen
+hieuChinh	@xenova/transformers@2.17.2	package/dist/ort-wasm.wasm	bbdcb6b3c7d294577d806077630460be4e13ca35a345acb5e81188e9649fa74a	9223228	12373	matTen
+hieuChinh	@xenova/transformers@2.17.2	package/dist/ort-wasm-threaded.wasm	2ee2f715093aaacc0344bfb1610313eb49a3474e8afde5e4635f30ddfc7615c8	9149637	12503	khoiDong,matTen
+hieuChinh	@xenova/transformers@2.17.2	package/dist/ort-wasm-simd.wasm	9bd07bababc65f53d061f457233eeae501be7ceb8a2adb9eef52d87fe776d865	10014674	12404	matTen
+hieuChinh	@xenova/transformers@2.17.2	package/dist/ort-wasm-simd-threaded.wasm	ac23f2f3cbd519a65a0796f7c79eb34ead4c1f6f31eb06e14ed8a9579d697ef6	9960821	12534	khoiDong,matTen
+hieuChinh	@tensorflow/tfjs-backend-wasm@4.22.0	package/wasm-out/tfjs-backend-wasm.wasm	70a5d516060464e5269f01c74bac1772d6b8ab6cb612acf16b5cdaf61f78d892	311123	564	
+hieuChinh	@tensorflow/tfjs-backend-wasm@4.22.0	package/wasm-out/tfjs-backend-wasm-threaded-simd.wasm	c052228d4bef185c27bbe59a9e029570c78bbb9f08b3cb46b597851650373de2	435643	655	khoiDong
+hieuChinh	@tensorflow/tfjs-backend-wasm@4.22.0	package/wasm-out/tfjs-backend-wasm-simd.wasm	77ebb28a6d34f371dbbf2086b7f2de8994acd8ea5a3cf1fa24d2c26c840cac7b	424594	598	
+hieuChinh	@swc/wasm@1.16.32	package/wasm_bg.wasm	96f7084186bda53a9e5a49bbb9e8d8637d0245907ffc47a8610da484b9ccd2e2	18612326	17637	chay-js,tron-bit,xor-tai-cho,khoi-mo
+hieuChinh	@sqlite.org/sqlite-wasm@3.55.0-build1	package/dist/sqlite3.wasm	179b9ead9276152427a51ff88a9e670fb35a13ff432713f9fdf0a4788ecdb3b5	909466	2742	khoiDong
+hieuChinh	@silvia-odwyer/photon@0.3.3	package/photon_rs_bg.wasm	06e9f6b245d53b488244e04dfe30e6731c029526101c6400e6490057fcfbdd04	1880773	2283	chay-js,xor-tai-cho
+hieuChinh	@ruby/3.3-wasm-wasi@2.11.0	package/dist/ruby.wasm	5975efa876a92eb42e75871820a3a19d24c8ca3d4af561dcf97ba09ee058af93	16328205	17527	chay-js,tron-bit,xor-tai-cho,web-giau
+hieuChinh	@ruby/3.3-wasm-wasi@2.11.0	package/dist/ruby.debug+stdlib.wasm	14ebfebce570cdfff5d0be0d378d0998d45215b5c6dc7f4dc6496b25cb5a31ef	54135663	17527	chay-js,tron-bit,xor-tai-cho,web-giau,khoi-mo
+hieuChinh	@ruby/3.3-wasm-wasi@2.11.0	package/dist/ruby+stdlib.wasm	a99f1bddfc7fd8d13602260ff74a9d2b2fb8ba1964b2f070ebdc5286d3a233e5	36245960	17527	chay-js,tron-bit,xor-tai-cho,web-giau,khoi-mo
+hieuChinh	@rollup/wasm-node@5.2.1	package/dist/wasm-node/bindings_wasm_bg.wasm	4db07fa7aca88516fc72f2bb2812793b5f102cad2ec06bbd52441af65ee714b5	589578	2010	
+hieuChinh	@resvg/resvg-wasm@2.6.2	package/index_bg.wasm	22bf6e9f9a100d972da0411a69c5ba504367fc1fa87b3b64e3f35e53926d2d70	2478606	1433	xor-tai-cho,web-giau
+hieuChinh	@node-rs/argon2-wasm32-wasi@2.2.2	package/argon2.wasm32-wasi.wasm	2de925859a04d4bd5c884e21160f07c92a0808674dacb6dfe2f5416c3a581387	199938	486	khoiDong
+hieuChinh	@myriaddreamin/typst-ts-web-compiler@0.7.0	package/pkg/typst_ts_web_compiler_bg.wasm	1fc968438a672366dfec39c96c842c26ed29caff4eb1bcaab19a6c60867de5fd	28325178	23882	chay-js,tron-bit,mat-na-2mb,xor-tai-cho
+hieuChinh	@mediapipe/tasks-vision@1.5.0	package/wasm/vision_wasm_module_internal.wasm	9551169cf8ba633aef26ce709ec4fc9084540b119706440f66ce8f967418cf1a	13793942	16260	matTen
+hieuChinh	@mediapipe/tasks-vision@1.5.0	package/wasm/vision_wasm_internal.wasm	19a52123f13011bc106556d5c40f5deda922e01220ebb9acca9b2c7292bd0122	13793926	16260	matTen
+hieuChinh	@mediapipe/tasks-vision@1.5.0	package/wasm/mask_tracker_wasm_module_internal.wasm	f7de5771648fd27ab1c8ddfe296605f3a69604797fee86929697e1c067b56b42	18425594	15428	chay-js
+hieuChinh	@mediapipe/tasks-vision@1.5.0	package/wasm/mask_tracker_wasm_internal.wasm	835f47606e45648a031585fee1fb3997add63fbb9a28d00809dede64838f7e26	18425584	15428	chay-js
+hieuChinh	@matrix-org/matrix-sdk-crypto-wasm@19.3.1	package/pkg/matrix_sdk_crypto_wasm_bg.wasm	b88c2f3fdc9476afa004735c06119075cced1a45f8d8ca7f64af3ee00b2db2c5	4926729	12495	tron-bit,xor-tai-cho
+hieuChinh	@jsquash/webp@1.5.0	package/codec/enc/webp_enc_simd.wasm	39c279269ec1163b987b6d69749458e3d5b03b9585f58b6ca5455b76b504a305	345584	298	matTen
+hieuChinh	@jsquash/webp@1.5.0	package/codec/enc/webp_enc.wasm	b6085bb6702f144e9dc6016d58d230b34a84976bf0d080b7390b4b4b137d6ab7	281261	181	matTen
+hieuChinh	@jsquash/webp@1.5.0	package/codec/dec/webp_dec.wasm	30fb52fa2a80166d25ba7debf902218904ba1f05ccce9f959f722beff9e2f344	137960	156	matTen
+hieuChinh	@jsquash/oxipng@2.3.0	package/codec/pkg/squoosh_oxipng_bg.wasm	5ea3e53c0b4fc1b4e8d1511d35b89329d9376bec75a9c4d3c054774487e5f9a3	164172	250	
+hieuChinh	@jsquash/oxipng@2.3.0	package/codec/pkg-parallel/squoosh_oxipng_bg.wasm	2f579c4be8d88aaa44ee5db950df97e15c49738f92c690bb6aa9cbf49caaa8eb	236042	437	chay-js
+hieuChinh	@jsquash/jxl@1.3.0	package/codec/enc/jxl_enc_mt_simd.wasm	8b5b3a537864181465e202df1913f7bbe333a168eacc48ddf945c3ce011fdb42	2012670	1273	tron-bit,khoiDong,matTen
+hieuChinh	@jsquash/jxl@1.3.0	package/codec/enc/jxl_enc_mt.wasm	6bb316b4e3b76fa7df5a69bd6e2508779b1c07f135dc0a52aba592fa995c72bf	1375371	1287	tron-bit,khoiDong,matTen
+hieuChinh	@jsquash/jxl@1.3.0	package/codec/enc/jxl_enc.wasm	3c6c02df45c0dededab146888789d541b23b9a299cb16d497dce412a3a4bc7d3	1363824	1224	tron-bit,matTen
+hieuChinh	@jsquash/jxl@1.3.0	package/codec/dec/jxl_dec.wasm	165bde0f48f3bdc39c7806365db5bb3b777df67fefff48050841fb4430062433	849240	493	tron-bit,web-giau,matTen
+hieuChinh	@jsquash/jpeg@1.6.0	package/codec/enc/mozjpeg_enc.wasm	24d4177f1c4963e2058b107189249651c61fdef125570e79b1dfb63c8bb49326	251524	189	matTen
+hieuChinh	@jsquash/jpeg@1.6.0	package/codec/dec/mozjpeg_dec.wasm	a7c4b12169817e779ff4af137981393ae924944e167ad1bd95747c9199162d3e	166470	209	matTen
+hieuChinh	@jsquash/avif@2.1.1	package/codec/enc/avif_enc_mt.wasm	202d7ec9fb7d658df7cbf17fd85d83da724ac9551818c2d5161c858353a683a4	3534665	3368	khoiDong,matTen
+hieuChinh	@jsquash/avif@2.1.1	package/codec/enc/avif_enc.wasm	d9f2a95164362af48558d176e619becfd49dd97b50b86c679b47100860522b3d	3485872	3252	matTen
+hieuChinh	@jsquash/avif@2.1.1	package/codec/dec/avif_dec.wasm	5c35dde23dfd862088a49a6b8a9fe81f9f9a1a46aaa27de7efd7baa7611c4b47	1170930	898	matTen
+hieuChinh	@jitsi/rnnoise-wasm@0.2.1	package/dist/rnnoise.wasm	677147b9248aedc0a00de79dc090d1ecead37c08c8bb773a790da16109d2c487	112141	38	matTen
+hieuChinh	@jitl/quickjs-wasmfile-release-sync@0.32.0	package/dist/emscripten-module.wasm	105c3bed22d457e43e3d1c3c1c6959fda62a8fe06f0fc8a985303c3a2be72232	503134	1321	khoiDong,matTen
+hieuChinh	@hyzyla/pdfium@3.0.1	package/dist/pdfium.wasm	beeaf5bbff216d555fecec7cd486072838c4632a2272d31b52ef1fd05008fe7c	5298237	6449	tron-bit,xor-tai-cho,khoi-mo
+hieuChinh	@ffmpeg/core@0.13.0	package/dist/umd/ffmpeg-core.wasm	835a6df221f059011db44c2d3a77bdfc3028518e505e9deb05c380ccc6fd5996	34716119	21898	tron-bit,mat-na-2mb,matTen
+hieuChinh	@ffmpeg/core@0.13.0	package/dist/umd/ffmpeg-core-jspi.wasm	132e723469ce83b26089c516a475f87d26d64d9498c6ea579d557f6b63fb44ca	27822024	21563	tron-bit,mat-na-2mb
+hieuChinh	@electric-sql/pglite@0.6.4	package/dist/pglite.wasm	c1a3ac5a4d29723133b4fdff6dc8ea7d0e2754dd3820992ca72a525a35cb7ad8	9468638	14262	xor-tai-cho,khoiDong
+hieuChinh	@electric-sql/pglite@0.6.4	package/dist/initdb.wasm	e2e7561c575ed5793539246d8198235fa98a6354ab5aef085fc1243973bb6a77	300672	545	khoiDong
+hieuChinh	@duckdb/duckdb-wasm@1.33.1-dev57.0	package/dist/duckdb-mvp.wasm	ee5560145a3d3e0ffa6dce697be802c08842f139a594698eecc7c754f7ad5f05	41325187	64575	chay-js,tron-bit,khoiDong
+hieuChinh	@duckdb/duckdb-wasm@1.33.1-dev57.0	package/dist/duckdb-eh.wasm	3abdec74989dcc54d2f2ea5621f611f3c45db1e7dff2f408476014d82beb2029	35913747	62515	chay-js,tron-bit,khoiDong
+hieuChinh	@duckdb/duckdb-wasm@1.33.1-dev57.0	package/dist/duckdb-coi.wasm	61511af88cae299c18c9b22065855ee1d03beb49a3e86d8668744c83dfdd83d1	35644774	62620	chay-js,tron-bit,khoiDong
+hieuChinh	@dqbd/tiktoken@1.0.22	package/tiktoken_bg.wasm	dedd9a7b5d8d98b44448bedb371ade1c5327f7bb5dd9effe159da816473a415f	5593287	1253	
+hieuChinh	@dqbd/tiktoken@1.0.22	package/lite/tiktoken_bg.wasm	870fa4e0d8fe30a02b4703b2c4e24e7a8d99dcf6a1e8416c14b239f52a2eed55	1073364	1241	
+hieuChinh	@dimforge/rapier3d@0.21.0	package/rapier_wasm3d_bg.wasm	17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b	3082103	2920	
+hieuChinh	@dimforge/rapier2d@0.21.0	package/rapier_wasm2d_bg.wasm	322b00649f412e75e047c79741b6b89e6323f6f81034d114a9e8ab872bae7435	2404467	2567	
+hieuChinh	@cornerstonejs/codec-openjpeg@1.3.7	package/dist/openjpegwasm_decode.wasm	5aff4e65444480a402898fe7369a9d2bc77e8181f858fc0d10150b2dabf07dee	260334	289	matTen
+hieuChinh	@cornerstonejs/codec-openjpeg@1.3.7	package/dist/openjpegwasm.wasm	77084ac4c723115ee2b883b818fbcbf6a918c3242b5704989b5f53e0e4a5025b	372915	423	matTen
+hieuChinh	@cornerstonejs/codec-charls@1.2.8	package/dist/charlswasm_decode.wasm	7e3696ecffee534d7c188ff91790812710c0a267fcbf78620b19da6bc78979f4	145438	174	matTen
+hieuChinh	@cornerstonejs/codec-charls@1.2.8	package/dist/charlswasm.wasm	9aff76ec3208aae5d8d59365a999fcc33f2ed72fb299719a156d32529d6c3896	248014	209	matTen
+hieuChinh	@cloudflare/pages-plugin-vercel-og@0.1.3	package/dist/src/api/yoga.wasm	8d2d9f4d674c0f9a652fe4320118aad297cafa98c18b2bd2004804f522a0349a	63301	491	matTen
+hieuChinh	@cloudflare/pages-plugin-vercel-og@0.1.3	package/dist/src/api/resvg.wasm	9c1f8f54b842fcda3b72b06eba94a20b907958c443d73178da32b21ccb57b9bb	1378357	1206	
+hieuChinh	@bokuweb/zstd-wasm@0.0.28	package/dist/web/zstd.wasm	c2b26d1969ae6f4d52bcc04b506cc480312e71b28023da4d0eb2e6b3b7ed664b	250531	292	matTen
+hieuChinh	@biomejs/wasm-web@2.6.12	package/biome_wasm_bg.wasm	e6adce3ca097857804070052d20013f6f17ce7d3df09664cccc6ffdb9a23a910	54780169	45930	tron-bit,mat-na-2mb,xor-tai-cho,web-giau
+hieuChinh	@automerge/automerge@3.6.0	package/dist/mjs/wasm_bindgen_output/workerd/automerge_wasm_bg.wasm	5a278fe8680163d9e8eaa0fa4fdb6fc4dcb046e580d7b0765ccab7c778254dd1	4716468	5299	tron-bit
+hieuChinh	@astrojs/compiler@4.0.0	package/dist/astro.wasm	a4ed5ef260d401dba6f172d52a3c27dbd933bfcd9b1698e91b430214c9701313	5166912	2535	phan-la
+hieuChinh	7z-wasm@1.2.0	package/7zz.wasm	e16c6997e2eaa89575c0dd1f305074be629c3f4d87246244d37fd19debc8a285	1651931	3521	tron-bit
+giuRieng	zxing-wasm@3.1.9	package/dist/writer/zxing_writer.wasm	360244f0ae18bbdb285f89f76e93ae4cc9c1983c1accec73e2b2bbea59a4486c	554550	501	matTen
+giuRieng	zxing-wasm@3.1.9	package/dist/reader/zxing_reader.wasm	98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1	958792	724	matTen
+giuRieng	zxing-wasm@3.1.9	package/dist/full/zxing_full.wasm	b1215b88eeb3959f694d88b3f294e1b1e2328caa01045dbd5800729870154715	1442702	1060	matTen
+giuRieng	zstandard-wasm@1.5.0-rev.5	package/zstd/zstd.speed.wasm	53bb6e4227b84fa9a501e00d5e3e1cfcdf4af6f4a5db80eb7e1b026f68463fa5	49904	42	
+giuRieng	zstandard-wasm@1.5.0-rev.5	package/zstd/zstd.size.wasm	a4b95f40fd009fabb8eec7b7b1de42bbe47e2f78d827bed65c25eeee9c574670	37499	111	
+giuRieng	z3-solver@5.5.0	package/build/z3-built.wasm	b3c9cf615f5e20101572fcd865e6e25f10a2b1194966a32a7d2231789d7ba1b0	40531380	43245	chay-js,tron-bit,khoiDong
+giuRieng	wasmoon@1.16.0	package/dist/glue.wasm	95f3f19ddb740125883bc41d5ec670cd0828e7b58c8bdad385323cbff497b55c	271581	658	tron-bit
+giuRieng	wasm-media-encoders@0.7.0	package/wasm/ogg.wasm	cd1f50349e58e650e33e3f0b850a785ed612c4abaa4756e520e50b2583cf07ed	450589	210	
+giuRieng	wasm-media-encoders@0.7.0	package/wasm/mp3.wasm	85e81719250b9a667b1258143f689dda70e3e57a7e7c29ab0b4cef65c8f6eb9a	132999	335	
+giuRieng	tokenizers-wasm@1.0.0	package/tokenizers_wasm_bg.wasm	6acbfdbeadd860fd0987efe37ec3d18d7cbac3b79341bfa81881aa7f91a0c3a6	1866705	2395	mat-na-2mb
+giuRieng	snappy-wasm@0.3.0	package/es/snappy_bg.wasm	6b528b99d699f6732cc7047d85c1309f5fa7f9e272ba1e18320848c1ed8c8bca	31195	130	
+giuRieng	snappy-wasm@0.3.0	package/cjs/snappy_bg.wasm	a21435cfdcb017fce68a8fc58ea26414624b7999804168e354ac7499dc3adacb	31216	130	
+giuRieng	secp256k1-wasm@2.0.0	package/http/secp256k1.wasm	44dd8881ef2a6a2df01bc81bc5353a1f4fbbb4d22f8121071f895e6e65d873b0	258525	628	
+giuRieng	s2-wasm@0.1.0	package/s2_wasm_bg.wasm	2dbfd0d7ec74fa91b1fb1743e9bc398a711326719dc43cc0ef00f7bc497f30f9	42340	126	
+giuRieng	recast-detour@1.6.4	package/recast.wasm.wasm	16b7e748e15133f9955f304db3c37a018d6c1d156a98ee71dc34a959b927ed1a	378778	707	matTen
+giuRieng	re2-wasm@1.0.2	package/build/wasm/re2.wasm	79e025a30d20157807add5e7d01acefe700f06721f4a56669b0bad5d00995e72	858542	5377	
+giuRieng	physx-js-webidl@2.9.1	package/physx-js-webidl.wasm	f3f658feb6ebd2bccb32c155509f0178abd946538912b07cfa165f9ca4472108	5407752	15046	chay-js
+giuRieng	pandoc-wasm@1.2.0	package/src/pandoc.wasm	ecd6fe2ec6a0f6a7ed6240f4df1d8aa4c6b42872cba0bf8d8b0c02f121dcd9ec	62515002	649730	tron-bit,web-giau
+giuRieng	minizinc@4.6.1	package/dist/minizinc.wasm	0fb1745614434337a7f1ce7344e699acc3f93448fb11455287de7b52e15319e7	21134487	25543	matTen
+giuRieng	micropython@1.1.8	package/lib/firmware.wasm	a8a64f5b5f7659f624d44eeb854bfac8a036cb273a6dff63cc0820a7467a7b05	136127	700	chay-js
+giuRieng	kuzu-wasm@0.11.3	package/nodejs/kuzu/kuzu_wasm.wasm	0ff744a3281bdc129d6d0d838b967f64e85409d4147d959dc82a452f88bef50f	11212405	16218	xor-tai-cho,web-giau,khoiDong
+giuRieng	jolt-physics@1.1.2	package/dist/jolt-physics.wasm.wasm	13de99d6b111f8a9ed934d39bfa9093ea767e05a2cc1b30ff1025d5f175b5080	2027832	5085	matTen
+giuRieng	jolt-physics@1.1.2	package/dist/jolt-physics.multithread.wasm.wasm	5791b9b7d002ffc2a6e18a02bc39c058c8ca9b1c2ee8a5c11f4555250a732dc2	2469718	5123	tron-bit,khoiDong,matTen
+giuRieng	highs@1.16.1	package/build/highs.wasm	6d9b2ac11cf8e748df49ad1a55866dcc41ebf0669a907b4c7193fbeaa9cfe708	4149570	11004	matTen
+giuRieng	glpk.js@5.0.0	package/dist/glpk.wasm	acf09a204bbed381fd00fe57a3d4f8337986f28245daba5e977831ba1fc090ca	294072	378	matTen
+giuRieng	geos-wasm@4.1.0	package/build/package/geos.wasm	9dd938a50b0496dc7a2dd267b5429ab5051db4348580cc8b60186b7aa8d8b3a1	1954453	3555	
+giuRieng	gdal3.js@2.8.1	package/dist/package/gdal3WebAssembly.wasm	350eec4ce9ae4bc10bcafd8621463e057abdbb8f8372f0d8e0af06e6b8561835	28219835	26650	xor-tai-cho,matTen
+giuRieng	draco3d@1.5.9	package/draco_encoder.wasm	89579de81b9d64cd1dc8accd57ab0c0793aa045fad851c97f465e99a5948c0fb	360048	596	matTen
+giuRieng	draco3d@1.5.9	package/draco_decoder.wasm	385c0b1853b7b08b1aa3c2aafbd590b876f74e0418170e3b9527672dbe66402a	272672	506	matTen
+giuRieng	clingo-wasm@0.6.0	package/dist/clingo.wasm	dbda5b75289dd891d6af8d97de841654ed1fdaa2eeaf255c9f454292b383822c	2641024	6399	matTen
+giuRieng	clingo-wasm@0.6.0	package/dist/clingo-mt.wasm	c7ef7c3e9d797bab0bf3c458c03dc20bba1b86ebbfd48d041f65570bcb396915	2683079	6571	khoiDong,matTen
+giuRieng	@wasmer/sdk@0.19.1	package/pkg/wasmer_sdk_js_bg.wasm	4935fe09e581c3c6d4da4e547125d828ba4bcfb7a9587da1b86f2f9e5ba1a9d4	4828234	8605	chay-js,tron-bit
+giuRieng	@vlcn.io/crsqlite-wasm@0.16.0	package/dist/crsqlite.wasm	52890b09e2418887006cc681a5a5a6cc808fbdaea97d321d233693d1db67f6c0	1734853	2119	matTen
+giuRieng	@unrs/resolver-binding-wasm32-wasi@1.13.0	package/resolver.wasm32-wasi.wasm	af40b77f70b3788ffabb12c1a6cce5a7533bf7ef2adedc2e6ad2c3047d4470d0	1388056	2092	tron-bit,khoiDong
+giuRieng	@undecaf/zbar-wasm@0.11.0	package/dist/zbar.wasm	438f95e4b5d122c4c2a8da2b72ad19faa4ba4e541f473dcae0371e4cfc8159ee	238653	124	matTen
+giuRieng	@tursodatabase/database-wasm32-wasi@0.1.4	package/turso.wasm32-wasi.wasm	4166fe42bc60a26cb02dcb85d9a50df317405d84f6a76a56b40de8f51364fdf4	4116008	4696	khoiDong
+giuRieng	@tailwindcss/oxide-wasm32-wasi@4.3.5	package/tailwindcss-oxide.wasm32-wasi.wasm	fbae19b6646914dbfb64ff006201acf4a1b97429816ac6fe83615558c44be5cd	1718647	1927	khoiDong
+giuRieng	@rspack/binding-wasm32-wasi@2.3.7	package/rspack.wasm32-wasi.wasm	80b52ab78677f813d232cdee8df88ad4e484cedc722911654b1efdc10107f465	28981109	43130	chay-js,tron-bit,xor-tai-cho,web-giau,khoi-mo,khoiDong
+giuRieng	@rolldown/binding-wasm32-wasi@1.6.0	package/rolldown-binding.wasm32-wasi.wasm	a3fe15615d75c42768a5a5878e9abec421a92b402d6d041c73fc589d558a07e7	15579532	41616	tron-bit,khoiDong
+giuRieng	@recast-navigation/wasm@0.44.0	package/dist/recast-navigation.wasm.wasm	00bafffb2048740b76ca3ec865f49338af65335f6e55b968f8d98b92e8ec92dc	340097	852	matTen
+giuRieng	@prisma/query-engine-wasm@6.20.0-5.46b83975fec203f6665832b932ab3dc58be23eab	package/sqlserver/query_engine_bg.wasm	d11e3c47b005b20b71d63300c1db545041bed503e44bb5ca25c06d6b34e95d8e	2232836	6109	chay-js,tron-bit
+giuRieng	@prisma/query-engine-wasm@6.20.0-5.46b83975fec203f6665832b932ab3dc58be23eab	package/sqlite/query_engine_bg.wasm	8c8f7a46a300d074f5c886d880b648f5a965ee49e6a14cb9709e8e87756221b7	2171299	5978	chay-js,tron-bit
+giuRieng	@prisma/query-engine-wasm@6.20.0-5.46b83975fec203f6665832b932ab3dc58be23eab	package/postgresql/query_engine_bg.wasm	4b27f0e729a829bd0716f61a988b830c36bf05626b4b4236948c020017bd4942	2297601	6253	chay-js,tron-bit
+giuRieng	@prisma/query-engine-wasm@6.20.0-5.46b83975fec203f6665832b932ab3dc58be23eab	package/mysql/query_engine_bg.wasm	f7b1411bdecdce9b4a44ad69d7cb5c9bf3e0cde23c71bbf743bcea6bcde5a484	2263426	6196	chay-js,tron-bit
+giuRieng	@prisma/query-engine-wasm@6.20.0-5.46b83975fec203f6665832b932ab3dc58be23eab	package/cockroachdb/query_engine_bg.wasm	993b0d0109965c26720b5966322d9bc4f07376c00fef03eb9a0f476c81c0c95a	2320630	6325	chay-js,tron-bit
+giuRieng	@prisma/prisma-schema-wasm@8.1.0-2.59be4fda12412a79eeb9c2ae727b6aa723593323	package/src/prisma_schema_build_bg.wasm	e77f37d7e9bdae4100769cbcd5a59918796943f6bed0f8ee99d9eeb7f75fde58	3165164	3289	
+giuRieng	@parcel/watcher-wasm@2.6.0	package/watcher.wasm	86cdba42fcf7ef62adbe0749e65391c8fe3627cc228910977981a0a620f37a6c	107536	359	
+giuRieng	@oxc-transform/binding-wasm32-wasi@0.164.0	package/transform.wasm32-wasi.wasm	cc7adae0f259d9b5646670adac10ecc17160beb098cb4d9ee117ce2159d63196	4821779	6692	tron-bit,khoiDong
+giuRieng	@oxc-parser/binding-wasm32-wasi@0.164.0	package/parser.wasm32-wasi.wasm	aa4fb5d29d5848eef4c64775f32f020f3a029ea642b934075e3c49078bd394db	1992923	2763	tron-bit,khoiDong
+giuRieng	@node-rs/xxhash-wasm32-wasi@1.7.8	package/xxhash.wasm32-wasi.wasm	0eb243bbdbcececb9d6e378263e3a13ec08393db6a85e139629d71b564e3302f	198658	469	khoiDong
+giuRieng	@node-rs/jieba-wasm32-wasi@2.0.4	package/jieba.wasm32-wasi.wasm	5ca070ead72599a3c92eb9518728943e57adeba49746d5c19e9710aceae47585	851674	575	khoiDong
+giuRieng	@node-rs/crc32-wasm32-wasi@1.10.8	package/crc32.wasm32-wasi.wasm	08c4f744aca34f74ff700f18ef02a2dd20acea922d1b8a8e809b97c43d33d81a	136295	304	khoiDong
+giuRieng	@node-rs/bcrypt-wasm32-wasi@2.0.0	package/bcrypt.wasm32-wasi.wasm	87ad63dcb04e991de0d1511f0b4778666bf08436ce8c55cdd46443eabd3532e8	196839	477	khoiDong
+giuRieng	@napi-rs/image-wasm32-wasi@1.16.1	package/image.wasm32-wasi.wasm	b261c9748d59c9df338e45486e02f265a558b8a8f69ae93f9f1bebbf0d363313	12402227	12318	xor-tai-cho,khoiDong
+giuRieng	@micropython/micropython-webassembly-pyscript@1.29.0-6	package/micropython.wasm	d5913c9327072e71d3e7a2e9384ea326f7d784bcc2f50a01b602c52bd2bdcafd	449553	1496	
+giuRieng	@micropython/micropython-webassembly-pyscript@1.29.0-6	package/micropython-ulab.wasm	07fbf4f50bf5ec7adab5fe5ebe2ab272e593c5fd7898fc924d95d878cf2d7832	641540	1754	xor-tai-cho
+giuRieng	@micropython/micropython-webassembly-pyscript@1.29.0-6	package/micropython-settrace.wasm	2a1c83ef86f4ef49328f134ea3c601442311b91729a58717113fef175546aab1	492490	1513	
+giuRieng	@micropython/micropython-webassembly-pyscript@1.29.0-6	package/micropython-settrace-ulab.wasm	fa4218c2ec745162c339b067306f75beed6d1810b7645c292ab7aa794fa09fbd	684445	1771	xor-tai-cho
+giuRieng	@loaders.gl/draco@4.5.5	package/src/libs/draco_decoder.wasm	0103c8bff79532c2f1a496dd9ea0764ac692ed8585d9136596ef9f043873a61f	283091	510	matTen
+giuRieng	@libsql/libsql-wasm-experimental@0.0.3	package/sqlite-wasm/jswasm/sqlite3.wasm	c4996192a65ee7a5ab476fff13cef9e1ecb8e83ddf7202e3370648dc95a05d01	3641742	4114	khoiDong
+giuRieng	@jspawn/qpdf-wasm@0.0.2	package/qpdf.wasm	cbd81a244d622a39e3cf16f2e589a9a0d7cc51f588d35b3dd6b425a677cc3f99	1274647	5327	tron-bit,matTen
+giuRieng	@jspawn/ghostscript-wasm@0.0.2	package/gs.wasm	4dceaac93a7586722d76c48cf8632fdac8407db4400bdb9772eebf61758d4161	16177271	12789	xor-tai-cho,khoi-mo
+giuRieng	@ironcalc/wasm@0.9.1	package/wasm_bg.wasm	04fa0f077d11782a30f5b6a47be91fb0e26a19f7efc403cbbc175a5cb85e9569	2090515	3301	
+giuRieng	@img/sharp-wasm32@0.35.6	package/lib/sharp-wasm32-0.35.6.node.wasm	c745a3a6099eec24c69d5f95a5f7d09423ea6550af2c0c154abcb1ae98fa3ed1	8638117	15255	tron-bit,xor-tai-cho,khoi-mo,khoiDong,matTen
+giuRieng	@evan/wasm@0.0.95	package/src/zlib/zlib.wasm	7ad7f3fa012de5690742da5376eb31d5f3c5784110a1366491bccec09cc8e5a2	74037	63	
+giuRieng	@evan/wasm@0.0.95	package/src/zlib/simd.wasm	5336372cb0d0209f9ef3abe16be29e86ed0cfabeda6de0257faecdda9953f9e5	74217	63	
+giuRieng	@evan/wasm@0.0.95	package/src/snappy/snappy.wasm	be6c7dd2212a1377b49dc6c4da78a4120ef80c12a56cd5346bea263050744e5f	60531	58	
+giuRieng	@evan/wasm@0.0.95	package/src/snappy/simd.wasm	29c583053c51a17a925594bab10668cacd8552b1d8c6c3b6d57a9e4e9bb259a1	60332	58	
+giuRieng	@evan/wasm@0.0.95	package/src/seahash/simd.wasm	991f7e0e756c77cec8f8ca3414ed7704dfe6c3c8f388be0e48c72ffd010231e4	1207	1	
+giuRieng	@evan/wasm@0.0.95	package/src/opus/simd.wasm	f7125f650eec9fb1d5e73238e6e1ee53268bb188e3a216071f411c930257c167	403994	133	
+giuRieng	@evan/wasm@0.0.95	package/src/opus/opus.wasm	dcf542e8ae0b3041cf6e44da6e4687f0bf96d9c98c2507ea8d0728c42c52ac57	331374	137	
+giuRieng	@evan/wasm@0.0.95	package/src/nacl/simd.wasm	58bbf1ccf0806cb986eb98b8a1604d45bf8dd2f8159618eab8889a107b1eb65e	158775	22	tron-bit
+giuRieng	@evan/wasm@0.0.95	package/src/nacl/nacl.wasm	9be03f64f771a3bcc8a21a0521e6f266234063569ef376391cf5fc347cc12dbc	156602	22	tron-bit
+giuRieng	@evan/wasm@0.0.95	package/src/lz4/simd.wasm	f72ce57303f033c2e3b1e9c74d8ca42b52de1c28f460eba6e829da9b2f0b739c	49889	58	
+giuRieng	@evan/wasm@0.0.95	package/src/lz4/lz4.wasm	84c3512a1adf0c47959d7b7ac97da44772aefdb0e928d19a209ac469f1c51398	49119	58	
+giuRieng	@evan/wasm@0.0.95	package/src/html/simd.wasm	5343799b3424effdbee89f106091012265c32273ba845d10fce94b6a3f14d6fb	629939	501	
+giuRieng	@evan/wasm@0.0.95	package/src/html/html.wasm	00fbd3eb627a8cf327b47cab883c58224424f4e097877b6897220662009028f3	643221	500	
+giuRieng	@evan/wasm@0.0.95	package/src/ed25519/simd.wasm	fd4de0e1c38e8b4e5f1545e142d817e30799b4ee2f0e76f38179dae16b1cf89b	51884	11	tron-bit
+giuRieng	@evan/wasm@0.0.95	package/src/ed25519/ed25519.wasm	1c0a95d1d2ffe669b17648f6520558d336e1898ce7b57d684554593de0ba9bd9	56069	11	tron-bit
+giuRieng	@evan/wasm@0.0.95	package/src/alloc/simd.wasm	309a2a9eba5af8d7fbff7679cccd3481fc51fe1d12347a416acce2ffe88a038d	7055	4	
+giuRieng	@evan/wasm@0.0.95	package/src/alloc/alloc.wasm	5c001aabc86c9c50bcd0abe477a0bfd70f8cce1a95767c416678fd236cee2b6c	7073	4	
+giuRieng	@chainsafe/as-sha256@1.2.5	package/build/untouched.wasm	ce5dbab6c25ca5587a6cdcb79e950ef91e3765eb025ee15d7268020b106a933b	6775	48	khoiDong
+giuRieng	@chainsafe/as-sha256@1.2.5	package/build/untouched.simd.wasm	ecdee50daa44239b8bbda2ddb3721234e8f138aa59e0d35c9d633739f921a981	27388	64	khoiDong
+giuRieng	@chainsafe/as-sha256@1.2.5	package/build/optimized.wasm	64307e954d4f197aee489e97db4324f92c133d09acd2b275fd2bafe6c6bba2d1	4334	22	khoiDong
+giuRieng	@chainsafe/as-sha256@1.2.5	package/build/optimized.simd.wasm	50832bc14995b6d5cff1b55890d1ee79343c63433f2d030e24d6da2488125d91	16769	29	khoiDong
+giuRieng	@chainsafe/as-chacha20poly1305@0.1.0	package/build/untouched.wasm	1692558239f8fc097c78a90dea0409e610f190f5da3bf35d6ebdc21ae51cd8a9	14472	37	khoiDong
+giuRieng	@chainsafe/as-chacha20poly1305@0.1.0	package/build/optimized.wasm	7c52d6ea286c6445517871eb608d2ffddebb59bcd9c05c65653d4343449ea388	7176	33	khoiDong
+giuRieng	@bytecodealliance/jco@1.44.0	package/lib/wasi_snapshot_preview1.reactor.wasm	9372c5595276bbf73e998a1860ebb906c9060b7ea0e5215bb0d468fc44f226f9	46597	82	
+giuRieng	@bytecodealliance/jco@1.44.0	package/lib/wasi_snapshot_preview1.command.wasm	0528330ad3fb1c9f2dfdadf09bb962911e57102b97cf868b7ad4b83c83c105fa	46791	83	
+giuRieng	@babylonjs/havok@1.3.14	package/lib/umd/HavokPhysics.wasm	026917766f534c156286f07975850978dabf17c42e742bbfaaebbcb2215e4e11	2094563	2618	
+giuRieng	@ast-grep/wasm@0.51.4	package/wasm_bg.wasm	48579ba3d77a53e66fb1c898b3e541d88f10bac2a2fc668fe7fc0fa12f4476cc	2228635	2330	

@@ -1,0 +1,37 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Mẫu giả vờ đáng ngờ, vô hại: chỉ có hình dạng để soi.js nhận ra. Không đào gì, không gửi gì, địa chỉ là tên miền ví dụ.
+# A harmless pretend-suspicious sample: only the shapes soi.js looks for. Mines nothing, sends nothing, example domain only.
+#   node lenh.js ghep soi-tep/mau/gia-vo.lenh -o gia-vo.wasm
+#   node soi-tep/soi.js gia-vo.wasm
+@0:3 chay_js env emscripten_run_script 127 :          # đòi chạy chuỗi JavaScript / asks to run a JavaScript string
+@0:3 mo_tep wasi_snapshot_preview1 path_open 127 127 127 127 127 126 126 127 127 : 127
+@0:5 33
+@0:7 2 0 memory
+@0:8 giai                                             # tự chạy ngay khi nạp / runs on load
+@0:11 0 "<iframe src=about:blank>"
+@0:11 32 "eval(1)"
+@0:11 64 "stratum+tcp://pool.example:3333"
+@0:11 128 43 38 47 47 44 98 99                        # "hello !" xor 67
+
+@0:1 giai                                             # xor từng byte tại chỗ với 67 / xors each byte in place with 67
+@0:2 127
+@3 64
+  @32 0
+  @32 0 @45 0 128
+  @65 67 @115
+  @58 0 128
+  @32 0 @65 1 @106 @34 0 @65 7 @73 @13 0
+@11
+@11
+
+@0:1 vung_nhap 127 : 127                              # mặt nạ vùng nháp 2 MB / 2 MB scratchpad mask
+@32 0 @65 2097136 @113 @40 2 0
+@32 0 @65 16 @106 @65 2097136 @113 @40 2 0
+@106
+@11
+
+@0:1 goi                                              # chỗ gọi thẳng hàm chạy JS, không ai gọi hàm này / never called
+@65 32 @16 chay_js
+@11
