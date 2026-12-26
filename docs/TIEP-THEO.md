@@ -51,8 +51,8 @@ Theo thứ tự nên làm / roughly in order:
 3. Thử trên máy khác: Termux, Raspberry Pi, trang 16K/64K, wasm3, WAMR, Wasmtime.
 4. `chip/`: SIMD/vector, địa chỉ theo RIP, vỏ PE cho Windows, fcsel trong bộ giả lập.
 5. `luong-tu/`: còn nhiễu có nhiệt độ (chiều 0 → 1); ARM64 trên chip thật xem kết quả `du-an-phu.yml`; `giai-ma/` còn lỗi đo nhiều vòng, ghép cặp tổng quát; nếu cần thêm cổng (Rx, Ry, SWAP, Toffoli) thì thêm cả vào `tham-chieu.js`.
-6. `verilog/`: biến toàn cục, `memory.size/grow`; lọc thêm ca từ `br.wast`, `block.wast`; sinh bitstream, nạp bo thật (iCE40 bản chỉ i32 hoặc ECP5 bản đủ); ROM vào RAM khối (mục Chưa làm trong `verilog/README.md`).
-   `verilog/`: globals, memory.size/grow, more testsuite files; a bitstream and a real board (iCE40 i32-only or ECP5 full); the ROM in block RAM.
+6. `verilog/`: biến toàn cục, `memory.size/grow`; lọc thêm ca từ `br.wast`, `block.wast`; sinh bitstream, nạp bo thật (iCE40-HX8K hoặc ECP5, đều vừa bản đủ i64). Mạch đã thu nhỏ 26/12, số đo trong `verilog/README.md`.
+   `verilog/`: globals, memory.size/grow, more testsuite files; a bitstream and a real board (the full i64 core now fits both iCE40-HX8K and ECP5).
 7. Những chỗ ghi "chưa kiểm" trong `docs/LIB.md`, `docs/ARM64.md`, `docs/X64.md`, `docs/RUI-RO.md`.
 
 ## Quy tắc giữ nguyên / Rules that stay

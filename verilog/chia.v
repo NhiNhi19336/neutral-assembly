@@ -2,98 +2,107 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 `timescale 1ns/1ps
-// Bộ chia khôi phục (restoring), W bước, mỗi bước một bit thương, không dùng toán tử / hay % của Verilog.
-// Viết tường minh để chứng hình thức được (xem hinh-thuc/chia.v): một bước chứng đúng với mọi đầu vào, rồi quy nạp.
-// A restoring divider, W steps, one quotient bit per step, without Verilog's / or %. Written out so it can be
-// proven formally (see hinh-thuc/chia.v): one step is proven for all inputs, then induction over the steps.
+// Nhân, chia, dư, clz, ctz, popcnt: nhiều nhịp, một bit mỗi nhịp, dùng chung hai thanh ghi R, X và một bộ cộng cho cả i32
+// lẫn i64, không dùng toán tử * / % của Verilog. Viết tường minh để chứng hình thức được (hinh-thuc/chia.v).
+// Multiply, divide, remainder, clz, ctz, popcnt: many clocks, one bit per clock, all sharing two registers R, X and one adder
+// for both i32 and i64, without Verilog's * / %. Written out so it can be proven formally (hinh-thuc/chia.v).
 
-// Một bước: t = 2·r_in + x; nếu t >= b thì q = 1, r_out = t - b; không thì q = 0, r_out = t.
-// One step: t = 2·r_in + x; if t >= b then q = 1, r_out = t - b, else q = 0, r_out = t.
-module atx_chia_buoc #(parameter W = 32) (
-    input  wire [W-1:0] r_in,
-    input  wire [W-1:0] b,
-    input  wire         x,
-    output wire         q,
-    output wire [W-1:0] r_out
+// Một bước, u = b khi nhân, u + c = -|b| khi chia. Đưa bit y (cao nhất còn lại của X) vào từ bit cao:
+// One step, u = b to multiply, u + c = -|b| to divide. Bit y (the top remaining bit of X) comes in from the high end:
+//   chia / divide:  t = 2r + y; lay = t >= |b|; r2 = lay ? t - |b| : t
+//   nhân / multiply: t = 2r;    lay = y;        r2 = lay ? t + b : t
+module atx_buoc #(parameter W = 64) (
+    input  wire [W-1:0] r, u,
+    input  wire         c, y, nhan,
+    output wire         lay,
+    output wire [W-1:0] r2
 );
-    wire [W:0] t = {r_in, x};
-`ifdef LOI_CAI_CHIA_BUOC                                     // lỗi cài: so sánh lệch một / planted: off-by-one compare
-    assign q = t > {1'b0, b};
+    wire [W-1:0] t = {r[W-2:0], y & !nhan};
+    wire [W:0]   s = {1'b0, t} + {1'b0, u} + c;
+`ifdef LOI_CAI_CHIA_BUOC                                     // lỗi cài: bỏ qua t = |b| / planted: misses t = |b|
+    assign lay = nhan ? y : (r[W-1] | (s[W] & s[W-1:0] != 0));
 `else
-    assign q = t >= {1'b0, b};
+    assign lay = nhan ? y : (r[W-1] | s[W]);
 `endif
-    wire [W:0] d = t - {1'b0, b};
-    assign r_out = q ? d[W-1:0] : t[W-1:0];
+    assign r2 = lay ? s[W-1:0] : t;
 endmodule
 
-// Chia nhiều nhịp: mỗi nhịp đúng một bước atx_chia_buoc, W nhịp. start = 1 thì chốt toán hạng; busy = 1 tới khi xong,
-// sau đó q, r giữ kết quả. sgn = 1: chia trị tuyệt đối rồi đặt dấu (thương cắt về 0, số dư theo dấu số bị chia).
-// Các cổng dbg_* chỉ để bàn chứng nhìn trạng thái (hinh-thuc/chia.v); lõi không nối, tổng hợp tự bỏ.
-// b = 0 cho kết quả vô nghĩa (lõi bẫy trước).
-// Multi-cycle divider: exactly one atx_chia_buoc step per clock, W clocks. start latches the operands; busy stays 1
-// until done, then q, r hold the result. dbg_* ports only let the proof see the state; the core leaves them open.
-module atx_chia_nhip #(parameter W = 64) (
-    input  wire         clk,
-    input  wire         start,
-    input  wire [W-1:0] a,
-    input  wire [W-1:0] b,
-    input  wire         sgn,
-    output reg          busy,
-    output wire [W-1:0] q,
-    output wire [W-1:0] r,
-    output wire [W-1:0] dbg_R, dbg_Q, dbg_X, dbg_ub,
-    output wire [7:0]   dbg_k,
-    output wire         dbg_sa, dbg_sb
+// start = 1 một nhịp để bắt đầu; a, b giữ nguyên tới khi xong = 1, lúc đó kq, bay đúng. Nhịp đầu (dau) lấy X = |a| (i32 dời
+// lên nửa cao để chỉ chạy 32 bước) bằng chính bộ đặt dấu của kết quả, và bước với t = 0: lay = 1 đúng khi b = 0.
+// start = 1 for one clock; a, b stay the same until xong = 1, then kq and bay are valid. The first clock (dau) makes X = |a|
+// (i32 moved to the high half, so 32 steps are enough) with the result's own negator, and steps with t = 0: lay = 1 exactly
+// when b = 0.
+module atx_nhieu_nhip #(parameter W = 64) (
+    input  wire         clk, start,
+    input  wire [7:0]   op,
+    input  wire [W-1:0] a, b,
+    output wire         dai,       // op thuộc bộ này / op belongs to this unit
+    output wire         xong,
+    output wire [W-1:0] kq,
+    output wire [1:0]   bay,       // 2 chia 0 / divide by zero, 3 tràn MIN/-1 / overflow
+    output wire [2*W+19:0] soi      // trạng thái, chỉ cho bàn chứng / internal state, for the proofs only
 );
-    reg  [W-1:0] R, Q, X, ub;          // số dư, thương, bit số bị chia còn lại, |b| / remainder, quotient, dividend bits left, |b|
-    reg  [7:0]   k;
-    reg          sa, sb;
-    initial begin busy = 1'b0; k = 8'd0; end
-    wire         qb;
-    wire [W-1:0] rn;
-    atx_chia_buoc #(W) s (.r_in(R), .b(ub), .x(X[W-1]), .q(qb), .r_out(rn));
+    localparam H = W == 64 ? 32 : W;                          // độ rộng phép i32 / width of an i32 op
+    wire       i32 = W == 64 && op <= 8'h78;                  // phép i32 trong bộ 64 bit / an i32 op in the 64-bit unit
+    wire [7:0] o = op - (op <= 8'h78 ? 8'h67 : 8'h79);                // 0 clz, 1 ctz, 2 popcnt, 5 mul, 6 div_s, 7 div_u, 8 rem_s, 9 rem_u
+    wire       cd = o[3:0] > 5;
+    wire       sgn = cd && !o[0];
+    assign     dai = (op >= 8'h67 && op <= 8'h70 || op >= 8'h79 && op <= 8'h82) && o[3:0] != 3 && o[3:0] != 4;
+
+    reg          w32, dem, nhan, chia, du, xet_tran, sa, sb;      // loại phép, dấu; chốt lúc start / operation and signs, latched at start
+    reg  [1:0]   loai;                                        // clz, ctz, popcnt
+    reg  [W-1:0] R, X;
+    reg  [6:0]   k;                                           // số bước còn lại / steps left
+    reg          dau, khong, thay;                            // nhịp đầu, b = 0, đã gặp bit 1 / first clock, b = 0, a 1 was seen
+    initial begin dau = 1'b0; k = 7'd0; end
+    assign xong = !dau && k == 0;
+
+    wire         lay;
+    wire         tru = chia & !sb;
+    wire         y = X[W-1] & !dau;                           // bit đang xét / the bit in turn
+    wire [W-1:0] u, r2;
+    assign u = (b ^ {W{tru}}) | ({W{chia & w32}} & ~({W{1'b1}} >> (W - H)));     // chia i32: mở rộng dấu / i32 division: sign-extend
+`ifdef LOI_CAI_NHAN                                           // lỗi cài: bỏ bit 1 cao nhất của số nhân / planted: drops the multiplier's top set bit
+    wire yb = y & !(nhan & !thay);
+`else
+    wire yb = y;
+`endif
+    atx_buoc #(W) buoc (.r(R), .u(u), .c(tru), .y(yb), .nhan(nhan), .lay(lay), .r2(r2));
+
+    // Đếm bit nằm ở R[6:0] / the bit count lives in R[6:0]
+    wire [6:0] d2 = (loai[0] & y) ? 7'd0 : R[6:0] + (loai[1] ? y : loai[0] | !(thay | y));
+    // Các byte 0 đầu của X không đổi R (vẫn 0): bỏ cả byte một nhịp. / Leading zero bytes of X leave R at 0: skip a byte per clock.
+`ifdef LOI_CAI_BO_BYTE                                        // lỗi cài: bỏ cả byte 0 ở giữa / planted: skips zero bytes in the middle too
+    wire       nhay = k >= 8 && X[W-1 -: 8] == 8'd0;
+`else
+    wire       nhay = !thay && k != 0 && X[W-1 -: 8] == 8'd0;
+`endif
     always @(posedge clk) begin
         if (start) begin
-            sa <= sgn & a[W-1]; sb <= sgn & b[W-1];
-            X  <= (sgn & a[W-1]) ? -a : a;
-            ub <= (sgn & b[W-1]) ? -b : b;
-            R <= {W{1'b0}}; Q <= {W{1'b0}}; k <= 8'd0; busy <= 1'b1;
-        end else if (busy) begin
-            R <= rn; Q <= {Q[W-2:0], qb}; X <= {X[W-2:0], 1'b0}; k <= k + 1'b1;
-            if (k == W - 1) busy <= 1'b0;
+            {w32, dem, nhan, chia, du, loai} <= {i32, o[3:0] < 4'd3, o[3:0] == 4'd5, cd, o[3], o[1:0]};
+            sa <= sgn & (i32 ? a[H-1] : a[W-1]); sb <= sgn & (i32 ? b[H-1] : b[W-1]); xet_tran <= sgn & !o[3];
+            X <= a; R <= 0; thay <= 1'b0; dau <= 1'b1;
+        end else if (dau) begin
+            X <= kq; if (w32) X[W-1:W-H] <= kq[H-1:0];
+            khong <= lay & chia; k <= w32 ? H : W; dau <= 1'b0;
+        end else if (nhay) begin
+            X <= X << 8; k[6:3] <= k[6:3] - 1'b1;
+            if (dem & !loai[1]) R[6:3] <= R[6:3] + 1'b1;
+        end else if (k != 0) begin
+            X <= {X[W-2:0], lay};
+            if (dem) R[6:0] <= d2; else R <= r2;
+            thay <= thay | y; k <= k - 1'b1;
         end
     end
-    assign q = (sa ^ sb) ? -Q : Q;
-`ifdef LOI_CAI_CHIA_DAU                                       // lỗi cài: số dư theo dấu số chia / planted: remainder takes the divisor sign
-    assign r = sb ? -R : R;
-`else
-    assign r = sa ? -R : R;
-`endif
-    assign dbg_R = R; assign dbg_Q = Q; assign dbg_X = X; assign dbg_ub = ub; assign dbg_k = k; assign dbg_sa = sa; assign dbg_sb = sb;
-endmodule
 
-// Nhân nhiều nhịp kiểu dời-cộng: mỗi nhịp xét một bit thấp của b, cộng a (đã dời) vào P; dừng sớm khi b còn lại = 0.
-// Kết quả = W bit thấp của a·b. Result = the low W bits of a·b. Multi-cycle shift-and-add multiplier, stops early when the remaining b is 0.
-module atx_nhan_nhip #(parameter W = 64) (
-    input  wire         clk,
-    input  wire         start,
-    input  wire [W-1:0] a,
-    input  wire [W-1:0] b,
-    output reg          busy,
-    output reg  [W-1:0] p
-);
-    reg [W-1:0] x, y;
-    initial busy = 1'b0;
-    always @(posedge clk) begin
-        if (start) begin x <= a; y <= b; p <= {W{1'b0}}; busy <= 1'b1; end
-        else if (busy) begin
-`ifdef LOI_CAI_NHAN                                            // lỗi cài: bỏ bit 1 cao nhất của b / planted: drops the highest set bit of b
-            if (y[0] && y != 1) p <= p + x;
+    assign soi = {w32, dem, nhan, chia, du, loai, xet_tran, sa, sb, khong, dau, thay, k, R, X};
+
+    // Đặt dấu: |a| ở nhịp đầu, kết quả lúc xong / the sign: |a| in the first clock, the result at the end
+`ifdef LOI_CAI_CHIA_DAU                                       // lỗi cài: số dư theo dấu số chia / planted: remainder takes the divisor sign
+    wire am = dau ? sa : du ? sb : sa ^ sb;
 `else
-            if (y[0]) p <= p + x;
+    wire am = sa ^ (sb & !dau & !du);
 `endif
-            x <= {x[W-2:0], 1'b0}; y <= {1'b0, y[W-1:1]};
-            if (y[W-1:1] == 0) busy <= 1'b0;
-        end
-    end
+    assign kq  = ((dau | (chia & !du) ? X : R) ^ {W{am}}) + am;
+    assign bay = khong ? 2'd2 : (xet_tran & sa == sb & (w32 ? X[H-1] : X[W-1])) ? 2'd3 : 2'd0;
 endmodule

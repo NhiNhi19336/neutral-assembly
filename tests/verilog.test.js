@@ -32,6 +32,36 @@ test("bản chỉ i32 (ATX_CHI_I32, cho iCE40) khớp Node, bắt lỗi cài / t
   assert.ok(h.lech.some(l => l.includes("doc16s(")), "lỗi cài không bị bắt / planted fault not caught");
 });
 
+// Nhánh không chạy có rất nhiều khối lồng nhau (WebAssembly không giới hạn). Bản trước đếm độ sâu bằng 9 bit nên từ 512 khối
+// là sai kết quả mà không báo. / A skipped branch with very many nested blocks (WebAssembly sets no limit). The previous core
+// counted the depth in 9 bits, so from 512 blocks on it silently gave a wrong result.
+test("quét qua 100, 255 tới 257, 512, 5000 khối lồng nhau / scanning over 100, 255 to 257, 512, 5000 nested blocks", t => {
+  if (NO) return t.skip(SKIP);
+  const tests = [100, 255, 256, 257, 512, 5000].map(n => ({ ten: "long " + n, calls: [{ ham: "f", args: [0] }, { ham: "g", args: [1] }],
+    src: `@0:1 f 127 : 127\n@32 0 @4 127 ${"@2 ".repeat(n)}${"@11 ".repeat(n)}@65 1 @5 @65 2 @11\n@11\n` +
+         `@0:1 g 127 : 127\n@2 @32 0 @13 0 ${"@2 ".repeat(n)}${"@11 ".repeat(n)}@65 7 @15 @11 @65 3\n@11\n` }));
+  const r = V.compareAll(V.build(), tests);
+  assert.deepStrictEqual(r.lech, []);
+  assert.strictEqual(r.tong, 12);
+});
+
+// Ngăn xếp khối và ngăn xếp lời gọi có 256 ô: đầy đúng 256 vẫn khớp Node, thêm một thì bẫy 5 chứ không sai lặng lẽ.
+// f: n khối đang mở, vòng ngoài cùng lặp lại; g: đệ quy n lần, mỗi lời gọi mở một khối.
+// The block and call stacks hold 256 entries: exactly full still matches Node, one more traps 5, never a silent wrong result.
+test("ngăn xếp khối, lời gọi đầy đúng 256 ô / block and call stacks exactly full at 256", t => {
+  if (NO) return t.skip(SKIP);
+  const f = n => ({ ten: "mở " + n, calls: [{ ham: "f", args: [3] }],
+    src: `@0:1 f 127 : 127\n@3 127 ${"@2 ".repeat(n - 1)}@32 0 @65 1 @107 @34 0 @13 ${n - 1} ${"@11 ".repeat(n - 1)}@65 9 @11\n@11\n` });
+  const g = n => ({ ten: "gọi " + n, calls: [{ ham: "g", args: [n - 1] }],
+    src: "@0:1 g 127 : 127\n@32 0 @69 @4 127 @65 0 @5 @32 0 @65 1 @107 @16 0 @65 1 @106 @11\n@11\n" });
+  const vvp = V.build(), r = V.compareAll(vvp, [255, 256].flatMap(n => [f(n), g(n)]));
+  assert.deepStrictEqual(r.lech, []);
+  assert.strictEqual(r.tong, 4);
+  const day = V.compareAll(vvp, [257, 512].flatMap(n => [f(n), g(n)]));
+  assert.strictEqual(day.lech.length, 4);
+  for (const l of day.lech) assert.match(l, /chip bẫy 5/);
+});
+
 // [lỗi cài, phần bài cần chạy, hàm phải lệch] / [planted fault, tests to run, function that must differ]
 const CAI = [
   ["LOI_CAI_DIV_TRAN", "i32.wast", "div_s("],
@@ -42,6 +72,8 @@ const CAI = [
   ["LOI_CAI_CHIA_BUOC", "bộ tính", "div_u("],
   ["LOI_CAI_NHAN", "bộ tính", "mul("],
   ["LOI_CAI_CHIA_DAU", "bộ tính", "rem_s("],
+  ["LOI_CAI_BO_BYTE", "bộ tính", "div_u("],
+  ["LOI_CAI_NOI", "bai/goi-ham", "tong_tim("],
   ["LOI_CAI_BR_TABLE", "bai/bang", "chon("],
   ["LOI_CAI_KIEU_GOI", "bai/bang", "goi("],
   ["LOI_CAI_I64_DICH", "bộ tính i64", "shl("],
@@ -84,7 +116,7 @@ test("vỏ UART + máy chủ: kết quả qua đường nối tiếp khớp Node
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "atx-uart-"));
   const TS = { ROM_AW: 16, MEM_AW: 16, VS_AW: 10, NF_AW: 8, TB_AW: 8, TY_AW: 8 };   // khớp tb_uart.v / same as tb_uart.v
   const dich = d => { const o = path.join(tmp, d + ".vvp");
-    const r = cp.spawnSync("iverilog", ["-g2005", "-Wall", "-o", o, ...(d ? ["-D", d] : []), ...["chia.v", "alu.v", "alu64.v", "loi.v", "fpga/vo_uart.v", "fpga/tb_uart.v"].map(f => path.join(H, f))], { encoding: "utf8" });
+    const r = cp.spawnSync("iverilog", ["-g2005", "-Wall", "-o", o, ...(d ? ["-D", d] : []), ...["chia.v", "alu.v", "loi.v", "fpga/vo_uart.v", "fpga/tb_uart.v"].map(f => path.join(H, f))], { encoding: "utf8" });
     assert.strictEqual(r.status, 0, r.stderr); return o; };
   const chay = (vvp, src, calls) => {
     const bytes = src.endsWith(".lenh") ? assemble(fs.readFileSync(path.join(H, src), "utf8")).bytes : assemble(src).bytes;

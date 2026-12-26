@@ -118,6 +118,7 @@ function load(bytes, opts = {}) {
         const t = types[funcs[f]];
         let ngoai = t.ngoai || null;
         for (let g = uleb(); g--;) { nl += uleb(); if (!VAL.has(vt())) ngoai = ngoai || "biến cục bộ ngoài kiểu lõi chạy / local type outside the core"; }
+        if (nl > 0xffff) ngoai = ngoai || "hơn 65535 biến cục bộ, ô bảng hàm chỉ 16 bit / over 65535 locals, table words are 16 bits";
         const start = rom.length, calls = [];
         let depth = 0, indirect = false;
         while (!ngoai && p < fe) {                                             // đi hết thân, kiểm từng lệnh / walk the body, check each op
@@ -168,9 +169,9 @@ module.exports = { load, ikind };
 function writeHex(dir, mod, calls) {
   const h = (v, w) => (v >>> 0).toString(16).padStart(w, "0");
   fs.writeFileSync(path.join(dir, "rom.hex"), mod.rom.map(x => h(x, 2)).join("\n") + "\n");
-  fs.writeFileSync(path.join(dir, "fn.hex"), (mod.fns.length ? mod.fns.flatMap(f => [f.start, f.np, f.nl, f.nr]) : [0]).map(x => h(x, 8)).join("\n") + "\n");
+  fs.writeFileSync(path.join(dir, "fn.hex"), (mod.fns.length ? mod.fns.flatMap(f => [f.start, f.np, f.nl, f.nr]) : [0]).map(x => h(x & 0xffff, 4)).join("\n") + "\n");
   fs.writeFileSync(path.join(dir, "info.hex"), [mod.memLimit, mod.fns.length, mod.tblSize, 0].map(x => h(x, 8)).join("\n") + "\n");
-  const one = a => (a.length ? a : [0]).map(x => h(x, 8)).join("\n") + "\n";
+  const one = a => (a.length ? a : [0]).map(x => h(x & 0xffff, 4)).join("\n") + "\n";
   fs.writeFileSync(path.join(dir, "tbl.hex"), one(mod.tbl));
   fs.writeFileSync(path.join(dir, "fty.hex"), one(mod.fty));
   fs.writeFileSync(path.join(dir, "tyc.hex"), one(mod.tyc));

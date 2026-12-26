@@ -1,100 +1,138 @@
 // @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
 // SPDX-License-Identifier: Apache-2.0
 //
-// Chứng hình thức bộ chia nhiều nhịp trong chia.v (lõi dùng cho cả i32, i64). Chạy: node verilog/mach.js chia
-// Formal proof of the multi-cycle divider in chia.v (used by the core for i32 and i64). Run: node verilog/mach.js chia
+// Chứng hình thức bộ nhiều nhịp trong chia.v (nhân, chia, dư, đếm bit; lõi dùng cho cả i32, i64). Chạy: node verilog/mach.js chia
+// Formal proof of the multi-cycle unit in chia.v (multiply, divide, remainder, bit counts; i32 and i64). Run: node verilog/mach.js chia
 //
 // Vì sao không chứng thẳng "a = q*b + r" ở 64 bit: SAT phải gỡ một phép nhân, chạy quá 8 phút từ 16 bit. Nên chứng theo
 // quy nạp, không có phép nhân nào trong mạch chứng:
 // Why not prove "a = q*b + r" at 64 bits directly: SAT must untangle a multiply (over 8 minutes from 16 bits). So:
 //
-//  (1) chia_buoc_chung  Một bước, mọi đầu vào: nếu A = P + R, R < b thì sau bước A' = 2A + x, P' = 2P + q·b, R' < b, A' = P' + R'.
-//                       One step, all inputs.
-//  (2) chia_nhip        Quy nạp bằng máy (Yosys sat -tempinduct) trên chính module atx_chia_nhip của lõi, mọi a, b, sgn, mọi
-//                       lúc bắt đầu: mỗi nhịp A = P + R, R < |b|; khi xong A = |a|, P = Σ q_k·|b|·2^k (định nghĩa q·b theo các bit
-//                       của q), a = ±P + r theo mô-đun 2^W, số dư cùng dấu số bị chia. Machine induction on the core's own module.
-//  (3) chia_tron        Kiểm chéo: sau W nhịp, q*b + r = a bằng phép * của Yosys, ở W nhỏ (BMC). Cross-check with Yosys's *.
-//  (4) nhan_tron        Bộ nhân dời-cộng atx_nhan_nhip = phép * của Yosys, ở W nhỏ (BMC). The multiplier against Yosys's *.
+//  (1) buoc_chung  Một bước, mọi đầu vào. Chia: nếu A = P + R, R < b thì sau bước A' = 2A + y, P' = 2P + q·b, R' < b, A' = P' + R'.
+//                  Nhân: r2 = 2r + y·b. / One step, all inputs, dividing and multiplying.
+//  (2) nhieu_nhip  Quy nạp bằng máy (Yosys sat -tempinduct) trên chính module atx_nhieu_nhip của lõi, mọi mã lệnh, mọi a, b, mọi
+//                  lúc bắt đầu. Chia: mỗi nhịp A = P + R, R < |b|; khi xong A = |a|, P = Σ q_k·|b|·2^k (định nghĩa q·b theo các bit
+//                  của q), a = ±P + r, số dư cùng dấu số bị chia; bẫy 2, 3 đúng điều kiện đặc tả. Nhân: khi xong kq = Σ a_k·b·2^k.
+//                  clz, ctz: kq bit 0 rồi tới bit 1. / Machine induction on the core's own module, every op, all a, b.
+//  (3) kiem_cheo   Kiểm chéo ở W nhỏ (BMC từ nhịp đầu): so với phép * của Yosys và định nghĩa clz, ctz, popcnt.
+//                  Cross-check at small W (BMC): against Yosys's * and the definitions of clz, ctz, popcnt.
 //
-// Phần viết tay, không do máy chứng / by hand: luật dấu (-x)·y = -(x·y) để từ ±(|q|·|b|) ra q·b. Bộ nhân 64 bit chỉ kiểm
-// bằng mô phỏng (Node, i32.wast, i64.wast); phép chứng (4) chỉ ở W nhỏ.
+// Phần viết tay, không do máy chứng / by hand: luật dấu (-x)·y = -(x·y) để từ ±(|q|·|b|) ra q·b. popcnt 64 bit chỉ kiểm bằng
+// mô phỏng và BMC ở W nhỏ. / popcnt at 64 bits is checked only by simulation and by BMC at small W.
 
-// (1) Một bước / one step
-module chia_buoc_chung #(parameter W = 64) (input wire [W-1:0] r_in, input wire [W-1:0] b, input wire x,
-                                          input wire [2*W-1:0] A, input wire [2*W-1:0] P);
-    wire q; wire [W-1:0] r_out;
-    atx_chia_buoc #(W) s (.r_in(r_in), .b(b), .x(x), .q(q), .r_out(r_out));
-    wire [2*W-1:0] A2 = {A[2*W-2:0], x};
+// (1) Một bước / one step. c, u như lõi dùng: u + c = -b (chia), u = b (nhân) / as the core drives them
+module buoc_chung #(parameter W = 64) (input wire [W-1:0] r_in, input wire [W-1:0] b, input wire y, input wire am,
+                                       input wire [2*W-1:0] A, input wire [2*W-1:0] P);
+    wire q, qn; wire [W-1:0] r_out, rn;
+    // am: b lõi nhận là số âm -b, đưa thẳng vào / the core got the negative number -b and passes it as is
+    atx_buoc #(W) c (.r(r_in), .u(am ? -b : ~b), .c(!am), .y(y), .nhan(1'b0), .lay(q), .r2(r_out));
+    atx_buoc #(W) n (.r(r_in), .u(b), .c(1'b0), .y(y), .nhan(1'b1), .lay(qn), .r2(rn));
+    wire [2*W-1:0] A2 = {A[2*W-2:0], y};
     wire [2*W-1:0] P2 = {P[2*W-2:0], 1'b0} + (q ? {{W{1'b0}}, b} : {2*W{1'b0}});
-    always @* if (b != 0 && r_in < b && A == P + {{W{1'b0}}, r_in}) begin
-        assert (r_out < b);
-        assert (A2 == P2 + {{W{1'b0}}, r_out});
+    always @* begin
+        assert (rn == {r_in[W-2:0], 1'b0} + (y ? b : {W{1'b0}}));
+        if (b != 0 && r_in < b && A == P + {{W{1'b0}}, r_in}) begin
+            assert (r_out < b);
+            assert (A2 == P2 + {{W{1'b0}}, r_out});
+        end
     end
 endmodule
 
-// (2) Quy nạp trên module thật / induction on the real module. start, a, b, sgn là đầu vào tự do mọi nhịp / free inputs.
-module chia_nhip #(parameter W = 64) (input wire clk, input wire start, input wire [W-1:0] a_in, input wire [W-1:0] b_in, input wire sgn_in);
-    wire busy; wire [W-1:0] q, r, R, Q, X, ub; wire [7:0] k; wire sa, sb;
-    atx_chia_nhip #(W) d (.clk(clk), .start(start), .a(a_in), .b(b_in), .sgn(sgn_in), .busy(busy), .q(q), .r(r),
-                          .dbg_R(R), .dbg_Q(Q), .dbg_X(X), .dbg_ub(ub), .dbg_k(k), .dbg_sa(sa), .dbg_sb(sb));
-    reg v = 1'b0, sgn;                                     // v: đã bắt đầu ít nhất một lần / started at least once
-    reg [W-1:0] a, b, Qs;
-    reg [2*W-1:0] A, P;
-    wire qb; wire [W-1:0] rn;
-    atx_chia_buoc #(W) s (.r_in(R), .b(ub), .x(X[W-1]), .q(qb), .r_out(rn));   // bước của nhịp này / this clock's step
+// Bàn chứng chung: chốt op, a, b lúc start (i32: 32 bit cao = 0) và giữ nguyên tới khi xong, đúng như lõi.
+// Shared bench: op, a, b are latched at start (i32: high half 0) and kept until done, exactly as the core does.
+// L = 1 chỉ phép i32, 2 chỉ phép i64, 0 mọi phép: chia đôi cho nhanh. / L = 1 i32 ops only, 2 i64 ops only, 0 all: split to run faster.
+module nhieu_nhip #(parameter W = 64, parameter L = 0) (input wire clk, input wire start, input wire [7:0] op_in, input wire [W-1:0] a_in, input wire [W-1:0] b_in);
+    localparam H = W == 64 ? 32 : W;
+    reg v = 1'b0; reg [7:0] op_q; reg [W-1:0] a_q, b_q;   // v: đã bắt đầu ít nhất một lần / started at least once
+    wire i_in = W == 64 && op_in <= 8'h78;
+    wire [W-1:0] che = i_in ? {W{1'b1}} >> (W - H) : {W{1'b1}};
+    wire [7:0] op = start ? op_in : op_q;
+    wire [W-1:0] a = start ? a_in & che : a_q, b = start ? b_in & che : b_q;
+    wire dai, xong, khong, dau, thay; wire [9:0] co; wire [W-1:0] kq, R, X; wire [1:0] bay; wire [6:0] k;
+    atx_nhieu_nhip #(W) d (.clk(clk), .start(start), .op(op), .a(a), .b(b), .dai(dai), .xong(xong), .kq(kq), .bay(bay), .soi({co, khong, dau, thay, k, R, X}));
+
+    wire [7:0] o = op_q - (op_q <= 8'h78 ? 8'h67 : 8'h79);
+    wire i32 = W == 64 && op_q <= 8'h78, dem = o < 3, nhan = o == 5, chia = o >= 6, sgn = o == 6 || o == 8;
+    wire [6:0] N = i32 ? H : W;
+    wire [W-1:0] MIN = {{W-1{1'b0}}, 1'b1} << (N - 1), M1 = {W{1'b1}} >> (W - N);
+    wire sa = sgn && (a_q & MIN) != 0, sb = sgn && (b_q & MIN) != 0;
+    wire [W-1:0] ua = (sa ? -a_q : a_q) & M1, ub = (sb ? -b_q : b_q) & M1, Xa = i32 ? {2{ua[H-1:0]}} : ua;   // X đầu; i32: nửa cao là |a| / the first X; i32: the high half is |a|
+    // Bản sao độc lập: A = các bit của |a| đã đưa vào, P = Σ q_k·|b|·2^k, Q = thương / independent copies: bits of |a| used so far, P, quotient
+    reg [W-1:0] A, Q; reg [2*W-1:0] P;
+    wire q = nhan ? X[W-1] : {R, X[W-1]} >= {1'b0, ub};
+    wire [6:0] j = N - k;                                                // số bit đã xét / bits used so far
+    wire [W-1:0] Xj = Xa << j, lech = (X ^ Xj) >> j, nua = X >> (W - k[2:0]), duoi = A << (W - R[6:0]);
+    wire [W-1:0] cao_q = j == 0 ? {W{1'b0}} : Q >> (j - 1'b1);
     always @(posedge clk) begin
-        if (start) begin v <= 1'b1; a <= a_in; b <= b_in; sgn <= sgn_in; A <= 0; P <= 0; Qs <= 0; end
-        else if (busy) begin
-            A <= {A[2*W-2:0], X[W-1]};
-            P <= {P[2*W-2:0], 1'b0} + (qb ? {{W{1'b0}}, ub} : {2*W{1'b0}});
-            Qs <= {Qs[W-2:0], qb};
+        if (start) begin v <= 1'b1; op_q <= op; a_q <= a; b_q <= b; A <= 0; P <= 0; Q <= 0; end
+        else if (!dau && k != 0) begin
+            if (!thay && X[W-1 -: 8] == 0) begin A <= A << 8; P <= P << 8; Q <= Q << 8; end
+            else begin A <= {A[W-2:0], X[W-1]}; P <= {P[2*W-2:0], 1'b0} + (q ? {{W{1'b0}}, ub} : {2*W{1'b0}}); Q <= {Q[W-2:0], q}; end
         end
     end
-    wire          sa0 = sgn & a[W-1], sb0 = sgn & b[W-1];
-    wire [W-1:0]  ua = sa0 ? -a : a, ub0 = sb0 ? -b : b;
-    always @* begin
-        if (start) assume (b_in != 0);
-        if (v) begin
-            assert (sa == sa0 && sb == sb0 && ub == ub0 && Q == Qs);
-            assert (busy ? k < W : k == W);
-            assert (X == (ua << k));
-            assert (A == ({{W{1'b0}}, ua} >> (W - k)));
-            assert (A == P + {{W{1'b0}}, R});
-            assert (R < ub);
-            if (!busy) begin
-                assert (A == {{W{1'b0}}, ua});                               // đủ mọi bit / every bit used
-                assert (a == (sa ? -P[W-1:0] : P[W-1:0]) + r);               // a = ±P + r (mod 2^W)
-                if (sgn) assert (r == 0 || r[W-1] == a[W-1]);                // số dư cùng dấu số bị chia / remainder has a's sign
-                assert (q == ((sa ^ sb) ? -Q : Q));
+    always @* if (start) assume (dai && (L == 0 || (L == 1) == (op_in <= 8'h78)));
+    always @* if (v) begin
+        assert (co == {i32, dem, nhan, chia, o[3], o[1:0], o == 6, sa, sb});     // loại phép, dấu đã chốt / latched operation, signs
+        assert ((start || dai) && (L == 0 || (L == 1) == (op_q <= 8'h78)));
+        assert ((a_q & ~M1) == 0 && (b_q & ~M1) == 0);
+        if (dau) assert (R == 0 && !thay && A == 0 && P == 0 && Q == 0 && X == a_q);
+        else begin
+            assert (k <= N);
+            assert (thay == (A != 0));                                   // A: các bit đã xét, có bit 1 chưa / a 1 seen yet
+            assert (thay || k[2:0] == 0 || nua != 0);                    // chỉ bỏ được byte khi k chia hết cho 8 / bytes are skipped only at k = 8m
+            assert (A == (Xa >> (W - j)));
+            assert (thay || dem || khong || (P == 0 && Q == 0 && R == 0));
+            assert (lech == 0);                        // phần chưa xét còn nguyên / the bits still to use are intact
+            if (nhan) assert (X == (Xj | A) && Q == A && R == P[W-1:0]);
+            if (o < 2) begin                                             // clz, ctz: số bit 0 trong j bit đã xét / zeros in the j bits seen
+                assert (R[6:0] == R && (thay || R == j));
+                if (thay && o == 0) assert (R < j && (A >> (j - 1 - R[6:0])) == 1);
+                if (thay && o == 1) assert (R < j && (A >> R[6:0] & 1) == 1 && duoi == 0);
+            end
+            assert (khong == (chia && b_q == 0));
+            if (chia && b_q != 0) begin
+                assert (X == (Xj | Q) && Q < ({{W{1'b0}}, 1'b1} << j));
+                assert ({{W{1'b0}}, A} == P + {{W{1'b0}}, R} && P[2*W-1:W] == 0);
+                assert (R < ub);
+                assert (ub != 1 || Q == A);                              // để suy ra bẫy tràn / for the overflow trap:
+                assert (cao_q == 0 || (ub == 1 && A >> (j - 1'b1) == 1));  // bit thương cao nhất = 1 chỉ khi |b| = 1 / the top quotient bit is 1 only if |b| = 1
+            end
+        end
+        if (xong) begin
+            assert (A == ua);                                            // đủ mọi bit / every bit used
+            assert (bay == 2'd2 ? khong : !khong && (bay == 0 || o == 6));
+            if (!chia) assert (kq == R);
+            if (chia && b_q != 0) begin
+                if (o[3]) begin                                          // dư / remainder: a = ±P + r, r cùng dấu a / r has a's sign
+                    assert (((sa ? -P[W-1:0] : P[W-1:0]) + kq & M1) == a_q);
+                    assert ((kq & M1) == 0 || !sgn || ((kq & MIN) != 0) == sa);
+                end else assert ((kq & M1) == ((sa ^ sb ? -Q : Q) & M1));    // thương / quotient
+                assert ((bay == 2'd3) == (o == 6 && a_q == MIN && b_q == M1));
             end
         end
     end
 endmodule
 
-// (3) Kiểm chéo bộ chia với phép * / divider cross-check (BMC W+2 nhịp, bắt đầu ở nhịp đầu / starts at the first clock)
-module chia_tron #(parameter W = 8) (input wire clk, input wire [W-1:0] a_in, input wire [W-1:0] b_in, input wire sgn_in);
-    reg first = 1'b1, sgn; reg [W-1:0] a, b;
-    wire busy; wire [W-1:0] q, r;
-    atx_chia_nhip #(W) d (.clk(clk), .start(first), .a(a_in), .b(b_in), .sgn(sgn_in), .busy(busy), .q(q), .r(r),
-                          .dbg_R(), .dbg_Q(), .dbg_X(), .dbg_ub(), .dbg_k(), .dbg_sa(), .dbg_sb());
-    always @(posedge clk) begin first <= 1'b0; if (first) begin a <= a_in; b <= b_in; sgn <= sgn_in; end end
-    wire [W-1:0] qb = q * b;
+// (3) Kiểm chéo ở W nhỏ, bắt đầu ở nhịp đầu / cross-check at small W, starting at the first clock
+module kiem_cheo #(parameter W = 8) (input wire clk, input wire [3:0] l, input wire [W-1:0] a_in, input wire [W-1:0] b_in);
+    reg dau = 1'b1; reg [3:0] o; reg [W-1:0] a_q, b_q;
+    wire [3:0] lo = dau ? l : o; wire [W-1:0] a = dau ? a_in : a_q, b = dau ? b_in : b_q;
+    wire xong; wire [W-1:0] kq; wire [1:0] bay;
+    atx_nhieu_nhip #(W) d (.clk(clk), .start(dau), .op(8'h79 + lo), .a(a), .b(b), .dai(), .xong(xong), .kq(kq), .bay(bay), .soi());
+    always @(posedge clk) begin dau <= 1'b0; if (dau) begin o <= l; a_q <= a_in; b_q <= b_in; end end
+    integer i; reg [6:0] cz, tz, pc;
     always @* begin
-        if (first) assume (b_in != 0);
-        if (!first && !busy) begin
-            assert (qb + r == a);
-            if (!sgn) assert (r < b);
-            else begin assert ((r[W-1] ? -r : r) < (b[W-1] ? -b : b)); assert (r == 0 || r[W-1] == a[W-1]); end
-        end
+        cz = W; tz = W; pc = 0;
+        for (i = 0; i < W; i = i + 1) begin if (a_q[i]) cz = W - 1 - i; if (a_q[W-1-i]) tz = W - 1 - i; pc = pc + a_q[i]; end
     end
-endmodule
-
-// (4) Bộ nhân với phép * / multiplier against Yosys's * (BMC W+2 nhịp)
-module nhan_tron #(parameter W = 8) (input wire clk, input wire [W-1:0] a_in, input wire [W-1:0] b_in);
-    reg first = 1'b1; reg [W-1:0] a, b;
-    wire busy; wire [W-1:0] p;
-    atx_nhan_nhip #(W) m (.clk(clk), .start(first), .a(a_in), .b(b_in), .busy(busy), .p(p));
-    always @(posedge clk) begin first <= 1'b0; if (first) begin a <= a_in; b <= b_in; end end
-    wire [W-1:0] ab = a * b;
-    always @* if (!first && !busy) assert (p == ab);
+    wire [W-1:0] tich = a_q * b_q, qb = kq * b_q;
+    always @* if (!dau && xong) case (o)
+        4'd0: assert (kq == cz);
+        4'd1: assert (kq == tz);
+        4'd2: assert (kq == pc);
+        4'd5: assert (kq == tich);
+        4'd6: if (bay == 0) begin assert (b_q != 0); if (a_q[W-1] == 0 && b_q[W-1] == 0) assert (a_q - qb < b_q); end
+        4'd7: if (bay == 0) begin assert (b_q != 0 && qb <= a_q); assert (a_q - qb < b_q); end
+        default: ;
+    endcase
 endmodule

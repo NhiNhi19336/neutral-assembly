@@ -6,6 +6,7 @@
 //
 //   node verilog/chay.js                 chạy hết, in tóm tắt / run everything, print a summary
 //   node verilog/chay.js -D LOI_CAI_SUB  dựng lõi với một lỗi cài cố ý (xem loi.v) / build the core with a planted fault
+//   node verilog/chay.js --nhip          đo số nhịp vài chương trình (hàm nhip) / clock counts of a few programs (function nhip)
 //
 // Kết quả của một lời gọi / one call's outcome: { kq: số u32 | null (không kết quả / no result) } hoặc / or { bay: mã / code }.
 "use strict";
@@ -55,25 +56,31 @@ function hasTool(t) { return cp.spawnSync("sh", ["-c", `command -v ${t}`]).statu
 function build(defines = []) {                    // dịch lõi một lần / compile the core once
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "atx-v-")), "loi.vvp");
   const r = cp.spawnSync("iverilog", ["-g2005", "-Wall", "-o", out, ...defines.flatMap(d => ["-D", d]),
-    path.join(HERE, "chia.v"), path.join(HERE, "alu.v"), path.join(HERE, "alu64.v"), path.join(HERE, "loi.v"), path.join(HERE, "tb.v")], { encoding: "utf8" });
+    path.join(HERE, "chia.v"), path.join(HERE, "alu.v"), path.join(HERE, "loi.v"), path.join(HERE, "tb.v")], { encoding: "utf8" });
   if (r.status !== 0) throw new Error("iverilog lỗi / failed:\n" + r.stderr);
   return out;
 }
-// Lõi Verilog: một lần vvp cho cả mô-đun / the Verilog core: one vvp run per module
-function runChip(vvp, mod, calls, limit = 2000000, giu = false) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "atx-m-"));
+// Lõi Verilog: một lần vvp cho mỗi mô-đun, các mô-đun chạy song song. jobs: [{ mod, calls, limit, giu }]
+// The Verilog core: one vvp run per module, all modules in parallel
+function runChips(vvp, jobs) {
+  const top = fs.mkdtempSync(path.join(os.tmpdir(), "atx-m-"));
   try {
-    writeHex(dir, mod, calls);
-    const r = cp.spawnSync("vvp", ["-n", vvp, "+dir=" + dir, "+limit=" + limit, "+giu=" + (giu ? 1 : 0)], { encoding: "utf8", maxBuffer: 1 << 28 });
-    if (r.status !== 0) throw new Error("vvp lỗi / failed: " + r.stderr);
-    const res = [];
-    for (const l of r.stdout.split("\n")) {
-      const m = l.match(/^(KQ|BAY|HET) (\d+)(?: (\S+))?$/); if (!m) continue;
-      res[+m[2]] = m[1] === "KQ" ? { kq: m[3] === "-" ? null : m[3] } : { bay: m[1] === "HET" ? 9 : +m[3] };
-    }
-    if (res.length !== calls.length || res.includes(undefined)) throw new Error("vvp thiếu kết quả / missing results\n" + r.stdout.slice(-500));
-    return res;
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    const lenh = jobs.map(({ mod, calls, limit = 2000000, giu = false }, i) => {
+      const d = path.join(top, String(i)); fs.mkdirSync(d); writeHex(d, mod, calls);
+      return `(vvp -n "$0" "+dir=${d}" +limit=${limit} +giu=${giu ? 1 : 0} > "${d}/ra" 2>&1 || echo HONG >> "${d}/ra") &`;
+    });
+    cp.spawnSync("sh", ["-c", lenh.join("\n") + "\nwait", vvp]);
+    return jobs.map(({ calls }, i) => {
+      const ra = fs.readFileSync(path.join(top, String(i), "ra"), "utf8"), res = [];
+      for (const l of ra.split("\n")) {
+        const m = l.match(/^(KQ|BAY|HET|NHIP) (\d+)(?: (\S+))?$/); if (!m) continue;
+        if (m[1] === "NHIP") { res[+m[2]].nhip = +m[3]; continue; }
+        res[+m[2]] = m[1] === "KQ" ? { kq: m[3] === "-" ? null : m[3] } : { bay: m[1] === "HET" ? 9 : +m[3] };
+      }
+      if (/^HONG$/m.test(ra) || res.length !== calls.length || res.includes(undefined)) throw new Error("vvp lỗi hoặc thiếu kết quả / failed or missing results\n" + ra.slice(-500));
+      return res;
+    });
+  } finally { fs.rmSync(top, { recursive: true, force: true }); }
 }
 const same = (a, b) => (a.bay ?? -1) === (b.bay ?? -1) && (a.kq ?? null) === (b.kq ?? null);
 const show = x => x.bay ? `bẫy ${x.bay} (${BAY[x.bay]})` : x.kq === null ? "không kết quả" : String(x.kq);
@@ -169,6 +176,7 @@ function allTests() {
 // opts.chiI32: lõi dịch với ATX_CHI_I32; hàm dùng i64 tính là ngoài tập. / core built with ATX_CHI_I32; i64 functions count as outside.
 function compareAll(vvp, tests = allTests(), opts = {}) {
   const r = { tong: 0, khop: 0, lech: [], boQua: [], dacTa: 0, bai: 0, boQuaCa: {}, dacTaWast: 0 };
+  const chay = [];
   for (const t of tests) {
     const bytes = t.bytes || assemble(t.src).bytes;
     if (!WebAssembly.validate(bytes)) { new WebAssembly.Module(bytes); }   // ném lỗi có chỗ hỏng / throws with the location
@@ -187,7 +195,11 @@ function compareAll(vvp, tests = allTests(), opts = {}) {
     if (!run.length) continue;
     // Đối số vào lõi theo kiểu tham số: i32 cắt về 32 bit (32 bit cao = 0), i64 đủ 64 bit / args by parameter type
     const norm = (fn, args) => args.map((x, i) => BigInt.asUintN(mod.fns[fn].pt[i] === 0x7e ? 64 : 32, BigInt(x)));
-    let chip = runChip(vvp, mod, run.map(x => ({ fn: x.fn, args: norm(x.fn, x.c.args) })), undefined, !!t.longTay);
+    chay.push({ t, bytes, run, mod, calls: run.map(x => ({ fn: x.fn, args: norm(x.fn, x.c.args) })), giu: !!t.longTay });
+  }
+  const ra = runChips(vvp, chay);
+  chay.forEach(({ t, bytes, run, mod }, ci) => {
+    const chip = ra[ci];
     let seq = null;
     if (t.longTay) {                                 // so bằng chuỗi; Node chạy cả nhóm theo thứ tự / compare as strings
       const all = runNodeSeq(bytes, t.calls), at = new Map(t.calls.map((c, i) => [c, i]));
@@ -210,13 +222,25 @@ function compareAll(vvp, tests = allTests(), opts = {}) {
       }
       if (ok) r.khop++; else r.lech.push(`${t.ten}: ${c.ham}(${c.args.join(", ")}) Node ${show(node)}, chip ${show(chip[i])}`);
     });
-  }
+  });
   return r;
 }
-module.exports = { build, runChip, runNode, compareAll, allTests, hasTool, ALU_SRC };
+// Số nhịp của vài chương trình: gọi hàm, bộ nhớ, nhân và dư i64, dư i32, dời và xoay i64.
+// Clock counts of a few programs: calls, memory, i64 multiply and remainder, i32 remainder, i64 shifts and rotates.
+const DO_NHIP = [["goi-ham", "fib", "20"], ["bo-nho", "sap_xep", "50"], ["do-nhip", "mu_du", "123456 1000003 2147483647"],
+  ["do-nhip", "ucln", "1836311903 1134903170"], ["do-nhip", "bam", "200"]];
+function nhip(vvp) {
+  const jobs = DO_NHIP.map(([tep, ham, args]) => {
+    const mod = load(assemble(fs.readFileSync(path.join(HERE, "bai", tep + ".lenh"), "utf8")).bytes);
+    return { mod, calls: [{ fn: mod.exports[ham], args: args.split(" ").map(BigInt) }], limit: 9000000 };
+  });
+  return runChips(vvp, jobs).map(([r], i) => ({ ten: `${DO_NHIP[i][1]}(${DO_NHIP[i][2].split(" ").join(", ")})`, nhip: r.nhip }));
+}
+module.exports = { build, runChips, runNode, compareAll, allTests, nhip, hasTool, ALU_SRC };
 
 if (require.main === module) {
   if (!hasTool("iverilog") || !hasTool("vvp")) { console.error("cần Icarus Verilog (iverilog, vvp) / needs Icarus Verilog"); process.exit(2); }
+  if (process.argv[2] === "--nhip") { for (const x of nhip(build())) console.log(`${x.ten}: ${x.nhip} nhịp / clocks`); process.exit(0); }
   const defs = []; for (let i = 2; i < process.argv.length; i++) if (process.argv[i] === "-D") defs.push(process.argv[++i]);
   const r = compareAll(build(defs), allTests(), { chiI32: defs.includes("ATX_CHI_I32") });
   for (const l of r.lech.slice(0, 20)) console.log("✗ " + l);

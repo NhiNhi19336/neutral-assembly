@@ -26,11 +26,11 @@ module tb;
         if (!$value$plusargs("limit=%d", limit)) limit = 2000000;
         if (!$value$plusargs("giu=%d", giu)) giu = 0;   // giu=1: giữ bộ nhớ giữa các lời gọi (như một bản chạy .wast) / keep memory between calls
         $readmemh({dir, "/rom.hex"}, dut.rom);
-        $readmemh({dir, "/fn.hex"}, dut.fnt);
+        $readmemh({dir, "/fn.hex"}, dut.bang, 0);
         $readmemh({dir, "/info.hex"}, dut.info);
-        $readmemh({dir, "/tbl.hex"}, dut.tbl);
-        $readmemh({dir, "/fty.hex"}, dut.fty);
-        $readmemh({dir, "/tyc.hex"}, dut.tyc);
+        $readmemh({dir, "/tbl.hex"}, dut.bang, 4 << dut.G);
+        $readmemh({dir, "/fty.hex"}, dut.bang, 5 << dut.G);
+        $readmemh({dir, "/tyc.hex"}, dut.bang, 6 << dut.G);
         $readmemh({dir, "/calls.hex"}, calls);
         p = 1;
         for (ci = 0; ci < calls[0]; ci = ci + 1) begin
@@ -49,6 +49,7 @@ module tb;
             else if (!halted) $display("HET %0d", ci);
             else if (has_result) $display("KQ %0d %0d", ci, result);
             else $display("KQ %0d -", ci);
+            $display("NHIP %0d %0d", ci, cyc);   // số nhịp của lời gọi / clocks taken by the call
         end
         $finish;
     end

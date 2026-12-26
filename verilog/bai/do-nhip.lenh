@@ -1,0 +1,51 @@
+# Bài đo số nhịp (node verilog/chay.js --nhip): nặng nhân chia, nặng dời bit; quét lồng sâu cho nhánh không chạy.
+# Cycle-count programs (node verilog/chay.js --nhip): multiply/divide heavy, shift heavy; deep nesting in a skipped branch.
+# goi: mu_du 7 560 561
+# goi: mu_du 123456 1000003 2147483647
+# goi: ucln 1071 462
+# goi: ucln 1836311903 1134903170
+# goi: bam 0
+# goi: bam 200
+@0:1 mu_du 126 126 126 : 126   # a^n mod m, i64: mỗi vòng 2 nhân, 2 dư / two multiplies and two remainders per step
+@0:2 126
+@66 1 @33 3
+@2
+  @3
+    @32 1 @80 @13 1
+    @32 1 @66 1 @131 @167
+    @4
+      @32 3 @32 0 @126 @32 2 @130 @33 3
+    @11
+    @32 0 @32 0 @126 @32 2 @130 @33 0
+    @32 1 @66 1 @136 @33 1
+    @12 0
+  @11
+@11
+@32 3
+@11
+@0:1 ucln 127 127 : 127        # ước chung lớn nhất, i32 / greatest common divisor
+@3 127
+  @32 1 @69
+  @4 127
+    @32 0
+  @5
+    @32 0 @32 1 @112 @32 1 @33 0 @33 1
+    @12 1
+  @11
+@11
+@11
+@0:1 bam 127 : 126             # xorshift64 rồi xoay, n vòng / xorshift64 and rotates, n rounds
+@0:2 126
+@66 88172645463325252 @33 1
+@2
+  @3
+    @32 0 @69 @13 1
+    @32 1 @32 1 @66 13 @134 @133 @34 1
+    @32 1 @66 7 @136 @133 @34 1
+    @32 1 @66 17 @134 @133 @66 23 @137 @33 1
+    @32 0 @65 1 @107 @33 0
+    @12 0
+  @11
+@11
+@32 1
+@11
