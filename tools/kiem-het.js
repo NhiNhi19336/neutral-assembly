@@ -157,7 +157,7 @@ for (const f of files.filter(f => /\.(c?js|mjs)$/.test(f) && !f.startsWith("demo
 // Tệp .sh và workflow: không tải, không cài gói, không chạy mã từ mạng; uses: chỉ actions/* ghim theo thẻ hay mã commit.
 // Shell scripts and workflows: no downloads, no package installs, no code from the network; uses: only actions/* pinned to a tag or commit.
 const NET = /\b(curl|wget|npx|pip3?|pipx|gem|cargo\s+install|go\s+install|brew\s+install|npm\s+(?:i|install|ci|exec)|yarn|pnpm|apt(?:-get)?\s+install|snap\s+install|Invoke-WebRequest|iwr|irm)\b|\|\s*(?:ba|z)?sh\b|\beval\b/;
-const APT_OK = new Set(["clang", "lld", "llvm", "nodejs", "gcc", "iverilog", "yosys", "wabt"]);   // được ghim "=phiên bản" / may be pinned "=version"
+const APT_OK = new Set(["clang", "lld", "llvm", "nodejs", "gcc", "iverilog", "yosys", "wabt", "qemu-user"]);   // được ghim "=phiên bản" / may be pinned "=version"
 // Ngoại lệ hẹp, chỉ cho workflow thử máy WebAssembly (docs/CHAY-O-DAU.md): action chính thức của Deno, Bun, Wasmtime
 // ghim theo mã commit 40 ký tự; git chỉ lấy repo này và wasm3. Không có ngoại lệ cho curl.
 // Narrow exception for the runtime workflow only: official Deno/Bun/Wasmtime actions pinned to a full commit SHA; git
@@ -169,14 +169,14 @@ if (files.includes(RUNTIME_WF)) {
   for (const u of wf.match(/https?:\/\/[^\s"']+/g) || [])
     if (!/^https:\/\/github\.com\/(?:\$REPO|wasm3\/wasm3)$/.test(u)) fail(3, `${RUNTIME_WF} có địa chỉ ngoài danh sách / address outside the list: ${u}`);
 }
-// Workflow verilog: git chỉ lấy repo này và bộ thử chính thức WebAssembly/testsuite (dữ liệu, ở commit ghim).
-// The verilog workflow: git only fetches this repo and the official WebAssembly/testsuite (data, at a pinned commit).
-const VERILOG_WF = ".github/workflows/verilog.yml";
-if (files.includes(VERILOG_WF)) {
-  const wf = fs.readFileSync(path.join(ROOT, VERILOG_WF), "utf8");
+// Workflow verilog và riscv64: git chỉ lấy repo này và bộ thử chính thức WebAssembly/testsuite (dữ liệu, ở commit ghim).
+// The verilog and riscv64 workflows: git only fetches this repo and the official WebAssembly/testsuite (data, at a pinned commit).
+const VERILOG_WF = ".github/workflows/verilog.yml", RISCV_WF = ".github/workflows/riscv64.yml";
+for (const w of [VERILOG_WF, RISCV_WF].filter(w => files.includes(w))) {
+  const wf = fs.readFileSync(path.join(ROOT, w), "utf8");
   for (const u of wf.match(/https?:\/\/[^\s"']+/g) || [])
-    if (!/^https:\/\/github\.com\/(?:\$REPO|WebAssembly\/testsuite)$/.test(u)) fail(3, `${VERILOG_WF} có địa chỉ ngoài danh sách / address outside the list: ${u}`);
-  if (!/TESTSUITE_COMMIT: [0-9a-f]{40}\b/.test(wf)) fail(3, `${VERILOG_WF}: bộ thử phải ghim commit 40 ký tự / the testsuite must be pinned to a full commit`);
+    if (!/^https:\/\/github\.com\/(?:\$REPO|WebAssembly\/testsuite)$/.test(u)) fail(3, `${w} có địa chỉ ngoài danh sách / address outside the list: ${u}`);
+  if (!/TESTSUITE_COMMIT: [0-9a-f]{40}\b/.test(wf)) fail(3, `${w}: bộ thử phải ghim commit 40 ký tự / the testsuite must be pinned to a full commit`);
 }
 for (const f of files.filter(f => /\.sh$/.test(f) || /^\.github\/workflows\/.+\.ya?ml$/.test(f))) {
   fs.readFileSync(path.join(ROOT, f), "utf8").split("\n").forEach((raw, i) => {

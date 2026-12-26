@@ -1,0 +1,69 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Bộ dịch RISC-V (src/riscv64.js) chạy trên qemu, CHƯA phải chip thật, và CHƯA có SIMD (docs/RISCV64.md). Ba phần chạy song song:
+# bài thử của repo cùng bản cố ý hỏng, 200 chương trình ngẫu nhiên (80 000 lệnh gọi), bộ thử chính thức của WebAssembly 2.0.
+# Tệp riêng, không đụng workflow có sẵn. Gói cài đều của Ubuntu 24.04. Không action ngoài, không secret, chỉ đọc repo.
+# The RISC-V translator on qemu, NOT real hardware, and WITHOUT SIMD. Three parts in parallel: the repo's tests with planted faults,
+# 200 random programs (80,000 calls), and the official WebAssembly 2.0 testsuite. Ubuntu packages only, no third-party actions, read-only.
+name: RISC-V (qemu, chưa có SIMD)
+on:
+  push:
+    branches: [main, riscv64]
+    paths: ["src/**", "lib/**", "vi-du/**", "tests/**", "tools/**", "docs/RISCV64-DAC-TA.md", ".github/workflows/riscv64.yml"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: riscv64-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # Bản cuối của bộ thử WebAssembly 2.0 (26/6/2025), trước khi trộn 3.0. Hai tệp comments.wast, if.wast có cú pháp mà WABT 1.0.34 chưa
+  # đọc nên lấy ở bản 15/9/2023. / The last WebAssembly 2.0 testsuite before 3.0 was merged; two files WABT cannot read come from 2023.
+  TESTSUITE_COMMIT: 821a208905634e4619a124b9107db8d2f09ac4d2
+  TESTSUITE_CU: c2a67a575ddc815ff2212f68301d333e5e30a923
+jobs:
+  riscv64:
+    name: ${{ matrix.phan }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        phan: [bài thử và bản hỏng, chương trình ngẫu nhiên, bộ thử chính thức]
+    steps:
+      - name: Lấy mã (git thường, không qua action ngoài)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Cài clang, ld.lld, llvm-objdump, qemu, WABT (gói Ubuntu)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang lld llvm qemu-user wabt
+          command -v node || sudo apt-get install -y -q nodejs
+      - name: Máy
+        run: uname -m; node --version; clang --version | head -1; qemu-riscv64 --version | head -1; wast2json --version
+      - name: Bài thử, không bài nào được bỏ qua
+        if: matrix.phan == 'bài thử và bản hỏng'
+        run: |
+          set -o pipefail
+          ATX_SO_HAT=1 node --test --test-reporter=tap tests/riscv64.test.js | tee ra.txt
+          grep -q '^# skipped 0$' ra.txt
+      - name: 200 chương trình ngẫu nhiên, 80 000 lệnh gọi
+        if: matrix.phan == 'chương trình ngẫu nhiên'
+        run: ATX_SO_HAT=200 node --test --test-reporter=tap --test-name-pattern="chương trình ngẫu nhiên" tests/riscv64.test.js
+      - name: Bộ thử chính thức, số ca đúng và ca bỏ phải khớp docs/RISCV64-DAC-TA.md
+        if: matrix.phan == 'bộ thử chính thức'
+        run: |
+          set -o pipefail
+          git init -q /tmp/ts
+          for c in "$TESTSUITE_COMMIT" "$TESTSUITE_CU"; do
+            git -C /tmp/ts fetch -q --depth 1 https://github.com/WebAssembly/testsuite "$c"
+            git -C /tmp/ts worktree add -q "/tmp/$c" "$c"
+          done
+          node tools/riscv64-dac-ta.js "/tmp/$TESTSUITE_COMMIT" "/tmp/$TESTSUITE_CU" | diff - docs/RISCV64-DAC-TA.md
