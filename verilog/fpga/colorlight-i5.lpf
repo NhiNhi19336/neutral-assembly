@@ -1,0 +1,16 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Chân cho module Colorlight i5 V7.0 (LFE5U-25F-6BG381C) cắm trên bo mở rộng của Muse Lab.
+# Pins for the Colorlight i5 V7.0 module (LFE5U-25F-6BG381C) on the Muse Lab extension board.
+# Nguồn / sources: github.com/wuxx/Colorlight-FPGA-Projects (README.md, src/i5/picosoc/top.lpf);
+# khớp / agrees with github.com/litex-hub/litex-boards (platforms/colorlight_i5.py).
+LOCATE COMP "clk" SITE "P3";
+IOBUF PORT "clk" PULLMODE=NONE IO_TYPE=LVCMOS33;
+FREQUENCY PORT "clk" 25 MHZ;
+LOCATE COMP "rx" SITE "H18";
+IOBUF PORT "rx" PULLMODE=UP IO_TYPE=LVCMOS33;
+LOCATE COMP "tx" SITE "J17";
+IOBUF PORT "tx" IO_TYPE=LVCMOS33 DRIVE=4;
+LOCATE COMP "led_n" SITE "U16";
+IOBUF PORT "led_n" IO_TYPE=LVCMOS33 DRIVE=4;

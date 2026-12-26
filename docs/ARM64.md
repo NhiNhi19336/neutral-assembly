@@ -166,7 +166,7 @@ node tools/thu-chip-that.js --nhanh
 node tools/thu-chip-that.js
 ```
 
-Debian, Ubuntu, Raspberry Pi OS: `sudo apt install git nodejs clang lld`, rồi ba dòng cuối như trên.
+Debian, Ubuntu, Raspberry Pi OS: `sudo apt install git nodejs clang lld`, rồi ba dòng cuối như trên. Pi Zero 2 W: từng bước ở [PI-ZERO-2W.md](PI-ZERO-2W.md).
 
 `--nhanh` chạy dưới một phút: in thông tin máy (kiến trúc, nhân, lõi CPU, tính năng, cỡ trang), dịch và chạy thẳng trên chip 7 bài (số nguyên, vòng lặp, số thực có NaN và số dưới chuẩn, bẫy chia 0 và tràn, SIMD sang NEON, hai chương trình WASI) rồi so với WebAssembly của Node. Không có `--nhanh` thì chạy thêm trọn `tests/arm64.test.js` với `ATX_ARM=chip`: mọi tệp ELF trong bộ thử (hơn 11 000 lần chạy) chạy thẳng trên chip và trong bộ giả lập, hai bên phải giống hệt từng byte, và kết quả phải khớp Node. Máy chậm có thể mất 10 đến 30 phút.
 

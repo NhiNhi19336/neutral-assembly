@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Chương trình máy chủ: nạp chương trình @_x (.lenh hoặc .wasm) vào lõi Verilog trên bo qua cáp USB nối tiếp (vỏ fpga/vo_uart.v),
-// chạy một hàm, đọc kết quả, so với Node. Chỉ dùng Node và lệnh stty có sẵn (Linux, Raspberry Pi, macOS); không thư viện ngoài.
+// chạy một hàm, đọc kết quả, so với Node. Chỉ dùng Node và thứ có sẵn trong máy: stty (Linux, macOS), PowerShell (Windows).
 // Host program: loads an @_x program (.lenh or .wasm) into the Verilog core on a board over a USB serial cable (wrapper
-// fpga/vo_uart.v), runs one function, reads the result, compares with Node. Node and stty only; no outside libraries.
+// fpga/vo_uart.v), runs one function, reads the result, compares with Node. Only Node plus stty (Linux, macOS) or PowerShell (Windows).
 //
+//   node verilog/fpga/may-chu.js <tệp.lenh|tệp.wasm> <hàm> [đối số...] --cong COM5 --bo colorlight-i5    bo trong bo.js / a board in bo.js
 //   node verilog/fpga/may-chu.js <tệp.lenh|tệp.wasm> <hàm> [đối số...] --cong /dev/ttyUSB1 [--baud 115200] [--chi-i32]
 //        [--tham-so ROM_AW=8,MEM_AW=6,...]   tham số đúng như lúc dựng tệp nạp bo / parameters exactly as the bitstream was built
 //   --mo-phong <tệp.hex>: không mở cổng, chỉ ghi dòng byte cho fpga/tb_uart.v / no port, only write the byte stream
@@ -65,31 +66,62 @@ function docTraLoi(rx) {
   return out;
 }
 
-// Cổng nối tiếp thật: stty đặt tốc độ, đọc có hạn chờ 5 giây. / Real serial port: stty sets the speed, reads time out after 5 s.
-function moCong(cong, baud) {
+// Chia dòng byte thành từng lượt [gửi, số byte chờ], chờ đúng chỗ như tb_uart.v. / Split into [send, reply length] turns.
+function chiaLuot(dong) {
+  const luot = [[Buffer.from("P"), 1]];
+  for (let p = 0, dau = 0; p < dong.length;) {
+    const [dai, cho] = { 0x4c: [10, 0], 0x5a: [1, 1], 0x52: [3, 11] }[dong[p]];
+    p += dai;
+    if (cho) { luot.push([dong.subarray(dau, p), cho]); dau = p; }
+  }
+  return luot;
+}
+const IM = "bo không trả lời sau 5 giây / no reply after 5 seconds";
+// Linux, macOS: stty đặt tốc độ, đọc có hạn chờ 5 giây. / stty sets the speed, reads time out after 5 s.
+function quaStty(cong, baud, luot) {
   const f = process.platform === "darwin" ? "-f" : "-F";
   const r = cp.spawnSync("stty", [f, cong, String(baud), "raw", "-echo", "cs8", "-cstopb", "-parenb", "-ixon", "-ixoff", "-crtscts", "min", "0", "time", "50"], { encoding: "utf8" });
   if (r.status !== 0) throw new Error("stty lỗi / failed: " + r.stderr);
   const fd = fs.openSync(cong, "r+");
-  const doc = n => { const b = Buffer.alloc(n); let k = 0; while (k < n) { const m = fs.readSync(fd, b, k, n - k, null); if (m === 0) throw new Error(`bo không trả lời sau 5 giây (mới nhận ${k}/${n} byte) / no reply`); k += m; } return b; };
-  const ghi = b => { let k = 0; while (k < b.length) k += fs.writeSync(fd, b, k, b.length - k); };
-  return { doc, ghi, dong: () => fs.closeSync(fd) };
+  try {
+    return Buffer.concat(luot.map(([gui, n]) => {
+      for (let k = 0; k < gui.length;) k += fs.writeSync(fd, gui, k, gui.length - k);
+      const b = Buffer.alloc(n);
+      for (let k = 0; k < n;) { const m = fs.readSync(fd, b, k, n - k, null); if (!m) throw new Error(IM); k += m; }
+      return b;
+    }));
+  } finally { fs.closeSync(fd); }
 }
-// Gửi dòng byte, chờ trả lời đúng chỗ như tb_uart.v. / Send the stream, waiting for replies where tb_uart.v does.
-function chayTrenBo(cong, dong) {
-  cong.ghi(Buffer.from("P")); if (cong.doc(1)[0] !== 0x70) throw new Error("bo không đáp lệnh hỏi thăm 'P' / no reply to ping");
-  const rx = [];
-  for (let p = 0; p < dong.length;) {
-    const c = dong[p];
-    if (c === 0x4c) { cong.ghi(dong.subarray(p, p + 10)); p += 10; }
-    else if (c === 0x5a) { cong.ghi(dong.subarray(p, p + 1)); p += 1; rx.push(...cong.doc(1)); }
-    else if (c === 0x52) { cong.ghi(dong.subarray(p, p + 3)); p += 3; rx.push(...cong.doc(11)); }
-    else throw new Error("dòng byte hỏng / bad stream");
+// Windows: lớp SerialPort của .NET, gọi qua PowerShell có sẵn. Các lượt nằm trong tệp tạm, trả lời in ra dạng hex.
+// Windows: .NET's SerialPort through the built-in PowerShell. Turns go in a temp file, replies come back as hex.
+const PS = `$ErrorActionPreference = 'Stop'
+try {
+  $p = New-Object System.IO.Ports.SerialPort $env:ATX_CONG, ([int]$env:ATX_BAUD)
+  $p.ReadTimeout = 5000; $p.DtrEnable = $true; $p.Open()
+  foreach ($l in [IO.File]::ReadAllLines($env:ATX_LUOT)) {
+    $g, $n = $l.Split(' '); $b = [Convert]::FromBase64String($g); $p.Write($b, 0, $b.Length)
+    for ($i = 0; $i -lt [int]$n; $i++) { [Console]::Write('{0:x2}', $p.ReadByte()) }
   }
-  return docTraLoi(Buffer.from(rx));
+  $p.Close()
+} catch { [Console]::Error.Write($_.Exception.GetBaseException().GetType().Name + ': ' + $_.Exception.GetBaseException().Message); exit 1 }`;
+function quaPowerShell(cong, baud, luot, ps = "powershell.exe") {
+  const tmp = fs.mkdtempSync(path.join(require("os").tmpdir(), "atx-cong-")), tep = path.join(tmp, "luot.txt");
+  try {
+    fs.writeFileSync(tep, luot.map(([gui, n]) => gui.toString("base64") + " " + n).join("\n"));
+    const r = cp.spawnSync(ps, ["-NoProfile", "-NonInteractive", "-Command", PS],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ATX_CONG: cong, ATX_BAUD: String(baud), ATX_LUOT: tep } });
+    if (r.error) throw r.error;
+    if (r.status !== 0) throw new Error(/^TimeoutException/.test(r.stderr) ? IM : r.stderr);
+    return Buffer.from(r.stdout.trim(), "hex");
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+function chayTrenBo(cong, baud, dong, qua = process.platform === "win32" ? quaPowerShell : quaStty) {
+  const rx = qua(cong, baud, chiaLuot(dong));
+  if (rx[0] !== 0x70) throw new Error("bo không đáp lệnh hỏi thăm 'P' / no reply to ping");
+  return docTraLoi(rx.subarray(1));
 }
 
-module.exports = { taoDong, docTraLoi, kiemVua, MAC_DINH };
+module.exports = { taoDong, docTraLoi, kiemVua, chayTrenBo, quaPowerShell, MAC_DINH };
 
 if (require.main === module) {
   const a = process.argv.slice(2), opt = {}, pos = [];
@@ -100,18 +132,19 @@ if (require.main === module) {
   }
   const [tep, ham, ...doiSo] = pos;
   if (!tep || !ham || (!opt.cong && !opt["mo-phong"])) {
-    console.error("dùng / usage: node verilog/fpga/may-chu.js <tệp.lenh|tệp.wasm> <hàm> [đối số...] --cong /dev/ttyUSB1 [--baud 115200] [--chi-i32] [--tham-so ROM_AW=8,...] | --mo-phong out.hex");
+    console.error("dùng / usage: node verilog/fpga/may-chu.js <tệp.lenh|tệp.wasm> <hàm> [đối số...] --cong COM5|/dev/ttyUSB1 [--bo colorlight-i5] [--baud 115200] [--chi-i32] [--tham-so ROM_AW=8,...] | --mo-phong out.hex");
     process.exit(2);
   }
-  const ts = { ...MAC_DINH };
+  const bo = opt.bo ? require("./bo.js")[opt.bo] : { thamSo: {}, baud: 115200 };
+  if (!bo) throw new Error(`bo lạ / unknown board ${opt.bo}; có / known: ${Object.keys(require("./bo.js")).join(", ")}`);
+  const ts = { ...MAC_DINH, ...bo.thamSo };
   for (const kv of (opt["tham-so"] || "").split(",").filter(Boolean)) { const [k, v] = kv.split("="); if (!(k in ts)) throw new Error("tham số lạ / unknown parameter " + k); ts[k] = +v; }
   const bytes = tep.endsWith(".wasm") ? fs.readFileSync(tep) : assemble(fs.readFileSync(tep, "utf8")).bytes;
   const mod = load(bytes, { chiI32: !!opt.chiI32 });
   const fn = mod.exports[ham]; if (fn === undefined) throw new Error("không có hàm xuất / no exported function " + ham);
   const dong = taoDong(mod, [{ fn, args: doiSo.map(BigInt) }], ts);
   if (opt["mo-phong"]) { fs.writeFileSync(opt["mo-phong"], [...dong].map(x => x.toString(16).padStart(2, "0")).join("\n") + "\n"); console.log(dong.length); process.exit(0); }
-  const cong = moCong(opt.cong, +(opt.baud || 115200));
-  let r; try { r = chayTrenBo(cong, dong)[0]; } finally { cong.dong(); }
+  const r = chayTrenBo(opt.cong, +(opt.baud || bo.baud), dong)[0];
   const { runNode } = require("../chay.js");
   const nd = runNode(bytes, ham, doiSo, mod.fns[fn].pt);
   const s = x => x.bay ? `bẫy / trap ${x.bay}` : x.kq === null ? "không kết quả / no result" : x.kq;
