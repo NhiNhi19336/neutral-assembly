@@ -1,0 +1,53 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Chỉ các bài chưa workflow nào chạy (luong-tu.test.js, giai-ma.test.js đã có ở macos.yml), trên hai chip thật của GitHub:
+# x86-64 và ARM64. Tệp riêng, không đụng năm workflow có sẵn. Chỉ chạy khi có đổi ở các thư mục bên dưới; sửa README hay docs thì không chạy.
+# Gói cài đều của Ubuntu 24.04. Không action ngoài, không secret, chỉ đọc repo.
+# Only tests no other workflow runs, on two real GitHub chips, x86-64 and ARM64. A separate file; the five existing
+# workflows are untouched. Runs only when the folders below change. Ubuntu packages only, no third-party actions, read-only.
+name: Dự án phụ (lượng tử, giải mã, hiển thị)
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "lib/**", "vi-du/**", "luong-tu/**", "giai-ma/**", "hien-thi/**", "verilog/**", "tests/**", "tools/**", ".github/workflows/du-an-phu.yml"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: du-an-phu-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  phu:
+    name: ${{ matrix.may }}
+    runs-on: ${{ matrix.may }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        may: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - name: Lấy mã (git thường, không qua action ngoài)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Cài clang, ld.lld, Icarus Verilog, WABT (gói Ubuntu)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang lld iverilog wabt
+          command -v node || sudo apt-get install -y -q nodejs
+      - name: Máy
+        run: uname -a; node --version; clang --version | head -1; wasm-validate --version
+      - name: Đo và nhiễu lượng tử, hiển thị, trên Node
+        run: node --test tests/luong-tu-do.test.js tests/hien-thi.test.js
+      - name: Ba dự án phụ dịch ra mã máy, chạy thẳng trên chip, so với Node; giai-ma trên lõi Verilog
+        run: node --test tests/du-an-phu-may.test.js
+      - name: Thư viện ở chỗ biên (ghi thiếu, đọc lỗi, mép 4 GiB)
+        run: node --test tests/lib-bien.test.js
+      - name: Đối chiếu 437 mã với WABT
+        run: node --test --test-name-pattern=WABT tests/thu.test.js

@@ -1,7 +1,7 @@
 # Tiếp theo / Next steps
 
-Ghi lại để lần quay lại biết ngay đang ở đâu. Cập nhật 20/12/2026, bản 0.17.0 cộng thư viện và ba lớp kiểm khó tính.
-A note for picking the work up again. Updated 20 Dec 2026, version 0.17.0 plus the library and three strict check layers.
+Ghi lại để lần quay lại biết ngay đang ở đâu. Cập nhật 26/12/2026, bản 0.17.0 cộng thư viện, ba lớp kiểm khó tính và các dự án phụ.
+A note for picking the work up again. Updated 26 Dec 2026, version 0.17.0 plus the library, three strict check layers and the side projects.
 
 ## Kiểm trước khi làm gì / Check first
 
@@ -35,17 +35,20 @@ Cần Node 18+; bài ARM64 và x86-64 cần thêm `clang` và `ld.lld`. / Node 1
 - Dự án phụ `verilog/` (`verilog/README.md`): lõi Verilog chạy byte WASM tập i32, i64, có `br_table`, `call_indirect`; mô phỏng Icarus khớp Node và bộ thử chính thức (`i32.wast`, `i64.wast`, phần lớn `br_table.wast`, `call_indirect.wast`), lỗi cài đều bị bắt; đẳng thức chia chứng theo quy nạp bằng Yosys; tổng hợp thử được.
   Side project `verilog/`: a Verilog core running WASM bytes (i32, i64, br_table, call_indirect), matches Node and the official testsuite.
 
+- 26/12: `luong-tu/` có đo làm sụp trạng thái, nhiễu đo, nhiễu hai qubit, rơi đúng chiều 1 → 0; `luong-tu/`, `giai-ma/`, `hien-thi/` khớp Node khi dịch ra x86-64 và ARM64; `giai-ma/` chạy trên lõi Verilog mô phỏng; 437 mã khớp WABT; `alloc` ở mép 4 GiB và `io` đọc lỗi, ghi thiếu đã có bài. Workflow riêng: `du-an-phu.yml`.
+  26 Dec: measurement and the missing noise in `luong-tu/`; the side projects match Node as machine code; all 437 opcodes agree with WABT; library edge cases tested. Separate workflow `du-an-phu.yml`.
+
 ## Còn lại / Still open
 
 Theo thứ tự nên làm / roughly in order:
 
-1. Chạy gói thử Windows (`goi-thu-x64-windows-0.17.0.zip`, 20 bài) trên máy Windows thật, gửi lại `ket-qua.txt`. Chưa kiểm kernel32 trên Windows thật.
-   Run the Windows test pack on a real Windows machine; kernel32 has not been checked on real Windows.
+1. Chạy gói thử Windows (`goi-thu-x64-windows-0.17.0.zip`, 20 bài) trên máy Windows cá nhân, gửi lại `ket-qua.txt`. Trên máy Windows của GitHub, 20 bài này chạy mỗi lần đẩy (`x86-64.yml`).
+   Run the Windows test pack on a personal Windows machine; GitHub's Windows runner already runs these 20 tests on every push.
 2. Thêm hàm cho `big` nếu cần, sửa trong `tools/tao-so-lon.js` rồi `npm run so-lon`: ví dụ gcd, lũy thừa theo modulo, căn bậc hai nguyên. Mỗi hàm mới cần mô hình BigInt trong `tests/lib.test.js` (hàm `bigModel`).
    More `big` functions if needed (gcd, modular power, integer square root): edit the generator, add a BigInt model in the test.
 3. Thử trên máy khác: Termux, Raspberry Pi, trang 16K/64K, wasm3, WAMR, Wasmtime.
 4. `chip/`: SIMD/vector, địa chỉ theo RIP, vỏ PE cho Windows, fcsel trong bộ giả lập.
-5. `luong-tu/`: x86-64 và ARM64 (giả lập) đã khớp Node, sai số mạch dài đã đo (`luong-tu/README.md`); có nhiễu Pauli, T1/T2 (xấp xỉ Pauli), nhiệt Boltzmann; còn ARM64 trên qemu, chip thật, nhiễu đúng chiều rơi 1 → 0 (cần ma trận mật độ hay quỹ đạo lượng tử), nhiễu đo, nhiễu hai qubit; nếu cần thêm cổng (Rx, Ry, SWAP, Toffoli) thì thêm cả vào `tham-chieu.js`.
+5. `luong-tu/`: còn nhiễu có nhiệt độ (chiều 0 → 1); ARM64 trên chip thật xem kết quả `du-an-phu.yml`; `giai-ma/` còn lỗi đo nhiều vòng, ghép cặp tổng quát; nếu cần thêm cổng (Rx, Ry, SWAP, Toffoli) thì thêm cả vào `tham-chieu.js`.
 6. `verilog/`: biến toàn cục, `memory.size/grow`; lọc thêm ca từ `br.wast`, `block.wast`; sinh bitstream, nạp bo thật (iCE40 bản chỉ i32 hoặc ECP5 bản đủ); ROM vào RAM khối (mục Chưa làm trong `verilog/README.md`).
    `verilog/`: globals, memory.size/grow, more testsuite files; a bitstream and a real board (iCE40 i32-only or ECP5 full); the ROM in block RAM.
 7. Những chỗ ghi "chưa kiểm" trong `docs/LIB.md`, `docs/ARM64.md`, `docs/X64.md`, `docs/RUI-RO.md`.
