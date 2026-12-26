@@ -46,7 +46,7 @@ Ghi chú / Notes:
 
 - Trình duyệt (Chrome, Firefox, Safari) trong CI: cần thêm thư viện như Playwright. Đã chạy tay demo `atx-demo.html` trên trình duyệt Windows thật (bài xin-chao-wasi).
 - Cloudflare Workers: cần tài khoản của chủ repo.
-- Bản dịch thẳng ra mã máy macOS, RISC-V: chưa có bộ dịch.
+- Bản dịch thẳng ra mã máy macOS: chưa có bộ dịch. RISC-V: đã có, mới chạy trên qemu (docs/RISCV64.md).
 - Wasmer, WasmEdge: tắt trong CI vì chưa có tổng kiểm sha256 chính thức để ghim tệp tải về; bật lại khi ghim được. `kiem.js` vẫn gọi được hai máy này nếu chạy tay.
 - WAMR, wazero, vi điều khiển (ESP32): chưa thử.
 
