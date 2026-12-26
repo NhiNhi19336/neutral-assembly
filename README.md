@@ -115,32 +115,20 @@ local.get 2   20 02   00100000 00000010   @32 2
 i32.add       6A      01101010            @106
 local.set 3   21 03   00100001 00000011   @33 3
 ```
-text
 
-@_x $mod {
+## Ký hiệu gọn / Compact symbols
 
-@f $0 "tinh_toan" (@p $a @n32) (@p $
+```
+f tinh_toan 2   @0:1 tinh_toan 2
+l.g 0           @32 0
+l.g 1           @32 1
+n32.+           @106
+n32.c 2         @65 2
+n32.*           @108
+end             @11
+```
 
-@l.g $a
-
-@l.g $b
-
-@n32.+
-
-@n32.c 2
-
-@n32.*
-
-}
-
-}
-@l.g $a
-
-@l.g
-
-$b
-
-@n32.+
+[437 lệnh / instructions](goi-gon/BANG.md)
 
 ## Chạy thử
 
