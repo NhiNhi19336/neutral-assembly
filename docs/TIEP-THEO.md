@@ -28,7 +28,7 @@ Cần Node 18+; bài ARM64 và x86-64 cần thêm `clang` và `ld.lld`. / Node 1
 - Ba lớp khó tính: hợp đồng hàm, thử ngẫu nhiên hàng loạt, kiểm tĩnh (`docs/LIB.md`, mục Strict checks).
 - `npm run kiem-het`: một lệnh kiểm hết, cũng chạy trong CI (bỏ bước bài thử vì CI chạy riêng).
 
-- Dự án phụ `chip/` (`chip/README.md`): viết thẳng lệnh x86-64 (245 dạng) và ARM64 (146 dạng), cả 32 bit và số thực, tách khỏi lõi, so từng byte với GNU as và llvm-mc, 9 ví dụ chạy thật, gần mọi dạng chạy thật so với cách tính riêng (`chip/nghia.js`).
+- Dự án phụ `chip/` (`chip/README.md`): viết thẳng lệnh x86-64 (360 dạng, cả 16, 32, 128 bit) và ARM64 (146 dạng), có số thực, tách khỏi lõi, so từng byte với GNU as và llvm-mc, 9 ví dụ chạy thật, gần mọi dạng chạy thật so với cách tính riêng (`chip/nghia.js`).
   Side project `chip/`: direct x86-64 and ARM64 instructions, separate from the core, checked byte for byte against GNU as and llvm-mc.
 - Dự án phụ `luong-tu/` (`luong-tu/README.md`): mô phỏng mạch lượng tử nhỏ viết bằng @_x (tối đa 20 qubit), kiểm bằng toán và so mô hình JS độc lập. Mô phỏng trên máy thường, không phải lượng tử thật.
   Side project `luong-tu/`: a small quantum circuit simulator written in @_x, checked with math and an independent JS model.

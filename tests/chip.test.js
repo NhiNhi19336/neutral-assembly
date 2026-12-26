@@ -37,6 +37,7 @@ const CAI = {
     ["@15:182", c => hong(c, "@15:182", e => (e.op = [0x0f, 0xb7], e))], ["@15:79", c => hong(c, "@15:79", e => (e.op = [0x0f, 0x4e], e))],
     ["@136", c => lech(c, "@136")], ["@211:4", c => hong(c, "@211:4", e => (e.k = 5, e))],
     ["@256:1", c => hong(c, "@256:1", e => (e.op = [0x03], e))], ["@242:15:88", c => hong(c, "@242:15:88", e => (e.op = [0x0f, 0x59], e))],
+    ["@102:129:5", c => lech(c, "@102:129:5")], ["@102:1", c => hong(c, "@102:1", e => (e.op = [0x03], e))], ["@102:15:254", c => hong(c, "@102:15:254", e => (e.op = [0x0f, 0xfd], e))],
     ["@139", c => ({ ...c, ma: (e, o, k) => c.ma(e, e.so === "@139" ? o.map(x => x && x.i !== undefined ? { ...x, s: x.s === 8 ? 4 : x.s * 2 } : x) : o, k) })]],
   arm64: [["@1", c => hong(c, "@1", e => (e.goc ^= 1 << 21, e))], ["@28", c => hong(c, "@28", e => (e.goc ^= 1 << 23, e))], ["@32", c => lech(c, "@32")], ["@42", c => lech(c, "@42")],
     ["@50", c => hong(c, "@50", e => (e.goc ^= 1 << 30, e))], ["@55", c => lech(c, "@55")], ["@65", c => hong(c, "@65", e => (e.goc ^= 1 << 12, e))], ["@70", c => lech(c, "@70")],
@@ -103,8 +104,9 @@ const soCua = (ten, t) => CHIP[ten].bang.find(e => e.ten === t && !e.w32).so;
 const xongNghia = (t, r, it) => { t.diagnostic(`${r.so_dang - r.khong_chay.length} dạng, ${r.so_ca} ca`); assert.deepStrictEqual(r.loi, []); assert.ok(r.so_dang - r.khong_chay.length >= it); };
 test("chạy nghĩa x86-64: chạy thẳng, so cách tính riêng", t => {
   if (!linux || os.arch() !== "x64") return t.skip("máy không phải Linux x86-64");
-  xongNghia(t, kiemNghia("x86-64", chayElf()), 242);
-  for (const [X, Y] of [["@242:15:93", "@242:15:95"], ["@15:76", "@15:79"], ["@256:1", "@1"], ["@15:142", "@15:143"]])
+  xongNghia(t, kiemNghia("x86-64", chayElf()), 357);
+  for (const [X, Y] of [["@242:15:93", "@242:15:95"], ["@15:76", "@15:79"], ["@256:1", "@1"], ["@15:142", "@15:143"],
+    ["@102:1", "@1"], ["@102:193:4", "@256:193:4"], ["@102:15:254", "@102:15:253"], ["@102:15:109", "@102:15:108"], ["@102:15:89", "@15:89"]])
     assert.ok(kiemNghia("x86-64", chayElf(), {}, hongDang("x86-64", X, Y)).so_loi > 0, `cài lỗi ${X} → ${Y} không bị bắt`);
 });
 test("chạy nghĩa ARM64: bộ giả lập, qemu, chip thật", t => {
@@ -130,7 +132,7 @@ test("bộ ghép từ chối mã sai, báo đúng dòng", () => {
     ["arm64", "@69 0 [1+256]", /-256 tới 255/], ["arm64", "@69 1 [1-16]", /gốc phải khác/], ["arm64", "@58 0 [1+2]", /chia hết 4/],
     ["arm64", "@55 0 64 a\n@0:1 a", /ngoài 0..63/],
     ["x86-64", "@139 0 [1+4*8]", /không được là rsp/], ["x86-64", "@139 0 [1+2*3]", /1, 2, 4 hay 8/], ["arm64", "@22 0 [1+2*8]", /không có ô nhớ/],
-    ["x86-64", "@256:184 0 4294967296", /ngoài/], ["arm64", "@104 0 1 32", /0 tới 31/], ["arm64", "@85 0 1 32", /0 hay 16/],
+    ["x86-64", "@256:184 0 4294967296", /ngoài/], ["x86-64", "@102:184 0 65536", /ngoài/], ["arm64", "@104 0 1 32", /0 tới 31/], ["arm64", "@85 0 1 32", /0 hay 16/],
     ["arm64", "@143 0 [1+4]", /chia hết 8/],
   ];
   for (const [c, src, re] of sai) assert.throws(() => ghep(c, src), re, `${c}: ${src}`);

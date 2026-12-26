@@ -187,7 +187,7 @@ App demo: mở `demo/index.html`, hoặc bản một tệp `demo/atx-demo.html`,
 - `docs/LIB.md`: thư viện chuẩn, danh sách hàm, đã kiểm gì, chưa kiểm gì
 - `docs/TIEP-THEO.md`: đã xong gì, còn gì, lệnh nào để kiểm (cho lần quay lại)
 - `docs/RUI-RO.md`: nhật ký rủi ro từng bước và những gì còn chưa kiểm được
-- `chip/`: dự án phụ, tách khỏi lõi: viết thẳng lệnh x86-64 (245 dạng, cả 32 bit, số thực, ô nhớ có chỉ số) và ARM64 (146 dạng) bằng số, mỗi chip một bảng (hợp ngữ riêng từng CPU, không phải lõi trung lập), chương trình không mang qua chip khác được; so từng byte với GNU as và llvm-mc, gần mọi dạng chạy thật so với cách tính riêng. Xem `chip/README.md`
+- `chip/`: dự án phụ, tách khỏi lõi: viết thẳng lệnh x86-64 (360 dạng, cả 16, 32, 128 bit, số thực, ô nhớ có chỉ số) và ARM64 (146 dạng) bằng số, mỗi chip một bảng (hợp ngữ riêng từng CPU, không phải lõi trung lập), chương trình không mang qua chip khác được; so từng byte với GNU as và llvm-mc, gần mọi dạng chạy thật so với cách tính riêng. Xem `chip/README.md`
 - `verilog/`: dự án phụ, lõi máy ngăn xếp bằng Verilog chạy thẳng byte WebAssembly (tập i32, i64), so với Node trong mô phỏng; đi dây xong cho ECP5-45F ở 38,6 MHz và iCE40-HX8K (bản chỉ i32) ở 36,9 MHz, chưa nạp lên bo thật. Xem `verilog/README.md`
 - `luong-tu/`, `giai-ma/`: dự án phụ viết bằng @_x thuần: mô phỏng mạch lượng tử 1 tới 20 qubit, và giải mã sửa lỗi lượng tử (mã lặp, mã nhỏ). Chỉ là phép tính trên máy thường, không nối với máy lượng tử nào
 - `docs/CHAY-O-DAU.md`: @_x đã chạy thật ở đâu (Node, Deno, Bun, Wasmtime, wasm3), đúng hay sai

@@ -29,7 +29,7 @@ Where the `@` numbers come from and how new ones are added. The code lists are i
 |---|---|---|---|
 | Lõi, lệnh | 437: 183 `@N`, 18 `@252:k`, 236 `@253:k` | Tất cả, đúng byte của WebAssembly 2.0 | Không |
 | Lõi, khai báo `@0:k` | 20 dạng | k = 4 tới 9, 11, 12 trùng số phần trong tệp `.wasm` | Cách viết `@0:`, và k = 1, 2, 3 |
-| x86-64 | 245 | 164 lấy thẳng từ byte máy | Dấu `@256:` của 81 mã 32 bit |
+| x86-64 | 360 | 279 lấy thẳng từ byte máy, gồm 79 mã 16 bit `@102:` và 36 mã SSE2 128 bit | Dấu `@256:` của 81 mã 32 bit |
 | ARM64 | 146 | Từ máy ghi ở cột "Từ gốc" | Cả 146 số |
 | Nhãn, dữ liệu của `chip/` | `@0:1`, `@0:2` | Không | Cả hai |
 

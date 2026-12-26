@@ -5,12 +5,13 @@ Tệp này sinh bằng `node chip/tools/tao-bang.js`, đừng sửa tay. / Gener
 Mỗi chip một bảng riêng. Chương trình viết bằng bảng x86-64 không chạy trên ARM64 và ngược lại.
 Each chip has its own table. A program written with one table does not run on the other chip.
 
-## x86-64 (245 dạng / forms)
+## x86-64 (360 dạng / forms)
 
 `r/m` là thanh ghi (0..15) hoặc ô nhớ `[r+d]`, mã hóa luôn bằng disp32. `W` = tiền tố REX.W (0x48, cộng bit R/B khi dùng r8..r15).
 `r/m` is a register (0..15) or memory `[r+d]`, always encoded with disp32. `W` = REX.W prefix.
 Ô nhớ còn viết được `[r+i*s+d]` (s = 1, 2, 4, 8; i khác 4), mã hóa bằng SIB + disp32, ở mọi dạng có ô nhớ. / Memory may also be `[r+i*s+d]` (SIB + disp32).
 Dạng 32 bit có số `@256:…`: mã máy như dạng 64 bit nhưng không có REX.W. Số thực: số gồm cả tiền tố (F2, F3, 66), REX nằm giữa tiền tố và 0F.
+Dạng 16 bit có số `@102:…`: thêm tiền tố 66 (102), 48 bit cao của thanh ghi đích giữ nguyên. Dạng SSE2 128 bit cũng mang đúng byte tiền tố. / 16-bit forms add the 66 prefix and keep the upper 48 bits.
 32-bit forms are numbered `@256:…`. Scalar float forms include their prefix byte in the number.
 `R` = tiền tố REX chỉ khi cần (r8..r15, hoặc thanh ghi byte 4..7 = spl, bpl, sil, dil). Thanh ghi byte: 0 al, 1 cl, 2 dl, 3 bl, 4 spl, 5 bpl, 6 sil, 7 dil, 8..15 r8b..r15b.
 `R` = REX prefix only when needed. Byte registers never mean ah/ch/dh/bh.
@@ -262,6 +263,121 @@ Dạng 32 bit có số `@256:…`: mã máy như dạng 64 bit nhưng không có
 | `@15:46` | ucomiss | xmm, xmm \| [r±d] | `R 0F 2E /r` |
 | `@15:47` | comiss | xmm, xmm \| [r±d] | `R 0F 2F /r` |
 | `@15:87` | xorps | xmm, xmm \| [r±d] | `R 0F 57 /r` |
+| `@102:1` | add (16 bit) | r/m, r | `66 R 01 /r` |
+| `@102:9` | or (16 bit) | r/m, r | `66 R 09 /r` |
+| `@102:33` | and (16 bit) | r/m, r | `66 R 21 /r` |
+| `@102:41` | sub (16 bit) | r/m, r | `66 R 29 /r` |
+| `@102:49` | xor (16 bit) | r/m, r | `66 R 31 /r` |
+| `@102:57` | cmp (16 bit) | r/m, r | `66 R 39 /r` |
+| `@102:133` | test (16 bit) | r/m, r | `66 R 85 /r` |
+| `@102:137` | mov (16 bit) | r/m, r | `66 R 89 /r` |
+| `@102:139` | mov (16 bit) | r, r/m | `66 R 8B /r` |
+| `@102:141` | lea (16 bit) | r, [r±d] | `66 R 8D /r` |
+| `@102:15:175` | imul (16 bit) | r, r/m | `66 R 0F AF /r` |
+| `@102:129:0` | add (16 bit) | r/m, imm16 (có hay không dấu) | `66 R 81 /0 iw` |
+| `@102:129:1` | or (16 bit) | r/m, imm16 (có hay không dấu) | `66 R 81 /1 iw` |
+| `@102:129:4` | and (16 bit) | r/m, imm16 (có hay không dấu) | `66 R 81 /4 iw` |
+| `@102:129:5` | sub (16 bit) | r/m, imm16 (có hay không dấu) | `66 R 81 /5 iw` |
+| `@102:129:6` | xor (16 bit) | r/m, imm16 (có hay không dấu) | `66 R 81 /6 iw` |
+| `@102:129:7` | cmp (16 bit) | r/m, imm16 (có hay không dấu) | `66 R 81 /7 iw` |
+| `@102:131:0` | add (16 bit) | r/m, imm8 | `66 R 83 /0 ib` |
+| `@102:131:1` | or (16 bit) | r/m, imm8 | `66 R 83 /1 ib` |
+| `@102:131:4` | and (16 bit) | r/m, imm8 | `66 R 83 /4 ib` |
+| `@102:131:5` | sub (16 bit) | r/m, imm8 | `66 R 83 /5 ib` |
+| `@102:131:6` | xor (16 bit) | r/m, imm8 | `66 R 83 /6 ib` |
+| `@102:131:7` | cmp (16 bit) | r/m, imm8 | `66 R 83 /7 ib` |
+| `@102:199:0` | mov (16 bit) | r/m, imm16 (có hay không dấu) | `66 R C7 /0 iw` |
+| `@102:193:4` | shl (16 bit) | r/m, 0..63 | `66 R C1 /4 ib` |
+| `@102:193:5` | shr (16 bit) | r/m, 0..63 | `66 R C1 /5 ib` |
+| `@102:193:7` | sar (16 bit) | r/m, 0..63 | `66 R C1 /7 ib` |
+| `@102:247:2` | not (16 bit) | r/m | `66 R F7 /2` |
+| `@102:247:3` | neg (16 bit) | r/m | `66 R F7 /3` |
+| `@102:247:6` | div (16 bit) | r/m | `66 R F7 /6` |
+| `@102:247:7` | idiv (16 bit) | r/m | `66 R F7 /7` |
+| `@102:3` | add (16 bit) | r, r/m | `66 R 03 /r` |
+| `@102:11` | or (16 bit) | r, r/m | `66 R 0B /r` |
+| `@102:19` | adc (16 bit) | r, r/m | `66 R 13 /r` |
+| `@102:27` | sbb (16 bit) | r, r/m | `66 R 1B /r` |
+| `@102:35` | and (16 bit) | r, r/m | `66 R 23 /r` |
+| `@102:43` | sub (16 bit) | r, r/m | `66 R 2B /r` |
+| `@102:51` | xor (16 bit) | r, r/m | `66 R 33 /r` |
+| `@102:59` | cmp (16 bit) | r, r/m | `66 R 3B /r` |
+| `@102:17` | adc (16 bit) | r/m, r | `66 R 11 /r` |
+| `@102:25` | sbb (16 bit) | r/m, r | `66 R 19 /r` |
+| `@102:129:2` | adc (16 bit) | r/m, imm16 (có hay không dấu) | `66 R 81 /2 iw` |
+| `@102:129:3` | sbb (16 bit) | r/m, imm16 (có hay không dấu) | `66 R 81 /3 iw` |
+| `@102:131:2` | adc (16 bit) | r/m, imm8 | `66 R 83 /2 ib` |
+| `@102:131:3` | sbb (16 bit) | r/m, imm8 | `66 R 83 /3 ib` |
+| `@102:15:182` | movzx (16 bit) | r, r/m8 | `66 R 0F B6 /r` |
+| `@102:15:190` | movsx (16 bit) | r, r/m8 | `66 R 0F BE /r` |
+| `@102:15:64` | cmovo (16 bit) | r, r/m | `66 R 0F 40 /r` |
+| `@102:15:65` | cmovno (16 bit) | r, r/m | `66 R 0F 41 /r` |
+| `@102:15:66` | cmovb (16 bit) | r, r/m | `66 R 0F 42 /r` |
+| `@102:15:67` | cmovae (16 bit) | r, r/m | `66 R 0F 43 /r` |
+| `@102:15:68` | cmove (16 bit) | r, r/m | `66 R 0F 44 /r` |
+| `@102:15:69` | cmovne (16 bit) | r, r/m | `66 R 0F 45 /r` |
+| `@102:15:70` | cmovbe (16 bit) | r, r/m | `66 R 0F 46 /r` |
+| `@102:15:71` | cmova (16 bit) | r, r/m | `66 R 0F 47 /r` |
+| `@102:15:72` | cmovs (16 bit) | r, r/m | `66 R 0F 48 /r` |
+| `@102:15:73` | cmovns (16 bit) | r, r/m | `66 R 0F 49 /r` |
+| `@102:15:74` | cmovp (16 bit) | r, r/m | `66 R 0F 4A /r` |
+| `@102:15:75` | cmovnp (16 bit) | r, r/m | `66 R 0F 4B /r` |
+| `@102:15:76` | cmovl (16 bit) | r, r/m | `66 R 0F 4C /r` |
+| `@102:15:77` | cmovge (16 bit) | r, r/m | `66 R 0F 4D /r` |
+| `@102:15:78` | cmovle (16 bit) | r, r/m | `66 R 0F 4E /r` |
+| `@102:15:79` | cmovg (16 bit) | r, r/m | `66 R 0F 4F /r` |
+| `@102:193:0` | rol (16 bit) | r/m, 0..63 | `66 R C1 /0 ib` |
+| `@102:193:1` | ror (16 bit) | r/m, 0..63 | `66 R C1 /1 ib` |
+| `@102:211:0` | rol (16 bit) | r/m, cl | `66 R D3 /0` |
+| `@102:211:1` | ror (16 bit) | r/m, cl | `66 R D3 /1` |
+| `@102:211:4` | shl (16 bit) | r/m, cl | `66 R D3 /4` |
+| `@102:211:5` | shr (16 bit) | r/m, cl | `66 R D3 /5` |
+| `@102:211:7` | sar (16 bit) | r/m, cl | `66 R D3 /7` |
+| `@102:255:0` | inc (16 bit) | r/m | `66 R FF /0` |
+| `@102:255:1` | dec (16 bit) | r/m | `66 R FF /1` |
+| `@102:247:4` | mul (16 bit) | r/m | `66 R F7 /4` |
+| `@102:247:5` | imul (16 bit) | r/m | `66 R F7 /5` |
+| `@102:105` | imul (16 bit) | r, r/m, imm16 (có hay không dấu) | `66 R 69 /r iw` |
+| `@102:107` | imul (16 bit) | r, r/m, imm8 | `66 R 6B /r ib` |
+| `@102:247:0` | test (16 bit) | r/m, imm16 (có hay không dấu) | `66 R F7 /0 iw` |
+| `@102:184` | mov (16 bit) | r, imm16 (có hay không dấu) | `66 B8+r iw` |
+| `@102:153` | cwd (16 bit) | - | `66 99` |
+| `@243:15:111` | movdqu (128 bit) | xmm, xmm \| [r±d] | `F3 R 0F 6F /r` |
+| `@243:15:127` | movdqu (128 bit) | xmm \| [r±d], xmm | `F3 R 0F 7F /r` |
+| `@102:15:111` | movdqa (128 bit) | xmm, xmm \| [r±d] | `66 R 0F 6F /r` |
+| `@102:15:127` | movdqa (128 bit) | xmm \| [r±d], xmm | `66 R 0F 7F /r` |
+| `@102:15:108` | punpcklqdq (128 bit) | xmm, xmm \| [r±d] | `66 R 0F 6C /r` |
+| `@102:15:109` | punpckhqdq (128 bit) | xmm, xmm \| [r±d] | `66 R 0F 6D /r` |
+| `@102:15:252` | paddb (128 bit) | xmm, xmm \| [r±d] | `66 R 0F FC /r` |
+| `@102:15:253` | paddw (128 bit) | xmm, xmm \| [r±d] | `66 R 0F FD /r` |
+| `@102:15:254` | paddd (128 bit) | xmm, xmm \| [r±d] | `66 R 0F FE /r` |
+| `@102:15:212` | paddq (128 bit) | xmm, xmm \| [r±d] | `66 R 0F D4 /r` |
+| `@102:15:248` | psubb (128 bit) | xmm, xmm \| [r±d] | `66 R 0F F8 /r` |
+| `@102:15:249` | psubw (128 bit) | xmm, xmm \| [r±d] | `66 R 0F F9 /r` |
+| `@102:15:250` | psubd (128 bit) | xmm, xmm \| [r±d] | `66 R 0F FA /r` |
+| `@102:15:251` | psubq (128 bit) | xmm, xmm \| [r±d] | `66 R 0F FB /r` |
+| `@102:15:213` | pmullw (128 bit) | xmm, xmm \| [r±d] | `66 R 0F D5 /r` |
+| `@102:15:244` | pmuludq (128 bit) | xmm, xmm \| [r±d] | `66 R 0F F4 /r` |
+| `@102:15:219` | pand (128 bit) | xmm, xmm \| [r±d] | `66 R 0F DB /r` |
+| `@102:15:223` | pandn (128 bit) | xmm, xmm \| [r±d] | `66 R 0F DF /r` |
+| `@102:15:235` | por (128 bit) | xmm, xmm \| [r±d] | `66 R 0F EB /r` |
+| `@102:15:239` | pxor (128 bit) | xmm, xmm \| [r±d] | `66 R 0F EF /r` |
+| `@102:15:116` | pcmpeqb (128 bit) | xmm, xmm \| [r±d] | `66 R 0F 74 /r` |
+| `@102:15:117` | pcmpeqw (128 bit) | xmm, xmm \| [r±d] | `66 R 0F 75 /r` |
+| `@102:15:118` | pcmpeqd (128 bit) | xmm, xmm \| [r±d] | `66 R 0F 76 /r` |
+| `@102:15:100` | pcmpgtb (128 bit) | xmm, xmm \| [r±d] | `66 R 0F 64 /r` |
+| `@102:15:101` | pcmpgtw (128 bit) | xmm, xmm \| [r±d] | `66 R 0F 65 /r` |
+| `@102:15:102` | pcmpgtd (128 bit) | xmm, xmm \| [r±d] | `66 R 0F 66 /r` |
+| `@102:15:88` | addpd (128 bit) | xmm, xmm \| [r±d] | `66 R 0F 58 /r` |
+| `@102:15:89` | mulpd (128 bit) | xmm, xmm \| [r±d] | `66 R 0F 59 /r` |
+| `@102:15:92` | subpd (128 bit) | xmm, xmm \| [r±d] | `66 R 0F 5C /r` |
+| `@102:15:94` | divpd (128 bit) | xmm, xmm \| [r±d] | `66 R 0F 5E /r` |
+| `@102:15:81` | sqrtpd (128 bit) | xmm, xmm \| [r±d] | `66 R 0F 51 /r` |
+| `@15:88` | addps (128 bit) | xmm, xmm \| [r±d] | `R 0F 58 /r` |
+| `@15:89` | mulps (128 bit) | xmm, xmm \| [r±d] | `R 0F 59 /r` |
+| `@15:92` | subps (128 bit) | xmm, xmm \| [r±d] | `R 0F 5C /r` |
+| `@15:94` | divps (128 bit) | xmm, xmm \| [r±d] | `R 0F 5E /r` |
+| `@15:81` | sqrtps (128 bit) | xmm, xmm \| [r±d] | `R 0F 51 /r` |
 
 ## ARM64 (146 dạng / forms)
 

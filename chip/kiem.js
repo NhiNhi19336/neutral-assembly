@@ -36,7 +36,7 @@ function mau(chipTen) {
       `[${r}+1]`, `[${r}+2]`, `[${r}+4]`, `[${r}+255]`, `[${r}-256]`, `[${r}+8190]`, `[${r}+16380]`]);
   return {
     r: reg.map(String), m: nho, rm: [...reg.map(String), ...nho], x: reg.map(String), xm: [...reg.map(String), ...nho],
-    i8: ["0", "1", "-1", "127", "-128"], i6: ["0", "2", "31", "63"], i32: ["128", "-129", "4096", "2147483647", "-2147483648"], i32u: ["0", "1", "-1", "2147483648", "4294967295"],
+    i8: ["0", "1", "-1", "127", "-128"], i6: ["0", "2", "31", "63"], i16: ["128", "-129", "4096", "32767", "-32768"], i32: ["128", "-129", "4096", "2147483647", "-2147483648"], i32u: ["0", "1", "-1", "2147483648", "4294967295"],
     i64: ["0", "1", "-1", "4294967296", "9223372036854775807", "18446744073709551615"],
     u12: ["0", "1", "4095"], u16: ["0", "1", "65535", "4660"], dich: ["0", "16", "32", "48"], dk: Array.from({ length: 16 }, (_, i) => String(i)),
     nhan: ["dau", "cuoi"],
@@ -53,7 +53,7 @@ function sinhBai(chipTen, chip = CHIP[chipTen]) {
     if (e.kieu === "rm8_i8") loai = [loai[0].filter(t => t !== "0"), loai[1]];                   // al có dạng tích lũy 3C
     if (e.kieu === "rm_sh") loai = [loai[0], loai[1].filter(t => t !== "1")];                     // dịch 1 có dạng D1
     if (e.kieu === "rm_i32" && e.op[0] === 0xc7) loai = [loai[0], [...loai[1], "0", "-1"]];
-    if (e.kieu === "rm_i32" && e.op[0] === 0xc7 && e.w32) loai = [loai[0].filter(t => t.startsWith("[")), loai[1]];   // movl $i, %r32 có dạng B8+r
+    if (e.kieu === "rm_i32" && e.op[0] === 0xc7 && (e.w32 || e.w16)) loai = [loai[0].filter(t => t.startsWith("[")), loai[1]];   // movl $i, %r32 có dạng B8+r
     const n = Math.max(...loai.map(l => l.length), 1);
     for (let i = 0; i < n; i++) for (let j = 0; j < (loai.length > 1 ? 3 : 1); j++) {
       const ops = loai.map((l, k) => l[(i + j * (k + 1) * 3) % l.length]);

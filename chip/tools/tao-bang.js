@@ -6,7 +6,7 @@
 "use strict";
 const x = require("../x86-64.js"), a = require("../arm64.js");
 const hex = b => b.toString(16).toUpperCase().padStart(2, "0");
-const TH = { rm: "r/m", r: "r", m: "[r±d]", i8: "imm8", i6: "0..63", i32: "imm32", i32u: "imm32 (có hay không dấu)", x: "xmm", xm: "xmm \\| [r±d]", i64: "imm64 \\| nhãn", nhan: "nhãn", u12: "0..4095", u16: "0..65535",
+const TH = { rm: "r/m", r: "r", m: "[r±d]", i8: "imm8", i6: "0..63", i32: "imm32", i32u: "imm32 (có hay không dấu)", i16: "imm16 (có hay không dấu)", x: "xmm", xm: "xmm \\| [r±d]", i64: "imm64 \\| nhãn", nhan: "nhãn", u12: "0..4095", u16: "0..65535",
   dich: "0/16/32/48", dk: "đk 0..15" };
 const TH8 = { rm: "r/m8", r: "r8" };   // toán hạng byte của x86-64
 const o = [];
@@ -19,6 +19,7 @@ o.push("# Bảng mã chip / Chip opcode tables", "",
   "`r/m` is a register (0..15) or memory `[r+d]`, always encoded with disp32. `W` = REX.W prefix.",
   "Ô nhớ còn viết được `[r+i*s+d]` (s = 1, 2, 4, 8; i khác 4), mã hóa bằng SIB + disp32, ở mọi dạng có ô nhớ. / Memory may also be `[r+i*s+d]` (SIB + disp32).",
   "Dạng 32 bit có số `@256:…`: mã máy như dạng 64 bit nhưng không có REX.W. Số thực: số gồm cả tiền tố (F2, F3, 66), REX nằm giữa tiền tố và 0F.",
+  "Dạng 16 bit có số `@102:…`: thêm tiền tố 66 (102), 48 bit cao của thanh ghi đích giữ nguyên. Dạng SSE2 128 bit cũng mang đúng byte tiền tố. / 16-bit forms add the 66 prefix and keep the upper 48 bits.",
   "32-bit forms are numbered `@256:…`. Scalar float forms include their prefix byte in the number.",
   "`R` = tiền tố REX chỉ khi cần (r8..r15, hoặc thanh ghi byte 4..7 = spl, bpl, sil, dil). Thanh ghi byte: 0 al, 1 cl, 2 dl, 3 bl, 4 spl, 5 bpl, 6 sil, 7 dil, 8..15 r8b..r15b.",
   "`R` = REX prefix only when needed. Byte registers never mean ah/ch/dh/bh.", "",
@@ -31,9 +32,9 @@ for (const e of x.bang) {
     rm_n: `${op} /${e.k} (REX khi cần)`, r_rm_i32: `W ${op} /r id`, r_rm_i8: `W ${op} /r ib`, p_i32: `${op} id`, p_i8: `${op} ib`,
     r_i32: `${op}+r id`, ...Object.fromEntries(["x_xm", "xm_x", "x_rm", "r_xm", "x_r", "r_x"].map(k => [k, `${(e.pre || []).map(hex).join(" ")}${e.pre && e.pre.length ? " " : ""}${e.wq ? "W" : "R"} ${op} /r`])) }[e.kieu];
   if (!ma) throw new Error("tao-bang: thiếu cột mã máy cho kiểu " + e.kieu);
-  const ma2 = e.w32 ? ma.replace(/^W /, "R ") : ma;
+  const ma2 = e.w32 ? ma.replace(/^W /, "R ") : e.w16 && e.kieu !== "khong" ? "66 " + ma.replace(/^W /, "R ").replace(/ id$/, " iw") : ma;
   const th = x.toanHang(e).map((t, i) => (["rm8_r8", "rm8_i8", "rm8"].includes(e.kieu) ? TH8[t] : e.kieu === "r_rmx" && i === 1 ? `r/m${e.w}` : e.kieu === "m_i8" ? (t === "m" ? "[r±d] byte" : TH[t]) : null) || TH[t]);
-  o.push(`| \`${e.so}\` | ${e.ten}${e.w32 ? " (32 bit)" : ""} | ${th.join(", ") || "-"}${e.kieu === "rm_cl" ? ", cl" : ""} | \`${ma2}\` |`);
+  o.push(`| \`${e.so}\` | ${e.ten}${e.w32 ? " (32 bit)" : e.w16 ? " (16 bit)" : e.day ? " (128 bit)" : ""} | ${th.join(", ") || "-"}${e.kieu === "rm_cl" ? ", cl" : ""} | \`${ma2}\` |`);
 }
 o.push("", `## ARM64 (${a.bang.length} dạng / forms)`, "",
   "Số là thứ tự hàng, cố định, chỉ thêm vào cuối. Thanh ghi 0..30 = X0..X30; 31 = SP ở cột có ghi sp, XZR ở chỗ khác.",

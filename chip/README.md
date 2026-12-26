@@ -21,6 +21,7 @@ WebAssembly; `chip/` ngang hàng hợp ngữ CPU thật (x86-64, ARM64), đổi 
 - **x86-64:** số lấy thẳng từ byte máy. `@137` = byte 0x89 (`mov r/m64, r64`). `@15:132` = hai byte `0F 84` (`je`).
   `@129:5` = byte 0x81 với số 5 ở ô reg của ModRM (dạng `/5` trong sách Intel, `sub r/m64, imm32`).
   Dạng 32 bit: `@256:` + số dạng 64 bit (`@256:1` = `add r/m32, r32`; 256 không phải một byte nên không trùng số nào).
+  Dạng 16 bit: `@102:` + số dạng 64 bit, đúng byte tiền tố 66 (`@102:1` = `66 01`, `add r/m16, r16`; `@102:129:5` = `66 81 /5 iw`).
   Số thực SSE: số gồm cả tiền tố, `@242:15:88` = `F2 0F 58` (addsd).
 - **ARM64:** lệnh là từ 32 bit, không có byte lệnh, nên số là thứ tự hàng trong bảng (`@1` add … `@146` str s), cố định, chỉ thêm vào cuối.
 - `@0:1 tên` đặt nhãn, `@0:2 b b …` chèn byte dữ liệu (0..255). `#` là chú thích. Giống lõi: `@0:k` là khai báo, không sinh lệnh.
@@ -74,17 +75,26 @@ node chip/ghep.js arm64 vào.lenh ra.bin --tho                                  
 - ARM64 (tổng 146 dạng, `@74`..`@146`): 38 dạng 32 bit (thanh ghi W) cho các phép số nguyên, cbz/cbnz, csel…, clz/rbit/rev;
   35 dạng số thực: fmov, fadd/fsub/fmul/fdiv/fsqrt/fabs/fneg/fmin/fmax/fcmp (D, phần lớn cả S), scvtf/ucvtf/fcvtzs/fcvtzu,
   fcvt D↔S, fcsel, ldr/str D và S.
-- Chưa có: SIMD/vector, lệnh hệ thống, địa chỉ theo RIP, lưu 16 bit ở x86-64, nhảy ngắn rel8, x87, số thực 32 bit đổi với
+- Chưa có: vector 256 và 512 bit (AVX), vector ARM64 (NEON), lệnh hệ thống, địa chỉ theo RIP, nhảy ngắn rel8, x87, số thực 32 bit đổi với
   thanh ghi 32 bit ở x86-64. Thêm thì thêm dạng mới vào cuối bảng.
+
+## Đợt 4 (26/12/2026) / Fourth batch
+
+- x86-64 thêm 115 dạng (tổng 360), mọi số đều là byte máy thật, 245 số cũ không đổi:
+  - 79 dạng 16 bit `@102:…`: các phép số nguyên như dạng 64 bit, `mov r16, imm16`, cwd. 48 bit cao của thanh ghi đích giữ nguyên
+    (khác dạng 32 bit, dạng đó xóa 32 bit cao). Số viết liền là 16 bit, viết -32768..65535.
+  - 36 dạng SSE2 128 bit: movdqu/movdqa nạp và lưu; cộng, trừ, so sánh từng làn 8/16/32/64 bit; pmullw, pmuludq; pand/pandn/por/pxor;
+    ghép nửa thấp, nửa cao; addpd/ps, subpd/ps, mulpd/ps, divpd/ps, sqrtpd/ps. Ô nhớ phải căn 16 byte, trừ movdqu.
+  115 new x86-64 forms, all real machine bytes: 16-bit integer forms and packed SSE2.
 
 ## Kiểm / Checks
 
 `npm run chip-kiem` (và `tests/chip.test.js` trong `npm test`):
 
 1. **So từng byte:** mọi dạng, với thanh ghi và số biên, ghép bằng `chip/ghep.js` và bằng trình hợp ngữ chuẩn rồi so.
-   22/12/2026: x86-64 33 624 lệnh, 245/245 dạng khớp GNU as 2.42 (cả 102/102 dạng có ô nhớ đều so với ô nhớ có chỉ số);
+   26/12/2026: x86-64 52 664 lệnh, 360/360 dạng khớp GNU as 2.42 (dạng có ô nhớ đều so cả ô nhớ có chỉ số);
    ARM64 4 185 lệnh, 146/146 dạng khớp GNU as 2.42 (aarch64). Bài thử báo hỏng nếu có dạng nào không vào được bài so.
-2. **So chéo với trình hợp ngữ thứ hai:** cùng bài, ghép bằng llvm-mc (LLVM 18.1.3): x86-64 33 030 lệnh, 245/245 dạng khớp
+2. **So chéo với trình hợp ngữ thứ hai:** cùng bài, ghép bằng llvm-mc (LLVM 18.1.3): x86-64 51 719 lệnh, 360/360 dạng khớp
    (bỏ các dòng `{load}`/`{store}` thanh ghi với thanh ghi vì LLVM không có tiền tố này; mỗi dạng đó vẫn so qua dòng có ô nhớ);
    ARM64 4 185 lệnh khớp.
 3. **Cài lỗi cố ý:** đổi một bit trong bảng, làm hỏng byte cuối của một dạng, hoặc đổi hệ số chỉ số trong SIB (22 ca); bài so phải báo đúng dạng đó.
@@ -101,7 +111,7 @@ node chip/ghep.js arm64 vào.lenh ra.bin --tho                                  
      (`3140638056 3140638113`, tính lại bằng JavaScript trong bài thử); có lưu và nạp số thực qua bộ nhớ.
 5. **Chạy nghĩa** (`node chip/nghia.js x86-64`, `node chip/nghia.js arm64 [qemu]`): mỗi dạng chạy thật với nhiều bộ số
    (số biên, số dấu, ±0, vô cực, NaN), ghi thanh ghi, cờ và thanh ghi số thực ra, so với cách tính riêng viết bằng JavaScript.
-   22/12/2026: x86-64 242/245 dạng, 16 797 ca, chạy thẳng trên Linux x86-64; ARM64 143/146 dạng, 7 900 ca, khớp trên qemu-aarch64;
+   26/12/2026: x86-64 357/360 dạng, 26 270 ca, chạy thẳng trên Linux x86-64; ARM64 143/146 dạng, 7 900 ca, khớp trên qemu-aarch64;
    bộ giả lập khớp 142 dạng, chưa chạy được fcsel. pop/ret/syscall và svc/adr/ldr nhãn không có ca riêng nhưng chương trình nào
    cũng dùng. Cờ không so ở dạng dịch bit (x86-64); mul/imul chỉ so CF, OF; chia chỉ dùng số không gây bẫy. Cài lỗi cố ý
    (ghép một dạng thành mã dạng khác cùng kiểu, vd minsd thành maxsd, csinv thành csneg, add 32 bit thành 64 bit) phải bị bắt.

@@ -47,8 +47,9 @@ const xLogic = (w, r) => (r === 0n ? XF.ZF : 0n) | (r & (1n << BigInt(w - 1)) ? 
 
 // Trả { s (trạng thái mới), fm (mặt nạ cờ đem so; 0 = không so cờ) } hoặc null nếu dạng không thuộc bài này.
 function x86Ref(e, s, imm) {
-  const w = e.w32 ? 32 : 64, m = mk(w), o = { ...s };
-  const A = s.rax & m, B = s.rcx & m, put = v => { o.rax = e.w32 ? v & m : v & M64; };
+  const w = e.w32 ? 32 : e.w16 ? 16 : 64, m = mk(w), o = { ...s };
+  const gop = (cu, v) => e.w16 ? (cu & ~m) | (v & m) : v;                // 16 bit: 48 bit cao giữ nguyên
+  const A = s.rax & m, B = s.rcx & m, put = v => { o.rax = gop(s.rax, e.w32 ? v & m : v & M64); };
   const alu = (t, a, b) => {
     const cin = s.f & XF.CF ? 1n : 0n;
     switch (t) {
@@ -79,7 +80,7 @@ function x86Ref(e, s, imm) {
   }
   if (e.kieu === "rm" && ["mul", "imul"].includes(e.ten)) {            // toán hạng rcx; rdx:rax = rax * rcx
     const p = e.ten === "mul" ? A * B : BigInt.asIntN(w, A) * BigInt.asIntN(w, B), lo = BigInt.asUintN(w, p), hi = BigInt.asUintN(w, p >> BigInt(w));
-    o.rax = lo; o.rdx = hi;
+    o.rax = gop(s.rax, lo); o.rdx = gop(s.rdx, hi);
     const ov = e.ten === "mul" ? hi !== 0n : BigInt.asIntN(w, lo) !== p;
     o.f = ov ? XF.CF | XF.OF : 0n; return { s: o, fm: XF.CF | XF.OF };
   }
@@ -87,6 +88,7 @@ function x86Ref(e, s, imm) {
     const D = s.rdx & m;
     if (e.ten === "div") { const n = (D << BigInt(w)) | A; o.rax = n / B; o.rdx = n % B; }
     else { const n = BigInt.asIntN(2 * w, (D << BigInt(w)) | A), d = BigInt.asIntN(w, B), q = n / d; o.rax = BigInt.asUintN(w, q); o.rdx = BigInt.asUintN(w, n - q * d); }
+    o.rax = gop(s.rax, o.rax); o.rdx = gop(s.rdx, o.rdx);
     return { s: o, fm: 0n };
   }
   if (e.kieu === "rm" && ["not", "neg", "inc", "dec"].includes(e.ten)) {
@@ -96,14 +98,14 @@ function x86Ref(e, s, imm) {
     o.f = (xFlags(w, A, 1n, r, e.ten === "dec", false) & ~XF.CF) | (s.f & XF.CF); return { s: o, fm: XMASK };
   }
   if (e.kieu === "rm_sh" || e.kieu === "rm_cl") {
-    const n = (e.kieu === "rm_sh" ? BigInt(imm) : s.rcx) & BigInt(w - 1);
+    const n = (e.kieu === "rm_sh" ? BigInt(imm) : s.rcx) & (w === 64 ? 63n : 31n), q = n % BigInt(w);   // CPU lấy 5 bit cả ở dạng 16 bit
     let r;
     switch (e.ten) {
       case "shl": r = (A << n) & m; break;
       case "shr": r = A >> n; break;
       case "sar": r = BigInt.asUintN(w, BigInt.asIntN(w, A) >> n); break;
-      case "rol": r = n ? ((A << n) | (A >> (BigInt(w) - n))) & m : A; break;
-      case "ror": r = n ? ((A >> n) | (A << (BigInt(w) - n))) & m : A; break;
+      case "rol": r = q ? ((A << q) | (A >> (BigInt(w) - q))) & m : A; break;
+      case "ror": r = q ? ((A >> q) | (A << (BigInt(w) - q))) & m : A; break;
       default: return null;
     }
     put(r); return { s: o, fm: 0n };                                    // cờ của phép dịch không so (phụ thuộc số bit dịch)
@@ -115,6 +117,7 @@ function x86Ref(e, s, imm) {
   }
   if (e.ten === "cqo") { o.rdx = s.rax >> 63n ? M64 : 0n; return { s: o, fm: 0n }; }
   if (e.ten === "cdq") { o.rdx = s.rax & 0x80000000n ? 0xffffffffn : 0n; return { s: o, fm: 0n }; }
+  if (e.ten === "cwd") { o.rdx = gop(s.rdx, s.rax & 0x8000n ? 0xffffn : 0n); return { s: o, fm: 0n }; }
   if (e.ten.startsWith("cmov")) {                                        // sau "cmp rax, rcx"
     const t = xCond(x86CC(e.ten.slice(4)), s.f);
     put(t ? B : A); return { s: o, fm: 0n };
@@ -174,20 +177,21 @@ function x86Ca(e) {
   const intPairs = () => { const o = []; for (let i = 0; i < NX.length; i++) for (const j of [i, (i + 3) % NX.length, (i + 7) % NX.length]) o.push([NX[i], NX[j]]); return o; };
   const fl = (A, B, C = 0x5555n) => [0, 1].map(cf => ({ A, B, C, cf }));
   const ca = [];
+  if (e.day) return x86CaDay(e);
   switch (e.kieu) {
     case "rm_r": case "r_rm": if (e.ten === "lea") return null;
       if (e.ten.startsWith("cmov")) { for (const [A, B] of intPairs()) ca.push({ line: op("0 1"), A, B, C: 0n, cf: 0, cmp: true }); break; }
       for (const [A, B] of intPairs()) for (const x of fl(A, B)) ca.push({ line: op("0 1"), ...x }); break;
-    case "rm_i32": case "rm_i8": { const ims = e.kieu === "rm_i8" ? [0, 1, -1, 127, -128] : [0, 1, -1, 2147483647, -2147483648, 0x12345678];
+    case "rm_i32": case "rm_i8": { const ims = e.kieu === "rm_i8" ? [0, 1, -1, 127, -128] : e.w16 ? [0, 1, -1, 32767, -32768, 0x1234] : [0, 1, -1, 2147483647, -2147483648, 0x12345678];
       for (const A of NX) for (const im of ims) for (const x of fl(A, 0x77n)) ca.push({ line: op(`0 ${im}`), ...x, imm: im }); break; }
-    case "r_i32": case "r_i64": for (const im of e.kieu === "r_i32" ? [0, 1, -1, 2147483647, 4294967295] : ["0", "18446744073709551615", "1311768467463790320"])
+    case "r_i32": case "r_i64": for (const im of e.w16 ? [0, 1, -1, 32767, 65535] : e.kieu === "r_i32" ? [0, 1, -1, 2147483647, 4294967295] : ["0", "18446744073709551615", "1311768467463790320"])
       ca.push({ line: op(`0 ${im}`), A: 0xaaaaaaaaaaaaaaaan, B: 0n, C: 0n, cf: 0, imm: im }); break;
     case "r_m": ca.push({ line: op("0 [1+2*4+8]"), A: 0n, B: 0x1000n, C: 0x20n, cf: 0 }, { line: op("0 [1+2*4+8]"), A: 1n, B: M64 - 3n, C: 0x7fffffffn, cf: 0 }); break;
     case "r_rm_i32": case "r_rm_i8": for (const A of NX) for (const B of [1n, 0xffffffffn, M64, 0x40000000n])
-      for (const im of e.kieu === "r_rm_i8" ? [3, -128, 127] : [65536, -1, 2147483647]) ca.push({ line: op(`0 1 ${im}`), A, B, C: 0n, cf: 0, imm: im }); break;
+      for (const im of e.kieu === "r_rm_i8" ? [3, -128, 127] : e.w16 ? [300, -1, 32767] : [65536, -1, 2147483647]) ca.push({ line: op(`0 1 ${im}`), A, B, C: 0n, cf: 0, imm: im }); break;
     case "rm": if (["mul", "imul"].includes(e.ten)) { for (const [A, B] of intPairs()) ca.push({ line: op("1"), A, B, C: 0n, cf: 0 }); break; }
       if (["div", "idiv"].includes(e.ten)) {                      // chỉ các ca không bẫy: thương vừa, số chia khác 0
-        const w = e.w32 ? 32 : 64, m = mk(w);
+        const w = e.w32 ? 32 : e.w16 ? 16 : 64, m = mk(w);
         for (const [A, B, C] of [[100n, 7n, 0n], [m, 3n, 0n], [5n, m, 0n], [0x123n, 0x10n, 0xfn], [m - 9n, m - 1n, m], [0n, 1n, 0n], [42n, m, m]]) {
           const ok = e.ten === "div" ? ((C << BigInt(w)) | A) / B <= m
             : (() => { const n = BigInt.asIntN(2 * w, (C << BigInt(w)) | A), d = BigInt.asIntN(w, B), q = n / d; return d !== 0n && q === BigInt.asIntN(w, BigInt.asUintN(w, q)); })();
@@ -199,7 +203,7 @@ function x86Ca(e) {
     case "rm_sh": for (const A of NX) for (const n of [0, 1, 4, 31, 32, 63]) ca.push({ line: op(`0 ${n}`), A, B: 0n, C: 0n, cf: 0, imm: n }); break;
     case "rm_cl": for (const A of NX) for (const n of [0n, 1n, 5n, 31n, 32n, 63n, 64n, 0x1234567891n]) ca.push({ line: op("0"), A, B: n, C: 0n, cf: 0 }); break;
     case "r_rmx": for (const B of NX) ca.push({ line: op("0 1"), A: M64, B, C: 0n, cf: 0 }); break;
-    case "khong": if (e.ten !== "cqo" && e.ten !== "cdq") return x86CaKhac(e, op, intPairs);
+    case "khong": if (!["cqo", "cdq", "cwd"].includes(e.ten)) return x86CaKhac(e, op, intPairs);
       for (const A of NX) ca.push({ line: e.so, A, B: 0n, C: 0x1111n, cf: 0 }); break;
     case "rm8": for (const [A, B] of intPairs()) ca.push({ line: op("0"), A, B, C: 0n, cf: 0, cmp: true }); break;
     case "rm8_r8": for (const [A, B] of intPairs()) ca.push({ line: op("0 1"), A, B, C: 0n, cf: 0 }); break;
@@ -212,6 +216,38 @@ function x86Ca(e) {
     case "rel32": case "rm_n": case "p_i32": case "p_i8": case "r_cong": case "m_i8": return x86CaKhac(e, op, intPairs);
     default: return null;
   }
+  return ca;
+}
+
+// SSE2 128 bit: đích xmm0 = (A thấp, C cao), nguồn xmm1 = (B thấp, A cao), qua thanh ghi và qua ô nhớ căn 16 byte (r9). Nửa cao của
+// kết quả chuyển sang rax. Số thực: bỏ ca ra NaN (dạng vô hướng đã so NaN). / Packed: low half in xmm0, high half moved to rax.
+const lan = (v, w) => Array.from({ length: 64 / w }, (_, i) => (v >> BigInt(i * w)) & mk(w));
+const DAY_TINH = { add: (a, b) => a + b, sub: (a, b) => a - b, mull: (a, b) => a * b, cmpeq: (a, b) => a === b ? -1n : 0n };
+function daySo(ten, d, s) {                                                 // một nửa 64 bit: d đích, s nguồn
+  const logic = { pand: d & s, pandn: ~d & s & M64, por: d | s, pxor: d ^ s, pmuludq: (d & mk(32)) * (s & mk(32)) };
+  if (ten in logic) return logic[ten];
+  const f = /^(add|sub|mul|div|sqrt)p([sd])$/.exec(ten);
+  const w = f ? (f[2] === "d" ? 64 : 32) : { b: 8, w: 16, d: 32, q: 64 }[ten.at(-1)], S = lan(s, w);
+  return lan(d, w).reduce((r, a, i) => {
+    const b = S[i]; let v;
+    if (f) {
+      const [doc, ghi] = w === 64 ? [bf64, f64b] : [bf32, x => f32b(Math.fround(x))], x = doc(a), y = doc(b);
+      const k = { add: x + y, sub: x - y, mul: x * y, div: x / y, sqrt: Math.sqrt(y) }[f[1]];
+      if (Number.isNaN(k)) r = null; else v = ghi(k);
+    } else v = ten.startsWith("pcmpgt") ? (BigInt.asIntN(w, a) > BigInt.asIntN(w, b) ? -1n : 0n) : DAY_TINH[ten.slice(1, -1)](a, b);
+    return r === null ? null : r | BigInt.asUintN(w, v) << BigInt(i * w);
+  }, 0n);
+}
+function x86CaDay(e) {
+  const ca = [], thuc = /p[sd]$/.test(e.ten), F = e.ten.endsWith("s") ? FS.map((v, i) => (v & mk(32)) | (FS[(i + 2) % FS.length] & mk(32)) << 32n) : FD, P = thuc ? F : NX;
+  const dau = "@102:15:110 2 2\n@102:15:108 0 2\n@102:15:110 3 0\n@102:15:108 1 3\n@137 9 4\n@131:5 9 64\n@131:4 9 -16", cuoi = "@243:15:111 2 0\n@102:15:109 2 2\n@102:15:126 0 2";
+  P.forEach((A, i) => [i, (i + 3) % P.length, (i + 7) % P.length].forEach(j => {
+    const B = P[j], C = P[(i + j + 1) % P.length], [d, s] = [[A, C], [B, A]];
+    const kq = e.ten.startsWith("movdq") ? s : e.ten === "punpcklqdq" ? [d[0], s[0]] : e.ten === "punpckhqdq" ? [d[1], s[1]] : [daySo(e.ten, d[0], s[0]), daySo(e.ten, d[1], s[1])];
+    if (kq.includes(null)) return;
+    const o = e.kieu === "xm_x" ? `${e.so} [9+0] 1\n@243:15:111 0 [9+0]` : `@243:15:127 [9+0] 1\n${e.so} 0 [9+0]`;
+    for (const giua of [`${e.so} 0 1`, o]) ca.push({ line: [dau, giua, cuoi].join("\n"), A, B, C, cf: 0, ref: q => ({ ...q, x0: kq[0], rax: kq[1] }) });
+  }));
   return ca;
 }
 

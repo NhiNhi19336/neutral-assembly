@@ -35,6 +35,7 @@ function doc(tok, loai, chip, nhan) {
     case "x": return tg(tok);                                   // thanh ghi số thực xmm (x86-64)
     case "xm": return tok.startsWith("[") ? nho(tok) : tg(tok);
     case "i8": return Number(khoang(-128n, 127n));
+    case "i16": return Number(khoang(-32768n, 65535n));                   // 16 bit, viết có dấu hay không dấu đều được
     case "i6": return Number(khoang(0n, 63n));
     case "i32": return Number(khoang(-(2n ** 31n), 2n ** 31n - 1n));
     case "i32u": return Number(khoang(-(2n ** 31n), 2n ** 32n - 1n));    // 32 bit, viết có dấu hay không dấu đều được
