@@ -34,8 +34,7 @@ jobs:
           - { may: windows-2025, trinh-duyet: edge }
           - { may: windows-2025, trinh-duyet: firefox }
           - { may: windows-11-arm, trinh-duyet: edge }
-          - { may: macos-26, trinh-duyet: safari }
-          - { may: macos-26, trinh-duyet: chrome }
+          - { may: macos-26-intel, trinh-duyet: safari }
     steps:
       - name: Lấy mã (git thường, không qua action ngoài)
         env:

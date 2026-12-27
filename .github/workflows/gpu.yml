@@ -1,9 +1,9 @@
 # @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
 # SPDX-License-Identifier: Apache-2.0
 #
-# Hàm @_x dịch ra WGSL, chạy trên GPU Apple của máy macOS GitHub, qua Chrome và Safari. Máy macOS này là máy ảo: GPU là chip Apple thật,
+# Hàm @_x dịch ra WGSL, chạy trên GPU Apple của máy macOS GitHub, qua Chrome. Máy macOS này là máy ảo: GPU là chip Apple thật,
 # dùng qua trình điều khiển ảo hóa của Apple. Gặp GPU giả lập bằng CPU thì đỏ (ATX_GPU_THAT). Không cài gì, không action ngoài, chỉ đọc repo.
-# @_x functions translated to WGSL on the Apple GPU of GitHub's macOS machine, through Chrome and Safari. The machine is virtual: a real Apple
+# @_x functions translated to WGSL on the Apple GPU of GitHub's macOS machine, through Chrome. The machine is virtual: a real Apple
 # GPU behind Apple's paravirtual driver. A software GPU turns this red. Nothing installed, no third-party actions, read-only.
 name: GPU Apple qua WebGPU
 on:
@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        trinh-duyet: [chrome, firefox, safari]
+        trinh-duyet: [chrome]   # Firefox 162, Safari 27.2 không mở được GPU ảo hóa này (27/12/2026) / cannot open this paravirtual GPU
     steps:
       - name: Lấy mã (git thường, không qua action ngoài)
         env:
