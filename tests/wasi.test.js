@@ -273,6 +273,7 @@ test("tệp 2: ghi đọc có độ lệch, cắt cỡ, đặt giờ, đồng b�
     ok(s.x.w_path_link(3, 0, a1, n1, 3, a2, n2), "path_link");
     assert.equal(fs.statSync(host("d.txt")).nlink, 2);
 
+    if (process.platform === "win32") return assert.equal(s.x.w_fd_readdir(3, 4096, 4096, 0n, 16), 52);   // như trên: uvwasi trên Windows chưa có / likewise
     ok(s.x.w_fd_readdir(3, 4096, 4096, 0n, 16), "fd_readdir");
     const used = s.m().getUint32(16, true), names = [];
     for (let o = 4096; o + 24 <= 4096 + used;) {             // dirent 24 byte: d_next@0 d_ino@8 d_namlen@16 d_type@20, tên đi liền sau
