@@ -246,7 +246,7 @@ We tried teaching a small model to write @_x: Qwen2.5-Coder-0.5B with LoRA, trai
 
 ## Tác giả / Author
 
-NhiNhi19336 tạo và thiết kế @_x: ý tưởng lệnh bằng số, cách đặt lõi, hướng đi và các quyết định. Claude (Anthropic) hỗ trợ viết mã, bài thử và tài liệu theo yêu cầu.
+NhiNhi19336 tạo và thiết kế @_x: ý tưởng lệnh bằng số, cách đặt lõi, hướng đi, các thao tác kiểm trên máy cá nhân và các quyết định. Claude (Anthropic) hỗ trợ viết mã, bài thử và tài liệu theo yêu cầu.
 NhiNhi19336 created and designed @_x; Claude (Anthropic) helped write the code, tests and docs.
 
 ## Ghi công
