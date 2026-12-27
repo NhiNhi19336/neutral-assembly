@@ -1,0 +1,924 @@
+// ================ trình ghép @_x / the @_x assembler ================
+// Đọc bài hai lượt: lượt 1 gom tên hàm và biến, lượt 2 mới ghi byte thật, nên gọi hàm viết ở phía sau vẫn được.
+// Two passes: the first collects names, the second writes the real bytes, so calls to later functions resolve.
+
+// Vùng ghi mang số phần của .wasm; từ 13 là vùng phụ / buffers are numbered like .wasm sections, scratch ones from 13
+const B = 64;
+const TYPE = B + 1 * 16;   const IMP = B + 2 * 16;   const FUNC = B + 3 * 16;  const TAB = B + 4 * 16;   const MEM = B + 5 * 16;   const GLB = B + 6 * 16;
+const EXP = B + 7 * 16;    const START = B + 8 * 16; const ELEM = B + 9 * 16;  const CODE = B + 10 * 16; const DATA = B + 11 * 16; const DCNT = B + 12 * 16;
+const BODY = B + 13 * 16;  const LOC = B + 14 * 16;  const EXP2 = B + 15 * 16; const REFS = B + 16 * 16; const TXT = B + 17 * 16;  const NAMES = B + 18 * 16;
+const HEAD = B + 19 * 16;
+const ONE = 448;           // một từ tạm / one temporary token
+const DIGITS = HEAP - 1024;  // chữ số của số thực / decimal digits
+const LEN = 0x7FFFFFFF;
+const STR = 0x80000000;    // cờ "từ trong ngoặc kép" ở độ dài / quoted-token flag in the length
+const ANY = 0xFFFFFFFF;    // không giới hạn; cũng là "không có" / no limit; also "absent"
+const N_NAME = 1; const N_EXP = 2; const N_SIG = 3; const N_WORD = 4; const N_KEY = 5;
+
+var pass, src, end, longest, TOK, nt, ARG, a0, na;
+var tab, mask;                                                   // bảng tên / name table
+var open, depth, started, open_line, last_type, last_n;          // hàm đang viết / the function being written
+var n_func, n_glb, n_elem, n_data, DECL;                         // tổng số sau lượt 1 / totals after pass 1
+var need_data, wasi_line, has_memory, pack;
+
+// ---------------- kí tự / characters ----------------
+// độ dài khoảng trắng ở p (như \s của JavaScript), 0 nếu không phải / length of the whitespace at p, 0 if none
+fn space(p) -> i32 {
+  let c = u8[p];
+  if c <= ' ' { return c == ' ' || c - 9 < 5; }
+  if c < 0xC2 || c > 0xEF { return 0; }
+  if c == 0xC2 { return (u8[p + 1] == 0xA0) * 2; }
+  let v = c << 16 | u8[p + 1] << 8 | u8[p + 2];
+  return (v - 0xE28080 < 11 || v == 0xE280A8 || v == 0xE280A9 || v == 0xE280AF || v == 0xE2819F || v == 0xE19A80 || v == 0xE38080 || v == 0xEFBBBF) * 3;
+}
+
+fn digit(c) -> i32 { return c - '0' < 10; }
+
+fn hexval(c) -> i32 {
+  if digit(c) { return c - '0'; }
+  c = (c | 32) - 'a';
+  if c < 6 { return c + 10; }
+  return 99;
+}
+
+fn word_char(c) -> i32 { return digit(c) || (c | 32) - 'a' < 26 || c == '_'; }
+
+// ---------------- chuẩn hóa NFC / NFC normalization ----------------
+var np, nl, HANG, PAIR, n_pair, CP, n_cp;
+
+// mở bảng nén ra dạng tra nhanh, chỉ khi cần / unpack the tables, only when needed
+fn nfc_open() {
+  HANG = arena(0x30000);
+  rd = DAU;
+  let c = 0;
+  while 1 {
+    c += next(); let n = next();
+    if !n { break; }
+    let h = u8[rd]; rd += 1;
+    while n { u8[HANG + c] = h; c += 1; n -= 1; }
+    c -= 1;
+  }
+  PAIR = top;
+  rd = CAP; c = 0;
+  while 1 {
+    let d = next();
+    if !d { break; }
+    c += d >> 1;
+    let q = arena(12);
+    u32[q] = c << 1 | d & 1; u32[q + 4] = next(); u32[q + 8] = next(); n_pair += 1;
+  }
+  CP = arena(8 * longest + 64);
+}
+
+fn rank(c) -> i32 { if c < 0x30000 { return u8[HANG + c]; } return 0; }
+
+fn mark_rank(c) -> i32 { let h = rank(c); if h == 255 { return 0; } return h; }
+
+// thêm một kí tự đã tách, dấu tự về đúng thứ tự / append a decomposed character, marks sorted into order
+fn nfc_push(c) {
+  let h = mark_rank(c); let i = n_cp;
+  if h { while i && mark_rank(u32[CP + 4 * (i - 1)]) > h { u32[CP + 4 * i] = u32[CP + 4 * (i - 1)]; i -= 1; } }
+  u32[CP + 4 * i] = c;
+  n_cp += 1;
+}
+
+fn nfc_split(c) {
+  let x = c - 0xAC00;
+  if x < 11172 {                                                 // Hangul tính bằng công thức / by formula
+    nfc_push(0x1100 + x / 588); nfc_push(0x1161 + x % 588 / 28);
+    if x % 28 { nfc_push(0x11A7 + x % 28); }
+    return;
+  }
+  let lo = 0; let hi = n_pair;
+  while lo < hi {
+    let mid = lo + hi >> 1; let q = PAIR + 12 * mid; let k = u32[q] >> 1;
+    if k == c { nfc_split(u32[q + 4]); if u32[q + 8] { nfc_split(u32[q + 8]); } return; }
+    if k < c { lo = mid + 1; } else { hi = mid; }
+  }
+  nfc_push(c);
+}
+
+fn nfc_join(a, b) -> i32 {
+  if a - 0x1100 < 19 && b - 0x1161 < 21 { return 0xAC00 + (a - 0x1100) * 588 + (b - 0x1161) * 28; }
+  if a - 0xAC00 < 11172 && b - 0x11A8 < 27 { if (a - 0xAC00) % 28 == 0 { return a + b - 0x11A7; } }
+  let q = PAIR; let e = PAIR + 12 * n_pair;
+  while q < e { if u32[q + 8] == b && u32[q + 4] == a && u32[q] & 1 { return u32[q] >> 1; } q += 12; }
+  return 0;
+}
+
+// np, nl = chữ đã chuẩn hóa; phần lớn giữ nguyên tại chỗ / the normalized text; most text stays where it is
+fn nfc(p, n) {
+  let e = p + n; let q = p; let todo = 0;
+  np = p; nl = n;
+  while q < e { if u8[q] >= 0xCC { let c = decode(q); q += cl; if !HANG { nfc_open(); } todo |= rank(c) != 0; } else { q += 1; } }
+  if !todo { return; }
+  n_cp = 0; q = p;
+  while q < e { let c = decode(q); q += cl; nfc_split(c); }
+  let w = 0; let i = 0; let base = ANY; let prev = 0;            // w: số kí tự đã ghi, base: chữ gốc, prev: hạng dấu trước
+  while i < n_cp {
+    let c = u32[CP + 4 * i]; let h = mark_rank(c); i += 1;
+    if base != ANY && rank(c) && (base + 1 == w || prev < h) {
+      let m = nfc_join(u32[CP + 4 * base], c);
+      if m { u32[CP + 4 * base] = m; continue; }
+    }
+    if !h { base = w; }
+    prev = h; u32[CP + 4 * w] = c; w += 1;
+  }
+  np = u32[TXT]; i = 0;
+  while i < w { encode(TXT, u32[CP + 4 * i]); i += 1; }
+  nl = u32[TXT] - np;
+}
+
+// ---------------- tách dòng thành từ / tokens ----------------
+fn token(p, n) { let t = TOK + 8 * nt; u32[t] = p; u32[t + 4] = n; nt += 1; }
+
+fn quoted(p, e) -> i32 {                                         // p: ngay sau dấu ngoặc mở / just after the opening quote
+  let s = u32[TXT];
+  while 1 {
+    if p >= e { err("chuỗi chưa đóng dấu \" / unterminated string"); }
+    let c = u8[p]; p += 1;
+    if c == '"' { break; }
+    if c == '\\' {
+      c = 0;
+      if p < e { c = u8[p]; }
+      p += 1;
+      if c == 'n' { c = 10; }
+      else if c == 't' { c = 9; }
+      else if c == '0' { c = 0; }
+      else if c == 'x' {
+        c = hexval(u8[p]) << 4 | hexval(u8[p + 1]); p += 2;
+        if c > 255 || p > e { err("\\x cần 2 chữ số hex / \\x needs 2 hex digits"); }
+        encode(TXT, c);
+        continue;
+      }
+      else if c != '\\' && c != '"' { err("kí tự thoát không hợp lệ / unknown escape"); }
+    }
+    put(TXT, c);
+  }
+  token(s, u32[TXT] - s | STR);
+  return p;
+}
+
+fn split(p, e) {
+  nt = 0; reset(TXT);
+  while p < e {
+    let c = u8[p];
+    if c == '#' { break; }
+    let w = space(p);
+    if w { p += w; continue; }
+    if c == '"' { p = quoted(p + 1, e); continue; }
+    let q = p; let all = 0;
+    while q < e && u8[q] != '#' && !space(q) { all |= u8[q]; q += 1; }
+    if all < 128 { token(p, q - p); } else { nfc(p, q - p); token(np, nl); }
+    p = q;
+  }
+}
+
+fn bad(m, n, t) { fail(m, n, u32[t], u32[t + 4] & LEN); }
+
+fn least(n) { if na < n { err("thiếu toán hạng / missing operand"); } }
+
+fn arg(i) -> i32 { least(i + 1); return a0 + 8 * i; }
+
+fn most(n) { if na > n { bad("thừa toán hạng / too many operands", a0 + 8 * n); } }
+
+fn is_at(t) -> i32 { return !(u32[t + 4] & STR) && u8[u32[t]] == '@'; }
+
+fn is_one(t, c) -> i32 { return u32[t + 4] == 1 && u8[u32[t]] == c; }
+
+fn is_num(t) -> i32 {
+  let p = u32[t]; let c = u8[p];
+  if u32[t + 4] & STR { return 0; }
+  if c == '+' || c == '-' { return u32[t + 4] > 1 && digit(u8[p + 1]); }
+  return digit(c);
+}
+
+fn is_name(t) -> i32 { return !(u32[t + 4] & STR) && !is_num(t) && !is_at(t) && !is_one(t, ':'); }
+
+// ---------------- số nguyên / integers ----------------
+var neg, big;
+
+// độ lớn của số, dấu ở neg, big = quá 64 bit / magnitude, sign in neg, big = beyond 64 bits
+fn int(t) -> i64 {
+  let p = u32[t]; let e = p + u32[t + 4]; let v: i64 = 0; let r = 10;
+  neg = 0; big = 0;
+  if !is_num(t) { bad("cần số nguyên / expected an integer", t); }
+  if !digit(u8[p]) { neg = u8[p] == '-'; p += 1; }
+  if e - p > 2 && u8[p] == '0' && u8[p + 1] == 'x' { r = 16; p += 2; }
+  while p < e {
+    let d = hexval(u8[p]); p += 1;
+    if d >= r { bad("cần số nguyên / expected an integer", t); }
+    big |= v > (0 - 1 - (d as i64)) / (r as i64);
+    v = v * (r as i64) + (d as i64);
+  }
+  if v == 0 && !big { neg = 0; }
+  return v;
+}
+
+fn range(t) { bad("số ngoài khoảng cho phép / number out of range", t); }
+
+fn uint_of(t, max) -> i32 {
+  let v = int(t);
+  if neg || big || v > (max as i64) { range(t); }
+  return v as i32;
+}
+
+fn uint(i, max) -> i32 { return uint_of(arg(i), max); }
+
+// ---------------- số thực: đổi thập phân, làm tròn đúng một lần / decimal to float, rounded exactly once ----------------
+// Giá trị = 0,d1d2d3… × 10^dp, giữ 800 chữ số, rest = phần bỏ đi khác 0. Nhân chia 2^k trên chữ số rồi mới làm tròn.
+// The value is 0.d1d2d3… × 10^dp with 800 digits kept; rest = nonzero digits were cut. Scale by 2^k, then round.
+var nd, dp, rest;
+
+fn digits_trim() { while nd && !u8[DIGITS + nd - 1] { nd -= 1; } }
+
+// chia 2^k / divide by 2^k, k <= 60
+fn digits_shr(k) {
+  let v: i64 = 0; let r = 0; let w = 0;
+  let low: i64 = ((1 as i64) << (k as i64)) - 1;
+  while v <= low { v = v * 10; if r < nd { v = v + (u8[DIGITS + r] as i64); } r += 1; }
+  dp = dp - r + 1;
+  while v != 0 || r < nd {
+    if w < 800 { u8[DIGITS + w] = (v >> (k as i64)) as i32; w += 1; } else { rest |= v > low; }
+    v = (v & low) * 10;
+    if r < nd { v = v + (u8[DIGITS + r] as i64); }
+    r += 1;
+  }
+  nd = w;
+  digits_trim();
+}
+
+// nhân 2^k / multiply by 2^k, k <= 60
+fn digits_shl(k) {
+  let v: i64 = 0; let i = nd; let w = 19;
+  while i { i -= 1; v = v + ((u8[DIGITS + i] as i64) << (k as i64)); u8[DIGITS + i + 19] = (v % 10) as i32; v = v / 10; }
+  while v != 0 { w -= 1; u8[DIGITS + w] = (v % 10) as i32; v = v / 10; }
+  nd = nd + 19 - w; dp = dp + 19 - w;
+  memory.copy(DIGITS, DIGITS + w, nd);
+  while nd > 800 { nd -= 1; rest |= u8[DIGITS + nd] != 0; }
+  digits_trim();
+}
+
+// mb: số bit phần lẻ (23, 52), bias: 127, 1023. Trả mẫu bit chưa có dấu / fraction bits and bias; returns the bits without sign
+fn digits_float(mb, bias) -> i64 {
+  let inf: i64 = ((2 * bias + 1) as i64) << (mb as i64);
+  if !nd || dp <s 0 - 330 { return 0; }
+  if dp >s 310 { return inf; }
+  let e = 0; let k = 0;
+  while dp >s 0 { k = 60; if dp < 20 { k = dp * 3; } digits_shr(k); e += k; }
+  while dp <s 0 || dp == 0 && u8[DIGITS] < 5 { k = 60; if dp >s 0 - 20 { k = (0 - dp) * 3; } if !k { k = 1; } digits_shl(k); e -= k; }
+  e -= 1;                                                        // giá trị = [1, 2) × 2^e / the value is in [1, 2) × 2^e
+  k = 1 - bias - e;
+  if k >s 0 { e += k; while k > 60 { digits_shr(60); k -= 60; } digits_shr(k); }     // số dưới chuẩn / subnormal
+  if e >s bias { return inf; }
+  digits_shl(mb + 1);
+  let m: i64 = 0; let i = 0;
+  while i <s dp { m = m * 10; if i < nd { m = m + (u8[DIGITS + i] as i64); } i += 1; }
+  if dp >=s 0 && dp < nd {                                       // làm tròn tới số gần nhất, hòa thì về số chẵn / nearest, ties to even
+    k = u8[DIGITS + dp];
+    if k == 5 && dp + 1 == nd { m = m + ((rest | m as i32 & 1) as i64); } else if k >= 5 { m = m + 1; }
+  }
+  if m >> (mb as i64) == 0 { return m; }                         // dưới chuẩn: số mũ 0 / subnormal: exponent field 0
+  return m + ((e + bias - 1) as i64 << (mb as i64));             // bit đầu của m cộng thêm 1 vào số mũ, kể cả khi tròn lên / m's top bit adds the last 1
+}
+
+fn float(b, t, mb, bias) {
+  let p = u32[t]; let e = p + u32[t + 4]; let sign = 0; let c = 0; let dot = 0; let any = 0; let v: i64 = 0;
+  if u32[t + 4] & STR { bad("cần số thực / expected a number", t); }
+  if u8[p] == '0' && u8[p + 1] == 'x' && e - p > 2 {             // mẫu bit thô / raw bit pattern
+    v = int(t);
+    if big || mb == 23 && v > ANY { range(t); }
+  } else {
+    if u8[p] == '-' || u8[p] == '+' { sign = u8[p] == '-'; p += 1; }
+    nd = 0; dp = 0; rest = 0;
+    while p < e {
+      c = u8[p];
+      if c == '.' && !dot { dot = 1; p += 1; continue; }
+      if !digit(c) { break; }
+      c -= '0'; any = 1; p += 1;
+      if !nd && !c { dp -= dot; continue; }
+      if nd < 800 { u8[DIGITS + nd] = c; nd += 1; } else { rest |= c != 0; }
+      if !dot { dp += 1; }
+    }
+    digits_trim();
+    if any && p < e && (c | 32) == 'e' {
+      p += 1; c = 0;
+      let minus = 0; let x = 0;
+      if p < e && (u8[p] == '-' || u8[p] == '+') { minus = u8[p] == '-'; p += 1; }
+      any = 0;
+      while p < e && digit(u8[p]) { if x < 100000000 { x = x * 10 + u8[p] - '0'; } any = 1; p += 1; }
+      if minus { dp -= x; } else { dp += x; }
+    }
+    if !any || p != e { bad("cần số thực / expected a number", t); }
+    v = digits_float(mb, bias);
+  }
+  if mb == 23 { put32(b, v as i32 | sign << 31); } else { put64(b, v | (sign as i64) << 63); }
+}
+
+// ---------------- bảng tên / name table ----------------
+// ô 16 byte: chữ, độ dài, loại, giá trị / 16-byte slots: text, length, kind, value
+fn find(kind, p, n) -> i32 {
+  let h = 0x811C9DC5 ^ kind; let i = 0;
+  while i < n { h = (h ^ u8[p + i]) * 0x1000193; i += 1; }
+  h = h ^ h >> 15;
+  while 1 {
+    let s = tab + 16 * (h & mask);
+    if !u32[s] { return s; }
+    if u32[s + 8] == kind && same(u32[s], u32[s + 4], p, n) { return s; }
+    h += 1;
+  }
+  return 0;
+}
+
+// thêm tên, trùng thì báo / add a name, a duplicate is an error
+fn define(kind, p, n, v) {
+  let s = find(kind, p, n);
+  if u32[s] { fail("tên bị trùng / duplicate name", p, n); }
+  u32[s] = u32[NAMES]; u32[s + 4] = n; u32[s + 8] = kind; u32[s + 12] = v;
+  puts(NAMES, p, n); put(NAMES, 0);
+}
+
+// chỉ số hay tên của hàm (glb = 0) hoặc biến toàn cục (glb = 1) / index or name of a function or global
+fn ref(t, glb) -> i32 {
+  let v = 0; let s = 0;
+  if is_num(t) { v = uint_of(t, ANY); }
+  else {
+    if !is_name(t) { bad("tên không hợp lệ / bad name", t); }
+    s = find(N_NAME, u32[t], u32[t + 4]);
+    if u32[s] && (u32[s + 12] & 1) == glb { v = u32[s + 12] >> 1; }
+    else { if pass == 2 { bad("không có tên này / unknown name", t); } }
+  }
+  if pass == 2 { s = n_func; if glb { s = n_glb; } if v >= s { range(t); } }
+  return v;
+}
+
+// hàm được nhắc tới ngoài thân hàm, nên @210 dùng được / functions mentioned outside bodies, which @210 may use
+fn declare(i) { if pass == 2 { u8[DECL + i] = 1; } }
+
+// ---------------- kiểu, chữ ký / types and signatures ----------------
+fn is_ref(v) -> i32 { return v == 112 || v == 111; }
+
+fn valtype(t) -> i32 {
+  let v = uint_of(t, 255);
+  if !(v - 123 < 5 || is_ref(v)) { bad("không có kiểu này / no such type", t); }
+  return v;
+}
+
+fn reftype(t) -> i32 {
+  let v = uint_of(t, 255);
+  if !is_ref(v) { bad("cần kiểu tham chiếu 112 hoặc 111 / expected 112 or 111", t); }
+  return v;
+}
+
+// đối số thứ mấy là dấu ":" kể từ i, không có thì na / index of the next ":" from i, or na
+fn colon(i) -> i32 { while i < na && !is_one(a0 + 8 * i, ':') { i += 1; } return i; }
+
+// chữ ký vừa ghi thử ở cuối phần kiểu, từ s: đã có thì bỏ, trả chỉ số kiểu / intern the signature just written at s
+var sig_p, sig_n;
+fn intern(s) -> i32 {
+  sig_n = u32[TYPE] - s;
+  let e = find(N_SIG, s, sig_n);
+  if u32[e] { u32[TYPE] = s; }
+  else { u32[e] = s; u32[e + 4] = sig_n; u32[e + 8] = N_SIG; u32[e + 12] = u32[TYPE + 12]; u32[TYPE + 12] = u32[TYPE + 12] + 1; }
+  sig_p = u32[e];
+  return u32[e + 12];
+}
+
+// đối số a..b-1: "tham-số… : kết-quả…" / arguments a..b-1: "params… : results…"
+fn sig(a, b) -> i32 {
+  let s = u32[TYPE]; let c = colon(a); let i = a;
+  if c > b { c = b; }
+  put(TYPE, 0x60); uleb(TYPE, c - a);
+  while i < c { put(TYPE, valtype(arg(i))); i += 1; }
+  i = c + (c < b);
+  uleb(TYPE, b - i);
+  while i < b { put(TYPE, valtype(arg(i))); i += 1; }
+  return intern(s);
+}
+
+// dạng cũ: đúng một số nhỏ hơn 64, đứng ở đối số i / the old form: exactly one number below 64, at argument i
+fn legacy(i) -> i32 {
+  if na != i + 1 || !is_num(a0 + 8 * i) { return 0; }
+  let v = int(a0 + 8 * i);
+  if neg { range(a0 + 8 * i); }
+  return !big && v < 64;
+}
+
+// ---------------- biểu thức hằng / constant expressions ----------------
+fn bytes16(b, lo, hi) {                                          // 16 số, mỗi số một byte / 16 numbers, one byte each
+  let i = 0;
+  if na != 16 { err("cần đúng 16 số / expected exactly 16 numbers"); }
+  while i < 16 {
+    let t = arg(i); let v = int(t);
+    if big || v > (hi as i64) || neg && v > (lo as i64) { range(t); }
+    if neg { v = 0 - v; }
+    put(b, v as i32); i += 1;
+  }
+}
+
+fn constant(b, type, t) {
+  if type >= 126 {
+    let v = int(t); let max: i64 = 0 - 1;
+    if type == 127 { max = ANY; }
+    if big || v > max || neg && v > (max >> 1) + 1 { range(t); }
+    if neg { v = 0 - v; }
+    if type == 127 { v = i64.extend32_s(v); }
+    sleb(b, v);
+  }
+  else if type == 125 { float(b, t, 23, 127); }
+  else { float(b, t, 52, 1023); }
+}
+
+// @208.kiểu hoặc @210.hàm viết dính, đúng kiểu want / glued @208.type or @210.function of type want
+fn ref_expr(b, t, want) {
+  let p = u32[t]; let n = u32[t + 4];
+  let null = n > 5 && n < STR && same(p, 5, "@208.");
+  if !null && !(n > 5 && n < STR && same(p, 5, "@210.")) { bad("cần @208.kiểu hoặc @210.hàm / expected @208.type or @210.function", t); }
+  u32[ONE] = p + 5; u32[ONE + 4] = n - 5;
+  let v = 112;
+  if null { v = reftype(ONE); }
+  if v != want { bad("sai kiểu tham chiếu / wrong reference type", t); }
+  put(b, 0xD2 - 2 * null);
+  if null { put(b, v); } else { v = ref(ONE, 0); declare(v); uleb(b, v); }
+  put(b, 11);
+}
+
+fn const_expr(b, type, t) {
+  if type == 123 {
+    let a = a0; let n = na;
+    if is_at(t) && !head(t) { inline(0); }
+    if !is_at(t) || code != 253 || sub != 12 || odd { bad("cần @253:12 viết dính 16 byte / expected glued @253:12 with 16 bytes", t); }
+    put(b, 253); put(b, 12); bytes16(b, 128, 255);
+    a0 = a; na = n;
+  }
+  else {
+    if is_at(t) || is_ref(type) { ref_expr(b, t, type); return; }
+    put(b, 0x41 + 127 - type);
+    constant(b, type, t);
+  }
+  put(b, 11);
+}
+
+// ---------------- đọc đầu lệnh / the head of an instruction ----------------
+// @code[:sub[:form]] rồi phần viết dính ở ip..ie; odd = có số viết thừa số 0 / then the glued part at ip..ie; odd = a number has leading zeros
+var code, sub, form, ip, ie, odd;
+
+fn number() -> i32 {
+  let v = 0; let p = ip;
+  while ip < ie && digit(u8[ip]) { if v < 100000000 { v = v * 10 + u8[ip] - '0'; } ip += 1; }
+  if ip == p { err("sau @ và : phải là số / a number must follow @ and :"); }
+  odd |= u8[p] == '0' && ip - p > 1;
+  return v;
+}
+
+// 1 = chỉ thị @0:k, 0 = lệnh máy / 1 = directive, 0 = instruction
+fn head(t) -> i32 {
+  if !is_at(t) { bad("cần lệnh @N / expected an @N code", t); }
+  ip = u32[t] + 1; ie = ip - 1 + u32[t + 4]; sub = ANY; form = ANY; odd = 0;
+  code = number();
+  let zero = u8[u32[t] + 1] == '0' && ip == u32[t] + 2;
+  if ip < ie && u8[ip] == ':' { ip += 1; sub = number(); }
+  if sub != ANY && ip < ie && u8[ip] == ':' { ip += 1; form = number(); }
+  if zero && sub != ANY && ip == ie { return 1; }
+  let p = ip; let ok = form == ANY;
+  while ok && p < ie {                                           // (.[+-]?chữ-hay-số)… / glued operands
+    ok = u8[p] == '.'; p += 1;
+    if p < ie && (u8[p] == '+' || u8[p] == '-') { p += 1; }
+    let q = p;
+    while p < ie && word_char(u8[p]) { p += 1; }
+    ok = ok && p > q;
+  }
+  if !ok { bad("mã @ viết sai / malformed @ code", t); }
+  return 0;
+}
+
+// đối số = phần viết dính rồi n từ sau t / arguments = the glued part, then the n tokens after t
+fn inline(n) {
+  let q = ip; let t = ARG;
+  while q < ie {
+    q += 1; u32[t] = q;
+    while q < ie && u8[q] != '.' { q += 1; }
+    u32[t + 4] = q - u32[t]; t += 8;
+  }
+  a0 = ARG; na = (t - ARG >> 3) + n;
+}
+
+fn describe() -> i32 {                                           // byte mô tả lệnh, 0 = không có lệnh / opcode descriptor, 0 = none
+  if sub == ANY { if code < 252 { return u8[OPS + code]; } return 0; }
+  if code - 252 < 2 && sub < 256 { return u8[OPS + 256 + (code - 252) * 256 + sub]; }
+  return 0;
+}
+
+// ---------------- lệnh máy / instructions ----------------
+fn memarg(n, natural) {                                          // căn lề, độ lệch trong n đối số đầu / alignment and offset from the first n arguments
+  let align = natural; let off = 0;
+  if n { align = uint(0, ANY); }
+  if n > 1 { off = uint(1, ANY); }
+  if align > natural { bad("căn lề vượt mức tự nhiên / alignment above natural", a0); }
+  uleb(BODY, align); uleb(BODY, off);
+}
+
+fn lane(i, x) -> i32 {
+  let v = uint(i, 255);
+  if v >= 16 >> x { range(arg(i)); }
+  return v;
+}
+
+fn segment(total) {                                              // chỉ số đoạn / segment index
+  let v = uint(0, ANY);
+  if pass == 2 && v >= total { range(a0); }
+  uleb(BODY, v);
+}
+
+fn instruction(t) {
+  let d = describe(); let k = d & 31; let x = d >> 5; let i = 0; let v = 0;
+  if !d { bad("không có mã lệnh này / no such opcode", t); }
+  if !open { bad("lệnh nằm ngoài hàm / instruction outside a function", t); }
+  started = 1;
+  put(BODY, code);
+  if sub != ANY { uleb(BODY, sub); }
+  if k == K_none { most(0); }
+  else if k == K_u { most(1); uleb(BODY, uint(0, ANY)); }
+  else if k == K_mem { most(2); memarg(na, x); }
+  else if k == K_fn {
+    most(1); v = ref(arg(0), 0); uleb(BODY, v);
+    if code == 0xD2 && pass == 2 { put32(REFS, v); put32(REFS, line); }
+  }
+  else if k == K_glb { most(1); uleb(BODY, ref(arg(0), 1)); }
+  else if k == K_bt {
+    if colon(0) < na { sleb(BODY, sig(0, na) as i64); }
+    else {
+      most(1); v = 64;
+      if na { v = uint(0, 255); if v != 64 { v = valtype(a0); } }
+      put(BODY, v);
+    }
+  }
+  else if k >= K_i32 { most(1); constant(BODY, 127 + K_i32 - k, arg(0)); }
+  else if k == K_brt { least(1); uleb(BODY, na - 1); while i < na { uleb(BODY, uint(i, ANY)); i += 1; } }
+  else if k == K_ci {                                            // tham-số… : kết-quả… [: bảng] / params… : results… [: table]
+    i = colon(colon(0) + 1);
+    if i < na { most(i + 2); v = uint(i + 1, ANY); } else { i = na; }
+    uleb(BODY, sig(0, i)); uleb(BODY, v);
+  }
+  else if k == K_ml {                                            // [căn-lề [độ-lệch]] làn / [alignment [offset]] lane
+    least(1); most(3); memarg(na - 1, x); put(BODY, lane(na - 1, x));
+  }
+  else if k == K_ln { most(1); put(BODY, lane(0, x)); }
+  else if k == K_v16 { bytes16(BODY, 128, 255); }
+  else if k == K_shf { bytes16(BODY, 0, 31); }
+  else if k == K_z || k == K_zz { most(0); put(BODY, 0); if k == K_zz { put(BODY, 0); } }
+  else if k == K_rt { most(1); put(BODY, reftype(arg(0))); }
+  else if k == K_vt { uleb(BODY, na); while i < na { put(BODY, valtype(arg(i))); i += 1; } }
+  else if k == K_tt { most(2); uleb(BODY, uint(0, ANY)); uleb(BODY, uint(1, ANY)); }
+  else if k == K_dat || k == K_dz { most(1); segment(n_data); need_data = 1; if k == K_dz { put(BODY, 0); } }
+  else if k == K_elm { most(1); segment(n_elem); }
+  else if k == K_et { most(2); segment(n_elem); uleb(BODY, uint(1, ANY)); }
+  else { unreachable(); }
+  if sub == ANY { if code - 2 < 3 { depth += 1; } if code == 11 { depth -= 1; if !depth { close(); } } }
+}
+
+// ---------------- hàm / functions ----------------
+fn locals(type, n) {                                             // gộp các biến liền nhau cùng kiểu / run-length encode
+  if !n { return; }
+  if type != last_type {
+    if last_n { uleb(LOC, last_n); put(LOC, last_type); u32[LOC + 12] = u32[LOC + 12] + 1; }
+    last_type = type; last_n = 0;
+  }
+  last_n += n;
+}
+
+fn close() {                                                     // cỡ, biến cục bộ, thân / size, locals, body
+  let e = u32[BODY];
+  locals(0, 1);
+  uleb(BODY, u32[LOC + 12]);                                     // số nhóm ghi tạm ở cuối thân / the group count goes to the end for a moment
+  uleb(CODE, size(BODY) + size(LOC));
+  puts(CODE, e, u32[BODY] - e);
+  puts(CODE, u32[LOC + 4], size(LOC));
+  puts(CODE, u32[BODY + 4], e - u32[BODY + 4]);
+  u32[CODE + 12] = u32[CODE + 12] + 1;
+  open = 0;
+}
+
+fn text(b, p, n) { n = n & LEN; uleb(b, n); puts(b, p, n); }
+
+fn count(b) { u32[b + 12] = u32[b + 12] + 1; }
+
+fn export_as(b, p, n, kind, i) {
+  n = n & LEN;
+  if pass == 1 { define(N_EXP, p, n, 0); }
+  text(b, p, n); put(b, kind); uleb(b, i); count(b);
+  if !kind { declare(i); }
+  if kind == 2 && same(p, n, "memory") { has_memory = 1; }
+}
+
+fn check_wasi(t) {                                               // tên và chữ ký theo đặc tả WASI preview1 / name and signature as in the spec
+  let q = SIGS; let n = u32[t + 4] & LEN;
+  while u8[q] {
+    let p = q + 2; let s = p + u8[q];
+    if same(p, u8[q], u32[t], n) {
+      if !same(s, u8[q + 1], sig_p, sig_n) { bad("sai chữ ký WASI / wrong WASI signature", t); }
+      return;
+    }
+    q = s + u8[q + 1];
+  }
+  bad("không có hàm WASI này / no such WASI function", t);
+}
+
+// ---------------- chỉ thị @0:k / directives ----------------
+fn limits(b, max) {                                              // tối-thiểu [tối-đa|-] / min [max|-]
+  let lo = uint(0, max);
+  if na < 2 || b == TAB && is_one(a0 + 8, '-') { put(b, 0); uleb(b, lo); return; }
+  let hi = uint(1, max);
+  if hi < lo { range(a0 + 8); }
+  put(b, 1); uleb(b, lo); uleb(b, hi);
+}
+
+fn name_arg(i) -> i32 { let t = arg(i); if !is_name(t) { bad("tên không hợp lệ / bad name", t); } return t; }
+
+fn directive() {
+  let k = sub; let i = 0; let t = 0; let v = 0; let p = 0; let n = 0;
+  if open && k != 2 { fail("hàm chưa đóng, thiếu @11 / function not closed, missing @11", 0, 0); }
+  if form != ANY && k != 9 && k != 11 { err("chỉ @0:9 và @0:11 có dạng phụ / only @0:9 and @0:11 have forms"); }
+  if form == ANY { form = 0; }
+  if k == 1 {                                                    // hàm / function
+    t = name_arg(0); p = u32[t]; n = u32[t + 4];
+    let hidden = u8[p] == '-';
+    p += hidden; n -= hidden;
+    v = u32[IMP + 12] + u32[FUNC + 12];
+    if n && pass == 1 { define(N_NAME, p, n, v << 1); }
+    if n && !hidden { export_as(EXP, p, n, 0, v); }
+    if legacy(1) {
+      i = u32[TYPE]; v = int(a0 + 8) as i32;
+      put(TYPE, 0x60); uleb(TYPE, v);
+      while v { put(TYPE, 127); v -= 1; }
+      put(TYPE, 1); put(TYPE, 127);
+      v = intern(i);
+    } else { v = sig(1, na); }
+    uleb(FUNC, v); count(FUNC);
+    open = 1; depth = 1; started = 0; open_line = line; last_type = 0; last_n = 0; reset(BODY); reset(LOC);
+  }
+  else if k == 2 {                                               // biến cục bộ / locals
+    if !open || started { err("@0:2 phải đứng ngay sau @0:1 / @0:2 must follow @0:1"); }
+    if legacy(0) { locals(127, int(a0) as i32); }
+    else { while i < na { locals(valtype(arg(i)), 1); i += 1; } }
+  }
+  else if k == 3 {                                               // nhập hàm / import
+    if u32[FUNC + 12] { err("@0:3 phải đứng trước mọi @0:1 / @0:3 must come before any @0:1"); }
+    t = name_arg(0); least(3);
+    if pass == 1 { define(N_NAME, u32[t], u32[t + 4], u32[IMP + 12] << 1); }
+    v = sig(3, na);
+    if same(u32[a0 + 8], u32[a0 + 12] & LEN, "wasi_snapshot_preview1") { check_wasi(a0 + 16); if !wasi_line { wasi_line = line; } }
+    text(IMP, u32[a0 + 8], u32[a0 + 12]); text(IMP, u32[a0 + 16], u32[a0 + 20]);
+    put(IMP, 0); uleb(IMP, v); count(IMP);
+  }
+  else if k == 4 {                                               // bảng / table
+    most(3); v = 112;
+    if na > 2 { v = reftype(arg(2)); }
+    put(TAB, v); limits(TAB, ANY); count(TAB);
+  }
+  else if k == 5 {                                               // bộ nhớ / memory
+    most(2);
+    if u32[MEM + 12] { err("chỉ một bộ nhớ / only one memory"); }
+    limits(MEM, 65536); count(MEM);
+  }
+  else if k == 6 {                                               // biến toàn cục / global
+    most(4); v = valtype(arg(0));
+    put(GLB, v); put(GLB, uint(1, 1));
+    const_expr(GLB, v, arg(2));
+    if na > 3 { t = name_arg(3); if pass == 1 { define(N_NAME, u32[t], u32[t + 4], u32[GLB + 12] << 1 | 1); } }
+    count(GLB);
+  }
+  else if k == 7 {                                               // xuất / export
+    most(3); v = uint(0, 3); t = arg(1);
+    if v == 0 || v == 3 { i = ref(t, v == 3); } else { i = uint(1, ANY); }
+    if na > 2 { t = arg(2); } else { if is_num(t) { err("@0:7 cần tên xuất / @0:7 needs an export name"); } }
+    export_as(EXP2, u32[t], u32[t + 4], v, i);
+  }
+  else if k == 8 {                                               // khởi động / start
+    most(1);
+    if u32[START + 12] { err("chỉ một hàm khởi động / only one start function"); }
+    uleb(START, ref(arg(0), 0)); count(START);
+  }
+  else if k == 9 {                                               // phần tử bảng, dạng 0..7 / element segment, forms 0..7
+    if form > 7 { err("@0:9 chỉ có dạng 0 tới 7 / @0:9 has forms 0 to 7"); }
+    uleb(ELEM, form); v = 112;
+    if !(form & 1) {
+      if form & 2 { uleb(ELEM, uint(0, ANY)); i = 1; }
+      const_expr(ELEM, 127, arg(i)); i += 1;
+    }
+    if form & 4 { if form & 3 { v = reftype(arg(i)); put(ELEM, v); i += 1; } }
+    else { if form & 3 { put(ELEM, 0); } }
+    uleb(ELEM, na - i);
+    while i < na {
+      if form & 4 { ref_expr(ELEM, arg(i), v); } else { n = ref(arg(i), 0); declare(n); uleb(ELEM, n); }
+      i += 1;
+    }
+    count(ELEM);
+  }
+  else if k == 11 {                                              // dữ liệu, dạng 0..2 / data segment, forms 0..2
+    if form > 2 { err("@0:11 chỉ có dạng 0 tới 2 / @0:11 has forms 0 to 2"); }
+    uleb(DATA, form);
+    if form == 2 { uleb(DATA, uint(0, ANY)); i = 1; }
+    if form != 1 { const_expr(DATA, 127, arg(i)); i += 1; }
+    v = i;
+    while v < na { t = u32[a0 + 8 * v + 4]; if t & STR { n += t & LEN; } else { n += 1; } v += 1; }
+    uleb(DATA, n);
+    while i < na {
+      t = arg(i); i += 1;
+      if u32[t + 4] & STR { puts(DATA, u32[t], u32[t + 4] & LEN); } else { put(DATA, uint_of(t, 255)); }
+    }
+    count(DATA);
+  }
+  else if k == 12 {                                              // đếm dữ liệu / data count
+    most(0);
+    if u32[DCNT + 12] { err("@0:12 chỉ viết một lần / @0:12 only once"); }
+    count(DCNT);
+  }
+  else { err("không có chỉ thị này / no such directive"); }
+}
+
+// ---------------- gói tên / name packs ----------------
+// Đầu vào mở đầu bằng { … } (JSON của gói) thì từ đầu mỗi dòng được đổi về mã @, như src/goi.js.
+// If the input starts with a pack's JSON, the first word of each line is turned back into its @ code, as src/goi.js does.
+fn json_next() -> i32 {
+  while src < end && u8[src] - 9 < 5 || u8[src] == ' ' { src += 1; }
+  src += 1;
+  return u8[src - 1];
+}
+
+fn json_need(c) { if json_next() != c { err("gói JSON viết sai / bad pack JSON"); } }
+
+fn json_hex() -> i32 {
+  let v = 0; let i = 0;
+  while i < 4 { let h = hexval(u8[src]); if h > 15 { err("gói JSON viết sai / bad pack JSON"); } v = v << 4 | h; src += 1; i += 1; }
+  return v;
+}
+
+fn json_string() {                                               // np, nl = chữ, đặt trong TXT / the text, placed in TXT
+  let s = u32[TXT];
+  json_need('"');
+  while 1 {
+    let c = u8[src]; src += 1;
+    if c < 32 || src > end { err("gói JSON viết sai / bad pack JSON"); }
+    if c == '"' { break; }
+    if c == '\\' {
+      c = u8[src]; src += 1;
+      if c == 'n' { c = 10; } else if c == 't' { c = 9; } else if c == 'r' { c = 13; } else if c == 'b' { c = 8; } else if c == 'f' { c = 12; }
+      else if c == 'u' {
+        c = json_hex();
+        if c - 0xD800 < 0x400 { if u8[src] == '\\' && u8[src + 1] == 'u' { src += 2; c = 0x10000 + (c - 0xD800 << 10) + json_hex() - 0xDC00; } }
+        if c - 0xD800 < 0x800 || c > 0x10FFFF { err("gói JSON viết sai / bad pack JSON"); }
+        encode(TXT, c);
+        continue;
+      }
+      else if c != '\\' && c != '"' && c != '/' { err("gói JSON viết sai / bad pack JSON"); }
+    }
+    put(TXT, c);
+  }
+  np = s; nl = u32[TXT] - s;
+}
+
+fn pack_entry() {                                                // "mã": "từ" / "code": "word"
+  reset(TXT); json_string();
+  let kp = np; let kl = nl; let i = 0;
+  json_need(':');
+  if json_next() == 'n' { src += 3; return; }                    // null: chưa đặt tên / no name yet
+  src -= 1; json_string();
+  if !nl { return; }
+  u32[ONE] = kp; u32[ONE + 4] = kl;
+  if head(ONE) { odd |= !(sub < 10 || sub - 11 < 2) || !sub || form != ANY && !(form && (sub == 9 && form < 8 || sub == 11 && form < 3)); }
+  else { odd |= !describe() || ip < ie && describe() == K_none; while ip < ie { odd |= u8[ip] - '+' > 14 || u8[ip] == ',' || u8[ip] == '/'; ip += 1; } }
+  if odd { bad("gói: mã không hợp lệ / pack: bad code", ONE); }
+  nfc(np, nl);
+  u32[ONE] = np; u32[ONE + 4] = nl;
+  while i < nl { odd |= space(np + i) || u8[np + i] == '#' || u8[np + i] == '"'; i += 1; }
+  if odd || !is_name(ONE) || u8[np] == '-' { bad("gói: từ không hợp lệ / pack: bad word", ONE); }
+  define(N_KEY, kp, kl, 0);
+  define(N_WORD, np, nl, u32[find(N_KEY, kp, kl)]);
+}
+
+fn read_pack() {
+  let p = src;
+  if json_next() != '{' { src = p; return; }
+  while 1 {
+    reset(TXT); json_string();
+    json_need(':');
+    if same(np, nl, "ma") {
+      json_need('{'); pack = 1;
+      if json_next() != '}' { src -= 1; while 1 { pack_entry(); if json_next() != ',' { break; } } src -= 1; json_need('}'); }
+    } else { json_string(); }
+    if json_next() != ',' { break; }
+  }
+  src -= 1; json_need('}');
+  if !pack { err("gói thiếu trường \"ma\" / the pack has no \"ma\" field"); }
+  p = src;
+  while u8[p] == ' ' || u8[p] == 13 { p += 1; }
+  if u8[p] == 10 { src = p + 1; }                                // bài bắt đầu ở dòng sau / the source starts on the next line
+}
+
+fn unpack(t) {                                                   // từ dài nhất có trong gói; phần dính sau dấu chấm giữ nguyên / longest known word
+  let p = u32[t]; let n = u32[t + 4];
+  if n & STR { return; }
+  if u8[p] == '@' { if digit(u8[p + 1]) && n > 1 { return; } p += 1; n -= 1; }
+  let e = p + n; let s = 0;
+  while 1 {
+    s = find(N_WORD, p, n);
+    if u32[s] { break; }
+    while n && u8[p + n - 1] != '.' { n -= 1; }
+    if !n { bad("gói không có từ này / the pack has no such word", t); }
+    n -= 1;
+  }
+  s = u32[s + 12]; let q = u32[TXT];
+  while u8[s] { put(TXT, u8[s]); s += 1; }
+  puts(TXT, p + n, e - p - n);
+  u32[t] = q; u32[t + 4] = u32[TXT] - q;
+}
+
+// ---------------- một lượt qua cả bài / one pass over the source ----------------
+fn row() {
+  let k = 0;
+  if pack && nt { unpack(TOK); }
+  while k < nt {
+    let t = TOK + 8 * k;
+    if head(t) {
+      if k { bad("chỉ thị phải đứng đầu dòng / a directive must start the line", t); }
+      a0 = t + 8; na = nt - 1; directive();
+      return;
+    }
+    let j = k + 1;
+    while j < nt && !is_at(TOK + 8 * j) { j += 1; }
+    if ip < ie { inline(j - k - 1); memory.copy(ARG + 8 * (na - (j - k - 1)), t + 8, 8 * (j - k - 1)); } else { a0 = t + 8; na = j - k - 1; }
+    instruction(t);
+    k = j;
+  }
+}
+
+fn scan() {
+  let i = IMP; let p = src;
+  pass += 1; line = 0; need_data = 0;
+  while i <= REFS { reset(i); i += 16; }
+  while p < end {
+    let e = p;
+    while e < end && u8[e] != 10 { e += 1; }
+    line += 1; split(p, e); row();
+    p = e + 1;
+  }
+  if open { line = open_line; err("hàm chưa đóng, thiếu @11 / function not closed, missing @11"); }
+}
+
+fn check_text() {                                                // UTF-8 đúng cả bài, và dòng dài nhất / valid UTF-8, and the longest line
+  let p = src; let s = src;
+  line = 1;
+  while p < end {
+    let c = decode(p); p += cl;
+    if c == 10 || p == end { if p - s > longest { longest = p - s; } s = p; line += c == 10; }
+  }
+  line = 0;
+}
+
+fn leb_size(x) -> i32 { let n = 1; while x >= 128 { x = x >> 7; n += 1; } return n; }
+
+fn section(id, b, counted) {
+  let n = u32[b + 12]; let c = 0;
+  if !n { return; }
+  if counted { c = leb_size(n); }
+  reset(HEAD); put(HEAD, id); uleb(HEAD, size(b) + c);
+  if counted { uleb(HEAD, n); }
+  write_all(1, u32[HEAD + 4], size(HEAD));
+  write_all(1, u32[b + 4], size(b));
+}
+
+export fn _start() {
+  top = HEAP;
+  src = read_all(); end = top; top += 8;                         // 8 byte 0 sau bài / 8 zero bytes after the source
+  let n = end - src; let i = IMP;
+  check_text();
+  buffer(TYPE, 2 * n + 8192);
+  // cỡ tính theo n byte của bài: mỗi mục không dài hơn chữ viết ra nó, riêng tên qua NFC có thể dài gấp 3
+  // sized from the source length n: no item is longer than its own text, except names, which NFC can triple
+  while i <= EXP2 { let m = n; if i == IMP || i == EXP || i == EXP2 { m = 3 * n; } buffer(i, m + 8192); i += 16; }
+  buffer(REFS, 2 * n + 64); buffer(TXT, 4 * longest + 64); buffer(NAMES, 7 * n + 64); buffer(HEAD, 64);
+  TOK = arena(8 * longest + 64); ARG = arena(8 * longest + 64);
+  mask = 256; while mask < n / 3 { mask = mask * 2; }
+  tab = arena(16 * mask); mask -= 1;
+  read_pack();
+  scan();
+  n_func = u32[IMP + 12] + u32[FUNC + 12]; n_glb = u32[GLB + 12]; n_elem = u32[ELEM + 12]; n_data = u32[DATA + 12];
+  DECL = arena(n_func + 1);
+  scan();
+  i = u32[REFS + 4];
+  while i < u32[REFS] {
+    line = u32[i + 4];
+    if !u8[DECL + u32[i]] { err("@210 trỏ tới hàm chưa khai báo ngoài thân hàm, thêm @0:9:3 / @210 needs the function declared outside bodies, add @0:9:3"); }
+    i += 8;
+  }
+  line = wasi_line;
+  if wasi_line && !has_memory { err("chương trình WASI phải xuất bộ nhớ tên memory: @0:7 2 0 memory / a WASI program must export its memory"); }
+  line = 0;
+  puts(EXP, u32[EXP2 + 4], size(EXP2)); u32[EXP + 12] = u32[EXP + 12] + u32[EXP2 + 12];
+  if need_data || u32[DCNT + 12] { u32[DCNT + 12] = 1; uleb(DCNT, n_data); }
+  put32(HEAD, 0x6D736100); put32(HEAD, 1); write_all(1, u32[HEAD + 4], 8);
+  i = 1;
+  while i < 10 { section(i, B + 16 * i, i != 8); i += 1; }
+  section(12, DCNT, 0); section(10, CODE, 1); section(11, DATA, 1);
+}
