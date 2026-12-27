@@ -3,11 +3,11 @@
 //
 // Bài thử gpu/: phần từ chối mã lạ, trang sinh khớp tệp commit, tính độc lập giữa các luồng thì máy nào cũng chạy. Phần chạy
 // WGSL thật cần một bản WebGPU cho Node, repo không kèm: đặt ATX_WEBGPU là đường dẫn mô-đun "webgpu" (Dawn, có bộ kiểm WGSL
-// Tint) và có một trình điều khiển Vulkan, giả lập cũng được (Mesa lavapipe); hoặc đặt ATX_TRINH_DUYET=chrome|edge|safari để chạy trong trình
+// Tint) và có một trình điều khiển Vulkan, giả lập cũng được (Mesa lavapipe); hoặc đặt ATX_TRINH_DUYET=chrome|edge|firefox|safari để chạy trong trình
 // duyệt thật (tools/trinh-duyet.js). ATX_GPU_THAT=1: gặp GPU giả lập bằng CPU thì hỏng. Thiếu cả hai thì các bài đó báo bỏ qua, không báo qua.
 // Tests for gpu/. Refusals, page freshness and thread independence run anywhere. Executing the WGSL needs a WebGPU build for
 // Node, not shipped here: set ATX_WEBGPU to the path of the "webgpu" module (Dawn with the Tint validator) and have a Vulkan
-// driver, a software one is fine (Mesa lavapipe); or set ATX_TRINH_DUYET=chrome|edge|safari to run in a real browser. ATX_GPU_THAT=1 fails on
+// driver, a software one is fine (Mesa lavapipe); or set ATX_TRINH_DUYET=chrome|edge|firefox|safari to run in a real browser. ATX_GPU_THAT=1 fails on
 // a software GPU. Without either those tests are reported as skipped, not passed.
 "use strict";
 const test = require("node:test");

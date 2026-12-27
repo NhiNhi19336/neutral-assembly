@@ -1,0 +1,41 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Hàm @_x dịch ra WGSL, chạy trên GPU GIẢ LẬP bằng CPU (SwiftShader có sẵn trong Chrome), không phải card thật. Card thật xem gpu.yml.
+# Không cài gì, không action ngoài, chỉ đọc repo.
+# @_x functions translated to WGSL on a SOFTWARE GPU (SwiftShader, bundled with Chrome), not a real card; for a real one see gpu.yml.
+# Nothing installed, no third-party actions, read-only.
+name: WebGPU (GPU giả lập SwiftShader)
+on:
+  push:
+    branches: [main, huy-hieu]
+    paths: ["gpu/**", "src/**", "tests/gpu.test.js", "tools/trinh-duyet.js", ".github/workflows/gpu-gia-lap.yml"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gpu-gia-lap-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gpu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Lấy mã (git thường, không qua action ngoài)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: WGSL trên GPU giả lập, so với Node; lỗi cố ý phải bị bắt; không bài nào được bỏ qua
+        env:
+          ATX_TRINH_DUYET: chrome
+          ATX_CO_TRINH_DUYET: --enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --enable-unsafe-swiftshader
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/gpu.test.js | tee ra.txt
+          grep -q '^# skipped 0' ra.txt
+          grep -q '"architecture":"swiftshader"' ra.txt

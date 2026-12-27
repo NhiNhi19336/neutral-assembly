@@ -236,15 +236,18 @@ test("tệp 2: ghi đọc có độ lệch, cắt cỡ, đặt giờ, đồng b�
     let [n, a] = name("b.txt");
     ok(s.x.w_path_filestat_set_times(3, 0, a, n, T2, T2, 1 | 4), "path_filestat_set_times");
     assert.equal(Math.round(fs.statSync(host("b.txt")).mtimeMs), 1600000000000);
-    ok(s.x.w_fd_fdstat_set_flags(fd, 1), "fd_fdstat_set_flags append");                  // fdflags: append=1
-    ok(s.x.w_fd_seek(fd, 0n, 0, 400), "fd_seek đầu");
-    const before = fs.statSync(host("b.txt")).size;
-    iov(1000, s.put(1000, "Q"));
-    ok(s.x.w_fd_write(fd, 0, 1, 16), "fd_write khi append");
-    const buf = fs.readFileSync(host("b.txt"));
-    // Kiểm append bằng hành vi: đã tua về đầu mà chữ vẫn ghi vào cuối. Không kiểm bằng fd_fdstat_get vì Node 22
-    // trả cờ mở tệp của Linux (O_RDWR, O_LARGEFILE…) thay cho cờ fdflags của WASI (đã thử: không cờ vẫn ra 32770).
-    assert.equal(buf.length, before + 1); assert.equal(buf[buf.length - 1], 81); assert.equal(buf[0], 0);
+    if (process.platform === "win32") assert.equal(s.x.w_fd_fdstat_set_flags(fd, 1), 52);   // uvwasi của Node trên Windows chưa có hàm này, luôn trả nosys / not implemented in Node's uvwasi on Windows
+    else {
+      ok(s.x.w_fd_fdstat_set_flags(fd, 1), "fd_fdstat_set_flags append");                  // fdflags: append=1
+      ok(s.x.w_fd_seek(fd, 0n, 0, 400), "fd_seek đầu");
+      const before = fs.statSync(host("b.txt")).size;
+      iov(1000, s.put(1000, "Q"));
+      ok(s.x.w_fd_write(fd, 0, 1, 16), "fd_write khi append");
+      const buf = fs.readFileSync(host("b.txt"));
+      // Kiểm append bằng hành vi: đã tua về đầu mà chữ vẫn ghi vào cuối. Không kiểm bằng fd_fdstat_get vì Node 22
+      // trả cờ mở tệp của Linux (O_RDWR, O_LARGEFILE…) thay cho cờ fdflags của WASI (đã thử: không cờ vẫn ra 32770).
+      assert.equal(buf.length, before + 1); assert.equal(buf[buf.length - 1], 81); assert.equal(buf[0], 0);
+    }
 
     const fd2 = open("c.txt");
     ok(s.x.w_fd_renumber(fd, fd2), "fd_renumber");

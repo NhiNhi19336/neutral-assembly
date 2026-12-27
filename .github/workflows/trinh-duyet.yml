@@ -9,7 +9,7 @@ name: Trình duyệt thật
 on:
   push:
     branches: [main, huy-hieu]
-    paths: ["src/**", "goi/**", "vi-du/**", "demo/**", "tests/**", "tools/trinh-duyet.js", ".github/workflows/trinh-duyet.yml"]
+    paths: ["src/**", "goi/**", "vi-du/**", "demo/**", "tests/trinh-duyet.test.js", "tests/simd-du.js", "tests/x64/bai-thu.js", "tools/trinh-duyet.js", ".github/workflows/trinh-duyet.yml"]
   pull_request:
   workflow_dispatch:
 permissions:

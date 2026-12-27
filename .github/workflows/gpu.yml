@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        trinh-duyet: [chrome, safari]
+        trinh-duyet: [chrome, firefox, safari]
     steps:
       - name: Lấy mã (git thường, không qua action ngoài)
         env:
@@ -36,7 +36,7 @@ jobs:
           git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
           git checkout -q FETCH_HEAD
       - name: Máy
-        run: sw_vers; node --version; system_profiler SPDisplaysDataType
+        run: sw_vers; node --version; system_profiler SPDisplaysDataType; ioreg -r -d 1 -c IOAccelerator | grep -E "class|model" || true
       - name: WGSL trên GPU, so với Node; lỗi cố ý phải bị bắt; không bài nào được bỏ qua
         env:
           ATX_TRINH_DUYET: ${{ matrix.trinh-duyet }}
