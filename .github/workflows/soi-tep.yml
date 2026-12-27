@@ -1,0 +1,39 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# soi-tep/: soi tệp .wasm lạ mà không chạy nó. Vị trí byte so với wasm-objdump của WABT, tệp hỏng, tệp phá, bản cố ý sai phải bị bắt.
+# soi-tep/: inspects an unknown .wasm without running it; byte offsets against WABT, broken and hostile files, planted faults. Read-only.
+name: Soi tệp lạ
+on:
+  push:
+    branches: [main, huy-hieu]
+    paths: ["soi-tep/**", "src/**", "tests/soi-tep.test.js", ".github/workflows/soi-tep.yml"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: soi-tep-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  soi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Lấy mã (git thường, không qua action ngoài)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Cài WABT (gói Ubuntu)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q wabt
+      - name: Bài thử, không bài nào được bỏ qua
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/soi-tep.test.js | tee ra.txt
+          grep -q '^# skipped 0' ra.txt

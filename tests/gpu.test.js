@@ -3,10 +3,12 @@
 //
 // Bài thử gpu/: phần từ chối mã lạ, trang sinh khớp tệp commit, tính độc lập giữa các luồng thì máy nào cũng chạy. Phần chạy
 // WGSL thật cần một bản WebGPU cho Node, repo không kèm: đặt ATX_WEBGPU là đường dẫn mô-đun "webgpu" (Dawn, có bộ kiểm WGSL
-// Tint) và có một trình điều khiển Vulkan, giả lập cũng được (Mesa lavapipe). Thiếu thì các bài đó báo bỏ qua, không báo qua.
+// Tint) và có một trình điều khiển Vulkan, giả lập cũng được (Mesa lavapipe); hoặc đặt ATX_TRINH_DUYET=chrome|edge|safari để chạy trong trình
+// duyệt thật (tools/trinh-duyet.js). ATX_GPU_THAT=1: gặp GPU giả lập bằng CPU thì hỏng. Thiếu cả hai thì các bài đó báo bỏ qua, không báo qua.
 // Tests for gpu/. Refusals, page freshness and thread independence run anywhere. Executing the WGSL needs a WebGPU build for
 // Node, not shipped here: set ATX_WEBGPU to the path of the "webgpu" module (Dawn with the Tint validator) and have a Vulkan
-// driver, a software one is fine (Mesa lavapipe). Without it those tests are reported as skipped, not passed.
+// driver, a software one is fine (Mesa lavapipe); or set ATX_TRINH_DUYET=chrome|edge|safari to run in a real browser. ATX_GPU_THAT=1 fails on
+// a software GPU. Without either those tests are reported as skipped, not passed.
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -75,9 +77,10 @@ test("phép so f32: 1 ULP qua, 2 ULP hỏng, +0 = -0 / the f32 comparison", () =
 });
 
 // ---- Chạy WGSL thật / run the WGSL for real ----
-let gpu, device;                                       // giữ gpu sống: thu rác nó thì Dawn sập / keep gpu alive, Dawn crashes if it is collected
-const THIEU = process.env.ATX_WEBGPU ? false : "thiếu ATX_WEBGPU, WGSL chưa được chạy / ATX_WEBGPU not set, the WGSL was not run";
+let gpu, device, td;                                       // giữ gpu sống: thu rác nó thì Dawn sập / keep gpu alive, Dawn crashes if it is collected
+const TEN = process.env.ATX_TRINH_DUYET, THIEU = process.env.ATX_WEBGPU || TEN ? false : "thiếu ATX_WEBGPU hay ATX_TRINH_DUYET, WGSL chưa được chạy / neither is set, the WGSL was not run";
 async function chayGpu(wgsl, n, p, vao, soTu, tuRa, dai) {
+  if (td) { const { kq, ra } = await td.gui("async (o, vao) => { const g = await moGpu(window.gpuThu, o.wgsl, o.soTu); try { return await g.chay(o.n, o.p, vao, o.tuRa, o.dai); } finally { g.dong(); } }", { wgsl, n, p, soTu, tuRa, dai }, vao); return { ...kq, ra }; }
   const g = await moGpu(device, wgsl, soTu); try { return await g.chay(n, p, vao, tuRa, dai); } finally { g.dong(); }
 }
 // so GPU với Node, kể cả 64 ô sau ô cuối (không luồng nào được ghi) / also compares 64 cells past the end, which must stay untouched
@@ -89,9 +92,25 @@ async function doi(bytes, ten, n, vao, { f32 = false, sua = null, off = 8 * n } 
 }
 
 test("WGSL trên WebGPU", { skip: THIEU }, async t => {
-  const W = require(path.resolve(process.env.ATX_WEBGPU));
-  gpu = W.create([]); const ad = await gpu.requestAdapter(); assert(ad, "không có adapter");
-  device = await ad.requestDevice(); t.diagnostic(`GPU: ${ad.info.description || ad.info.device}`);
+  let info;
+  if (TEN) {
+    td = await require("../tools/trinh-duyet.js").mo(TEN, { "/": path.join(DIR, "cong-mang.html") }); t.after(() => td.dong()); await td.toi("/");
+    info = (await td.gui(`async () => {
+      const a = navigator.gpu && await navigator.gpu.requestAdapter({ powerPreference: "high-performance" }); if (!a) throw new Error(navigator.gpu ? "không có adapter" : "trình duyệt không có WebGPU");
+      window.gpuThu = await a.requestDevice(); const { vendor, architecture, device, description, isFallbackAdapter } = a.info; return { vendor, architecture, device, description, isFallbackAdapter };
+    }`)).kq; t.diagnostic(td.ten);
+  } else {
+    const W = require(path.resolve(process.env.ATX_WEBGPU));
+    gpu = W.create([]); const ad = await gpu.requestAdapter(); assert(ad, "không có adapter");
+    device = await ad.requestDevice(); const { vendor, architecture, device: d, description, isFallbackAdapter } = ad.info; info = { vendor, architecture, device: d, description, isFallbackAdapter };
+  }
+  t.diagnostic(`GPU: ${JSON.stringify(info)}`);
+  if (process.env.ATX_GPU_THAT) assert(info.vendor && !info.isFallbackAdapter && !/swiftshader|llvmpipe|lavapipe|basic render|warp|software/i.test(JSON.stringify(info)), "GPU giả lập bằng CPU hoặc không rõ tên / a software or unnamed GPU");
+  if (td) await t.test("trang cong-mang.html tự chạy và báo khớp / the page itself reports a match", async () => {
+    for (let i = 0; i < 300 && !/khớp|Hỏng/i.test(await td.chay('return document.getElementById("ket").textContent')); i++) await new Promise(r => setTimeout(r, 200));
+    const [bang, ket, lop] = await td.chay('const k = document.getElementById("ket"); return [document.getElementById("bang").innerText, k.textContent, k.className]');
+    assert.equal(lop, "dung", ket); t.diagnostic(ket); t.diagnostic(bang.replace(/\s*\n\s*/g, " | "));
+  });
 
   await t.test("i32: từng phép khớp Node từng bit, cả ở biên / every i32 operation matches Node bit for bit", async () => {
     for (const op of [106, 107, 108, 113, 114, 115, 116, 117, 118]) {
@@ -136,5 +155,5 @@ test("WGSL trên WebGPU", { skip: THIEU }, async t => {
     await assert.rejects(doi(MAU, "cong_i", 10, v, { sua: thay("t11 + t18", "t11 + 1.5f") }), /bị từ chối/); bat.push("WGSL sai kiểu, bộ kiểm chặn");
     t.diagnostic(`${bat.length} lỗi cố ý đều bị bắt / planted faults caught`);
   });
-  device.destroy();
+  if (device) device.destroy();
 });

@@ -1,0 +1,54 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Trang demo và các mô-đun thử của @_x trong trình duyệt thật cài sẵn trên máy GitHub, ba bộ máy WebAssembly khác nhau: V8 (Chrome, Edge),
+# SpiderMonkey (Firefox), JavaScriptCore (Safari). Bấm nút thật qua WebDriver, so với Node. Không cài gì, không action ngoài, chỉ đọc repo.
+# The demo page and test modules in the real browsers preinstalled on GitHub's machines, three different WebAssembly engines, driven through
+# WebDriver and compared with Node. Nothing installed, no third-party actions, read-only.
+name: Trình duyệt thật
+on:
+  push:
+    branches: [main, huy-hieu]
+    paths: ["src/**", "goi/**", "vi-du/**", "demo/**", "tests/**", "tools/trinh-duyet.js", ".github/workflows/trinh-duyet.yml"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: trinh-duyet-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mo:
+    name: ${{ matrix.trinh-duyet }} trên ${{ matrix.may }}
+    runs-on: ${{ matrix.may }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { may: ubuntu-24.04, trinh-duyet: chrome }
+          - { may: ubuntu-24.04, trinh-duyet: firefox }
+          - { may: windows-2025, trinh-duyet: edge }
+          - { may: windows-2025, trinh-duyet: firefox }
+          - { may: windows-11-arm, trinh-duyet: edge }
+          - { may: macos-26, trinh-duyet: safari }
+          - { may: macos-26, trinh-duyet: chrome }
+    steps:
+      - name: Lấy mã (git thường, không qua action ngoài)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q . git init -q .git init -q . git config core.autocrlf false
+          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Mở trình duyệt, so với Node; lỗi cố ý phải bị bắt; không bài nào được bỏ qua
+        env:
+          ATX_TRINH_DUYET: ${{ matrix.trinh-duyet }}
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/trinh-duyet.test.js | tee ra.txt
+          grep -q '^# skipped 0' ra.txt

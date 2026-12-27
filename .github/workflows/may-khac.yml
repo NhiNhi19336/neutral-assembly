@@ -1,0 +1,44 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Tầng WebAssembly của @_x (ghép, nghĩa từng lệnh, 2.0, SIMD, WASI) trên hai máy chưa workflow nào thử: Windows trên chip ARM64 và macOS trên
+# chip Intel. Chưa có tệp chạy thẳng cho hai máy này, nên chỉ chạy trên Node. Không cài gì, không action ngoài, chỉ đọc repo.
+# The WebAssembly layer on two machines no other workflow covers: Windows on ARM64 and macOS on Intel. There is no native output for these two,
+# so everything runs in Node. Nothing installed, no third-party actions, read-only.
+name: Windows ARM64 và macOS Intel (tầng WebAssembly)
+on:
+  push:
+    branches: [main, huy-hieu]
+    paths: ["src/**", "vi-du/**", "goi/**", "tests/**", "luong-tu/**", "giai-ma/**", "hien-thi/**", "soi-tep/**", ".github/workflows/may-khac.yml"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: may-khac-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  may:
+    name: ${{ matrix.may }}
+    runs-on: ${{ matrix.may }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        may: [windows-11-arm, macos-26-intel]
+    steps:
+      - name: Lấy mã (git thường, không qua action ngoài)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q . git init -q .git init -q . git config core.autocrlf false
+          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Máy
+        run: uname -a; node -p 'process.version + " " + process.platform + " " + process.arch + " " + os.cpus()[0].model'
+      - name: Tầng WebAssembly
+        run: node --test tests/thu.test.js tests/nghia.test.js tests/chay-2.test.js tests/simd.test.js tests/wasi.test.js tests/luong-tu.test.js tests/giai-ma.test.js tests/hien-thi.test.js tests/soi-tep.test.js

@@ -1,0 +1,47 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Hàm @_x dịch ra WGSL, chạy trên GPU Apple của máy macOS GitHub, qua Chrome và Safari. Máy macOS này là máy ảo: GPU là chip Apple thật,
+# dùng qua trình điều khiển ảo hóa của Apple. Gặp GPU giả lập bằng CPU thì đỏ (ATX_GPU_THAT). Không cài gì, không action ngoài, chỉ đọc repo.
+# @_x functions translated to WGSL on the Apple GPU of GitHub's macOS machine, through Chrome and Safari. The machine is virtual: a real Apple
+# GPU behind Apple's paravirtual driver. A software GPU turns this red. Nothing installed, no third-party actions, read-only.
+name: GPU Apple qua WebGPU
+on:
+  push:
+    branches: [main, huy-hieu]
+    paths: ["gpu/**", "src/**", "tests/gpu.test.js", "tools/trinh-duyet.js", ".github/workflows/gpu.yml"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gpu-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gpu:
+    name: ${{ matrix.trinh-duyet }}
+    runs-on: macos-26
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        trinh-duyet: [chrome, safari]
+    steps:
+      - name: Lấy mã (git thường, không qua action ngoài)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Máy
+        run: sw_vers; node --version; system_profiler SPDisplaysDataType
+      - name: WGSL trên GPU, so với Node; lỗi cố ý phải bị bắt; không bài nào được bỏ qua
+        env:
+          ATX_TRINH_DUYET: ${{ matrix.trinh-duyet }}
+          ATX_GPU_THAT: "1"
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/gpu.test.js | tee ra.txt
+          grep -q '^# skipped 0' ra.txt
