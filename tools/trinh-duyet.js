@@ -42,7 +42,8 @@ async function mo(ten, tep) {
   const dong = async () => { try { await goi("DELETE", ""); } catch { /* đã đóng / already gone */ } con.kill(); may.closeAllConnections(); may.close(); };
   try {
     for (let i = 0; ; i++) { if (hong) throw hong; try { await goi("GET", "/status"); break; } catch (e) { if (hong || i > 100) throw hong || e; await doi(200); } }
-    const s = await goi("POST", "/session", { capabilities: { alwaysMatch: { browserName, ...tuyChon() } } });
+    let s;                                              // máy ảo mới bật, Safari có khi mở quá 30 giây: thử tối đa 3 lần / a cold Safari may time out, try 3 times
+    for (let lan = 1; !s; lan++) try { s = await goi("POST", "/session", { capabilities: { alwaysMatch: { browserName, ...tuyChon() } } }); } catch (e) { if (lan === 3 || !/session not created/.test(e.message)) throw e; }
     goc += "/session/" + s.sessionId; await goi("POST", "/timeouts", { script: 300000, pageLoad: 60000 });
     const chay = (script, ...args) => goi("POST", "/execute/sync", { script, args });
     return {
