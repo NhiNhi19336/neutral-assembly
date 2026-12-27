@@ -169,10 +169,10 @@ if (files.includes(RUNTIME_WF)) {
   for (const u of wf.match(/https?:\/\/[^\s"']+/g) || [])
     if (!/^https:\/\/github\.com\/(?:\$REPO|wasm3\/wasm3)$/.test(u)) fail(3, `${RUNTIME_WF} có địa chỉ ngoài danh sách / address outside the list: ${u}`);
 }
-// Workflow verilog và riscv64: git chỉ lấy repo này và bộ thử chính thức WebAssembly/testsuite (dữ liệu, ở commit ghim).
-// The verilog and riscv64 workflows: git only fetches this repo and the official WebAssembly/testsuite (data, at a pinned commit).
-const VERILOG_WF = ".github/workflows/verilog.yml", RISCV_WF = ".github/workflows/riscv64.yml";
-for (const w of [VERILOG_WF, RISCV_WF].filter(w => files.includes(w))) {
+// Workflow verilog, riscv64 và dac-ta-chip: git chỉ lấy repo này và bộ thử chính thức WebAssembly/testsuite (dữ liệu, ở commit ghim).
+// The verilog, riscv64 and dac-ta-chip workflows: git only fetches this repo and the official WebAssembly/testsuite (data, at a pinned commit).
+const VERILOG_WF = ".github/workflows/verilog.yml", RISCV_WF = ".github/workflows/riscv64.yml", CHIP_WF = ".github/workflows/dac-ta-chip.yml";
+for (const w of [VERILOG_WF, RISCV_WF, CHIP_WF].filter(w => files.includes(w))) {
   const wf = fs.readFileSync(path.join(ROOT, w), "utf8");
   for (const u of wf.match(/https?:\/\/[^\s"']+/g) || [])
     if (!/^https:\/\/github\.com\/(?:\$REPO|WebAssembly\/testsuite)$/.test(u)) fail(3, `${w} có địa chỉ ngoài danh sách / address outside the list: ${u}`);

@@ -78,7 +78,7 @@ function parse(bytes) {
         m.types.push({ params, results });
       } break;
       case 2: for (let n = u(); n--;) {                         // hàm nhập: đứng trước hàm tự có trong dãy số hàm
-        const str = () => { const len = u(); const t = new TextDecoder().decode(b.slice(p, p + len)); p += len; return t; };
+        const str = () => { const len = u(); const t = new TextDecoder("utf-8", { ignoreBOM: true }).decode(b.slice(p, p + len)); p += len; return t; };
         const mod = str(), name = str(), kind = b[p++];
         if (kind !== 0) throw new Arm64Error(`chỉ nhập được hàm (nhập ${mod}.${name} loại ${kind} chưa hỗ trợ)`);
         const type = u(); m.imports.push({ module: mod, name, type }); m.funcTypes.push(type);
@@ -96,7 +96,7 @@ function parse(bytes) {
         break;
       }
       case 6: for (let n = u(); n--;) { const type = vt(); const mut = b[p++]; m.globals.push({ type, mut, init: constExpr() }); } break;
-      case 7: for (let n = u(); n--;) { const len = u(); const name = new TextDecoder().decode(b.slice(p, p + len)); p += len; const kind = b[p++]; m.exports.push({ name, kind, index: u() }); } break;
+      case 7: for (let n = u(); n--;) { const len = u(); const name = new TextDecoder("utf-8", { ignoreBOM: true }).decode(b.slice(p, p + len)); p += len; const kind = b[p++]; m.exports.push({ name, kind, index: u() }); } break;
       case 8: m.start = u(); break;
       case 9: for (let n = u(); n--;) {                         // 8 dạng đoạn phần tử (cờ 0..7)
         const f = u(); if (f > 7) throw new Arm64Error(`đoạn phần tử dạng ${f} không có`);
@@ -268,10 +268,11 @@ function compile(bytes, opts = {}) {
   // Bộ dịch tin rằng kiểu trên ngăn xếp đã đúng; mô-đun sai thì dừng ở đây thay vì sinh mã đọc ô ngoài khung.
   if (typeof WebAssembly !== "undefined" && !WebAssembly.validate(bytes)) throw new Arm64Error("mô-đun không hợp lệ theo WebAssembly (sai kiểu trên ngăn xếp?)");
   const m = parse(bytes);
-  const capPages = Math.min(opts.maxPages ?? (m.memory ? (m.memory.max ?? 256) : 0), 65536);
+  // trần memory.grow: không quá số tối đa mô-đun khai / the declared maximum is never exceeded
+  const capPages = m.memory ? Math.min(m.memory.max ?? 65536, opts.maxPages ?? m.memory.max ?? 256, 65536) : 0;
   if (m.memory && m.memory.min > capPages) throw new Arm64Error(`bộ nhớ cần ${m.memory.min} trang, vượt trần ${capPages}`);
   for (const d of m.data) {
-    if (!m.memory && (d.mode === "active" || d.bytes.length)) throw new Arm64Error("có đoạn dữ liệu mà không có bộ nhớ");
+    if (!m.memory && d.mode === "active") throw new Arm64Error("có đoạn dữ liệu chủ động mà không có bộ nhớ");
     if (d.mode === "active" && d.offset + d.bytes.length > m.memory.min * PAGE) throw new Arm64Error("đoạn dữ liệu vượt bộ nhớ ban đầu (WebAssembly cũng báo lỗi khi nạp)");
   }
   // hàm nhập: chỉ nhận các hàm WASI preview1 đã làm (WASI_DONE); hàm khác báo lỗi rõ, không trả bừa
@@ -579,11 +580,11 @@ function compileFunc(m, fi, code, L, out, newLabel) {
         case 27: case 28: {
           if (op === 28) {
             const n = u(); if (n !== 1) throw new Arm64Error("select có kiểu cần đúng 1 kiểu"); const t = b[p++]; if (!VAL(t)) throw new Arm64Error("select chỉ hỗ trợ i32, i64, f32, f64, v128, funcref, externref");
-            if (t === V128) {                                 // v128: điều kiện 0 thì chép nguyên 16 byte của giá trị thứ hai đè lên giá trị thứ nhất
-              if (!m.wide) throw NEED_WIDE;
-              const keep = newLabel();
-              ld(11, h - 1, "w"); h -= 2; E(`cbnz w11, ${keep}`); ld(9, h, "q"); st(9, h - 1, "q"); lines.push(keep + ":"); break;
-            }
+            if (t === V128 && !m.wide) throw NEED_WIDE;
+          }
+          if (m.wide) {                                       // @27 không ghi kiểu, có thể là v128: ô 16 byte thì chép đủ 16 byte / untyped @27 may be v128, so copy all 16 bytes
+            const keep = newLabel();
+            ld(11, h - 1, "w"); h -= 2; E(`cbnz w11, ${keep}`); ld(9, h, "q"); st(9, h - 1, "q"); lines.push(keep + ":"); break;
           }
           ld(9, h - 3); ld(10, h - 2); ld(11, h - 1, "w"); h -= 2;
           E(`cmp w11, #0`); E(`csel x9, x9, x10, ne`); st(9, h - 1); break;

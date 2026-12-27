@@ -1,0 +1,59 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Bộ thử chính thức của WebAssembly 2.0 (cả SIMD), ghim commit, dịch ra mã máy rồi chạy thẳng trên hai chip thật của GitHub: x86-64 và ARM64.
+# Từng con số phải khớp docs/DAC-TA-CHIP.md, sai một ca là đỏ; rồi cài một lỗi vào bộ dịch, bộ thử phải bắt được.
+# The official WebAssembly 2.0 testsuite (SIMD included), pinned, translated to machine code and run natively on two real GitHub chips.
+# Every number must equal docs/DAC-TA-CHIP.md; then a planted translator fault must be caught. Ubuntu packages only, read-only.
+name: Bộ thử chính thức WebAssembly 2.0 trên chip
+on:
+  push:
+    branches: [main, huy-hieu]
+    paths: ["src/**", "tools/dac-ta-chip.js", "tools/kiem-x64.js", "docs/DAC-TA-CHIP.md", ".github/workflows/dac-ta-chip.yml"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dac-ta-chip-${{ github.ref }}
+  cancel-in-progress: true
+env:   # như riscv64.yml: bản 2.0 cuối, và bản 9/2023 cho hai tệp WABT 1.0.34 chưa đọc được / the last 2.0 suite, and a 2023 one for two files
+  TESTSUITE_COMMIT: 821a208905634e4619a124b9107db8d2f09ac4d2
+  TESTSUITE_CU: c2a67a575ddc815ff2212f68301d333e5e30a923
+jobs:
+  chip:
+    name: ${{ matrix.may }}
+    runs-on: ${{ matrix.may }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        may: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - name: Lấy mã (git thường, không qua action ngoài)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Cài clang, ld.lld, WABT (gói Ubuntu)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang lld wabt
+      - name: Máy
+        run: uname -a; node --version; clang --version | head -1; wast2json --version; lscpu | head -20
+      - name: Bộ thử chính thức ở commit ghim
+        run: |
+          git init -q /tmp/ts
+          for c in "$TESTSUITE_COMMIT" "$TESTSUITE_CU"; do
+            git -C /tmp/ts fetch -q --depth 1 https://github.com/WebAssembly/testsuite "$c"
+            git -C /tmp/ts worktree add -q "/tmp/$c" "$c"
+          done
+      - name: Chạy trên chip, từng con số khớp docs/DAC-TA-CHIP.md
+        run: |
+          set -o pipefail
+          node tools/dac-ta-chip.js "/tmp/$TESTSUITE_COMMIT" "/tmp/$TESTSUITE_CU" | diff - docs/DAC-TA-CHIP.md
+      - name: Cài lỗi vào bộ dịch, bộ thử phải bắt được
+        run: node tools/dac-ta-chip.js "/tmp/$TESTSUITE_COMMIT" "/tmp/$TESTSUITE_CU" --pha

@@ -19,7 +19,7 @@
     const u32 = () => { const [v, n] = LEB.readUleb(b, p); p = n; return Number(v); };
     const s32 = () => { const [v, n] = LEB.readSleb(b, p, 32); p = n; return v; };
     const s64 = () => { const [v, n] = LEB.readSleb(b, p, 64); p = n; return v; };
-    const name = () => { const n = u32(); const s = new TextDecoder("utf-8", { fatal: true }).decode(b.subarray(p, p + n)); p += n; return s; };
+    const name = () => { const n = u32(); const s = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(b.subarray(p, p + n)); p += n; return s; };
     const quote = s => '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\t/g, "\\t") + '"';
     const nameTok = s => /^[^\s#"@:\-0-9+][^\s#"]*$/.test(s) ? s : quote(s);
     const sig = t => [...t.params, ":", ...t.results].join(" ").trim();

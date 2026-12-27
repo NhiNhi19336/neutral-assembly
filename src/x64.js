@@ -130,10 +130,11 @@ function compile(bytes, opts = {}) {
   const mode = opts.mode || (m.imports.length && isCmd ? "wasi" : "goi");
   if (mode !== "wasi" && mode !== "goi") throw new X64Error(`chế độ ${mode} không có (wasi hoặc goi)`);
   if (mode === "wasi" && !isCmd) throw new X64Error("chế độ wasi cần hàm xuất _start không tham số, không kết quả");
-  const capPages = Math.min(opts.maxPages ?? (m.memory ? (m.memory.max ?? 256) : 0), 65536);
+  // trần memory.grow: không quá số tối đa mô-đun khai / the declared maximum is never exceeded
+  const capPages = m.memory ? Math.min(m.memory.max ?? 65536, opts.maxPages ?? m.memory.max ?? 256, 65536) : 0;
   if (m.memory && m.memory.min > capPages) throw new X64Error(`bộ nhớ cần ${m.memory.min} trang, vượt trần ${capPages}`);
   for (const d of m.data) {
-    if (!m.memory && (d.mode === "active" || d.bytes.length)) throw new X64Error("có đoạn dữ liệu mà không có bộ nhớ");
+    if (!m.memory && d.mode === "active") throw new X64Error("có đoạn dữ liệu chủ động mà không có bộ nhớ");
     if (d.mode === "active" && d.offset + d.bytes.length > m.memory.min * PAGE) throw new X64Error("đoạn dữ liệu vượt bộ nhớ ban đầu (WebAssembly cũng báo lỗi khi nạp)");
   }
   m.tables.forEach((t, i) => {
