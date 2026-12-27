@@ -42,7 +42,8 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
-          git init -q . git init -q .git init -q . git config core.autocrlf false
+          git init -q .
+          git config core.autocrlf false
           git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
           git checkout -q FETCH_HEAD
       - name: Mở trình duyệt, so với Node; lỗi cố ý phải bị bắt; không bài nào được bỏ qua
