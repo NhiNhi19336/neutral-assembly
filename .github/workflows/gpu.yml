@@ -8,7 +8,7 @@
 name: GPU Apple qua WebGPU
 on:
   push:
-    branches: [main, huy-hieu]
+    branches: [main]
     paths: ["gpu/**", "src/**", "tests/gpu.test.js", "tools/trinh-duyet.js", ".github/workflows/gpu.yml"]
   pull_request:
   workflow_dispatch:

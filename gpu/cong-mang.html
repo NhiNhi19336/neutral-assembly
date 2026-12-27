@@ -18,7 +18,7 @@ pre { overflow: auto; padding: .8rem; background: #8882; font-size: 13px } butto
 <div id="bang"></div>
 <p id="ket" role="status"></p>
 <p class="nho">Giờ là trung vị 5 lần, sau một lần chạy nháp. "GPU cả chép" tính từ lúc chép hai mảng lên tới lúc cầm được kết quả; chưa tính lần dịch WGSL đầu tiên. "GPU không chép" vẫn gồm cả gửi lệnh và chờ báo xong. CPU là WebAssembly một luồng, không SIMD. Cộng là phép rất nhẹ, nên GPU thua CPU ở bài này là bình thường.</p>
-<p class="nho">Tới 26/12/2026 trang này mới chạy trên GPU giả lập, chưa chạy trên card đồ họa thật nào. / So far only run on a software GPU, never on a real card.</p>
+<p class="nho">Tới 27/12/2026 trang này đã chạy trên GPU Apple của máy ảo macOS GitHub và GPU giả lập, chưa chạy trên card Nvidia, AMD, Intel. / Run so far on the Apple GPU of GitHub's virtual macOS machine and on software GPUs, not on Nvidia, AMD or Intel.</p>
 <details><summary>Mã @_x</summary><pre id="ma"></pre></details>
 <details><summary>WGSL dịch ra (bản i32)</summary><pre id="wgsl"></pre></details>
 <script>

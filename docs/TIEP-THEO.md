@@ -45,6 +45,9 @@ Cần Node 18+; bài ARM64 và x86-64 cần thêm `clang` và `ld.lld`. / Node 1
 - 26/12: dự án phụ `soi-tep/` (`soi-tep/README.md`): soi tệp `.wasm` lạ mà không chạy, 8 dấu hiệu có nguồn và tỉ lệ báo trên 133 gói npm. Còn: mã băm viết gọn trong vòng lặp, component, GC; firmware và `.exe` ngoài phạm vi.
   26 Dec: side project `soi-tep/`: inspects an unknown `.wasm` without running it; 8 sourced findings with measured rates on harmless files.
 
+- 27/12: bộ thử chính thức WebAssembly 2.0 chạy thẳng trên chip x86-64 và ARM64 (`docs/DAC-TA-CHIP.md`), nhờ đó sửa lỗi `@27` trên v128 của ARM64; trình duyệt thật, GPU Apple, Windows ARM64, macOS Intel, `soi-tep/` có workflow riêng (`docs/CHAY-O-DAU.md`, `gpu/README.md`).
+  27 Dec: the official WebAssembly 2.0 testsuite runs natively on x86-64 and ARM64 and led to a fix for untyped select on v128; real browsers, an Apple GPU, Windows on ARM64 and macOS on Intel have their own workflows.
+
 ## Còn lại / Still open
 
 Theo thứ tự nên làm / roughly in order:

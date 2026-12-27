@@ -8,7 +8,7 @@
 name: Bộ thử chính thức WebAssembly 2.0 trên chip
 on:
   push:
-    branches: [main, huy-hieu]
+    branches: [main]
     paths: ["src/**", "tools/dac-ta-chip.js", "tools/kiem-x64.js", "docs/DAC-TA-CHIP.md", ".github/workflows/dac-ta-chip.yml"]
   pull_request:
   workflow_dispatch:

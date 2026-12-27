@@ -1,11 +1,25 @@
 # @_x · neutral-assembly
 
+**Chạy trên máy thật / real machines**
+
 [![ARM64 trên chip thật](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/arm64-chip.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/arm64-chip.yml)
 [![x86-64 trên Linux và Windows](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/x86-64.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/x86-64.yml)
-[![RISC-V trên qemu, chưa có SIMD](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/riscv64.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/riscv64.yml)
+[![Bộ thử chính thức WebAssembly 2.0 trên chip](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/dac-ta-chip.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/dac-ta-chip.yml)
+[![Trình duyệt thật](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/trinh-duyet.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/trinh-duyet.yml)
+[![GPU Apple qua WebGPU](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/gpu.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/gpu.yml)
 [![macOS](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/macos.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/macos.yml)
+[![Windows ARM64 và macOS Intel, tầng WebAssembly](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/may-khac.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/may-khac.yml)
 [![Chạy ở đâu](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/chay-o-dau.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/chay-o-dau.yml)
-[![Verilog](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/verilog.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/verilog.yml)
+[![Lượng tử, giải mã, hiển thị](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/du-an-phu.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/du-an-phu.yml)
+[![Soi tệp lạ](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/soi-tep.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/soi-tep.yml)
+
+**Giả lập, mô phỏng / emulated, simulated**
+
+[![RISC-V trên qemu, chưa có SIMD](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/riscv64.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/riscv64.yml)
+[![WebGPU trên GPU giả lập SwiftShader](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/gpu-gia-lap.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/gpu-gia-lap.yml)
+[![Verilog, mô phỏng](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/verilog.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/verilog.yml)
+[![Mạch riêng, mô phỏng](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/mach-rieng.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/mach-rieng.yml)
+
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25633229.svg)](https://doi.org/10.5281/zenodo.25633229)
 
 <div align="justify">
@@ -21,7 +35,8 @@ Hy vọng sau này nó có thể giúp người học hiểu máy chạy thế n
 > - Đã kiểm trên máy: bảng mã so với đặc tả WebAssembly 2.0, mọi mã ghép ra `.wasm` hợp lệ, bài thử chạy trên Node và Bun.
 > - Bộ dịch ARM64 còn là thử nghiệm: đã chạy trên qemu-aarch64, bộ giả lập tự viết và một loại chip ARM64 thật (Arm Neoverse N2, máy chủ của GitHub, ngày 15/12/2026, không bài nào hỏng); chưa thử trên điện thoại Android hay Raspberry Pi. Ai có máy ARM64 (Raspberry Pi, máy chủ ARM, điện thoại Android qua Termux) tự thử được bằng `node tools/thu-chip-that.js`, xem mục "Thử trên chip ARM64 thật" trong `docs/ARM64.md`. SIMD trên ARM64 có đủ 236 lệnh (NEON). WASI trên ARM64 có đủ 46 hàm, mới so với `node:wasi`; ổ cắm chưa chạy trên ổ cắm thật.
 > - Bộ dịch x86-64 (mới, thử nghiệm): mọi lệnh, kể cả 236 lệnh SIMD (dịch sang SSE tới 4.2), WASI đủ 46 hàm (Windows chỉ có fd 0..2, chưa có thư mục mở sẵn); ra tệp chạy được cho Linux và Windows, chỉ dùng lệnh của chip từ đời Intel Ivy Bridge (2012). Đã so với Node trên máy Linux x86-64; mỗi lần đẩy, 20 bài `.exe` chạy trên máy Windows của GitHub và so với Node trên chính máy đó; chưa thử trên máy Windows cá nhân. Xem `docs/X64.md`.
-> - Trang demo `atx-demo.html` đã chạy trên trình duyệt thật trên Windows một bài: `xin-chao-wasi.lenh` in "Xin chào, @_x!", mã thoát 0. Các bài khác trên trình duyệt thật chưa xác nhận.
+> - Bộ thử chính thức của WebAssembly 2.0, dịch ra mã máy và chạy thẳng trên chip x86-64 và ARM64 của GitHub: 51 163 ca đúng, 0 sai, 2 813 ca bỏ có ghi lý do. Xem `docs/DAC-TA-CHIP.md`.
+> - Trang demo `atx-demo.html` chạy trên trình duyệt thật của máy GitHub: đủ 17 bài mẫu, cộng 115 556 lệnh gọi khớp Node. Xem `docs/CHAY-O-DAU.md`.
 > - macOS (máy chip Apple của GitHub): chỉ chạy tầng WebAssembly trên Node và bộ giả lập ARM64; chưa có bản dịch ra tệp chạy thẳng cho macOS.
 > - Dự án phụ, tách khỏi lõi (lõi không đổi): `chip/` (viết thẳng lệnh x86-64, ARM64 bằng số), `verilog/` (lõi mạch chạy byte WebAssembly, mới mô phỏng và đi dây cho ECP5 và iCE40-HX8K, chưa có bo thật), `luong-tu/` (mô phỏng mạch lượng tử nhỏ), `giai-ma/` (giải mã sửa lỗi lượng tử bằng phép tính bit), `hien-thi/` (chương trình tự vẽ vào khung hình trong bộ nhớ, vỏ JS 851 byte; hoặc vẽ trên terminal qua WASI, không JS), `soi-tep/` (soi tệp `.wasm` lạ mà không chạy nó: đòi quyền gì, chỗ nào đáng xem, kèm lệnh `@` và vị trí byte). Mỗi thư mục có README ghi đã kiểm gì, chưa kiểm gì.
 > - Còn thiếu và chưa kiểm: xem mục "Còn mở" trong `docs/RUI-RO.md`.

@@ -42,9 +42,23 @@ Ghi chú / Notes:
 - wasm3-chu: 4 bài máy dòng lệnh không làm được (ghi rồi đọc bộ nhớ, bảng hàm, giữ externref, hàm nhập) đều đúng. 2 bài SIMD không chạy (wasm3 không có SIMD). 2 bài WASI không áp dụng vì chương trình chủ không nối WASI; WASI đã đúng ở wasm3 dòng lệnh.
 - Bun: WASI qua `node:wasi` chạy được, nhưng Bun không có `getImportObject()`, nên bộ chạy dùng `wasi.wasiImport` (cách chuẩn của Node).
 
+## Trình duyệt thật / Real browsers
+
+Trình duyệt cài sẵn trên máy GitHub, lái qua WebDriver bằng Node, không thêm thư viện (`tools/trinh-duyet.js`, `tests/trinh-duyet.test.js`, workflow `trinh-duyet.yml`). Mỗi trình duyệt: bấm chạy đủ 17 bài mẫu trên trang demo, byte trùng Node; rồi ghép và chạy ngay trong trang 7 mô-đun thử, 115 556 lệnh gọi khớp Node (NaN chỉ so là NaN, vì đặc tả để ngỏ bit); 3 lỗi cố ý đều bị bắt.
+Browsers preinstalled on GitHub's machines, driven through WebDriver with no added library: all 17 samples, 115,556 calls equal to Node, planted faults caught.
+
+| Trình duyệt / Browser | Bộ máy WebAssembly | Máy / Machine, 27/12/2026 |
+|---|---|---|
+| Chrome 158 | V8 | Ubuntu 24.04 x86-64 |
+| Firefox 161, 162 | SpiderMonkey | Ubuntu 24.04 x86-64, Windows Server 2025 x86-64 |
+| Edge 159 | V8 | Windows Server 2025 x86-64, Windows 11 ARM64 |
+| Safari 27.2 | JavaScriptCore | macOS 26 ARM64 (không khởi động nổi trên macOS 26 Intel / does not start on macOS 26 Intel) |
+
+Windows ARM64 và macOS Intel chạy thêm tầng WebAssembly trên Node (`may-khac.yml`). Trên Windows, WASI của Node chưa có `fd_fdstat_set_flags` và `fd_readdir`, luôn trả nosys; bài thử đòi đúng mã đó.
+Windows on ARM64 and macOS on Intel also run the WebAssembly layer in Node; Node's WASI on Windows lacks two functions and the tests require exactly that error.
+
 ## Chưa làm / Not done yet
 
-- Trình duyệt (Chrome, Firefox, Safari) trong CI: cần thêm thư viện như Playwright. Đã chạy tay demo `atx-demo.html` trên trình duyệt Windows thật (bài xin-chao-wasi).
 - Cloudflare Workers: cần tài khoản của chủ repo.
 - Bản dịch thẳng ra mã máy macOS: chưa có bộ dịch. RISC-V: đã có, mới chạy trên qemu (docs/RISCV64.md).
 - Wasmer, WasmEdge: tắt trong CI vì chưa có tổng kiểm sha256 chính thức để ghim tệp tải về; bật lại khi ghim được. `kiem.js` vẫn gọi được hai máy này nếu chạy tay.

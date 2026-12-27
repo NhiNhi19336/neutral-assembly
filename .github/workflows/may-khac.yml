@@ -8,7 +8,7 @@
 name: Windows ARM64 và macOS Intel (tầng WebAssembly)
 on:
   push:
-    branches: [main, huy-hieu]
+    branches: [main]
     paths: ["src/**", "vi-du/**", "goi/**", "tests/**", "luong-tu/**", "giai-ma/**", "hien-thi/**", "soi-tep/**", ".github/workflows/may-khac.yml"]
   pull_request:
   workflow_dispatch:

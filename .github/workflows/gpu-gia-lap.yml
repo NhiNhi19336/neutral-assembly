@@ -8,7 +8,7 @@
 name: WebGPU (GPU giả lập SwiftShader)
 on:
   push:
-    branches: [main, huy-hieu]
+    branches: [main]
     paths: ["gpu/**", "src/**", "tests/gpu.test.js", "tools/trinh-duyet.js", ".github/workflows/gpu-gia-lap.yml"]
   pull_request:
   workflow_dispatch:

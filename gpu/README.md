@@ -3,8 +3,8 @@
 Bản thử nhỏ, tách khỏi lõi: không thêm mã `@`, không đổi cú pháp. Một hàm cộng hai mảng viết bằng `@` được dịch ra WGSL (ngôn ngữ của WebGPU) rồi so từng ô với CPU.
 A small trial, separate from the core: no new `@` code, no syntax change. An array addition written in `@` is translated to WGSL and compared with the CPU cell by cell.
 
-**Nói thật trước / first, honestly:** mới chạy trên hai GPU giả lập bằng CPU (Mesa lavapipe, SwiftShader). Chưa chạy trên card đồ họa thật nào.
-Only run on two software GPUs so far (Mesa lavapipe, SwiftShader), never on a real graphics card.
+**Nói thật trước / first, honestly:** GPU thật mới có một loại: GPU Apple của máy macOS GitHub, dùng qua trình điều khiển ảo hóa (AppleParavirtGPU), bằng Chrome (`gpu.yml`, 27/12/2026: khớp Node, f32 không lệch bit nào, 10 lỗi cố ý đều bị bắt). Safari 27.2 và Firefox 162 không mở được GPU đó. Còn lại là GPU giả lập bằng CPU (Mesa lavapipe, SwiftShader, `gpu-gia-lap.yml`). Chưa chạy trên card Nvidia, AMD, Intel nào.
+One real GPU so far: the Apple GPU of GitHub's macOS machine, behind a paravirtual driver, through Chrome; Safari and Firefox could not open it. The rest are software GPUs. No Nvidia, AMD or Intel card yet.
 
 ## Dùng / use
 
@@ -42,6 +42,7 @@ Theo đặc tả WGSL và WebGPU, bản trong kho `gpuweb/gpuweb` ngày 21/12/20
 ```
 node --test tests/gpu.test.js                                   # không cần GPU; phần chạy WGSL báo bỏ qua / the WGSL part is skipped
 ATX_WEBGPU=<đường dẫn mô-đun webgpu> node --test tests/gpu.test.js    # chạy WGSL thật qua Dawn / really runs it
+ATX_TRINH_DUYET=chrome node --test tests/gpu.test.js                  # trong trình duyệt thật, qua WebDriver / in a real browser
 ```
 
 Repo không kèm và không khai mô-đun `webgpu` (bản Dawn cho Node). Đã kiểm ngày 26/12/2026 với `webgpu` 0.6.2, Mesa lavapipe 25.2.8, Node 22, và trang trên Chromium 158 với SwiftShader:

@@ -6,7 +6,7 @@
 name: Soi tệp lạ
 on:
   push:
-    branches: [main, huy-hieu]
+    branches: [main]
     paths: ["soi-tep/**", "src/**", "tests/soi-tep.test.js", ".github/workflows/soi-tep.yml"]
   pull_request:
   workflow_dispatch:
