@@ -957,7 +957,8 @@
     const nameBytes = s => { const b = utf8(s); return [...uleb(b.length), ...b]; };
     const limits = l => l.max === null ? [0x00, ...uleb(l.min)] : [0x01, ...uleb(l.min), ...uleb(l.max)];
     const sections = [];
-    const section = (id, content) => { if (content) sections.push(id, ...uleb(content.length), ...content); };
+    // từng byte một: push(...content) tràn ngăn xếp khi phần dài hơn khoảng 120 KB / byte by byte: spreading a section over about 120 KB overflows the stack
+    const section = (id, content) => { if (content) { sections.push(id, ...uleb(content.length)); for (const b of content) sections.push(b); } };
 
     section(1, types.length && vec(types.map(t => [0x60, ...vec(t.params), ...vec(t.results)])));
     section(2, imports.length && vec(imports.map(im => [...nameBytes(im.module), ...nameBytes(im.field), 0x00, ...uleb(im.typeIdx)])));

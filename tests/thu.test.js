@@ -351,3 +351,8 @@ test("trình duyệt: các tệp src chạy được khi không có require/modu
   assert.deepEqual(JSON.parse(fresh), fs.readdirSync(path.join(ROOT, "vi-du")).filter(f => f.endsWith(".lenh")).sort(), "demo/du-lieu.js cũ: chạy npm run demo");
   for (const [f, src] of Object.entries(vm.runInContext("AtxDuLieu.samples", ctx))) assert.equal(src, read("vi-du/" + f), "demo/du-lieu.js cũ: chạy npm run demo");
 });
+
+test("mô-đun lớn: phần mã dài hơn 120 KB ghép được / a code section over 120 KB assembles", () => {
+  const n = 100000, r = assemble(`@0:1 f : 127\n@65 0\n${"@65 1 @106\n".repeat(n)}@11\n`);
+  assert.equal(new WebAssembly.Instance(new WebAssembly.Module(r.bytes)).exports.f(), n);
+});

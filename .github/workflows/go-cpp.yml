@@ -1,0 +1,70 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Hai bài kiểm riêng, không đụng workflow có sẵn: @_x chạy trên wazero (máy WebAssembly viết bằng Go), và C++ đi qua mã @ rồi về.
+# Go ghim 1.27.5 và wazero ghim 1.12.0; lệnh go tự kiểm mã băm với sum.golang.org và wazero/go.sum. Gói còn lại của Ubuntu.
+# Không action ngoài, không secret, chỉ đọc repo.
+# Two separate checks, existing workflows untouched: @_x on wazero (a WebAssembly runtime in Go), and C++ through @ codes and
+# back. Go and wazero are pinned and hash-checked by the go command; the rest are Ubuntu packages. No third-party actions, read-only.
+name: Go và C++
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "lib/**", "vi-du/**", "luong-tu/**", "giai-ma/**", "hien-thi/**", "wazero/**", "cpp/**", ".github/workflows/go-cpp.yml"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: go-cpp-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  GOTOOLCHAIN: go1.27.5
+jobs:
+  go:
+    name: wazero (Go), ${{ matrix.may }}
+    runs-on: ${{ matrix.may }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        may: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - name: Lấy mã (git thường, không qua action ngoài)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Máy
+        run: uname -m; node --version; go version; go -C wazero vet
+      - name: Chạy trên wazero, so từng bit với Node
+        run: node --no-warnings wazero/chay.js && node --no-warnings wazero/chay.js "$GITHUB_RUN_NUMBER"
+  cpp:
+    name: C++ qua mã @, clang ${{ matrix.clang }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        clang: [18, 20]
+    steps:
+      - name: Lấy mã (git thường, không qua action ngoài)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git checkout -q FETCH_HEAD
+          sudo apt-get update -q
+      - name: Cài clang 18 cho WebAssembly (gói Ubuntu)
+        if: matrix.clang == 18
+        run: sudo apt-get install -y -q --no-install-recommends clang-18 lld-18 libclang-rt-18-dev-wasm32 libc++-18-dev-wasm32 libc++abi-18-dev-wasm32 wasi-libc wabt
+      - name: Cài clang 20 cho WebAssembly (gói Ubuntu)
+        if: matrix.clang == 20
+        run: sudo apt-get install -y -q --no-install-recommends clang-20 lld-20 libclang-rt-20-dev-wasm32 libc++-20-dev-wasm32 libc++abi-20-dev-wasm32 wasi-libc wabt
+      - name: C++ ra .wasm, ra mã @, ghép lại, so với bản chạy thẳng
+        run: clang++-${{ matrix.clang }} --version | head -1; node --no-warnings cpp/chay.js clang++-${{ matrix.clang }}

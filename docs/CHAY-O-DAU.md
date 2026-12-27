@@ -62,7 +62,7 @@ Windows on ARM64 and macOS on Intel also run the WebAssembly layer in Node; Node
 - Cloudflare Workers: cần tài khoản của chủ repo.
 - Bản dịch thẳng ra mã máy macOS: chưa có bộ dịch. RISC-V: đã có, mới chạy trên qemu (docs/RISCV64.md).
 - Wasmer, WasmEdge: tắt trong CI vì chưa có tổng kiểm sha256 chính thức để ghim tệp tải về; bật lại khi ghim được. `kiem.js` vẫn gọi được hai máy này nếu chạy tay.
-- WAMR, wazero, vi điều khiển (ESP32): chưa thử.
+- WAMR, vi điều khiển (ESP32): chưa thử. wazero (Go): đã chạy, bài riêng ở `wazero/README.md`.
 
 ## Nguồn cài / Install sources
 

@@ -154,10 +154,21 @@ for (const f of files.filter(f => /\.(c?js|mjs)$/.test(f) && !f.startsWith("demo
     if (!isBuiltin(mod)) fail(3, `${f} nạp mô-đun ngoài / loads a non-built-in module: ${mod}`);
   }
 }
+// Go: chỉ wazero/ được có go.mod, chỉ hai mô-đun này, không replace, mã băm nằm trong go.sum.
+// Go: only wazero/ may have a go.mod, with these two modules only, no replace, hashes in go.sum.
+const GO_OK = ["github.com/tetratelabs/wazero v1.12.0", "golang.org/x/sys v0.44.0"];
+for (const f of files.filter(f => /(^|\/)go\.(mod|sum|work)$/.test(f))) {
+  const lines = fs.readFileSync(path.join(ROOT, f), "utf8").split("\n").map(l => l.replace(/\/\/.*/, "").trim()).filter(Boolean);
+  const ok = f === "wazero/go.mod" ? l => /^(module|go|toolchain) \S+$/.test(l) || GO_OK.includes(l.replace(/^require /, ""))
+    : f === "wazero/go.sum" ? l => GO_OK.some(m => l.startsWith(m + " h1:") || l.startsWith(m + "/go.mod h1:")) : () => false;
+  const bad = lines.find(l => !ok(l));
+  if (bad) fail(3, `${f} có dòng ngoài danh sách / line outside the list: ${bad}`);
+}
 // Tệp .sh và workflow: không tải, không cài gói, không chạy mã từ mạng; uses: chỉ actions/* ghim theo thẻ hay mã commit.
 // Shell scripts and workflows: no downloads, no package installs, no code from the network; uses: only actions/* pinned to a tag or commit.
 const NET = /\b(curl|wget|npx|pip3?|pipx|gem|cargo\s+install|go\s+install|brew\s+install|npm\s+(?:i|install|ci|exec)|yarn|pnpm|apt(?:-get)?\s+install|snap\s+install|Invoke-WebRequest|iwr|irm)\b|\|\s*(?:ba|z)?sh\b|\beval\b/;
-const APT_OK = new Set(["clang", "lld", "llvm", "nodejs", "gcc", "iverilog", "yosys", "wabt", "qemu-user"]);   // được ghim "=phiên bản" / may be pinned "=version"
+const APT_OK = new Set(["clang", "lld", "llvm", "nodejs", "gcc", "iverilog", "yosys", "wabt", "qemu-user",
+  "wasi-libc", ...["18", "20"].flatMap(v => [`clang-${v}`, `lld-${v}`, `libclang-rt-${v}-dev-wasm32`, `libc++-${v}-dev-wasm32`, `libc++abi-${v}-dev-wasm32`])]);   // được ghim "=phiên bản" / may be pinned "=version"
 // Ngoại lệ hẹp, chỉ cho workflow thử máy WebAssembly (docs/CHAY-O-DAU.md): action chính thức của Deno, Bun, Wasmtime
 // ghim theo mã commit 40 ký tự; git chỉ lấy repo này và wasm3. Không có ngoại lệ cho curl.
 // Narrow exception for the runtime workflow only: official Deno/Bun/Wasmtime actions pinned to a full commit SHA; git
@@ -194,7 +205,7 @@ for (const f of files.filter(f => /\.sh$/.test(f) || /^\.github\/workflows\/.+\.
     if (u && !/^actions\/[\w.-]+@[\w.-]+$/.test(u[1])) fail(3, `${f}:${i + 1} uses: ngoài actions/* hay không ghim / an action outside actions/* or unpinned: ${u[1]}`);
   });
 }
-console.log("   ✓ không có phụ thuộc ngoài, kể cả .sh và workflow / no outside dependencies, shell scripts and workflows included");
+console.log("   ✓ không có phụ thuộc ngoài, kể cả .sh và workflow; riêng wazero/ dùng wazero ghim mã băm / no outside dependencies, shell scripts and workflows included; only wazero/ uses the hash-pinned wazero");
 
 // 3d. Demo không tải gì từ ngoài: không địa chỉ http(s) hay //, không fetch, XMLHttpRequest, WebSocket, import(), <link>, <iframe>.
 // The demo loads nothing from outside: no http(s) or // addresses, no fetch, XMLHttpRequest, WebSocket, import(), <link>, <iframe>.
