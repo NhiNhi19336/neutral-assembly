@@ -1,0 +1,39 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Cánh tay trên" {
+  material "PETG"
+  color "#efe9dd"
+  made by print(walls: 5, infill: 25)
+  param dai = 150 mm in 120..180 mm "Từ trục vai đến trục khuỷu"
+  param day = 34 mm in 20..34 mm "Bề dày"
+  sketch ve on xy {
+    vai = circle(d: 52 mm)
+    khuyu = circle(d: 72 mm, center: [dai, 0])
+    than = slot(from: [0, 0], to: [dai, 0], width: 46 mm)
+    canh = round(vai + khuyu + than, 8 mm)
+  }
+  canh = extrude(ve, day)
+  // The elbow joint head slides up through this ring.
+  sketch vong_ve on canh.top { vong = circle(d: 52.6 mm, center: [dai, 0]) }
+  vong = cut(vong_ve)
+  tam = hole(canh.top, at: [0, 0], d: 22 mm)
+  oc_vai = hole(canh.top, at: ring(center: [0, 0], d: 41 mm, count: 6), d: 3.4 mm, counterbore_d: 6.4 mm, counterbore_depth: day - 6 mm)
+  oc_khuyu = hole(canh.bottom, at: [[dai + 29.13 mm, 10.6 mm], [dai + 29.13 mm, -10.6 mm], [dai + 10.6 mm, 29.13 mm], [dai + 10.6 mm, -29.13 mm], [dai - 13.1 mm, 28.1 mm], [dai - 13.1 mm, -28.1 mm]], d: 4 mm, depth: 7 mm)
+  // why: the arc stops the forearm's steel pin at 128 degrees, just past the 125 degrees that the software allows.
+  sketch chan_ve on canh.top {
+    vong_chan = circle(d: 70 mm, center: [dai, 0]) - circle(d: 57 mm, center: [dai, 0])
+    quat = polygon([[dai, 0], [dai - 40.3 mm, 44.4 mm], [dai - 40.3 mm, -44.4 mm]])
+    chan = vong_chan & quat
+  }
+  chan = extrude(chan_ve, 10.5 mm)
+  // The pin that meets the shoulder's stop.
+  oc_chot = hole(canh.top, at: [34 mm, 0], d: 5.2 mm, counterbore_d: 10 mm, counterbore_depth: 5.5 mm)
+  // Slots for cable ties.
+  sketch day_ve on canh.top { khe = repeat(rect(5 mm, 2.4 mm), at: [[50 mm, 14 mm], [50 mm, 19 mm], [90 mm, 14 mm], [90 mm, 19 mm]]) }
+  khe_day = cut(day_ve)
+  bo = fillet(edges(canh.top, canh.sides), 2 mm)
+  frame print_bed = place(canh.bottom, at: [0, 0])
+  frame goc = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+  frame chot_o = place(origin: [34 mm, 0, day - 5.5 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame khuyu = place(origin: [dai, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+}

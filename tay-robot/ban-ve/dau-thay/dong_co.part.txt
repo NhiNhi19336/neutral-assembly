@@ -1,0 +1,21 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Động cơ 545" {
+  param dai = 57 mm in 50..62 mm "Thân dài"
+  param than_d = 37 mm in 35..38 mm "Đường kính thân"
+  bought
+  designation "Động cơ DC 545 hoặc 555, 12 V, trục 3,17 mm"
+  // rough: weight and shaft length differ between makers, so measure yours.
+  mass 190 g
+  color "#8b8f94"
+  // z = 0 is the front face; the shaft points down.
+  sketch than_ve on xy { than = circle(d: than_d) }
+  than = extrude(than_ve, dai)
+  sketch vai_ve on xy(-4 mm) { vai = circle(d: 13 mm) }
+  vai = extrude(vai_ve, 5 mm)
+  sketch truc_ve on xy(-17 mm) { truc = circle(d: 3.17 mm) }
+  truc = extrude(truc_ve, 14 mm)
+  sketch cuc_ve on than.top { cuc = rect(3 mm, 6 mm, center: [12 mm, 0]) + rect(3 mm, 6 mm, center: [-12 mm, 0]) }
+  frame mat_truoc = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+  frame truc_o = place(origin: [0, 0, -5 mm], z: [0, 0, -1], x: [1, 0, 0])
+}

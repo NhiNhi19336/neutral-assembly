@@ -1,0 +1,16 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Bánh răng kẹp 24 răng" {
+  use servo = part("servo.part")
+  material "PETG"
+  color "#e08a3c"
+  made by print(walls: 4, infill: 100)
+  sketch may_ve on xy { may = circle(d: 20 mm) }
+  may = extrude(may_ve, 4.2 mm)
+  sketch rang_ve on xy(3.7 mm) { rang = gear(24, module: 1 mm, backlash: 0.15 mm) }
+  rang = extrude(rang_ve, 8 mm)
+  oc = hole(rang.top, at: ring(center: [0, 0], d: servo.vong_vit, count: 4, start: 45 deg), d: 3.4 mm)
+  oc_giua = hole(rang.top, at: [0, 0], d: 6 mm)
+  frame print_bed = place(rang.top, at: [0, 0])
+  frame day = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+}

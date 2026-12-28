@@ -1,0 +1,19 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Khối đầu trục" {
+  material "PETG"
+  color "#2f7376"
+  made by print(walls: 4, infill: 60)
+  sketch ve on xy {
+    khoi = rect(19.5 mm, 58 mm, center: [20.75 mm, 0], corner: 4 mm)
+    truc = repeat(circle(d: 6.15 mm), at: [[21.5 mm, 20 mm], [21.5 mm, -20 mm]])
+    rang = rect(11.2 mm, 10.3 mm, center: [16.55 mm, 0])
+    mat = khoi - truc - rang
+  }
+  khoi = extrude(ve, 8 mm)
+  // Set screws hold the rods; one screw holds the rack.
+  oc_truc = hole(khoi.right, at: [[20 mm, 4 mm], [-20 mm, 4 mm]], d: 4 mm, depth: 7 mm)
+  oc_rang = hole(khoi.right, at: [0, 4 mm], d: 3.4 mm, counterbore_d: 6 mm, counterbore_depth: 3 mm, depth: 9.5 mm)
+  frame day = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+  frame print_bed = place(khoi.start, at: [0, 0])
+}

@@ -1,0 +1,13 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Vít dẫn M3" {
+  bought
+  designation "Vít M3 × 10 đầu trụ kèm vòng đệm"
+  material "Steel"
+  color "#8b8f94"
+  sketch dau_ve on xy(3.4 mm) { dau = circle(d: 6.5 mm) }
+  dau = extrude(dau_ve, 3.4 mm)
+  sketch than_ve on xy(-5 mm) { than = circle(d: 3 mm) }
+  than = extrude(than_ve, 9 mm)
+  frame goc = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+}

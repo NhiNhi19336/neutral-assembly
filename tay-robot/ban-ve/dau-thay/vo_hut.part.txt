@@ -1,0 +1,25 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Thân đầu hút" {
+  use noi = part("dau_noi.part")
+  material "PETG"
+  color "#efe9dd"
+  made by print(walls: 4, infill: 40)
+  // The flange that every tool shares: z = 0 meets the adapter.
+  sketch bich_ve on xy(-6 mm) { bich = circle(d: noi.bich) }
+  bich = extrude(bich_ve, 6 mm)
+  sketch ong_ve on xy(-56 mm) { ong = circle(d: 42 mm) }
+  ong = extrude(ong_ve, 52 mm)
+  oc_bich = hole(bich.top, at: [[21.92 mm, 21.92 mm], [-21.92 mm, 21.92 mm], [-21.92 mm, -21.92 mm], [19.09 mm, -24.43 mm]], d: 3.4 mm)
+  sketch long_ve on bich.top { long = circle(d: 34 mm) }
+  long = cut(long_ve, depth: 48 mm)
+  lo_than = hole(ong.bottom, at: [0, 0], d: 14.3 mm)
+  // Three windows: a spanner for the nut, and the way out for the air hose.
+  frame cua_o = place(origin: [21 mm, 0, -30 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch cua_ve on cua_o { cua = rect(24 mm, 32 mm, corner: 6 mm) }
+  cua = cut(cua_ve, depth: 8 mm)
+  cac_cua = spin(cua, count: 3, about: z)
+  frame print_bed = place(bich.top, at: [0, 0])
+  frame mat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame than_o = place(origin: [0, 0, -56 mm], z: [0, 0, -1], x: [1, 0, 0])
+}

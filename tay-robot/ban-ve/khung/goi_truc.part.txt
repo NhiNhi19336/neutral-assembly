@@ -1,0 +1,16 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Gối trục kẹp" {
+  material "PETG"
+  color "#efe9dd"
+  made by print(walls: 4, infill: 60)
+  sketch ve on xy(-16 mm) { goi = rect(9 mm, 70 mm, center: [62 mm, 0], corner: [2 mm, 4 mm, 4 mm, 2 mm]) }
+  goi = extrude(ve, 16 mm)
+  truc = hole(goi.left, at: [[28 mm, -10 mm], [-28 mm, -10 mm]], d: 6.15 mm, depth: 7.6 mm)
+  oc = hole(goi.top, at: [[62.2 mm, 17 mm], [62.2 mm, -17 mm]], d: 4 mm, depth: 7 mm)
+  // Lighter middle, and a way through for the sensor cable.
+  sketch khoet_ve on goi.right { khoet = slot(from: [-8 mm, -9 mm], to: [8 mm, -9 mm], width: 8 mm) }
+  khoet = cut(khoet_ve)
+  frame ap = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(goi.start, at: [0, 0])
+}

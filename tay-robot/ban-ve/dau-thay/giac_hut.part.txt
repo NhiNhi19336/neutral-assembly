@@ -1,0 +1,17 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Giác hút silicon" {
+  param d = 30 mm in 15..40 mm "Đường kính giác"
+  bought
+  designation "Giác hút silicon hai nếp, đường kính {d:mm} mm, kèm ống rỗng 8 mm và đầu cắm khí 4 mm"
+  mass 15 g
+  color "#e08a3c"
+  // z = 0 is where the cup meets its hollow rod.
+  sketch giac_ve on xz {
+    giac = polygon([[0, 0], [8 mm, 0], [8 mm, -6 mm], [d / 2 - 2 mm, -11 mm], [9 mm, -14 mm], [d / 2, -21.5 mm], [d / 2 - 2 mm, -21.5 mm], [6 mm, -14 mm], [6 mm, -5 mm], [0, -5 mm]])
+  }
+  giac = revolve(giac_ve, axis: y)
+  sketch ty_ve on xy(-2 mm) { ty = circle(d: 8 mm) }
+  ty = extrude(ty_ve, 62 mm)
+  frame co = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

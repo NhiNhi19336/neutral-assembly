@@ -1,0 +1,11 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Vòng bi 6806-2RS" {
+  bought
+  designation "Vòng bi 6806-2RS, 30 × 42 × 7 mm"
+  mass 26 g
+  color "#b9bdc2"
+  sketch ve on xy { vanh = circle(d: 42 mm) - circle(d: 30 mm) }
+  vanh = extrude(ve, 7 mm)
+  frame day = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+}

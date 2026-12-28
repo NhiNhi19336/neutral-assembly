@@ -1,0 +1,12 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Chốt thép 3 mm" {
+  param dai = 14 mm in 10..80 mm "Dài"
+  bought
+  designation "Chốt thép 3 mm, dài {dai:mm} mm"
+  material "Steel"
+  color "#c9ccd1"
+  sketch ve on xy { chot = circle(d: 3 mm) }
+  chot = extrude(ve, dai)
+  frame goc = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

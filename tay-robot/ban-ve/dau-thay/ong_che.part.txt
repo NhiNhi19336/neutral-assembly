@@ -1,0 +1,24 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Ống che mũi khoan" {
+  material "PETG"
+  color "#dfeef2"
+  made by print(walls: 4, infill: 100)
+  param truot = 28 mm in 20..30 mm "Trượt lên tối đa"
+  // z = 0 is at the guide screws while the sleeve hangs at the bottom. It covers the bit past its tip.
+  sketch ong_ve on xy(-67.5 mm) { ong = circle(d: 54 mm) - circle(d: 49 mm) }
+  ong = extrude(ong_ve, 87 mm)
+  sketch moi_ve on xy(-67.5 mm) { moi = circle(d: 54 mm) - circle(d: 30 mm) }
+  moi = extrude(moi_ve, 3 mm)
+  frame ranh_o = place(origin: [27 mm, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ranh_ve on ranh_o { ranh = slot(from: [0, 0], to: [0, -truot], width: 3.6 mm) }
+  ranh = cut(ranh_ve, depth: 5 mm)
+  cac_ranh = spin(ranh, count: 3, about: z)
+  // Narrow slots let chips out but not a finger in.
+  frame phoi_o = place(origin: [0, 27 mm, -62 mm], z: [0, 1, 0], x: [-1, 0, 0])
+  sketch phoi_ve on phoi_o { phoi = rect(16 mm, 4 mm) }
+  phoi = cut(phoi_ve, depth: 5 mm)
+  cac_phoi = spin(phoi, count: 3, about: z)
+  frame print_bed = place(moi.bottom, at: [0, 0])
+  frame goc = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+}

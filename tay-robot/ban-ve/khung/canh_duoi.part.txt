@@ -1,0 +1,71 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Cánh tay dưới" {
+  use servo = part("servo.part")
+  material "PETG"
+  color "#efe9dd"
+  made by print(walls: 5, infill: 25, supports: true)
+  param dai = 125 mm in 110..150 mm "Từ trục khuỷu đến trục cổ tay"
+  param bac_d = 12.1 mm in 12..12.4 mm "Lỗ lắp bạc LM6UU"
+  param khe = 0.2 mm in 0..0.5 mm "Hở mỗi bên quanh servo"
+  let xp = dai - 7 mm
+  let zp = 24 mm
+  let y_o = servo.rong / 2 + khe
+  let x_sau = servo.mep - servo.dai - khe
+  let x_truoc = servo.mep + khe
+  let hong = servo.cao + 0.3 mm
+  let y_mat = -10 mm - hong
+  sketch ve on xy {
+    khuyu = circle(d: 52 mm)
+    than = slot(from: [0, 0], to: [xp - 30 mm, 0], width: 44 mm)
+    canh = khuyu + than
+  }
+  canh = extrude(ve, 28 mm)
+  sketch dau_ve on xy {
+    hop = rect(54 mm, 22 mm - y_mat, center: [xp - 12.5 mm, (22 mm + y_mat) / 2], corner: 4 mm)
+    truoc = rect(30 mm, 58 mm, center: [dai + 18 mm, 0], corner: 5 mm)
+    dau = hop + truoc
+  }
+  dau = extrude(dau_ve, 48 mm)
+  tam = hole(canh.top.near([0, 0, 28 mm]), at: [0, 0], d: 22 mm)
+  oc_khuyu = hole(canh.top.near([0, 0, 28 mm]), at: ring(center: [0, 0], d: 41 mm, count: 6), d: 3.4 mm, counterbore_d: 6.4 mm, counterbore_depth: 22 mm)
+  // The pin that meets the stop on the upper arm.
+  oc_chot = hole(canh.top.near([34 mm, 0, 28 mm]), at: [34 mm, 0], d: 5.2 mm, counterbore_d: 10 mm, counterbore_depth: 5.5 mm)
+  // The lift servo lies on its side and goes in from the right side of the arm.
+  frame mat_servo = place(origin: [xp, y_mat, zp], z: [0, -1, 0], x: [1, 0, 0])
+  sketch hoc_ve on mat_servo { hoc = rect(x_truoc - x_sau, 2 * y_o, center: [(x_truoc + x_sau) / 2, 0]) }
+  hoc = cut(hoc_ve, depth: hong)
+  sketch nhan_ve on mat_servo { nhan = rect(22.5 mm, 18.5 mm, center: [-20.25 mm, 0]) }
+  nhan = cut(nhan_ve, depth: hong + 2 mm)
+  sketch mam_ve on mat_servo { mam = circle(d: 22.5 mm) }
+  mam = cut(mam_ve, depth: hong + 6 mm)
+  // Room for the 40-tooth pinion, open on the left so its screws can be reached.
+  sketch rang_ve on xz(6 mm) { rang = circle(d: 43.4 mm, center: [xp, zp]) }
+  rang = cut(rang_ve, depth: 60 mm)
+  // The rack runs up and down through this slot.
+  sketch ranh_ve on xy { ranh = rect(22.4 mm, 10.8 mm, center: [dai + 11.2 mm, 0]) }
+  ranh = cut(ranh_ve)
+  bac_duoi = hole(dau.bottom, at: [[dai + 21.5 mm, 20 mm], [dai + 21.5 mm, -20 mm]], d: bac_d, depth: 19.2 mm)
+  bac_tren = hole(dau.top, at: [[dai + 21.5 mm, 20 mm], [dai + 21.5 mm, -20 mm]], d: bac_d, depth: 19.2 mm)
+  thong = hole(dau.top, at: [[dai + 21.5 mm, 20 mm], [dai + 21.5 mm, -20 mm]], d: 7 mm)
+  oc_bac_tren = hole(dau.top, at: [[dai + 26 mm, 9.7 mm], [dai + 26 mm, -9.7 mm]], d: 4 mm, depth: 7 mm)
+  oc_bac_duoi = hole(dau.bottom, at: [[dai + 26 mm, 9.7 mm], [dai + 26 mm, -9.7 mm]], d: 4 mm, depth: 7 mm)
+  sketch oc_ve on mat_servo { oc = repeat(circle(d: 4 mm), at: [[-31 mm, -17 mm], [-31 mm, 17 mm], [6 mm, -17 mm], [6 mm, 17 mm]]) }
+  oc_nap = cut(oc_ve, depth: 7 mm)
+  sketch day_ve on canh.top.near([50 mm, 0, 28 mm]) { khe = repeat(rect(5 mm, 2.4 mm), at: [[45 mm, 14 mm], [45 mm, 19 mm]]) }
+  khe_day = cut(day_ve)
+  frame print_bed = place(origin: [0, 0, 0], z: [0, 0, -1])
+  frame goc = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+  frame chot_o = place(origin: [34 mm, 0, 22.5 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame servo_o = place(origin: [xp, -10 mm, zp], z: [0, 1, 0], x: [1, 0, 0])
+  frame nap_o = place(origin: [xp, y_mat, zp], z: [0, -1, 0], x: [1, 0, 0])
+  frame banh_o = place(origin: [xp, -10 mm + servo.horn_cao, zp], z: [0, 1, 0], x: [1, 0, 0])
+  frame bac_o_duoi = place(origin: [dai + 21.5 mm, 20 mm, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame bac_o_duoi2 = place(origin: [dai + 21.5 mm, -20 mm, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame bac_o_tren = place(origin: [dai + 21.5 mm, 20 mm, 28.9 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame bac_o_tren2 = place(origin: [dai + 21.5 mm, -20 mm, 28.9 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame nap_tren = place(origin: [dai, 0, 48 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame nap_duoi = place(origin: [dai, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+  // The slide's top face stands here when fully raised, and moves down from it.
+  frame truot = place(origin: [dai, 0, -4 mm], z: [0, 0, -1], x: [1, 0, 0])
+}

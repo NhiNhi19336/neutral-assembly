@@ -1,0 +1,17 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Nắp giữ servo" {
+  material "PETG"
+  color "#2f7376"
+  made by print(walls: 4, infill: 40)
+  // The window leaves room for both cable plugs, wherever they sit.
+  sketch ve on xy {
+    nap = rect(54 mm, 42 mm, center: [-12.5 mm, 0], corner: 4 mm)
+    cua = rect(38 mm, 18.5 mm, center: [-12.5 mm, 0], corner: 2 mm)
+    lo = repeat(circle(d: 3.4 mm), at: [[-31 mm, -17 mm], [-31 mm, 17 mm], [6 mm, -17 mm], [6 mm, 17 mm]])
+    vien = nap - cua - lo
+  }
+  tam = extrude(ve, 4 mm)
+  frame ap = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+  frame print_bed = place(tam.start, at: [0, 0])
+}

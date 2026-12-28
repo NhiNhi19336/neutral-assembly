@@ -1,0 +1,28 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Đốt gốc" {
+  material "PETG"
+  color "#2f7376"
+  made by print(walls: 4, infill: 60)
+  param dai = 22 mm in 18..26 mm "Khớp tới khớp"
+  // The knuckle is at the origin; the finger points down and bends toward +y.
+  sketch than_ve on yz(-7 mm) {
+    khoi = rect(13 mm, dai - 12.3 mm, center: [0, -6.5 mm - (dai - 12.3 mm) / 2])
+    khop = circle(d: 10 mm, center: [0, -dai]) + rect(10 mm, 9 mm, center: [0, -dai + 4.5 mm])
+    than = khoi + khop
+  }
+  than = extrude(than_ve, 14 mm)
+  sketch ranh_ve on xy(-dai + 5.8 mm) { ranh = rect(6.8 mm, 20 mm) }
+  ranh = cut(ranh_ve, depth: 15 mm)
+  sketch luoi_ve on yz(-3.2 mm) { luoi = circle(d: 10 mm) + rect(10 mm, 9 mm, center: [0, -4.5 mm]) }
+  luoi = extrude(luoi_ve, 6.4 mm)
+  truc = hole(luoi.end, at: [0, 0], d: 3.2 mm)
+  truc_duoi = hole(than.end, at: [0, -dai], d: 3.2 mm)
+  // Front: the pulling cord. Back: the elastic that opens the finger.
+  sketch day_ve on xy(-6 mm) { day = repeat(circle(d: 2 mm), at: [[0, 4.6 mm], [0, -4.6 mm]]) }
+  day = cut(day_ve, depth: 12 mm)
+  frame print_bed = place(than.end, at: [0, -dai / 2])
+  frame goc = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame khop_o = place(origin: [0, 0, -dai], z: [1, 0, 0], x: [0, 1, 0])
+  frame chot_o = place(origin: [-7 mm, 0, -dai], z: [1, 0, 0], x: [0, 1, 0])
+}

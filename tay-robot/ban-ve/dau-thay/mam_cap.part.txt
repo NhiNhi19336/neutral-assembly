@@ -1,0 +1,18 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Mâm cặp mini và mũi khoan" {
+  param mui_d = 3 mm in 0.5..4 mm "Đường kính mũi"
+  param mui_ra = 30 mm in 10..40 mm "Mũi thò ra"
+  bought
+  designation "Mâm cặp mini 0,3 tới 4 mm, lỗ trục 3,17 mm, kèm mũi khoan 3 mm"
+  mass 45 g
+  color "#c9ccd1"
+  sketch than_ve on xy(-34 mm) { than = circle(d: 21.5 mm) }
+  than = extrude(than_ve, 34 mm)
+  lo_truc = hole(than.top, at: [0, 0], d: 3.2 mm, depth: 14 mm)
+  con = chamfer(edges(than.bottom, than.sides), 4 mm)
+  sketch mui_ve on xy(-34 mm - mui_ra) { mui = circle(d: mui_d) }
+  mui = extrude(mui_ve, mui_ra + 10 mm)
+  nhon = chamfer(edges(mui.bottom, mui.sides), mui_d * 0.4)
+  frame lung = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

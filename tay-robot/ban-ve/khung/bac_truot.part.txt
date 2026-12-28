@@ -1,0 +1,11 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Bạc trượt LM6UU" {
+  bought
+  designation "Bạc trượt bi LM6UU, 6 × 12 × 19 mm"
+  mass 8 g
+  color "#c9ccd0"
+  sketch ve on xy { ong = circle(d: 12 mm) - circle(d: 6 mm) }
+  ong = extrude(ve, 19 mm)
+  frame day = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+}

@@ -1,0 +1,17 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Nắp giữ bạc" {
+  material "PETG"
+  color "#2f7376"
+  made by print(walls: 4, infill: 40)
+  sketch ve on xy {
+    tam = rect(23 mm, 58 mm, center: [21.5 mm, 0], corner: 4 mm)
+    ranh = rect(20 mm, 11.2 mm, center: [12.6 mm, 0])
+    lo = repeat(circle(d: 6.8 mm), at: [[21.5 mm, 20 mm], [21.5 mm, -20 mm]])
+    oc = repeat(circle(d: 3.4 mm), at: [[26 mm, 9.7 mm], [26 mm, -9.7 mm]])
+    nap = tam - ranh - lo - oc
+  }
+  tam = extrude(ve, 3 mm)
+  frame ap = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+  frame print_bed = place(tam.start, at: [0, 0])
+}

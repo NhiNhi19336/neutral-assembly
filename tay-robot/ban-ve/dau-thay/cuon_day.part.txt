@@ -1,0 +1,24 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Cuộn kéo gân" {
+  use servo = part("servo.part")
+  material "PETG"
+  color "#e08a3c"
+  made by print(walls: 5, infill: 80)
+  // z = 0 sits on the servo's disc. Five cords wind on the drum together.
+  sketch than_ve on xy { than = circle(d: 24 mm) }
+  than = extrude(than_ve, 15 mm)
+  sketch vanh_ve on xy { vanh = circle(d: 27 mm) }
+  vanh = extrude(vanh_ve, 2 mm)
+  sketch vanh2_ve on xy(13 mm) { vanh2 = circle(d: 27 mm) }
+  vanh2 = extrude(vanh2_ve, 2 mm)
+  sketch long_ve on than.top { long = circle(d: 20 mm) }
+  long = cut(long_ve, depth: 11 mm)
+  oc = hole(long.floor, at: ring(center: [0, 0], d: servo.vong_vit, count: 4, start: 45 deg), d: 3.4 mm)
+  oc_giua = hole(long.floor, at: [0, 0], d: 7 mm)
+  frame goc_day = place(origin: [12 mm, 0, 7.5 mm], z: [1, 0, 0])
+  buoc = hole(goc_day, at: [0, 0], d: 2 mm, depth: 3 mm)
+  cac_buoc = spin(buoc, count: 5, about: z)
+  frame print_bed = place(than.bottom, at: [0, 0])
+  frame lung = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+}

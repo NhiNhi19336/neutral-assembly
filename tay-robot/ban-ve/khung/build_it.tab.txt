@@ -1,0 +1,812 @@
+{
+ "title": "Build it",
+ "about": "In, mua, ráp. © 2026 Lê Nguyễn Tuệ Nhi, CC BY-NC 4.0: dùng thử được, kiếm tiền phải hỏi mua phép",
+ "show": "build",
+ "format": "4.160",
+ "buy": [
+  {
+   "name": "Sợi {material}, 1,75 mm",
+   "parts": [
+    "chan_de.part",
+    "dau_khop.part",
+    "co_quay.part",
+    "vong_dem.part",
+    "nap_servo.part",
+    "canh_tren.part",
+    "canh_duoi.part",
+    "nap_bac.part",
+    "banh_rang_z.part",
+    "thanh_rang_z.part",
+    "khoi_tren.part",
+    "khoi_co_tay.part",
+    "cau_noi.part",
+    "than_kep.part",
+    "goi_truc.part",
+    "banh_rang_kep.part",
+    "con_truot.part",
+    "dem_ngon.part",
+    "ngon_dac.part",
+    "chan_vai.part"
+   ],
+   "note": "Chừng 1,2 kg, chưa kể chống đỡ. Mua 2 cuộn.",
+   "count": 2,
+   "inputs": [
+    "material = PETG or ABS or ASA"
+   ]
+  },
+  {
+   "name": "Đai ốc cấy nhiệt M3, ngoài 4,6 mm, dài 5,7 mm",
+   "count": 65
+  },
+  {
+   "name": "Vít M3 × 8 đầu trụ",
+   "count": 20
+  },
+  {
+   "name": "Vít M3 × 10 đầu trụ",
+   "count": 28
+  },
+  {
+   "name": "Vít M3 × 12 đầu trụ",
+   "count": 38
+  },
+  {
+   "name": "Vít M3 × 16 đầu trụ",
+   "count": 7
+  },
+  {
+   "name": "Vít M3 × 20 đầu trụ",
+   "count": 3
+  },
+  {
+   "name": "Vít M3 × 25 đầu trụ kèm đai ốc",
+   "count": 3
+  },
+  {
+   "name": "Vít trí không đầu M3 × 8",
+   "count": 5
+  },
+  {
+   "name": "Bu lông M5 bắt xuống bàn",
+   "note": "Dài hơn bề dày bàn ít nhất 15 mm",
+   "count": 4
+  },
+  {
+   "name": "Miếng silicon mỏng 1 mm",
+   "note": "Dán mặt trong hai ngón cho khỏi trơn",
+   "count": 1
+  },
+  {
+   "name": "Mỡ silicon",
+   "note": "Cho răng và trục",
+   "count": 1
+  },
+  {
+   "name": "Dây silicon 3 lõi, lõi từ 0,5 mm² (AWG20), 3 m",
+   "note": "Cho 5 đoạn servo, tổng 2,4 m",
+   "count": 1
+  },
+  {
+   "name": "Dây 4 lõi mềm AWG26",
+   "note": "HX711 về ESP32, 90 cm",
+   "count": 1
+  },
+  {
+   "name": "Dây 2 lõi AWG24",
+   "note": "Nút dừng 1,5 m và công tắc cửa rào 1,5 m, về ESP32",
+   "count": 2
+  },
+  {
+   "name": "Đầu cắm 5264 3 chân kèm chốt",
+   "note": "Mỗi đoạn dây servo 2 đầu",
+   "count": 10
+  },
+  {
+   "name": "Dây rút 2,5 mm",
+   "count": 30
+  },
+  {
+   "name": "Công tắc cửa rào 2 tiếp điểm",
+   "note": "Loại bật cưỡng bức, mở cửa là hở mạch. Một tiếp điểm cắt rơ le, một báo ESP32",
+   "count": 1
+  }
+ ],
+ "tools": [
+  "Máy in 3D khổ từ 220 × 220 × 220 mm",
+  "Lục giác 2,5 mm và 1,5 mm",
+  "Mỏ hàn có đầu cấy đai ốc",
+  "Thước kẹp",
+  "Cưa sắt hoặc máy cắt để cắt trục"
+ ],
+ "before": [
+  {
+   "title": "Đo servo thật trước khi in",
+   "note": "Đo thân servo và độ nhô của mâm so với mặt thân.\nKhác số trong chi tiết Servo thì sửa ở đó, mọi hốc tự đổi theo.\nIn thử một Nắp giữ servo và một Đầu khớp trước."
+  },
+  {
+   "title": "Đặt số và giới hạn lực từng servo",
+   "note": "Nối từng con một, đặt số 1 đến 5: vai, khuỷu, nâng, cổ tay, kẹp.\nGiới hạn lực: con nâng 20%, con kẹp 10%.\nBỏ bước này thì con kẹp có thể bóp gãy ngàm."
+  }
+ ],
+ "steps": [
+  {
+   "title": "Cấy đai ốc nhiệt vào các lỗ 4 mm",
+   "note": "Mỏ hàn khoảng 240 °C, ấn từ từ cho bằng mặt.\nTổng cộng 58 cái.",
+   "moves": [
+    {
+     "on": "vai.dau",
+     "up": "+z"
+    }
+   ]
+  },
+  {
+   "title": "Ép vòng bi vào đầu khớp",
+   "note": "Bỏ từ trên xuống: vòng bi, vòng đệm cam, vòng bi.\nẤn vào vành ngoài, đừng ấn vành trong.\nLàm hai cụm giống nhau.",
+   "moves": [
+    {
+     "add": "vai.bi_duoi",
+     "on": "vai.dau",
+     "from": "+z",
+     "by": "press"
+    },
+    {
+     "add": "vai.dem",
+     "on": "vai.dau",
+     "from": "+z"
+    },
+    {
+     "add": "vai.bi_tren",
+     "on": "vai.dau",
+     "from": "+z",
+     "by": "press"
+    }
+   ]
+  },
+  {
+   "title": "Lắp cổ quay và servo",
+   "note": "Xoay servo về giữa trước.\nĐút servo từ dưới, bắt 4 vít M3 × 8 qua lòng cổ quay.\nĐậy nắp bằng 4 vít M3 × 10. Xoay tay thử, phải êm.",
+   "moves": [
+    {
+     "add": "co_vai",
+     "on": "vai.dau",
+     "from": "+z"
+    },
+    {
+     "add": "vai.servo",
+     "on": "vai.dau",
+     "from": "-z"
+    },
+    {
+     "add": "vai.nap",
+     "on": "vai.dau",
+     "from": "-z"
+    }
+   ]
+  },
+  {
+   "title": "Bắt cụm vai lên chân đế",
+   "note": "Luồn dây servo ra cửa sau rồi mới đặt lên.\n4 vít M3 × 12, riêng 2 lỗ dưới vấu chặn cam dùng M3 × 16.\nBắt chân xuống bàn bằng 4 bu lông M5, chưa bắt thì đừng cho chạy.",
+   "moves": [
+    {
+     "add": "chan",
+     "on": "vai.dau",
+     "from": "-z"
+    },
+    {
+     "add": "chan_vai",
+     "on": "vai.dau",
+     "from": "-x"
+    }
+   ]
+  },
+  {
+   "title": "Gắn chốt chặn vào hai cánh",
+   "note": "Cánh trên: bu lông M5 × 50. Cánh dưới: M5 × 35.\nSiết đai ốc phía dưới. Đây là chặn cứng khi phần mềm sai, đừng bỏ.",
+   "moves": [
+    {
+     "add": "chot_vai",
+     "on": "canh_tren",
+     "from": "+z"
+    },
+    {
+     "add": "oc_vai",
+     "on": "canh_tren",
+     "from": "-z"
+    },
+    {
+     "add": "chot_khuyu",
+     "on": "canh_duoi",
+     "from": "+z"
+    },
+    {
+     "add": "oc_khuyu",
+     "on": "canh_duoi",
+     "from": "-z"
+    }
+   ]
+  },
+  {
+   "title": "Gắn cánh trên",
+   "note": "6 vít M3 × 12 qua 6 giếng sâu ở đầu vai.\nXoay tay thử hết hai bên: chốt phải chạm vấu cam trước khi dây căng.",
+   "moves": [
+    {
+     "add": "canh_tren",
+     "on": "co_vai",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "Gắn cụm khuỷu từ dưới lên",
+   "note": "Cổ tròn chui qua vòng ở cuối cánh trên.\n6 vít M3 × 12 từ dưới.",
+   "moves": [
+    {
+     "add": "khuyu.dau",
+     "on": "canh_tren",
+     "from": "-z"
+    },
+    {
+     "add": [
+      "khuyu.bi_duoi",
+      "khuyu.dem",
+      "khuyu.bi_tren"
+     ],
+     "on": "khuyu.dau",
+     "from": "+z"
+    },
+    {
+     "add": "co_khuyu",
+     "on": "khuyu.dau",
+     "from": "+z"
+    },
+    {
+     "add": [
+      "khuyu.servo",
+      "khuyu.nap"
+     ],
+     "on": "khuyu.dau",
+     "from": "-z"
+    }
+   ]
+  },
+  {
+   "title": "Gắn cánh dưới",
+   "note": "6 vít M3 × 12 qua 6 giếng sâu ở khuỷu.\nBẻ khuỷu thử hết hai bên: chốt phải chạm gờ cong.",
+   "moves": [
+    {
+     "add": "canh_duoi",
+     "on": "co_khuyu",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "Lắp bạc và servo nâng vào cánh dưới",
+   "note": "Ép 2 bạc từ trên, 2 bạc từ dưới, đậy 2 nắp bằng vít M3 × 10.\nĐút servo từ hông phải, đậy nắp bằng 4 vít M3 × 10.\nChưa lắp bánh răng.",
+   "moves": [
+    {
+     "add": [
+      "bac[2]",
+      "bac[3]"
+     ],
+     "on": "canh_duoi",
+     "from": "+z",
+     "by": "press"
+    },
+    {
+     "add": [
+      "bac[0]",
+      "bac[1]"
+     ],
+     "on": "canh_duoi",
+     "from": "-z",
+     "by": "press"
+    },
+    {
+     "add": "nap_bac[0]",
+     "on": "canh_duoi",
+     "from": "+z"
+    },
+    {
+     "add": "nap_bac[1]",
+     "on": "canh_duoi",
+     "from": "-z"
+    },
+    {
+     "add": [
+      "servo_nang",
+      "nap_nang"
+     ],
+     "on": "canh_duoi",
+     "from": [
+      0.5736,
+      -0.8192,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Ráp khối cổ tay trên bàn",
+   "note": "Đút servo từ trên, mâm chúc xuống, đậy nắp.\nCắm 2 trục và thanh răng, siết vít trí M3 × 8, vít thanh răng M3 × 12.",
+   "moves": [
+    {
+     "add": [
+      "servo_co_tay",
+      "nap_co_tay"
+     ],
+     "on": "khoi",
+     "from": "+z"
+    },
+    {
+     "add": [
+      "truc",
+      "thanh_rang"
+     ],
+     "on": "khoi",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "Luồn cụm cổ tay lên cánh dưới",
+   "note": "Đẩy từ dưới lên qua 4 bạc, bắt khối đầu trục cho khỏi tuột.\nKéo tay lên xuống phải trơn.",
+   "moves": [
+    {
+     "add": "khoi",
+     "on": "canh_duoi",
+     "from": "-z"
+    },
+    {
+     "add": "khoi_tren",
+     "on": "truc",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "Lắp bánh răng nâng",
+   "note": "Kéo cụm lên hết, xoay servo nâng về góc 0.\nĐẩy bánh răng vào từ hông trái cho ăn răng, 4 vít M3 × 8.",
+   "moves": [
+    {
+     "add": "banh_nang",
+     "on": "canh_duoi",
+     "from": [
+      -0.5736,
+      0.8192,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Bắt cầu nối vào servo cổ tay",
+   "note": "4 vít M3 × 12 từ dưới lên.",
+   "moves": [
+    {
+     "add": "kep.cau",
+     "on": "servo_co_tay",
+     "from": "-z"
+    }
+   ]
+  },
+  {
+   "title": "Ráp hai ngàm lên thân kẹp",
+   "note": "Ép 4 bạc vào hai con trượt từ phía ngoài.\nLuồn 2 trục 130 mm, chụp hai gối, 4 vít M3 × 10.",
+   "moves": [
+    {
+     "add": "kep.servo",
+     "on": "kep.than",
+     "from": "+z"
+    },
+    {
+     "add": [
+      "kep.bac[0]",
+      "kep.bac[1]"
+     ],
+     "on": "kep.ham_a",
+     "from": [
+      0.5736,
+      -0.8192,
+      0
+     ],
+     "by": "press"
+    },
+    {
+     "add": [
+      "kep.bac[2]",
+      "kep.bac[3]"
+     ],
+     "on": "kep.ham_b",
+     "from": [
+      -0.5736,
+      0.8192,
+      0
+     ],
+     "by": "press"
+    },
+    {
+     "add": [
+      "kep.ham_a",
+      "kep.ham_b"
+     ],
+     "on": "kep.than",
+     "from": "-z"
+    },
+    {
+     "add": [
+      "kep.truc_a",
+      "kep.truc_b"
+     ],
+     "on": "kep.ham_a",
+     "from": [
+      0.5736,
+      -0.8192,
+      0
+     ]
+    },
+    {
+     "add": "kep.goi_a",
+     "on": "kep.than",
+     "from": [
+      0.5736,
+      -0.8192,
+      0
+     ]
+    },
+    {
+     "add": "kep.goi_b",
+     "on": "kep.than",
+     "from": [
+      -0.5736,
+      0.8192,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Lắp bánh răng kẹp",
+   "note": "Mở hai ngàm hết cỡ, chạm hai gối, để hai bên bằng nhau.\nĐẩy bánh răng từ dưới lên cho ăn răng, 4 vít M3 × 16.\nHai ngàm phải khép đều.",
+   "moves": [
+    {
+     "add": "kep.banh",
+     "on": "kep.servo",
+     "from": "-z"
+    }
+   ]
+  },
+  {
+   "title": "Gắn cảm biến lực và hai ngón",
+   "note": "Cảm biến: vít M3 × 20 từ lưng, mũi tên theo chiều bị đẩy.\nĐầu dưới cảm biến chỉ chạm đầu ngón cam, không chạm gì khác.\nNgón trơn: vít M3 × 25 và đai ốc.",
+   "moves": [
+    {
+     "add": "kep.can",
+     "on": "kep.ham_a",
+     "from": "-z"
+    },
+    {
+     "add": "kep.dau_ngon",
+     "on": "kep.can",
+     "from": "-z"
+    },
+    {
+     "add": "kep.ngon",
+     "on": "kep.ham_b",
+     "from": "-z"
+    }
+   ]
+  },
+  {
+   "title": "Treo bàn kẹp vào cầu nối",
+   "note": "4 vít M3 × 12 từ hai bên hông.\nChừa dây cổ tay vòng rộng, đủ xoay một vòng mỗi chiều.",
+   "moves": [
+    {
+     "add": "kep.than",
+     "on": "kep.cau",
+     "from": "-z"
+    }
+   ]
+  },
+  {
+   "title": "Đi dây servo",
+   "note": "Nối chuỗi 1, 2, 3, 4, 5, mỗi sợi 3 lõi, lõi nguồn từ 0,5 mm².\nCắt dài: bo tới vai 45 cm, vai tới khuỷu 75, khuỷu tới nâng 40, nâng tới cổ tay 35, cổ tay tới kẹp 45.\nChỗ khớp phải chừa vòng chùng, buộc dây rút ở hai bên khớp.\nQuay tay hết cỡ từng khớp, dây căng là phải nới.",
+   "wires": [
+    {
+     "color": [
+      "black",
+      "red",
+      "yellow"
+     ],
+     "d": "1.4 mm",
+     "ends": [
+      "attached",
+      "attached"
+     ],
+     "from": [
+      [
+       "-120 mm",
+       "-4 mm",
+       "26 mm"
+      ],
+      [
+       "-120 mm",
+       "4 mm",
+       "26 mm"
+      ]
+     ],
+     "to": [
+      [
+       "vai.servo",
+       "-28 mm",
+       "-4 mm",
+       "-33.6 mm"
+      ],
+      [
+       "vai.servo",
+       "-28 mm",
+       "4 mm",
+       "-33.6 mm"
+      ]
+     ]
+    },
+    {
+     "color": [
+      "black",
+      "red",
+      "yellow"
+     ],
+     "d": "1.4 mm",
+     "ends": [
+      "attached",
+      "attached"
+     ],
+     "from": [
+      [
+       "vai.servo",
+       "-10 mm",
+       "-4 mm",
+       "-33.6 mm"
+      ],
+      [
+       "vai.servo",
+       "-10 mm",
+       "4 mm",
+       "-33.6 mm"
+      ]
+     ],
+     "to": [
+      [
+       "khuyu.servo",
+       "-28 mm",
+       "-4 mm",
+       "-33.6 mm"
+      ],
+      [
+       "khuyu.servo",
+       "-28 mm",
+       "4 mm",
+       "-33.6 mm"
+      ]
+     ],
+     "via": [
+      [
+       "0 mm",
+       "0 mm",
+       "120 mm"
+      ],
+      [
+       "0 mm",
+       "0 mm",
+       "30 mm"
+      ],
+      [
+       "-90 mm",
+       "0 mm",
+       "26 mm"
+      ],
+      [
+       "-90 mm",
+       "-60 mm",
+       "150 mm"
+      ],
+      [
+       "40 mm",
+       "-70 mm",
+       "215 mm"
+      ]
+     ]
+    },
+    {
+     "color": [
+      "black",
+      "red",
+      "yellow"
+     ],
+     "d": "1.4 mm",
+     "ends": [
+      "attached",
+      "attached"
+     ],
+     "from": [
+      [
+       "khuyu.servo",
+       "-10 mm",
+       "-4 mm",
+       "-33.6 mm"
+      ],
+      [
+       "khuyu.servo",
+       "-10 mm",
+       "4 mm",
+       "-33.6 mm"
+      ]
+     ],
+     "to": [
+      [
+       "servo_nang",
+       "-28 mm",
+       "-4 mm",
+       "-33.6 mm"
+      ],
+      [
+       "servo_nang",
+       "-28 mm",
+       "4 mm",
+       "-33.6 mm"
+      ]
+     ]
+    },
+    {
+     "color": [
+      "black",
+      "red",
+      "yellow"
+     ],
+     "d": "1.4 mm",
+     "ends": [
+      "attached",
+      "attached"
+     ],
+     "from": [
+      [
+       "servo_nang",
+       "-10 mm",
+       "-4 mm",
+       "-33.6 mm"
+      ],
+      [
+       "servo_nang",
+       "-10 mm",
+       "4 mm",
+       "-33.6 mm"
+      ]
+     ],
+     "to": [
+      [
+       "servo_co_tay",
+       "-28 mm",
+       "-4 mm",
+       "-33.6 mm"
+      ],
+      [
+       "servo_co_tay",
+       "-28 mm",
+       "4 mm",
+       "-33.6 mm"
+      ]
+     ]
+    },
+    {
+     "color": [
+      "black",
+      "red",
+      "yellow"
+     ],
+     "d": "1.4 mm",
+     "ends": [
+      "attached",
+      "attached"
+     ],
+     "from": [
+      [
+       "servo_co_tay",
+       "-10 mm",
+       "-4 mm",
+       "-33.6 mm"
+      ],
+      [
+       "servo_co_tay",
+       "-10 mm",
+       "4 mm",
+       "-33.6 mm"
+      ]
+     ],
+     "to": [
+      [
+       "kep.servo",
+       "-28 mm",
+       "-4 mm",
+       "-33.6 mm"
+      ],
+      [
+       "kep.servo",
+       "-28 mm",
+       "4 mm",
+       "-33.6 mm"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Đi dây cảm biến và nút dừng",
+   "note": "HX711 dán trên thân kẹp, sát cảm biến.\nESP32 dán trên cánh dưới, nối HX711 bằng dây 4 lõi 90 cm.\nUSB của ESP32 dài 2 m, dây nút dừng 2 lõi 1,5 m.\nKhông chạy chung một bó với dây nguồn servo.",
+   "wires": [
+    {
+     "color": [
+      "red",
+      "black",
+      "green",
+      "white"
+     ],
+     "d": "1 mm",
+     "ends": [
+      "attached",
+      "solder"
+     ],
+     "from": [
+      [
+       "kep.can",
+       "-3.2 mm",
+       "-4 mm",
+       "-24 mm"
+      ],
+      [
+       "kep.can",
+       "-3.2 mm",
+       "4 mm",
+       "-24 mm"
+      ]
+     ],
+     "to": [
+      [
+       "canh_duoi",
+       "45 mm",
+       "-9 mm",
+       "29 mm"
+      ],
+      [
+       "canh_duoi",
+       "45 mm",
+       "9 mm",
+       "29 mm"
+      ]
+     ],
+     "via": [
+      [
+       "312 mm",
+       "60 mm",
+       "90 mm"
+      ],
+      [
+       "300 mm",
+       "75 mm",
+       "170 mm"
+      ],
+      [
+       "190 mm",
+       "90 mm",
+       "300 mm"
+      ],
+      [
+       "170 mm",
+       "60 mm",
+       "352 mm"
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

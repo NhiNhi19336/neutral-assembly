@@ -1,0 +1,12 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Trục thép 6 mm" {
+  param dai = 200 mm in 50..400 mm "Chiều dài"
+  bought
+  designation "Trục thép mài 6 mm, dài {dai:mm} mm"
+  material "1018 steel"
+  color "#d5d8db"
+  sketch ve on xy { tron = circle(d: 6 mm) }
+  than = extrude(ve, dai)
+  frame day = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+}

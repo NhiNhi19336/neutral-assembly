@@ -1,0 +1,11 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Đai ốc M5" {
+  bought
+  designation "Đai ốc M5 tự hãm"
+  material "Steel"
+  color "#8b8f94"
+  sketch oc_ve on xy { oc = ngon(sides: 6, across: 8 mm) - circle(d: 5 mm) }
+  oc = extrude(oc_ve, 4 mm)
+  frame mat = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+}

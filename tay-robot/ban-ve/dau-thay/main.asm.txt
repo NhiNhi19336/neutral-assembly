@@ -1,0 +1,13 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+assembly "Bốn đầu thay cho tay robot @_x" {
+  use ban_tay = assembly("dau_ban_tay.asm")
+  use khoan = assembly("dau_khoan.asm")
+  use neo = assembly("dau_neo.asm")
+  use hut = assembly("dau_hut.asm")
+  // Each tool hangs where the wrist would hold it, with the arm fully down over z = 0.
+  joint dat_ban_tay = fixed(world, ban_tay.noi.mam, same_way: true, offset_a: place(origin: [-157.5 mm, 0, 140 mm], z: [0, 0, 1], x: [1, 0, 0]))
+  joint dat_khoan = fixed(world, khoan.noi.mam, same_way: true, offset_a: place(origin: [-52.5 mm, 0, 140 mm], z: [0, 0, 1], x: [1, 0, 0]))
+  joint dat_neo = fixed(world, neo.noi.mam, same_way: true, offset_a: place(origin: [52.5 mm, 0, 140 mm], z: [0, 0, 1], x: [1, 0, 0]))
+  joint dat_hut = fixed(world, hut.noi.mam, same_way: true, offset_a: place(origin: [157.5 mm, 0, 140 mm], z: [0, 0, 1], x: [1, 0, 0]))
+}

@@ -1,0 +1,23 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Ngàm giữ mỏ neo" {
+  use noi = part("dau_noi.part")
+  material "PETG"
+  color "#efe9dd"
+  made by print(walls: 5, infill: 60)
+  // The flange that every tool shares: z = 0 meets the adapter.
+  sketch bich_ve on xy(-6 mm) { bich = circle(d: noi.bich) }
+  bich = extrude(bich_ve, 6 mm)
+  sketch khoi_ve on xy(-32 mm) { khoi = rect(30 mm, 28 mm, corner: 4 mm) }
+  khoi = extrude(khoi_ve, 28 mm)
+  oc_bich = hole(bich.top, at: [[21.92 mm, 21.92 mm], [-21.92 mm, 21.92 mm], [-21.92 mm, -21.92 mm], [19.09 mm, -24.43 mm]], d: 3.4 mm)
+  sketch ranh_ve on khoi.bottom { ranh = rect(20.4 mm, 12.4 mm) }
+  ranh = cut(ranh_ve, depth: 24 mm)
+  oc_neo = hole(khoi.back, at: [[0, -14 mm], [0, -25 mm]], d: 4.3 mm)
+  bo = fillet(edges(khoi.sides, bich.bottom), 4 mm)
+  frame print_bed = place(bich.top, at: [0, 0])
+  frame mat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame neo_o = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+  frame oc_o = place(origin: [0, 14 mm, -14 mm], z: [0, 1, 0], x: [1, 0, 0])
+  frame oc_o2 = place(origin: [0, 14 mm, -25 mm], z: [0, 1, 0], x: [1, 0, 0])
+}

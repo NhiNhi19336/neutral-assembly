@@ -1,0 +1,50 @@
+{
+ "title": "Ấn 30 N, cánh dưới (edited)",
+ "format": "5.160",
+ "target": 2,
+ "maxDeflection": "2 mm",
+ "body": "canh_duoi",
+ "inputs": [
+  "30 N * canh_duoi.dai"
+ ],
+ "partMaterial": "PETG",
+ "madeFor": {
+  "loads": "source=d19i4pms2166136261;axis=z;parts=2mboj,2,1 4h9r5,5,1 a62m4,1,0 ab5h1,1,0 alvid,2,1 bnppr,1,1 bratl,1,0 emxwa,4,2 f7qgw,1,0 g1r37,8,4 h430z,1,1 hglk9,2,0 i26s2,4,0 l9n7x,2,0 lu1ir,1,0 m8l0c,1,0 n92h1,1,0 nhu4s,2,0 q7p27,1,0 qid5v,1,0 rk9a0,1,0 thdpv,2,0 u2neu,2,1 wz03c,2,2 xr5ox,1,0 ysmeh,4,1;2mboj:contact=-26,158,-25.5,25.5 -42.3,29,-25.5,25.5 0,48,0,0;4h9r5:contact=-26,158,82.9,128.1 -42.3,29,-42.3,-8 0,48,11.6,36.4;alvid:contact=-26,158,29.8,38.3 -42.3,29,-4.2,4.2 0,48,0,27.5;bnppr:contact=-26,158,137,147 -42.3,29,-5,5 0,48,0,48;emxwa:contact=-26,158,143.6,143.6,149.5,149.5 -42.3,29,-23,17,-17,23 0,48,0,0,48,48;g1r37:contact=-26,158,140.5,140.5,140.5,140.5,152.5,152.5,152.5,152.5 -42.3,29,-26,-26,14,14,-14,-14,26,26 0,48,0,0,28.9,28.9,19,19,47.9,47.9;h430z:contact=-26,158,94.2,141.8 -42.3,29,-8,5 0,48,0.2,47.8;u2neu:contact=-26,158,29.4,38.6 -42.3,29,-4,4 0,48,0,0;wz03c:contact=-26,158,135,135,158,158 -42.3,29,-29,-29,29,29 0,48,0,48,0,48;ysmeh:contact=-26,158,78.5,132.5 -42.3,29,-42.3,-42.3 0,48,3,45;2mboj:material=PETG;30 N * canh_duoi.dai @ canh_duoi.dai:mm1:125 @ 30*canh_duoi.dai=3750;g1r37:layout=1820,106,135.8,0,-75.3,184,71.3,48;#=1gozi5q",
+  "touches": "0=1;0:2mboj=1;1=1;1:g1r37=1",
+  "strength": "formed=",
+  "answer": "source=d19i4pms2166136261;axis=z;solid=2368009091;strength=3078573088;up=[0,0,1];asked=631436054;seconds=26",
+  "edges": "be8gip=x -26~26 -26~158 middle min0:8.55 max1:-8.55|oc_khuyu hole [0,0,1] from [8.55,16.05,0] to [11.95,19.45,6] 0t7z-tlo9-314-tvj3-5bsm-@o5k3|oc_khuyu hole [0,0,1] from [-11.95,16.05,0] to [-8.55,19.45,6] 0t7z-l2vp-314-bo9c-g9zj-@lryy"
+ },
+ "partBox": [
+  [-26,-42.3,0],
+  [158,29,48]
+ ],
+ "partUp": [0,0,1],
+ "down": [0,0,-1],
+ "loadDuration": "60 s",
+ "clamps": [
+  {
+   "name": "Cổ khuỷu",
+   "faces": [
+    "dau flat [0,0,-1] from [-26,-42.3,0] to [158,29,0] 0t7z-lpm3-65-@j7ix"
+   ],
+   "between": {
+    "x": ["-26 mm","26 mm"]
+   }
+  }
+ ],
+ "forces": [
+  {
+   "name": "Bàn kẹp ấn",
+   "faces": [
+    "bac_duoi hole [0,0,1] from [140.45,13.95,0] to [152.55,26.05,19.2] 0t7z-o4ff-314-nz16-@c0vm",
+    "bac_duoi hole [0,0,1] from [140.45,-26.05,0] to [152.55,-13.95,19.2] 0t7z-m3x4-314-996r-@d91l"
+   ],
+   "force": [0,0,"-73.549875 N"]
+  }
+ ],
+ "original": {
+  "mark": 1625881170,
+  "setup": "{\"title\":\"Ấn 30 N, cánh dưới\",\"target\":2,\"maxDeflection_mm\":2,\"partBox\":[[-26,-42.3,0],[158,29,48]],\"partUp\":[0,0,1],\"down\":[0,0,-1],\"clamps\":[{\"name\":\"Cổ khuỷu\",\"faces\":[\"dau flat [0,0,-1] from [-26,-42.3,0] to [158,29,0] 0t7z-lpm3-65-@j7ix\"],\"between\":{\"x\":[-26,26]}}],\"forces\":[{\"name\":\"Bàn kẹp ấn\",\"faces\":[\"bac_duoi hole [0,0,1] from [140.45,13.95,0] to [152.55,26.05,19.2] 0t7z-o4ff-314-nz16-@c0vm\",\"bac_duoi hole [0,0,1] from [140.45,-26.05,0] to [152.55,-13.95,19.2] 0t7z-m3x4-314-996r-@d91l\"],\"newtons\":[0,0,-30]}],\"madeFor\":{\"loads\":\"source=d1vnira52166136261;axis=z;parts=2mboj,2,1 4h9r5,5,1 a62m4,1,0 ab5h1,1,0 bnppr,1,1 emxwa,4,2 f7qgw,1,0 g1r37,8,4 h430z,1,1 hglk9,2,0 i26s2,4,0 l9n7x,2,0 lu1ir,1,0 m8l0c,1,0 n92h1,1,0 nhu4s,2,0 q7p27,1,0 qid5v,1,0 rk9a0,1,0 thdpv,2,0 wz03c,2,2 xr5ox,1,0 ysmeh,4,1;2mboj:contact=-26,158,-25.5,25.5 -42.3,29,-25.5,25.5 0,48,0,0;4h9r5:contact=-26,158,82.9,128.1 -42.3,29,-42.3,-8 0,48,11.6,36.4;bnppr:contact=-26,158,137,147 -42.3,29,-5,5 0,48,0,48;emxwa:contact=-26,158,143.6,143.6,149.5,149.5 -42.3,29,-23,17,-17,23 0,48,0,0,48,48;g1r37:contact=-26,158,140.5,140.5,140.5,140.5,152.5,152.5,152.5,152.5 -42.3,29,-26,-26,14,14,-14,-14,26,26 0,48,0,0,28.9,28.9,19,19,47.9,47.9;h430z:contact=-26,158,94.2,141.8 -42.3,29,-8,5 0,48,0.2,47.8;wz03c:contact=-26,158,135,135,158,158 -42.3,29,-29,-29,29,29 0,48,0,48,0,48;ysmeh:contact=-26,158,78.5,132.5 -42.3,29,-42.3,-42.3 0,48,3,45;2mboj:material=PETG;30 N * canh_duoi.dai @ canh_duoi.dai:mm1:125 @ 30*canh_duoi.dai=3750;g1r37:layout=1820,106,135.8,0,-75.3,184,71.3,48;#=8qafmi\",\"touches\":\"0=1;0:2mboj=1;1=1;1:g1r37=1\",\"edges\":\"be8gip=x -26~26 -26~158 middle min0:8.55 max1:-8.55|oc_khuyu hole [0,0,1] from [8.55,16.05,0] to [11.95,19.45,6] 0t7z-tlo9-314-tvj3-5bsm-@o5k3|oc_khuyu hole [0,0,1] from [-11.95,16.05,0] to [-8.55,19.45,6] 0t7z-l2vp-314-bo9c-g9zj-@lryy\"},\"format\":\"5.160\"}"
+ }
+}

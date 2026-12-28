@@ -1,0 +1,16 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Cảm biến lực TAL221 500 g" {
+  bought
+  designation "Cảm biến lực dạng thanh 500 g, 47 × 12 × 6 mm (TAL221)"
+  mass 9 g
+  color "#c3c8cc"
+  // rough: hole spacing isn't on the seller's page, so the parts that bolt to it have slots.
+  sketch ve on yz(-3 mm) { thanh = rect(12 mm, 47 mm, center: [0, -23.5 mm]) }
+  thanh = extrude(ve, 6 mm)
+  lo = hole(thanh.right, at: [[0, -5 mm], [0, -12 mm], [0, -35 mm], [0, -42 mm]], d: 2.9 mm)
+  sketch khoet_ve on xz { khoet = slot(from: [0, -20 mm], to: [0, -27 mm], width: 3.6 mm) }
+  khoet = cut(khoet_ve)
+  frame lung = place(origin: [3 mm, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame bung = place(origin: [-3 mm, 0, 0], z: [-1, 0, 0], x: [0, 1, 0])
+}

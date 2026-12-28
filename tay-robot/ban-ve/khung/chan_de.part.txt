@@ -1,0 +1,23 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Chân đế" {
+  material "PETG"
+  color "#efe9dd"
+  made by print(walls: 4, infill: 20)
+  param cao = 192 mm in 150..240 mm "Chiều cao chân"
+  sketch de_ve on xy { de = rect(140 mm, 140 mm, corner: 40 mm) }
+  de = extrude(de_ve, 8 mm)
+  sketch tru_ve on xy { tru = circle(d: 72 mm) + rect(68 mm, 54 mm, center: [-12 mm, 0], corner: 5 mm) }
+  tru = extrude(tru_ve, cao)
+  // The shoulder servo and its cover hang inside this well.
+  sketch gieng_ve on tru.top { gieng = rect(55.6 mm, 43.6 mm, center: [-12.5 mm, 0], corner: 4 mm) }
+  gieng = cut(gieng_ve)
+  // Cables leave at the back, near the table.
+  sketch day_ve on yz(-20 mm) { cua = slot(from: [0, 20 mm], to: [0, 32 mm], width: 16 mm) }
+  cua_day = cut(day_ve, depth: 40 mm)
+  bo_chan = fillet(edges(de.top, tru, concave), 5 mm)
+  oc_ban = hole(de.top, at: grid(center: [0, 0], count: [2, 2], step: [100 mm, 100 mm]), d: 5.5 mm)
+  oc_dau = hole(tru.top, at: [[29.13 mm, 10.6 mm], [29.13 mm, -10.6 mm], [10.6 mm, 29.13 mm], [10.6 mm, -29.13 mm], [-13.1 mm, 28.1 mm], [-13.1 mm, -28.1 mm]], d: 4 mm, depth: 7 mm)
+  frame dinh = place(tru.top, at: [0, 0])
+  frame print_bed = place(de.bottom, at: [0, 0])
+}

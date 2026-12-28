@@ -1,0 +1,38 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Thân bàn kẹp" {
+  use servo = part("servo.part")
+  material "PETG"
+  color "#2f7376"
+  made by print(walls: 4, infill: 30)
+  param khe = 0.2 mm in 0..0.5 mm "Hở mỗi bên quanh servo"
+  let y_o = servo.rong / 2 + khe
+  let x_sau = servo.mep - servo.dai - khe
+  let x_truoc = servo.mep + khe
+  let hong = servo.cao + 0.3 mm
+  // z = 0 is the plate's underside, where the jaws slide.
+  sketch tam_ve on xy { tam = rect(134 mm, 72 mm, corner: 16 mm) }
+  tam = extrude(tam_ve, 5 mm)
+  sketch hop_ve on xy { hop = rect(54 mm, 42 mm, center: [-12.5 mm, 0], corner: 4 mm) }
+  hop = extrude(hop_ve, hong + 4 mm)
+  sketch hoc_ve on hop.top { hoc = rect(x_truoc - x_sau, 2 * y_o, center: [(x_truoc + x_sau) / 2, 0]) }
+  hoc = cut(hoc_ve, depth: hong)
+  sketch nhan_ve on xy(10 mm) { nhan = rect(22.5 mm, 18.5 mm, center: [-20.25 mm, 0]) }
+  nhan = cut(nhan_ve, depth: 8 mm)
+  sketch mam_ve on xy(10 mm) { mam = circle(d: 22.5 mm) }
+  mam = cut(mam_ve, depth: 30 mm)
+  oc_sau = hole(hop.back, at: [[28 mm, hong - 3 mm], [-5 mm, hong - 3 mm]], d: 4 mm, depth: 6.5 mm)
+  oc_truoc = hole(hop.front, at: [[-28 mm, hong - 3 mm], [5 mm, hong - 3 mm]], d: 4 mm, depth: 6.5 mm)
+  oc_goi = hole(tam.bottom, at: [[62.2 mm, 17 mm], [62.2 mm, -17 mm], [-62.2 mm, 17 mm], [-62.2 mm, -17 mm]], d: 3.4 mm)
+  bo = fillet(edges(tam.top, hop, concave), 3 mm)
+  frame print_bed = place(tam.bottom, at: [0, 0])
+  frame dinh = place(origin: [0, 0, hong + 4 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame servo_o = place(origin: [0, 0, 4 mm], z: [0, 0, -1], x: [1, 0, 0])
+  frame banh_o = place(origin: [0, 0, 4 mm - servo.horn_cao], z: [0, 0, -1], x: [1, 0, 0])
+  frame goi_a = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+  frame goi_b = place(origin: [0, 0, 0], z: [0, 0, -1], x: [-1, 0, 0])
+  frame truc_a = place(origin: [-65 mm, 28 mm, -10 mm], z: [1, 0, 0], x: [0, 1, 0])
+  frame truc_b = place(origin: [-65 mm, -28 mm, -10 mm], z: [1, 0, 0], x: [0, 1, 0])
+  frame ham_a = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame ham_b = place(origin: [0, 0, 0], z: [-1, 0, 0], x: [0, -1, 0])
+}

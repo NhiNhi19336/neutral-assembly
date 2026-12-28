@@ -1,0 +1,15 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+assembly "Cụm khớp quay" {
+  use dau = part("dau_khop.part")
+  use bi_duoi = part("vong_bi.part")
+  use bi_tren = part("vong_bi.part")
+  use dem = part("vong_dem.part")
+  use servo = part("servo.part")
+  use nap = part("nap_servo.part")
+  joint j_bi_duoi = fixed(dau.bi_duoi, bi_duoi.day)
+  joint j_dem = fixed(dau.dem, dem.day)
+  joint j_bi_tren = fixed(dau.bi_tren, bi_tren.day)
+  joint j_servo = fixed(dau.servo_o, servo.than_tren, same_way: true)
+  joint j_nap = fixed(dau.nap_o, nap.ap)
+}

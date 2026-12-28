@@ -1,0 +1,14 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+assembly "Đầu giác hút" {
+  use noi = part("dau_noi.part")
+  use vo = part("vo_hut.part")
+  use than = part("than_hut.part")
+  use giac = part("giac_hut.part")
+  use oc = part("dai_oc_m14.part")
+  joint j_vo = fixed(noi.dau_o, vo.mat)
+  joint j_than = fixed(vo.than_o, than.vai)
+  joint j_oc = fixed(than.oc_o, oc.day)
+  // The spring lets the cup give by up to 15 mm, so the arm need not land exactly.
+  joint nhun = prismatic(than.truot, giac.co, limit: 0..15 mm, same_way: true)
+}

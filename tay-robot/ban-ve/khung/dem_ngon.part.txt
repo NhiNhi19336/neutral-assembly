@@ -1,0 +1,16 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Đầu ngón gắn cảm biến" {
+  material "PETG"
+  color "#e08a3c"
+  made by print(walls: 4, infill: 60)
+  // The pad's back rests on the free end of the force sensor.
+  sketch ve on yz(-6.1 mm) { dem = rect(18 mm, 22 mm, center: [0, -41 mm], corner: 3 mm) }
+  dem = extrude(ve, 6 mm)
+  sketch khe_ve on yz(0) { khe = slot(from: [0, -34.5 mm], to: [0, -43 mm], width: 3.4 mm) }
+  khe = cut(khe_ve)
+  sketch chim_ve on dem.left { chim = slot(from: [0, -34.5 mm], to: [0, -43 mm], width: 6.6 mm) }
+  chim = cut(chim_ve, depth: 3.4 mm)
+  frame lung = place(origin: [-0.1 mm, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame print_bed = place(dem.end, at: [0, 0])
+}

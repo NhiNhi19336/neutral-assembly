@@ -1,0 +1,17 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Thân lò xo giác hút" {
+  bought
+  designation "Tay giác hút có lò xo, thân M14, hành trình 20 mm, kèm 2 đai ốc"
+  mass 40 g
+  color "#c9ccd1"
+  // z = 0 is under the printed floor.
+  // rough: a common shape; measure yours before printing.
+  sketch than_ve on xy(-22 mm) { than = circle(d: 14 mm) - circle(d: 8.4 mm) }
+  than = extrude(than_ve, 50 mm)
+  sketch oc_ve on xy(-6 mm) { oc = ngon(sides: 6, across: 19 mm) - circle(d: 12 mm) }
+  oc = extrude(oc_ve, 6 mm)
+  frame oc_o = place(origin: [0, 0, 8 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame vai = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame truot = place(origin: [0, 0, -39 mm], z: [0, 0, 1], x: [1, 0, 0])
+}

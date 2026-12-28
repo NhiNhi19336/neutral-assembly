@@ -15,6 +15,7 @@ This is a simulation: no motors, no camera, simulated gripper sensors, assumed s
 | `khung.html`, `tao-trang.js` | sinh `tay.html` / generate `tay.html` |
 | `kiem.test.js` | bài thử / tests |
 | `that/` | nối não với servo thật cỡ nửa: mã, dây, cân chỉnh; chưa ai ráp / connecting to real half-size servos: code, wiring, calibration; not built yet |
+| `ban-ve/` | bản vẽ khung và bốn đầu thay, chưa ai ráp; **giấy phép riêng CC BY-NC 4.0** / drawings of the frame and four tools, not built yet; **own licence, CC BY-NC 4.0** |
 
 ```
 node lenh.js chay tay-robot/tay.lenh thu 0.3 0.2          # 0 = với tới / reachable

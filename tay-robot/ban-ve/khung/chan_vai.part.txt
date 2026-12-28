@@ -1,0 +1,35 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Vấu chặn vai" {
+  material "PETG"
+  color "#e08a3c"
+  made by print(walls: 5, infill: 100)
+  // z = 0 sits on the shoulder head's flange. The saddle hugs the neck and shares two of the flange screws.
+  param cao = 42 mm in 36..42 mm "Chiều cao"
+  // why: 9 mm stops the pin at 168 degrees, just past the 165 degrees that the software allows.
+  param rong_vau = 9 mm in 6..14 mm "Bề ngang vấu"
+  sketch chan_ve on xy {
+    vanh = circle(d: 72 mm) - circle(d: 52.8 mm)
+    quat = polygon([[0, 0], [-23 mm, 86 mm], [-90 mm, 86 mm], [-90 mm, -86 mm], [-23 mm, -86 mm]])
+    chan = vanh & quat
+  }
+  chan = extrude(chan_ve, 5 mm)
+  // why: the lower wall stays under the pin's tip, and the upper one inside the pin's path.
+  sketch vo_ve on xy {
+    vong = circle(d: 72 mm) - circle(d: 52.8 mm)
+    goc = polygon([[0, 0], [-60 mm, 96 mm], [-60 mm, -96 mm]])
+    vo = vong & goc
+  }
+  vo = extrude(vo_ve, 26 mm)
+  sketch tren_ve on xy {
+    vong_tren = circle(d: 61.5 mm) - circle(d: 52.8 mm)
+    goc_tren = polygon([[0, 0], [-60 mm, 96 mm], [-60 mm, -96 mm]])
+    tren = vong_tren & goc_tren
+  }
+  tren = extrude(tren_ve, cao)
+  sketch vau_ve on xy { vau = rect(8.5 mm, rong_vau, center: [-34.25 mm, 0], corner: 1 mm) }
+  vau = extrude(vau_ve, cao)
+  oc = hole(chan.top, at: [[-13.1 mm, 28.1 mm], [-13.1 mm, -28.1 mm]], d: 3.4 mm)
+  frame print_bed = place(chan.bottom, at: [0, 0])
+  frame day = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+}

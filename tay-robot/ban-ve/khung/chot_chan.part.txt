@@ -1,0 +1,17 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Bu lông chặn M5" {
+  param dai = 50 mm in 30..60 mm "Chiều dài thân"
+  param day_nhua = 28.5 mm in 15..40 mm "Bề dày nhựa dưới đầu bu lông"
+  bought
+  designation "Bu lông M5 × {dai:mm} đầu trụ"
+  material "Steel"
+  color "#8b8f94"
+  // z = 0 is under the head; the shank points down.
+  sketch dau_ve on xy { dau = circle(d: 8.5 mm) }
+  dau = extrude(dau_ve, 5 mm)
+  sketch than_ve on xy(-dai) { than = circle(d: 5 mm) }
+  than = extrude(than_ve, dai + 1 mm)
+  frame oc_o = place(origin: [0, 0, -day_nhua], z: [0, 0, -1], x: [1, 0, 0])
+  frame dau_o = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+}

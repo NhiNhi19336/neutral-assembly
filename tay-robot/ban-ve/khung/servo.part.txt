@@ -1,0 +1,34 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Servo ST3215" {
+  // why: every pocket in the frame reads these sizes, so measure your own servo and change them here only.
+  param dai = 45.23 mm in 40..50 mm "Thân dài"
+  param rong = 24.73 mm in 20..30 mm "Thân rộng"
+  param cao = 32 mm in 28..36 mm "Thân cao, không kể gờ"
+  param mep = 10.11 mm in 8..14 mm "Từ trục ra đến đầu thân gần"
+  param horn_d = 19.95 mm in 15..25 mm "Đường kính mâm"
+  // rough: not on any published page found; measure from the case top to the face of the disc.
+  param horn_cao = 2 mm in 0..6 mm "Mâm nhô trên mặt thân (đo lại)"
+  param vong_vit = 14 mm in 10..18 mm "Vòng 4 vít M3 của mâm"
+  bought
+  designation "Servo ST3215 hoặc STS3215, bản 12 V, kèm mâm 25T và ốc giữa"
+  mass 55 g
+  color "#3a3d42"
+  sketch than_ve on xy(-cao) { than = rect(dai, rong, center: [mep - dai / 2, 0], corner: 1.5 mm) }
+  than = extrude(than_ve, cao)
+  // rough: the lower step around the shaft and the label boss are read off photos.
+  sketch bac_ve on than.top { bac = rect(mep + 12 mm, rong + 2 mm, center: [(mep - 12 mm) / 2 + 0.5 mm, 0]) }
+  bac = cut(bac_ve, depth: 3 mm)
+  sketch nhan_ve on xy { nhan = rect(16 mm, 16 mm, center: [-22 mm, 0], corner: 1 mm) }
+  nhan = extrude(nhan_ve, 1.5 mm)
+  sketch day_ve on than.bottom { day = circle(d: 12 mm) }
+  day = extrude(day_ve, 1.5 mm)
+  sketch mam_ve on xy(horn_cao - 4.5 mm) { mam = circle(d: horn_d) }
+  mam = extrude(mam_ve, 4.5 mm)
+  sketch truc_ve on xy(-3.2 mm) { truc = circle(d: 9 mm) }
+  truc = extrude(truc_ve, 2 mm)
+  sketch lo_ve on mam.end { lo = repeat(circle(d: 2.5 mm), at: ring(center: [0, 0], d: vong_vit, count: 4, start: 45 deg)) }
+  lo = cut(lo_ve, depth: 4 mm)
+  frame than_tren = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame mat_mam = place(origin: [0, 0, horn_cao], z: [0, 0, 1], x: [1, 0, 0])
+}

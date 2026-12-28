@@ -1,0 +1,298 @@
+{
+ "title": "Build it",
+ "about": "In, mua, ráp. © 2026 Lê Nguyễn Tuệ Nhi, CC BY-NC 4.0: dùng thử được, kiếm tiền phải hỏi mua phép",
+ "show": "build",
+ "format": "4.160",
+ "buy": [
+  {
+   "name": "Đai ốc cấy nhiệt M3, ngoài 4,6 mm",
+   "count": 26
+  },
+  {
+   "name": "Vít M3 × 8 đầu trụ",
+   "count": 28
+  },
+  {
+   "name": "Vít M3 × 10 đầu trụ",
+   "count": 20
+  },
+  {
+   "name": "Vít M3 × 6 đầu trụ",
+   "count": 2
+  },
+  {
+   "name": "Dây gân PE bện 0,5 mm",
+   "note": "Loại dây câu bện 30 kg",
+   "count": 1
+  },
+  {
+   "name": "Dây thun tròn 1 mm",
+   "count": 1
+  },
+  {
+   "name": "Bơm hút chân không mini 12 V",
+   "count": 1
+  },
+  {
+   "name": "Van khí 3 cửa 12 V và ống khí 4 mm",
+   "count": 1
+  }
+ ],
+ "steps": [
+  {
+   "title": "Cấy đai ốc vào đầu nối chung",
+   "note": "4 cái M3 mỗi đầu nối. Mỗi đầu thay dùng một đầu nối riêng.\nĐầu nối bắt vào mâm servo cổ tay bằng 4 vít M3 × 8, từ dưới lên."
+  },
+  {
+   "title": "Đầu bàn tay: ráp từng ngón",
+   "note": "Làm năm ngón giống nhau: lồng đốt đầu vào đốt gốc, đóng chốt 14 mm.\nNgón phải gập duỗi trơn, kẹt thì giũa nhẹ lưỡi khớp.",
+   "moves": [
+    {
+     "add": "ban_tay.dau0",
+     "on": "ban_tay.goc0",
+     "from": "-z"
+    },
+    {
+     "add": "ban_tay.dau1",
+     "on": "ban_tay.goc1",
+     "from": "-z"
+    },
+    {
+     "add": "ban_tay.dau2",
+     "on": "ban_tay.goc2",
+     "from": "-z"
+    },
+    {
+     "add": "ban_tay.dau3",
+     "on": "ban_tay.goc3",
+     "from": "-z"
+    },
+    {
+     "add": "ban_tay.dau4",
+     "on": "ban_tay.goc4",
+     "from": "-z"
+    },
+    {
+     "add": [
+      "ban_tay.chot0"
+     ],
+     "on": "ban_tay.dau0",
+     "from": "-x"
+    },
+    {
+     "add": [
+      "ban_tay.chot1"
+     ],
+     "on": "ban_tay.dau1",
+     "from": "-x"
+    },
+    {
+     "add": [
+      "ban_tay.chot2"
+     ],
+     "on": "ban_tay.dau2",
+     "from": "-x"
+    },
+    {
+     "add": [
+      "ban_tay.chot3"
+     ],
+     "on": "ban_tay.dau3",
+     "from": "-x"
+    },
+    {
+     "add": [
+      "ban_tay.chot4"
+     ],
+     "on": "ban_tay.dau4",
+     "from": "-x"
+    }
+   ]
+  },
+  {
+   "title": "Đầu bàn tay: lắp servo và cuộn dây",
+   "note": "Đặt servo số 5, xoay về giữa rồi bắt cuộn cam.\nLuồn 5 sợi gân qua 5 lỗ phía lòng, buộc vào cuộn.",
+   "moves": [
+    {
+     "add": [
+      "ban_tay.servo",
+      "ban_tay.cuon"
+     ],
+     "on": "ban_tay.long",
+     "from": "-y"
+    }
+   ]
+  },
+  {
+   "title": "Đầu bàn tay: gắn ngón",
+   "note": "Chốt dài 70 mm cho bốn ngón, chốt 22 mm cho ngón cái.\nLưng ngón xỏ thun 1 mm để tự duỗi, lòng ngón xỏ gân.\nChỉnh gân cho năm ngón chạm cùng lúc rồi mới đậy nắp.",
+   "moves": [
+    {
+     "add": [
+      "ban_tay.goc0",
+      "ban_tay.goc1",
+      "ban_tay.goc2",
+      "ban_tay.goc3"
+     ],
+     "on": "ban_tay.long",
+     "from": "-z"
+    },
+    {
+     "add": "ban_tay.truc_dai",
+     "on": "ban_tay.long",
+     "from": "-x"
+    },
+    {
+     "add": "ban_tay.goc4",
+     "on": "ban_tay.long",
+     "from": "-z"
+    },
+    {
+     "add": "ban_tay.truc_cai",
+     "on": "ban_tay.long",
+     "from": "-x"
+    },
+    {
+     "add": "ban_tay.nap",
+     "on": "ban_tay.long",
+     "from": "-y"
+    }
+   ]
+  },
+  {
+   "title": "Đầu khoan: lắp động cơ",
+   "note": "Thả động cơ từ trên, bắt 2 vít M3 × 6 từ dưới.\nĐiện động cơ phải đi qua rơ le của nút dừng khẩn và cửa rào.",
+   "moves": [
+    {
+     "on": "ban_tay.long",
+     "add": "khoan.vo",
+     "from": "-z"
+    },
+    {
+     "add": "khoan.dc",
+     "on": "khoan.vo",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "Đầu khoan: mâm cặp và ống che",
+   "note": "Rút điện trước khi đụng mũi khoan, lần nào cũng vậy.\nỐng che phải tự rơi xuống trùm quá mũi. Kẹt thì đừng chạy.\nKẹp chặt vật khoan xuống bàn, không giữ bằng tay.",
+   "moves": [
+    {
+     "add": "khoan.mam",
+     "on": "khoan.dc",
+     "from": "-z"
+    },
+    {
+     "add": "khoan.che",
+     "on": "khoan.vo",
+     "from": "-z"
+    },
+    {
+     "add": "khoan.vit[0]",
+     "on": "khoan.vo",
+     "from": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "add": "khoan.vit[1]",
+     "on": "khoan.vo",
+     "from": [
+      -0.5,
+      0.866,
+      0
+     ]
+    },
+    {
+     "add": "khoan.vit[2]",
+     "on": "khoan.vo",
+     "from": [
+      -0.5,
+      -0.866,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Đầu mỏ neo",
+   "note": "Cắm mỏ neo vào ngàm, 2 bu lông M4 × 35.\nChỉ xách đồ nhẹ hơn 240 g vì tay cỡ nửa yếu, dù móc ước tính chịu hơn nhiều.",
+   "moves": [
+    {
+     "on": "ban_tay.long",
+     "add": "neo.bich",
+     "from": "-z"
+    },
+    {
+     "add": "neo.neo",
+     "on": "neo.bich",
+     "from": "-z"
+    },
+    {
+     "add": [
+      "neo.oc1",
+      "neo.oc2"
+     ],
+     "on": "neo.bich",
+     "from": "+y"
+    }
+   ]
+  },
+  {
+   "title": "Đầu giác hút",
+   "note": "Siết thân lò xo bằng 2 đai ốc. Ống khí 4 mm ra qua cửa hông.\nBơm hút 12 V và van để ở chân đế. Mất điện là rơi đồ, đừng hút đồ dễ vỡ hay đồ độc.",
+   "moves": [
+    {
+     "on": "ban_tay.long",
+     "add": "hut.vo",
+     "from": "-z"
+    },
+    {
+     "add": "hut.oc",
+     "on": "hut.vo",
+     "from": "+z"
+    },
+    {
+     "add": "hut.than",
+     "on": "hut.vo",
+     "from": "-z"
+    },
+    {
+     "add": "hut.giac",
+     "on": "hut.than",
+     "from": "-z"
+    }
+   ]
+  },
+  {
+   "title": "Bắt đầu thay vào đầu nối",
+   "note": "4 vít M3 × 10. Lỗ thứ tư lệch nên chỉ vào một chiều.\nTắt điện trước khi thay đầu.",
+   "moves": [
+    {
+     "add": "ban_tay.noi",
+     "on": "ban_tay.long",
+     "from": "+z"
+    },
+    {
+     "add": "khoan.noi",
+     "on": "khoan.vo",
+     "from": "+z"
+    },
+    {
+     "add": "neo.noi",
+     "on": "neo.bich",
+     "from": "+z"
+    },
+    {
+     "add": "hut.noi",
+     "on": "hut.vo",
+     "from": "+z"
+    }
+   ]
+  }
+ ]
+}

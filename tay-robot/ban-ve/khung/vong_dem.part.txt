@@ -1,0 +1,11 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Vòng đệm giữa hai bi" {
+  material "PETG"
+  color "#e08a3c"
+  made by print(walls: 4, infill: 100)
+  sketch ve on xy { vanh = circle(d: 41.7 mm) - circle(d: 37 mm) }
+  vanh = extrude(ve, 21 mm)
+  frame day = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+  frame print_bed = place(vanh.start, at: [0, 0])
+}

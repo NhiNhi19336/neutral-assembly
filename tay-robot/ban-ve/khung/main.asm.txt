@@ -1,0 +1,64 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+assembly "Tay robot gắp đặt cỡ nửa" {
+  use chan = part("chan_de.part")
+  use vai = assembly("cum_khop.asm")
+  use co_vai = part("co_quay.part")
+  use canh_tren = part("canh_tren.part")
+  use khuyu = assembly("cum_khop.asm")
+  use co_khuyu = part("co_quay.part")
+  use canh_duoi = part("canh_duoi.part")
+  use servo_nang = part("servo.part")
+  use nap_nang = part("nap_servo.part")
+  use banh_nang = part("banh_rang_z.part")
+  use bac = part("bac_truot.part", copies: 4)
+  use nap_bac = part("nap_bac.part", copies: 2)
+  use khoi = part("khoi_co_tay.part")
+  use truc = part("truc.part", copies: 2)
+  use thanh_rang = part("thanh_rang_z.part")
+  use khoi_tren = part("khoi_tren.part")
+  use servo_co_tay = part("servo.part")
+  use nap_co_tay = part("nap_servo.part")
+  use kep = assembly("ban_kep.asm")
+
+  use chan_vai = part("chan_vai.part")
+  use chot_vai = part("chot_chan.part", dai: 50 mm, day_nhua: 28.5 mm)
+  use chot_khuyu = part("chot_chan.part", dai: 35 mm, day_nhua: 22.5 mm)
+
+  use oc_vai = part("dai_oc_m5.part")
+  use oc_khuyu = part("dai_oc_m5.part")
+
+  joint j_vai = fixed(chan.dinh, vai.dau.bich_duoi)
+  // why: steel pins meet stops 3 degrees past these two limits. The controller uses the same limits, so the pins only work if it fails.
+  joint goc_vai = revolute(vai.dau.truc, co_vai.truc, limit: -165..165 deg, at: -25 deg)
+  joint j_canh_tren = fixed(co_vai.mat_canh, canh_tren.goc)
+  joint j_chan_vai = fixed(vai.dau.bich_tren, chan_vai.day)
+  joint j_chot_vai = fixed(canh_tren.chot_o, chot_vai.dau_o)
+  joint j_oc_vai = fixed(chot_vai.oc_o, oc_vai.mat)
+  joint j_khuyu = fixed(canh_tren.khuyu, khuyu.dau.bich_tren)
+  joint goc_khuyu = revolute(khuyu.dau.truc, co_khuyu.truc, limit: -125..125 deg, at: 60 deg)
+  joint j_canh_duoi = fixed(co_khuyu.mat_canh, canh_duoi.goc)
+
+  joint j_chot_khuyu = fixed(canh_duoi.chot_o, chot_khuyu.dau_o)
+
+  joint j_oc_khuyu = fixed(chot_khuyu.oc_o, oc_khuyu.mat)
+  joint j_servo_nang = fixed(canh_duoi.servo_o, servo_nang.than_tren, same_way: true)
+  joint j_nap_nang = fixed(canh_duoi.nap_o, nap_nang.ap)
+  joint j_bac0 = fixed(canh_duoi.bac_o_duoi, bac[0].day)
+  joint j_bac1 = fixed(canh_duoi.bac_o_duoi2, bac[1].day)
+  joint j_bac2 = fixed(canh_duoi.bac_o_tren, bac[2].day)
+  joint j_bac3 = fixed(canh_duoi.bac_o_tren2, bac[3].day)
+  joint j_nap0 = fixed(canh_duoi.nap_tren, nap_bac[0].ap)
+  joint j_nap1 = fixed(canh_duoi.nap_duoi, nap_bac[1].ap)
+
+  // 0 is fully up, 120 is fully down.
+  joint ha = prismatic(canh_duoi.truot, khoi.dinh, limit: 0..120 mm, at: 60 mm)
+  joint quay_nang = revolute(canh_duoi.banh_o, banh_nang.day, follows: ha, per_turn: 40 * pi * 1 mm, at: 60 mm * 360 deg / (40 * pi * 1 mm))
+  joint j_truc0 = fixed(khoi.truc_o, truc[0].day)
+  joint j_truc1 = fixed(khoi.truc_o2, truc[1].day)
+  joint j_thanh = fixed(khoi.rang_o, thanh_rang.day)
+  joint j_khoi_tren = fixed(khoi.tren_o, khoi_tren.day)
+  joint j_servo_ct = fixed(khoi.servo_o, servo_co_tay.than_tren, same_way: true)
+  joint j_nap_ct = fixed(khoi.nap_o, nap_co_tay.ap)
+  joint goc_co_tay = revolute(khoi.mam_o, kep.cau.mam, limit: -360..360 deg, at: 90 deg)
+}

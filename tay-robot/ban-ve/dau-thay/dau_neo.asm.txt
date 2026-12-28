@@ -1,0 +1,13 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+assembly "Đầu mỏ neo" {
+  use noi = part("dau_noi.part")
+  use bich = part("bich_neo.part")
+  use neo = part("mo_neo.part")
+  use oc1 = part("bu_long_m4.part")
+  use oc2 = part("bu_long_m4.part")
+  joint j_bich = fixed(noi.dau_o, bich.mat)
+  joint j_neo = fixed(bich.neo_o, neo.dau)
+  joint j_oc1 = fixed(bich.oc_o, oc1.goc)
+  joint j_oc2 = fixed(bich.oc_o2, oc2.goc)
+}

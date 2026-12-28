@@ -1,0 +1,37 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Con trượt ngàm" {
+  material "PETG"
+  color "#efe9dd"
+  made by print(walls: 5, infill: 80)
+  param bac_d = 12.1 mm in 12..12.4 mm "Lỗ lắp bạc LM6UU"
+  let p = pi * 1 mm
+  // z = 0 is the plate above; the closed jaws meet at x = 0.
+  sketch than_ve on yz(6 mm) {
+    trai = rect(16 mm, 16.4 mm, center: [28 mm, -10 mm], corner: 3 mm)
+    phai = rect(16 mm, 16.4 mm, center: [-28 mm, -10 mm], corner: 3 mm)
+    noi = rect(58 mm, 4.8 mm, center: [0, -15.8 mm])
+    de_rang = rect(7.4 mm, 13 mm, center: [17.3 mm, -8.5 mm])
+    vai = trai + phai + noi + de_rang
+  }
+  than = extrude(than_ve, 21 mm)
+  // Its rack reaches back past the middle gear.
+  sketch rang_ve on xy(-9.5 mm) {
+    song = rect(67 mm, 6 mm, center: [-6.5 mm, 16.4 mm])
+    rang = repeat(polygon([[-1.32 mm, 13.6 mm], [-1.18 mm, 13.25 mm], [-0.37 mm, 11 mm], [0.37 mm, 11 mm], [1.18 mm, 13.25 mm], [1.32 mm, 13.6 mm]]), at: row(from: [-11.5 * p, 0], to: [1.5 * p, 0], count: 14))
+    thanh = song + rang
+  }
+  thanh = extrude(rang_ve, 7.5 mm)
+  sketch vai_ve on yz(12.1 mm) { vai = rect(18 mm, 24 mm, center: [0, -26.2 mm], corner: 2 mm) }
+  vai = extrude(vai_ve, 14.9 mm)
+  bac = hole(than.right.near([27 mm, 28 mm, -10 mm]), at: [[28 mm, -10 mm], [-28 mm, -10 mm]], d: bac_d, depth: 19.4 mm)
+  thong = hole(than.right.near([27 mm, 28 mm, -10 mm]), at: [[28 mm, -10 mm], [-28 mm, -10 mm]], d: 7 mm)
+  // why: a slot, since the hole spacing of the force sensor must be checked on the real one.
+  sketch khe_ve on yz(20 mm) { khe = slot(from: [0, -23.5 mm], to: [0, -34 mm], width: 3.4 mm) }
+  khe = cut(khe_ve)
+  frame print_bed = place(origin: [27 mm, 0, -16 mm], z: [1, 0, 0])
+  frame goc = place(origin: [0, 0, 0], z: [-1, 0, 0], x: [0, 1, 0])
+  frame bac_o = place(origin: [7.7 mm, 28 mm, -10 mm], z: [1, 0, 0], x: [0, 1, 0])
+  frame bac_o2 = place(origin: [7.7 mm, -28 mm, -10 mm], z: [1, 0, 0], x: [0, 1, 0])
+  frame ngon_o = place(origin: [12.1 mm, 0, -20 mm], z: [-1, 0, 0], x: [0, 1, 0])
+}

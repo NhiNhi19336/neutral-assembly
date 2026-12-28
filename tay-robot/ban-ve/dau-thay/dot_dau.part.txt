@@ -1,0 +1,23 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Đốt đầu ngón" {
+  material "PETG"
+  color "#e08a3c"
+  made by print(walls: 4, infill: 60)
+  param dai = 23 mm in 18..26 mm "Khớp tới đầu ngón"
+  sketch than_ve on yz(-7 mm) {
+    khoi = rect(13 mm, dai - 13 mm, center: [0, -6.5 mm - (dai - 13 mm) / 2])
+    dau = circle(d: 13 mm, center: [0, -dai + 6.5 mm])
+    than = khoi + dau
+  }
+  than = extrude(than_ve, 14 mm)
+  tron1 = fillet(edges(than.end, than.sides), 2 mm)
+  tron2 = fillet(edges(than.start, than.sides), 2 mm)
+  sketch luoi_ve on yz(-3.2 mm) { luoi = circle(d: 10 mm) + rect(10 mm, 9 mm, center: [0, -4.5 mm]) }
+  luoi = extrude(luoi_ve, 6.4 mm)
+  truc = hole(luoi.end, at: [0, 0], d: 3.2 mm)
+  sketch day_ve on xy(-6 mm) { day = repeat(circle(d: 2 mm), at: [[0, 4.4 mm], [0, -4.4 mm]]) }
+  day = cut(day_ve, depth: 8 mm)
+  frame print_bed = place(than.end, at: [0, -dai / 2])
+  frame goc = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

@@ -1,0 +1,14 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Nắp lưng bàn tay" {
+  material "PETG"
+  color "#2f7376"
+  made by print(walls: 4, infill: 40)
+  // z = 0 lies on the palm; +z points out of its back.
+  sketch nap_ve on xy { nap = rect(76 mm, 56 mm, center: [0, -36 mm], corner: 5 mm) }
+  nap = extrude(nap_ve, 3.5 mm)
+  oc = hole(nap.top, at: [[8 mm, -17 mm], [32 mm, -17 mm], [-32 mm, -60 mm], [-10 mm, -60 mm]], d: 3.4 mm)
+  bo = fillet(edges(nap.top, nap.sides), 1.5 mm)
+  frame print_bed = place(nap.bottom, at: [0, 0])
+  frame ap = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+}

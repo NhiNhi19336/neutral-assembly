@@ -1,0 +1,25 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Mỏ neo" {
+  material "PETG"
+  color "#2f7376"
+  // why: printed lying flat, so the pull runs along the layers and not across them.
+  made by print(walls: 6, infill: 100)
+  param day = 12 mm in 8..12 mm "Bề dày"
+  sketch neo_ve on xz(-day / 2) {
+    than = rect(20 mm, 62 mm, center: [0, -39.5 mm])
+    chan = rect(16 mm, 40 mm, center: [0, -87 mm])
+    ngang = slot(from: [-19 mm, -46 mm], to: [19 mm, -46 mm], width: 11 mm)
+    vong = circle(d: 72 mm, center: [0, -79 mm]) - circle(d: 47 mm, center: [0, -79 mm])
+    duoi = rect(90 mm, 40 mm, center: [0, -99 mm])
+    // Round knobs, not points: they hold a handle in and do not scratch a hand.
+    nut = circle(d: 17 mm, center: [29.75 mm, -78 mm]) + circle(d: 17 mm, center: [-29.75 mm, -78 mm])
+    neo = round(than + chan + ngang + (vong & duoi) + nut, 3 mm)
+  }
+  neo = extrude(neo_ve, day)
+  oc = hole(neo.start, at: [[0, -14 mm], [0, -25 mm]], d: 4.3 mm)
+  bo1 = fillet(edges(neo.start, neo.sides), 2 mm)
+  bo2 = fillet(edges(neo.end, neo.sides), 2 mm)
+  frame print_bed = place(neo.start, at: [0, 0])
+  frame dau = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

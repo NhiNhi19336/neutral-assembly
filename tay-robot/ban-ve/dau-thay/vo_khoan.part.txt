@@ -1,0 +1,35 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Vỏ giữ động cơ khoan" {
+  use noi = part("dau_noi.part")
+  use dc = part("dong_co.part")
+  material "PETG"
+  color "#efe9dd"
+  made by print(walls: 5, infill: 50)
+  let day = -dc.dai - 1 mm
+  // The flange that every tool shares: z = 0 meets the adapter.
+  sketch bich_ve on xy(-6 mm) { bich = circle(d: noi.bich) }
+  bich = extrude(bich_ve, 6 mm)
+  sketch ong_ve on xy(day - 8 mm) { ong = circle(d: 48 mm) }
+  ong = extrude(ong_ve, 8 mm - day - 3 mm)
+  oc_bich = hole(bich.top, at: [[21.92 mm, 21.92 mm], [-21.92 mm, 21.92 mm], [-21.92 mm, -21.92 mm], [19.09 mm, -24.43 mm]], d: 3.4 mm)
+  // The motor drops in from the top and is screwed from below.
+  sketch long_ve on bich.top { long = circle(d: dc.than_d + 0.6 mm) }
+  long = cut(long_ve, depth: dc.dai + 1 mm)
+  sketch mieng_ve on ong.bottom { mieng = circle(d: 32 mm) }
+  mieng = cut(mieng_ve, depth: 4 mm)
+  lo_vai = hole(mieng.floor, at: [0, 0], d: 13.6 mm)
+  oc_dc = hole(mieng.floor, at: [[12.5 mm, 0], [-12.5 mm, 0]], d: 3.4 mm)
+  // Air and wire slots. The motor's wires leave through the upper ends.
+  sketch gio_ve on xz(30 mm) { gio = repeat(slot(from: [0, 0], to: [0, 24 mm], width: 5 mm), at: [[-9 mm, day + 14 mm], [0, day + 14 mm], [9 mm, day + 14 mm]]) }
+  gio = cut(gio_ve, depth: 60 mm)
+  // Three guide screws hold the drill's sleeve.
+  frame oc_o = spin(place(origin: [24 mm, 0, day - 4 mm], z: [1, 0, 0]), count: 3, about: z)
+  frame oc_mot = place(origin: [24 mm, 0, day - 4 mm], z: [1, 0, 0])
+  oc_dan = hole(oc_mot, at: [0, 0], d: 4 mm, depth: 6 mm)
+  cac_oc_dan = spin(oc_dan, count: 3, about: z)
+  frame print_bed = place(ong.bottom, at: [0, 0])
+  frame mat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame dc_o = place(origin: [0, 0, day], z: [0, 0, 1], x: [1, 0, 0])
+  frame che_o = place(origin: [0, 0, day - 4 mm], z: [0, 0, 1], x: [1, 0, 0])
+}

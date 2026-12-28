@@ -1,0 +1,39 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Khối cổ tay" {
+  use servo = part("servo.part")
+  material "PETG"
+  color "#2f7376"
+  made by print(walls: 4, infill: 40)
+  param khe = 0.2 mm in 0..0.5 mm "Hở mỗi bên quanh servo"
+  let y_o = servo.rong / 2 + khe
+  let x_sau = servo.mep - servo.dai - khe
+  let x_truoc = servo.mep + khe
+  let hong = servo.cao + 0.3 mm
+  let day_hop = -12 mm - hong - 4 mm
+  sketch hop_ve on xy(day_hop) { hop = rect(56 mm, 42 mm, center: [-11.5 mm, 0], corner: 4 mm) }
+  hop = extrude(hop_ve, hong + 4 mm)
+  sketch truoc_ve on xy(day_hop) { truoc = rect(15.5 mm, 58 mm, center: [22.75 mm, 0], corner: 3 mm) }
+  truoc = extrude(truoc_ve, 0 - day_hop)
+  sketch hoc_ve on hop.top.near([-30 mm, 0, -12 mm]) { hoc = rect(x_truoc - x_sau, 2 * y_o, center: [(x_truoc + x_sau) / 2, 0]) }
+  hoc = cut(hoc_ve, depth: hong)
+  sketch nhan_ve on xy(-14 mm) { nhan = rect(22.5 mm, 18.5 mm, center: [-20.25 mm, 0]) }
+  nhan = cut(nhan_ve, depth: hong)
+  sketch mam_ve on xy(-14 mm) { mam = circle(d: 22.5 mm) }
+  mam = cut(mam_ve, depth: 60 mm)
+  oc_nap = hole(hop.top.near([-38 mm, 0, -12 mm]), at: [[-31 mm, -17 mm], [-31 mm, 17 mm], [6 mm, -17 mm], [6 mm, 17 mm]], d: 4 mm, depth: 7 mm)
+  truc = hole(truoc.top, at: [[21.5 mm, 20 mm], [21.5 mm, -20 mm]], d: 6.15 mm, depth: 16 mm)
+  sketch rang_ve on truoc.top { rang = rect(12.2 mm, 10.3 mm, center: [16.05 mm, 0]) }
+  rang = cut(rang_ve, depth: 12.2 mm)
+  oc_truc = hole(truoc.right, at: [[20 mm, -8 mm], [-20 mm, -8 mm]], d: 4 mm, depth: 7 mm)
+  oc_rang = hole(truoc.right, at: [0, -6 mm], d: 3.4 mm, counterbore_d: 6.4 mm, counterbore_depth: 3 mm, depth: 10.5 mm)
+  frame print_bed = place(origin: [0, 0, day_hop], z: [0, 0, -1])
+  frame dinh = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame servo_o = place(origin: [0, 0, -12 mm - hong], z: [0, 0, -1], x: [1, 0, 0])
+  frame nap_o = place(origin: [0, 0, -12 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame mam_o = place(origin: [0, 0, -12 mm - hong - servo.horn_cao], z: [0, 0, -1], x: [1, 0, 0])
+  frame rang_o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame truc_o = place(origin: [21.5 mm, 20 mm, -16 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame truc_o2 = place(origin: [21.5 mm, -20 mm, -16 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame tren_o = place(origin: [0, 0, 176 mm], z: [0, 0, 1], x: [1, 0, 0])
+}

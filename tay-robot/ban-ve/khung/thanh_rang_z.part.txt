@@ -1,0 +1,23 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Thanh răng nâng" {
+  material "PETG"
+  color "#e08a3c"
+  made by print(walls: 5, infill: 100)
+  // Teeth start here so that they meet the pinion when the slide is fully up.
+  param pha = 28 mm in 26..31 mm "Vị trí khe răng"
+  let p = pi * 1 mm
+  let z0 = pha - 8.5 * p
+  // The pitch line is x = 13, the smooth back x = 22.
+  sketch ve on xz(-5 mm) {
+    than = rect(6.5 mm, 196 mm, center: [18.75 mm, 86 mm])
+    chan = rect(2 mm, 175 mm, center: [15.2 mm, 88 mm])
+    rang = repeat(polygon([[14.6 mm, -1.32 mm], [14.25 mm, -1.18 mm], [12 mm, -0.37 mm], [12 mm, 0.37 mm], [14.25 mm, 1.18 mm], [14.6 mm, 1.32 mm]]), at: row(from: [0, z0], to: [0, z0 + 55 * p], count: 56))
+    thanh = than + chan + rang
+  }
+  thanh = extrude(ve, 10 mm)
+  oc_duoi = hole(thanh.right, at: [0, -6 mm], d: 4 mm)
+  oc_tren = hole(thanh.right, at: [0, 180 mm], d: 4 mm)
+  frame print_bed = place(thanh.right, at: [0, 80 mm])
+  frame day = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+}

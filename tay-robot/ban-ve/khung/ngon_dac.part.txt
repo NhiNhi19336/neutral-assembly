@@ -1,0 +1,12 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Ngón trơn" {
+  material "PETG"
+  color "#e08a3c"
+  made by print(walls: 5, infill: 100)
+  sketch ve on xz(-9 mm) { ngon = polygon([[5.9 mm, 0], [0, 0], [0, -28 mm], [-6.1 mm, -31 mm], [-6.1 mm, -52 mm], [5.9 mm, -52 mm]], corner: 1 mm) }
+  ngon = extrude(ve, 18 mm)
+  oc = hole(ngon.right, at: [[0, -5 mm], [0, -12 mm]], d: 3.4 mm)
+  frame lung = place(origin: [5.9 mm, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame print_bed = place(ngon.start, at: [0, 0])
+}

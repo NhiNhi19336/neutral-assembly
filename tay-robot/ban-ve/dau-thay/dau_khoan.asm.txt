@@ -1,0 +1,16 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+assembly "Đầu máy khoan" {
+  use noi = part("dau_noi.part")
+  use vo = part("vo_khoan.part")
+  use dc = part("dong_co.part")
+  use mam = part("mam_cap.part")
+  use che = part("ong_che.part")
+  use vit = part("vit_dan.part", copies: 3)
+  joint j_vo = fixed(noi.dau_o, vo.mat)
+  joint j_dc = fixed(vo.dc_o, dc.mat_truoc)
+  joint quay_khoan = revolute(dc.truc_o, mam.lung)
+  joint j_vit = fixed(vo.oc_o, vit.goc)
+  // 0 is hanging down over the bit; it slides up as the bit goes in, and drops back by its weight.
+  joint che_truot = prismatic(vo.che_o, che.goc, limit: 0..28 mm)
+}

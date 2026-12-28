@@ -1,0 +1,13 @@
+partdown 3
+// Copyright 2026 Lê Nguyễn Tuệ Nhi (GitHub: NhiNhi19336). CC BY-NC 4.0: dùng, sửa, làm thử thì được, phải ghi tên; dùng để kiếm tiền phải hỏi mua phép.
+part "Bu lông M4" {
+  bought
+  designation "Bu lông M4 × 35 đầu trụ kèm đai ốc tự hãm"
+  material "Steel"
+  color "#8b8f94"
+  sketch dau_ve on xy { dau = circle(d: 7 mm) }
+  dau = extrude(dau_ve, 4 mm)
+  sketch than_ve on xy(-35 mm) { than = circle(d: 4 mm) }
+  than = extrude(than_ve, 36 mm)
+  frame goc = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+}
