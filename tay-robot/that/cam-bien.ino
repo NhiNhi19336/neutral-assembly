@@ -1,10 +1,10 @@
 // @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
 // SPDX-License-Identifier: Apache-2.0
 //
-// cam-bien.ino: ESP32-S3 đọc cảm biến lực qua HX711 và nút dừng khẩn, gửi "số_thô nút" qua USB. Không cần thư viện ngoài.
-// ESP32-S3 reads the load cell through an HX711 and the emergency stop, sends "raw button" over USB. No library needed.
+// cam-bien.ino: ESP32-S3 đọc cảm biến lực qua HX711, nút dừng khẩn và cửa rào, gửi "số_thô nút cửa" qua USB. Không cần thư viện ngoài.
+// ESP32-S3 reads the load cell through an HX711, the emergency stop and the guard door, sends "raw button door" over USB. No library needed.
 // Chân: nối đúng bảng trong README.md / pins as in README.md
-const int DT_ = 4, SCK_ = 5, KHAN = 6;   // KHAN: tiếp điểm thường đóng xuống GND, hở = đang nhấn hay đứt dây / normally closed to GND; open = pressed or broken wire
+const int DT_ = 4, SCK_ = 5, KHAN = 6, CUA = 7;   // KHAN, CUA: tiếp điểm nối xuống GND; hở = đang nhấn, cửa mở hay đứt dây / contacts to GND; open = pressed, door open or broken wire
 
 void setup() {
   Serial.begin(115200);
@@ -12,6 +12,7 @@ void setup() {
   pinMode(SCK_, OUTPUT);
   digitalWrite(SCK_, LOW);
   pinMode(KHAN, INPUT_PULLUP);
+  pinMode(CUA, INPUT_PULLUP);
 }
 
 void loop() {
@@ -25,5 +26,6 @@ void loop() {
   }
   interrupts();
   int32_t n = (int32_t)(v << 8) >> 8;                   // số 24 bit có dấu / sign-extend
-  Serial.print(n); Serial.print(' '); Serial.println(digitalRead(KHAN) == HIGH ? 1 : 0);
+  Serial.print(n); Serial.print(' '); Serial.print(digitalRead(KHAN) == HIGH ? 1 : 0);
+  Serial.print(' '); Serial.println(digitalRead(CUA) == HIGH ? 1 : 0);
 }

@@ -44,7 +44,7 @@ function dung(seed, dat, { tre = 2, servo = {}, chen = () => {} } = {}) {
     cam_bien: l => { N = l; },
     dieu_phoi: () => {
       hang.push(Math.round(KHONG + N / HE + (r() - 0.5) * 0.03 / HE));       // nhiễu ±0,015 N và trễ / noise and delay
-      const so = { ...T.gopServo(T.tachGoi(sv.gui(T.docHet(T.IDS)))), tho: hang.shift(), tuoi: 0.013, khan: false };
+      const so = { ...T.gopServo(T.tachGoi(sv.gui(T.docHet(T.IDS)))), tho: hang.shift(), tuoi: 0.013, khan: false, nguoi: false };
       chen(so, n++, sv);
       kq = noi.nhip(so);
       if (kq.lenh) { sv.gui(T.ghiHet(42, T.IDS.map((i, j) => [i, T.hai(kq.lenh[j])]))); sv.gui(T.ghiHet(40, T.IDS.map(i => [i, [1]]))); }
@@ -135,17 +135,27 @@ test("tuột đồ giữa không trung thì dừng và báo", () => {
 
 test("mọi sự cố đều làm tay đứng yên và nói lý do", () => {
   const ca = {
-    "nút dừng khẩn": so => { so.khan = true; }, "mất liên lạc servo": so => { so.b = null; }, "servo báo lỗi": so => { so.loi = 4; },
+    "nút dừng khẩn": so => { so.khan = true; }, "có người": so => { so.nguoi = true; }, "có người hoặc": so => { delete so.nguoi; }, "mất liên lạc servo": so => { so.b = null; }, "servo báo lỗi": so => { so.loi = 4; },
     "servo quá nóng": so => { so.nhiet = 66; }, "điện áp": so => { so.ap = 9; }, "cảm biến lực im lặng": so => { so.tuoi = 0.2; },
     "lực kẹp vô lý": so => { so.tho = NaN; }, "kẹt": (so, sv) => { sv.s[0].ket = sv.s[1].ket = sv.s[2].ket = true; },
   };
   for (const [ten, f] of Object.entries(ca)) {
-    const s = dung(3, [], { chen: (so, n, sv) => { if (n > 700) f(so, sv); } });
+    let cuoi = null;
+    const s = dung(3, [], { chen: (so, n, sv) => { if (!s.kq().dung) cuoi = so.b; if (n > 700) f(so, sv); } });
     for (let i = 0; i < 3; i++) s.noi.giao({ loai: "nhan", tu: [i % 2 ? -.2 : .2, .1, 0] });
     let n = 0; for (; n < 1500 && !s.kq().dung; n++) s.ban.nhip(T.DT);
     assert.ok(s.kq().dung.startsWith(ten), `${ten}: "${s.kq().dung}"`);
     const dich = s.sv.s.map(q => q.dich);
+    if (ten !== "mất liên lạc servo") for (let i = 0; i < 4; i++) assert.equal(dich[i], cuoi[i], `${ten}: khớp ${i + 1} còn đẩy`);   // đích trùng chỗ đang đứng / the target is where it stands
     for (let i = 0; i < 100; i++) { s.ban.nhip(T.DT); assert.equal(s.kq().lenh, null); }
     assert.deepEqual(s.sv.s.map(q => q.dich), dich);
   }
+});
+
+test("dòng cảm biến: thiếu tín hiệu cửa thì coi như im lặng", () => {
+  let gui = ""; const cam = T.taoCam({ doc: () => { const b = Buffer.from(gui); gui = ""; return b; } });
+  assert.deepEqual([cam().khan, cam().nguoi, cam().tuoi], [true, true, Infinity]);
+  gui = "84000 0\n"; assert.equal(cam().tuoi, Infinity);                       // dòng kiểu cũ, chưa có cửa / old line without the door
+  gui = "84000 0 1\n84"; assert.deepEqual([cam().tho, cam().khan, cam().nguoi], [84000, false, true]);
+  gui = "010 0 0\r\n"; assert.deepEqual([cam().tho, cam().nguoi], [84010, false]);
 });
