@@ -8,6 +8,7 @@ name: x86-64 trên Linux
 on:
   push:
     branches: [main]
+    paths-ignore: ["README.md"]
   pull_request:
   workflow_dispatch:
 permissions:

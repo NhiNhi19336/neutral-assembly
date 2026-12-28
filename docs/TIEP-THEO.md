@@ -54,8 +54,8 @@ Cần Node 18+; bài ARM64 và x86-64 cần thêm `clang` và `ld.lld`. / Node 1
 
 Theo thứ tự nên làm / roughly in order:
 
-1. Chạy gói thử Windows (`goi-thu-x64-windows-0.17.0.zip`, 20 bài) trên máy Windows cá nhân, gửi lại `ket-qua.txt`. Trên máy Windows của GitHub, 20 bài này chạy mỗi lần đẩy (`x86-64.yml`).
-   Run the Windows test pack on a personal Windows machine; GitHub's Windows runner already runs these 20 tests on every push.
+1. Xong 28/12: gói thử Windows đã khớp trên hai laptop cá nhân (`docs/may-that/`).
+   Done 28 Dec: the Windows test pack matched on two personal laptops.
 2. Thêm hàm cho `big` nếu cần, sửa trong `tools/tao-so-lon.js` rồi `npm run so-lon`: ví dụ gcd, lũy thừa theo modulo, căn bậc hai nguyên. Mỗi hàm mới cần mô hình BigInt trong `tests/lib.test.js` (hàm `bigModel`).
    More `big` functions if needed (gcd, modular power, integer square root): edit the generator, add a BigInt model in the test.
 3. Thử trên máy khác: Termux, Raspberry Pi, trang 16K/64K, wasm3, WAMR, Wasmtime.

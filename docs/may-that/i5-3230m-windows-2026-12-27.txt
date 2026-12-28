@@ -1,0 +1,21 @@
+﻿khớp  so-nguyen: 23469 lệnh gọi
+khớp  bo-nho: 17 lệnh gọi
+khớp  bo-nho-tung-trang: 15 lệnh gọi
+khớp  tran-256-trang: 3 lệnh gọi
+khớp  nap-ghi: 260 lệnh gọi
+khớp  re-nhanh: 13 lệnh gọi
+khớp  bang-ham: 409 lệnh gọi
+khớp  tham-chieu-ngoai: 333 lệnh gọi
+khớp  bo-nho-khoi: 300 lệnh gọi
+khớp  so-thuc: 70829 lệnh gọi
+khớp  vi-du-fibonacci: 3 lệnh gọi
+khớp  vi-du-giai-thua: 3 lệnh gọi
+khớp  vi-du-bang-ham: 8 lệnh gọi
+khớp  simd-so-nguyen: 20308 lệnh gọi
+khớp  simd-so-thuc: 224172 lệnh gọi
+khớp  wasi-xin-chao: 1 lệnh gọi
+khớp  wasi-doi-so: 1 lệnh gọi
+khớp  wasi-46-tep: 707 lệnh gọi (33 chỗ khác Node như bản Linux, 0 chỗ Windows cố ý khác)
+khớp  wasi-46-nul: 695 lệnh gọi (43 chỗ khác Node như bản Linux, 1 chỗ Windows cố ý khác)
+khớp  wasi-46-ong: 677 lệnh gọi (26 chỗ khác Node như bản Linux, 0 chỗ Windows cố ý khác)
+Tất cả khớp Node (trừ các chỗ đã biết ghi trong ngoặc) (342223 lệnh gọi, Node v26.15.1, win32 x64).

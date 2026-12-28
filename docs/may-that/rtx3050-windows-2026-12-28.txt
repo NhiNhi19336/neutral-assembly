@@ -1,0 +1,7 @@
+GPU: nvidia · ampere
+n = 8388608
+ | Khớp CPU? | CPU (ms) | GPU cả chép (ms) | GPU không chép (ms)
+i32 | từng bit | 8,9 | 50,6 | 3,6
+f32 | từng bit | 7,6 | 46,7 | 3,4
+GPU và CPU khớp cả 8.388.608 ô. Bản i32: tính cả chép thì GPU chậm hơn CPU ở cỡ này.
+Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36

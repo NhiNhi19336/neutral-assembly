@@ -10,6 +10,7 @@ name: Verilog
 on:
   push:
     branches: [main]
+    paths-ignore: ["README.md"]
   workflow_dispatch:
 permissions:
   contents: read
