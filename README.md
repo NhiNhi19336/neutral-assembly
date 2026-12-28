@@ -262,6 +262,18 @@ Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)
 - **CPU x64 (WASI / `kiem-x64.js`):** All **342,223** test calls matched Node `v26.15.1` on Windows x64.
 - **CPU x64 (WASI / `kiem-x64.js`):** Verified on two personal Windows x64 laptops (**Intel Core i5** and **Intel Core i7**) — all **342,223** test calls matched Node `v26.15.1`.
 
+### Lõi Verilog / FPGA (Đang thử nghiệm)
+
+> Dự án đang trong giai đoạn **thử nghiệm (R&D / học tập)**, phần mạch riêng và lõi Verilog mới dừng ở mức mô phỏng / ước lượng (`nextpnr`), **chưa nạp chạy trên bo mạch thật**.
+
+- **Đã kiểm trong mô phỏng:**
+  - `iCE40-HX8K` (chỉ `i32`): dùng `92%` ô, ước `36,9 MHz`; khớp Node `10.097/10.097` lần gọi và `374` ca `i32.wast` (gặp lệnh `i64` thì dừng có báo lỗi).
+  - `ECP5` (đủ `i64`): giảm từ `22.360` xuống `8.855 LUT`, ước `38,6 MHz` trên `45F` (trước `24,8 MHz`), vừa cả bo `25F`.
+- **Giới hạn / chưa kiểm xong:**
+  - Bản `i64` chưa vừa `iCE40-HX8K` (`130%` ô).
+  - Chia sẻ mạch để giảm ô cổng làm tăng số nhịp chạy (`fib(20)` tăng từ `875.637` lên `1.280.613` nhịp).
+  - Tệp nạp Colorlight, dây/chân cắm và cổng COM thật **chưa thử**; một số lỗi đã sửa bên RISC-V vẫn cần đồng bộ lại cho ARM64 và x86-64.
+
 ## Tác giả / Author
 
 NhiNhi19336 tạo và thiết kế @_x: ý tưởng lệnh bằng số, cách đặt lõi, hướng đi, các thao tác kiểm trên máy cá nhân và các quyết định. Claude (Anthropic) hỗ trợ viết mã, bài thử và tài liệu theo yêu cầu.
