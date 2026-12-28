@@ -5,5 +5,6 @@
   "SYNTH_PARAMETERS": ["ROM_AW=8", "MEM_AW=6", "VS_AW=4", "CS_AW=3", "FS_AW=3", "NF_AW=2", "TB_AW=2", "TY_AW=2"],
   "CLOCK_PORT": "clk",
   "CLOCK_PERIOD": 20,
-  "FP_CORE_UTIL": 45
+  "FP_CORE_UTIL": 45,
+  "DRT_ANTENNA_REPAIR_ITERS": 10
 }
