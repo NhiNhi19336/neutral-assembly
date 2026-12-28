@@ -106,9 +106,7 @@ fn signed(z) -> i64 {
 fn need_ops(n) { if n_op != n { unknown(); } }
 fn need_reg(o) { if u32[o] != REG { unknown(); } }
 fn jump(cc) {                                                    // 2 byte trước, nới sau nếu xa / two bytes now, widened later if far
-  let j = JMP + 16 * n_jmp;
-  u32[j] = size(CODE); u32[j + 4] = u32[A + O_SYM]; u32[j + 8] = cc; u32[j + 12] = 0; n_jmp += 1;
-  code(cc); code(0);
+  add_jump(cc, u32[A + O_SYM]); code(cc); code(0);
 }
 
 fn instruction() {
@@ -222,22 +220,14 @@ fn instruction() {
 fn movabs(r, v: i64) { code(0x48 | r >> 3); code(0xB8 | r & 7); imm_bytes(v, 8); }
 
 // ---- điền địa chỉ / filling addresses ----
-// chép .text ra chỗ out, chèn dạng dài của các lệnh nhảy / copy .text to out with long jumps expanded
-fn place_text(out) {
-  let i = 0; let from = 0; let src = u32[CODE + 4];
-  while i <= n_jmp {
-    let j = JMP + 16 * i; let to = size(CODE);
-    if i < n_jmp { to = u32[j]; }
-    memory.copy(out + text_at(from, i), src + from, to - from);
-    if i < n_jmp {
-      let s = u32[j + 4]; let p = out + text_at(to, i); let d = text_at(u32[s + 12], u32[s + 16]) - text_at(to, i) - 2 - u32[j + 12]; let cc = u32[j + 8];
-      if !u32[j + 12] { u8[p] = cc; u8[p + 1] = d; }
-      else if cc == 0xEB { u8[p] = 0xE9; u32[p + 1] = d; }
-      else { u8[p] = 0x0F; u8[p + 1] = cc + 16; u32[p + 2] = d; }
-      from = to + 2;
-    }
-    i += 1;
-  }
+// lệnh nhảy: kind = mã dạng ngắn, 0xEB là jmp / jumps: the short opcode, 0xEB is jmp
+const JUMP = 2;
+fn jump_grow(kind, d) -> i32 { if d - 2 + 128 > 255 { return 3 + (kind != 0xEB); } return 0; }
+fn write_jump(p, kind, d, more) {
+  d = d - 2 - more;
+  if !more { u8[p] = kind; u8[p + 1] = d; }
+  else if kind == 0xEB { u8[p] = 0xE9; u32[p + 1] = d; }
+  else { u8[p] = 0x0F; u8[p + 1] = kind + 16; u32[p + 2] = d; }
 }
 fn fill(text, data) {
   let i = 0;

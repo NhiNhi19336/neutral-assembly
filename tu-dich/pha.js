@@ -17,19 +17,21 @@ const LOI = {                                                      // [tên, đo
     ["if thiếu else không so kiểu", "if kind == 3 { if !same(", "if kind == 9 { if !same("],
     ["br_table không so số giá trị", "if i { same_carried(f, g); }", ""],
     ["căn lề không kiểm", "if num() > (u8[s + 6] & 15)", "if num() > 15"],
-    ["làn không kiểm", "if l << g > 15", "if l << g > 31"],
     ["ref.func chưa khai vẫn nhận", "if !u8[DECL + f] {", "if 0 {"],
     ["quên đo ngăn xếp khi gọi", "grow(h + u32[y + 8]);", ""],
     ["nhảy về loop như block", "if u32[f] == 2 { a_jump(u32[f + C_LAB2]); }", "if 0 { }"],
     ["chép giá trị mang theo lệch", "a_move(from + i, to + i)", "a_move(from + i, to)"],
+    [".bss sai trang", "base_bss = base_data + n_data + room_bss - 1 & 0 - room_bss;", "base_bss = base_data + n_data + 15 & 0 - 16;"],
+  ],
+  simd: [                                                          // chỉ chip có SIMD / chips with SIMD only
+    ["làn không kiểm", "if l << g > 15", "if l << g > 31"],
     ["ô rộng không làm lại", "if wide && !wide_now {", "if 0 {"],
-    [".bss sai trang", "base_bss = base_data + n_data + page - 1 & 0 - page;", "base_bss = base_data + n_data + 15 & 0 - 16;"],
   ],
   x64: [
     ["độ lệch lớn dùng số có dấu", "if v < 0x80000000 { w(\"    add rax", "if v < 0x100000000 { w(\"    add rax"],
     ["hằng 16 byte trùng", "if u32[q] == i && u64[q + 8] == a && u64[q + 16] == b { return; }", ""],
     ["nhảy ngắn tới 128", "- 2 + 128 > 255", "- 2 + 128 > 256"],
-    ["nới một lượt", "u32[j + 12] = 3 + (u32[j + 8] != 0xEB); again = 1;", "u32[j + 12] = 3 + (u32[j + 8] != 0xEB);"],
+    ["nới một lượt", "u32[j + 12] = n; again = 1;", "u32[j + 12] = n;"],
     ["rsp thiếu SIB", "if (b & 7) == 4 { code(0x24); }", "if b == 4 { code(0x24); }"],
     ["rbp không độ lệch", "if !d && (b & 7) != 5", "if !d && b != 5"],
     ["số 1 byte lệch biên", "return v + 128 < 256; }", "return v + 128 < 255; }"],
@@ -57,9 +59,25 @@ const LOI = {                                                      // [tên, đo
     ["nhãn số không đặt lại", "u32[k] = s; u32[k + 4] = 0;", "u32[k] = s;"],
     ["hệ tám đọc như hệ mười", "v = v << 3 |", "v = v * 10 +"],
   ],
+  riscv64: [
+    ["li: quên cách bỏ số 0 cuối", "if m + 1 < n || fits(u, 6) {", "if 0 {"],
+    ["li: quên cách cộng 1 rồi trừ lại", "if low && (v as i32 & 0x1800) == 0x1000 {", "if 0 {"],
+    ["li: quên cách đảo bit", "else if n > 3 {", "else if 0 {"],
+    ["li: quên cách bỏ số 0 đầu", "if v >> 63 == 0 { n = without_zeros(v, n, BEST); }", "if v >> 63 == 0 { }"],
+    ["auipc không làm tròn", "d + 0x800 & 0xFFFFF000", "d & 0xFFFFF000"],
+    ["nhảy có điều kiện không nới", "if d + 4096 > 8190 { return 4; }", ""],
+    ["nhảy có điều kiện lệch mốc 4 KB", "if d + 4096 > 8190 {", "if d + 4096 > 8192 {"],
+    ["nới một lượt", "u32[j + 12] = n; again = 1;", "u32[j + 12] = n;"],
+    ["ô xa lệch mốc 2 047", "off + 4 * pair > 2047", "off + 4 * pair > 2048"],
+    ["khung hàm lệch mốc 2 048", "if frame <= 2048", "if frame < 2048"],
+    ["SIMD lọt", "functions();\n  if wide { no_simd(); }", "functions();"],
+    ["nhãn .Lr sai số dòng", "set(1, lines_so_far() as i64);", "set(1, 300);"],
+    [".data không đồng dư trong tệp", "o_data += base_data - o_data & room_bss - 1;", "o_data = o_data + 15 & 0 - 16;"],
+    ["số ở xa đè tham số của khuôn", "ins(\"li t6, \"); dec(off as i64); puts(TXT, \"\\n", "set(0, off as i64); ins(\"li t6, \"); dec(off as i64); puts(TXT, \"\\n"],
+  ],
 };
 const chip = process.argv[2] || "x64", d = fs.mkdtempSync(path.join(os.tmpdir(), "pha-")), goc = fs.readFileSync;
-const viec = [...LOI.chung, ...LOI[chip]].entries().toArray().filter(([, l]) => l[0].includes(process.env.ATX_CHON || "")), tong = viec.length;
+const viec = [...LOI.chung, ...(chip === "riscv64" ? [] : LOI.simd), ...LOI[chip]].entries().toArray().filter(([, l]) => l[0].includes(process.env.ATX_CHON || "")), tong = viec.length;
 let lot = 0;
 async function lam() {
   for (let v; (v = viec.shift());) {

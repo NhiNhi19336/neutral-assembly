@@ -203,8 +203,14 @@ fn assemble(p, e) {
 
 // ---- nới lệnh nhảy tới khi mọi khoảng cách vừa: chỉ nới, không co, nên dừng ở nghiệm nhỏ nhất, như LLVM ----
 // ---- widen jumps until every distance fits: only ever widening, so it ends at the least solution, as LLVM does ----
+// Chip cho biết: JUMP cỡ dạng ngắn; jump_grow(loại, khoảng cách) số byte phải nới; write_jump ghi ra / the chip supplies these three
 var GRW;                                                         // tổng số byte nới trước lệnh nhảy thứ i / bytes added before jump i
 fn text_at(v, j) -> i32 { return v + u32[GRW + 4 * j]; }
+fn jump_distance(i) -> i32 {
+  let j = JMP + 16 * i; let s = u32[j + 4];
+  if u32[s + 8] { line = 0; fail("nhảy tới nhãn không có / jump to a missing label", u32[s], u32[s + 4]); }
+  return text_at(u32[s + 12], u32[s + 16]) - text_at(u32[j], i);
+}
 fn relax() {
   let again = 1;
   GRW = arena(4 * n_jmp + 4);
@@ -215,13 +221,22 @@ fn relax() {
     u32[GRW + 4 * i] = g;
     i = 0;
     while i < n_jmp {
-      let j = JMP + 16 * i; let s = u32[j + 4];
-      if u32[s + 8] { line = 0; fail("nhảy tới nhãn không có / jump to a missing label", u32[s], u32[s + 4]); }
-      if !u32[j + 12] {
-        if text_at(u32[s + 12], u32[s + 16]) - text_at(u32[j], i) - 2 + 128 > 255 { u32[j + 12] = 3 + (u32[j + 8] != 0xEB); again = 1; }
-      }
+      let j = JMP + 16 * i;
+      if !u32[j + 12] { let n = jump_grow(u32[j + 8], jump_distance(i)); if n { u32[j + 12] = n; again = 1; } }
       i += 1;
     }
+  }
+}
+fn add_jump(kind, s) { let j = JMP + 16 * n_jmp; u32[j] = size(CODE); u32[j + 4] = s; u32[j + 8] = kind; n_jmp += 1; }
+// chép .text ra chỗ out, chèn dạng dài của các lệnh nhảy / copy .text to out with long jumps expanded
+fn place_text(out) {
+  let i = 0; let from = 0; let src = u32[CODE + 4];
+  while i <= n_jmp {
+    let j = JMP + 16 * i; let to = size(CODE);
+    if i < n_jmp { to = u32[j]; }
+    memory.copy(out + text_at(from, i), src + from, to - from);
+    if i < n_jmp { write_jump(out + text_at(to, i), u32[j + 8], jump_distance(i), u32[j + 12]); from = to + JUMP; }
+    i += 1;
   }
 }
 fn address(s) -> i32 {

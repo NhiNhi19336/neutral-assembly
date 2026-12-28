@@ -93,6 +93,8 @@
 @0:6 127 1 0 wn
 @0:6 127 1 0 GRW
 @0:6 127 1 0 n_op
+@0:6 127 1 0 ATTR
+@0:6 127 1 0 n_attr
 @0:6 127 1 0 o_file
 @0:6 127 1 0 o_mem
 @0:6 127 1 0 hdr
@@ -410,7 +412,7 @@
 
 @0:1 -ref_type 127 : 127   # t
   @32 0 @65 112 @71 @4 127 @32 0 @65 111 @71 @5 @65 0 @11 @4 64  # if t != FUNCREF && t != EXTERNREF
-    @16 bad                                     # bad();
+    @65 231325 @65 65 @16 wrong                 # wrong("kiểu tham chiếu chưa hỗ trợ / unsupported reference type");
   @11
   @32 0                                         # return t;
 @11
@@ -425,7 +427,7 @@
 @0:2 127   # f
   @16 byte @33 1                                # let f = byte();
   @32 1 @65 1 @75 @4 64                         # if f > 1
-    @65 231325 @65 103 @16 err                  # err("bộ nhớ hay bảng dùng chung, 64 bit: chưa hỗ trợ / shared or 64-bit limits are not supported");
+    @65 231390 @65 103 @16 err                  # err("bộ nhớ hay bảng dùng chung, 64 bit: chưa hỗ trợ / shared or 64-bit limits are not supported");
   @11
   @16 num @36 lo                                # lo = num();
   @65 -1 @36 hi                                 # hi = ANY;
@@ -497,7 +499,7 @@
     @65 40 @35 rd @41 3 8 @55                   # u64[40] = u64[rd + 8];
     @35 rd @65 16 @106 @36 rd                   # rd += 16;
   @5                                            # else
-    @65 231428 @65 123 @16 err                  # err("biểu thức hằng này chưa hỗ trợ (chỉ nhận hằng số, ref.null, ref.func) / unsupported constant expression");
+    @65 231493 @65 123 @16 err                  # err("biểu thức hằng này chưa hỗ trợ (chỉ nhận hằng số, ref.null, ref.func) / unsupported constant expression");
   @11 @11 @11 @11 @11 @11 @11
   @32 2 @32 0 @71 @4 127 @65 1 @5 @16 byte @65 11 @71 @11 @4 64  # if got != t || byte() != 11
     @16 bad                                     # bad();
@@ -569,7 +571,7 @@
     @35 np @33 3                                # let p = np;
     @35 nl @33 4                                # let l = nl;
     @16 byte @4 64                              # if byte()
-      @65 231551 @65 59 @32 3 @32 4 @16 fail    # fail("chỉ nhập được hàm / only functions can be imported", p, l);
+      @65 231616 @65 59 @32 3 @32 4 @16 fail    # fail("chỉ nhập được hàm / only functions can be imported", p, l);
     @11
     @16 num @33 5                               # let t = num();
     @32 5 @35 n_typ @79 @4 64                   # if t >= n_typ
@@ -577,14 +579,14 @@
     @11
     @35 FUN @65 4 @32 0 @108 @106 @32 5 @54     # u32[FUN + 4 * i] = t;
     @32 3 @32 4 @16 wasi_entry @33 6            # let e = wasi_entry(p, l);
-    @32 1 @32 2 @65 231610 @65 22 @16 same @69 @4 127 @65 1 @5 @32 6 @69 @11 @4 64  # if !same(m, ml, "wasi_snapshot_preview1") || !e
-      @65 231632 @65 92 @32 3 @32 4 @16 fail    # fail("hàm nhập chưa hỗ trợ (chỉ WASI preview1) / unsupported import (WASI preview1 only)", p, l);
+    @32 1 @32 2 @65 231675 @65 22 @16 same @69 @4 127 @65 1 @5 @32 6 @69 @11 @4 64  # if !same(m, ml, "wasi_snapshot_preview1") || !e
+      @65 231697 @65 92 @32 3 @32 4 @16 fail    # fail("hàm nhập chưa hỗ trợ (chỉ WASI preview1) / unsupported import (WASI preview1 only)", p, l);
     @11
     @35 IMP @65 12 @32 0 @108 @106 @35 wi @54 2 8  # u32[IMP + 12 * i + 8] = wi;
     @35 TYP @65 16 @32 5 @108 @106 @33 5        # t = TYP + 16 * t;
     @32 6 @65 2 @32 6 @45 @106 @106 @33 6       # e += 2 + u8[e];
     @32 6 @65 2 @106 @32 6 @45 0 1 @32 5 @40 2 4 @32 5 @40 @16 same @69 @4 127 @65 1 @5 @32 6 @65 3 @106 @32 6 @45 0 1 @106 @32 6 @65 2 @106 @32 6 @45 0 1 @106 @45 @32 5 @40 2 12 @32 5 @40 2 8 @16 same @69 @11 @4 64  # if !same(e + 2, u8[e + 1], u32[t + 4], u32[t]) || !same(e + 3 + u8[e + 1], u8[e + 2 + u8[e + 1]], u32[t + 12], u32[t + 8])
-      @65 231724 @65 68 @32 3 @32 4 @16 fail    # fail("hàm nhập sai chữ ký WASI / import has the wrong WASI signature", p, l);
+      @65 231789 @65 68 @32 3 @32 4 @16 fail    # fail("hàm nhập sai chữ ký WASI / import has the wrong WASI signature", p, l);
     @11
     @32 0 @65 1 @106 @33 0                      # i += 1;
   @12 0 @11 @11
@@ -623,7 +625,7 @@
       @65 65536 @36 hi                          # hi = TABLE_CAP;
     @11
     @35 lo @35 hi @75 @4 64                     # if lo > hi
-      @65 231792 @65 68 @16 err                 # err("bảng vượt trần 65536 ô / a table exceeds the 65536-entry cap");
+      @65 231857 @65 68 @16 err                 # err("bảng vượt trần 65536 ô / a table exceeds the 65536-entry cap");
     @11
     @32 1 @35 lo @54 2 4                        # u32[q + 4] = lo;
     @32 1 @35 hi @54 2 8                        # u32[q + 8] = hi;
@@ -687,7 +689,7 @@
         @16 bad                                 # bad();
       @11
       @35 DECL @32 3 @106 @65 1 @58             # u8[DECL + x] = 1;
-      @35 np @35 nl @65 231860 @65 6 @16 same @4 64  # if same(np, nl, "_start")
+      @35 np @35 nl @65 231925 @65 6 @16 same @4 64  # if same(np, nl, "_start")
         @32 3 @16 type_of @33 4                 # let t = type_of(x);
         @32 4 @40 @69 @4 127 @32 4 @40 2 8 @69 @5 @65 0 @11 @4 64  # if !u32[t] && !u32[t + 8]
           @32 3 @36 entry                       # entry = x;
@@ -775,7 +777,7 @@
         @16 bad                                 # bad();
       @11
       @32 1 @40 2 8 @173 @32 6 @173 @124 @32 10 @40 2 4 @173 @86 @4 64  # if (u32[q + 8] as i64) + (n as i64) > (u32[e + 4] as i64)
-        @65 231866 @65 92 @16 err               # err("đoạn phần tử vượt bảng ban đầu / an element segment exceeds the initial table");
+        @65 231931 @65 92 @16 err               # err("đoạn phần tử vượt bảng ban đầu / an element segment exceeds the initial table");
       @11
     @11
     @32 0 @65 1 @106 @33 0                      # i += 1;
@@ -828,7 +830,7 @@
     @35 rd @32 3 @106 @36 rd                    # rd += n;
     @32 2 @65 1 @71 @4 64                       # if f != 1
       @32 1 @40 2 4 @173 @32 3 @173 @124 @35 mem_min @173 @66 16 @134 @86 @4 64  # if (u32[q + 4] as i64) + (n as i64) > (mem_min as i64) << 16
-        @65 231958 @65 93 @16 err               # err("đoạn dữ liệu vượt bộ nhớ ban đầu / a data segment exceeds the initial memory");
+        @65 232023 @65 93 @16 err               # err("đoạn dữ liệu vượt bộ nhớ ban đầu / a data segment exceeds the initial memory");
       @11
     @11
     @32 0 @65 1 @106 @33 0                      # i += 1;
@@ -846,10 +848,10 @@
   @65 -1 @36 data_count                         # data_count = ANY;
   @65 -1 @36 mem_max                            # mem_max = ANY;
   @32 1 @32 0 @107 @65 8 @73 @4 64              # if last - p < 8
-    @65 232051 @65 44 @16 err                   # err("không phải tệp .wasm / not a .wasm file");
+    @65 232116 @65 44 @16 err                   # err("không phải tệp .wasm / not a .wasm file");
   @11
   @32 0 @41 @66 6131245312 @82 @4 64            # if u64[p] != 0x16D736100
-    @65 232095 @65 62 @16 err                   # err("không phải tệp .wasm bản 1 / not a version 1 .wasm file");
+    @65 232160 @65 62 @16 err                   # err("không phải tệp .wasm bản 1 / not a version 1 .wasm file");
   @11
   @35 rd @65 8 @106 @36 rd                      # rd += 8;
   @65 8 @16 arena @36 FUN                       # FUN = arena(8);
@@ -918,14 +920,14 @@
 # kiểu biến cục bộ / local types
 # lỗi trong thân hàm / an error inside a function body
 @0:1 -wrong 127 127 :   # p, n
-  @65 2 @65 232157 @65 5 @16 write_all          # write_all(2, "Hàm ");
+  @65 2 @65 232222 @65 5 @16 write_all          # write_all(2, "Hàm ");
   @35 fun @16 write_dec                         # write_dec(fun);
   @65 2 @65 231051 @65 2 @16 write_all          # write_all(2, ": ");
   @32 0 @32 1 @16 err                           # err(p, n);
 @11
 
 @0:1 -mismatch :
-  @65 232162 @65 44 @16 wrong                   # wrong("sai kiểu trên ngăn xếp / type mismatch");
+  @65 232227 @65 44 @16 wrong                   # wrong("sai kiểu trên ngăn xếp / type mismatch");
 @11
 
 @0:1 -dead : 127
@@ -934,7 +936,7 @@
 
 @0:1 -push 127 :   # t
   @35 h @65 1048576 @79 @4 64                   # if h >= MAX_H
-    @65 232206 @65 44 @16 wrong                 # wrong("ngăn xếp quá cao / the stack is too tall");
+    @65 232271 @65 44 @16 wrong                 # wrong("ngăn xếp quá cao / the stack is too tall");
   @11
   @35 VS @35 h @106 @32 0 @58                   # u8[VS + h] = t;
   @35 h @65 1 @106 @36 h                        # h += 1;
@@ -992,7 +994,7 @@
   @32 1 @32 2 @16 pops                          # pops(n, p);
   @35 ct @65 48 @106 @36 ct                     # ct += C_SIZE;
   @35 ct @35 CS @65 3145728 @106 @79 @4 64      # if ct >= CS + MAX_DEPTH * C_SIZE
-    @65 232250 @65 50 @16 wrong                 # wrong("lồng khối quá sâu / blocks nested too deeply");
+    @65 232315 @65 50 @16 wrong                 # wrong("lồng khối quá sâu / blocks nested too deeply");
   @11
   @35 ct @32 0 @54                              # u32[ct] = kind;
   @35 ct @35 h @54 2 4                          # u32[ct + C_H] = h;
@@ -1015,7 +1017,7 @@
 
 @0:1 -frame 127 : 127   # d
   @32 0 @35 ct @35 CS @107 @65 48 @110 @75 @4 64  # if d > (ct - CS) / C_SIZE
-    @65 232300 @65 51 @16 wrong                 # wrong("nhảy quá số khối / branch depth out of range");
+    @65 232365 @65 51 @16 wrong                 # wrong("nhảy quá số khối / branch depth out of range");
   @11
   @35 ct @32 0 @65 48 @108 @107                 # return ct - d * C_SIZE;
 @11
@@ -1030,28 +1032,28 @@
 
 @0:1 -local_type 127 : 127   # i
   @32 0 @35 n_loc @79 @4 64                     # if i >= n_loc
-    @65 232351 @65 49 @16 wrong                 # wrong("không có biến cục bộ này / no such local");
+    @65 232416 @65 49 @16 wrong                 # wrong("không có biến cục bộ này / no such local");
   @11
   @35 LT @32 0 @106 @45                         # return u8[LT + i];
 @11
 
 @0:1 -global 127 : 127   # i
   @32 0 @35 n_glb @79 @4 64                     # if i >= n_glb
-    @65 232400 @65 51 @16 wrong                 # wrong("không có biến toàn cục này / no such global");
+    @65 232465 @65 51 @16 wrong                 # wrong("không có biến toàn cục này / no such global");
   @11
   @35 GLB @65 24 @32 0 @108 @106                # return GLB + 24 * i;
 @11
 
 @0:1 -table 127 : 127   # i
   @32 0 @35 n_tab @79 @4 64                     # if i >= n_tab
-    @65 232451 @65 38 @16 wrong                 # wrong("không có bảng này / no such table");
+    @65 232516 @65 38 @16 wrong                 # wrong("không có bảng này / no such table");
   @11
   @35 TAB @65 12 @32 0 @108 @106                # return TAB + 12 * i;
 @11
 
 @0:1 -elem 127 : 127   # i
   @32 0 @35 n_elm @79 @4 64                     # if i >= n_elm
-    @65 232489 @65 61 @16 wrong                 # wrong("không có đoạn phần tử này / no such element segment");
+    @65 232554 @65 61 @16 wrong                 # wrong("không có đoạn phần tử này / no such element segment");
   @11
   @35 ELM @65 24 @32 0 @108 @106                # return ELM + 24 * i;
 @11
@@ -1077,7 +1079,7 @@
 
 @0:1 -add_local 127 127 :   # t, n
   @32 1 @65 50000 @75 @4 127 @65 1 @5 @35 n_loc @32 1 @106 @65 50000 @75 @11 @4 64  # if n > 50000 || n_loc + n > 50000
-    @65 232550 @65 53 @16 wrong                 # wrong("quá 50000 biến cục bộ / more than 50000 locals");
+    @65 232615 @65 53 @16 wrong                 # wrong("quá 50000 biến cục bộ / more than 50000 locals");
   @11
   @35 LT @35 n_loc @106 @32 0 @32 1 @252:11     # memory.fill(LT + n_loc, t, n);
   @35 n_loc @32 1 @106 @36 n_loc                # n_loc += n;
@@ -1095,7 +1097,7 @@
 @0:2 127   # p
   @65 136 @40 @65 128 @40 @107 @32 0 @73 @4 64  # if u32[TXT + 8] - u32[TXT] < n
     @35 top @65 136 @40 @71 @4 64               # if top != u32[TXT + 8]
-      @65 232603 @65 82 @16 err                 # err("lỗi trong: vùng chữ không ở cuối / internal: the text buffer is not last");
+      @65 232668 @65 82 @16 err                 # err("lỗi trong: vùng chữ không ở cuối / internal: the text buffer is not last");
     @11
     @32 0 @65 1048576 @73 @4 64                 # if n < ONE_MB
       @65 1048576 @33 0                         # n = ONE_MB;
@@ -1185,7 +1187,7 @@
     @32 0 @45 @33 2                             # let c = u8[p];
     @32 0 @45 0 1 @33 3                         # let k = u8[p + 1];
     @32 0 @65 1 @106 @33 0                      # p += 1;
-    @32 2 @65 7 @75 @4 64                       # if c > 7
+    @32 2 @65 8 @75 @4 64                       # if c > 8
       @65 128 @32 2 @16 put                     # put(TXT, c);
       @12 1                                     # continue;
     @11
@@ -1197,13 +1199,17 @@
       @12 1                                     # continue;
     @11
     @32 0 @65 1 @106 @33 0                      # p += 1;
+    @32 2 @65 8 @70 @4 64                       # if c == 8
+      @32 0 @32 3 @16 slot_line @33 0           # p = slot_line(p, k);
+      @12 1                                     # continue;
+    @11
     @32 2 @65 1 @70 @4 64                       # if c == 1
       @35 at @32 3 @107 @16 slot @173 @16 dec   # dec(slot(at - k) as i64);
     @5 @32 2 @65 2 @70 @4 64                    # else if c == 2
       @35 at @32 3 @107 @16 slot @32 0 @45 @106 @173 @16 dec  # dec((slot(at - k) + u8[p]) as i64);
       @32 0 @65 1 @106 @33 0                    # p += 1;
     @5 @32 2 @65 3 @70 @4 64                    # else if c == 3
-      @65 128 @65 232685 @65 2 @16 puts         # puts(TXT, ".L");
+      @65 128 @65 232750 @65 2 @16 puts         # puts(TXT, ".L");
       @32 1 @32 3 @106 @173 @16 dec             # dec((base + k) as i64);
     @5 @32 2 @65 4 @70 @4 64                    # else if c == 4
       @65 64 @65 8 @32 3 @108 @106 @41 @16 dec  # dec(u64[PR + 8 * k]);
@@ -1322,13 +1328,13 @@
   @32 0 @65 252 @79 @4 64                       # if op >= 0xFC
     @16 num @33 1                               # k = num();
     @32 0 @65 253 @75 @4 127 @65 1 @5 @32 1 @65 255 @75 @11 @4 64  # if op > 0xFD || k > 255
-      @65 232687 @65 48 @16 wrong               # wrong("mã lệnh chưa hỗ trợ / unsupported opcode");
+      @65 232752 @65 48 @16 wrong               # wrong("mã lệnh chưa hỗ trợ / unsupported opcode");
     @11
     @32 1 @32 0 @65 251 @107 @65 256 @108 @106 @33 1  # k += (op - 251) * 256;
   @11
   @32 1 @16 sig @33 2                           # let s = sig(k);
   @32 2 @45 0 7 @69 @4 64                       # if !u8[s + 7]
-    @65 232687 @65 48 @16 wrong                 # wrong("mã lệnh chưa hỗ trợ / unsupported opcode");
+    @65 232752 @65 48 @16 wrong                 # wrong("mã lệnh chưa hỗ trợ / unsupported opcode");
   @11
   @16 dead @69 @33 3                            # let live = !dead();
   @35 h @33 4                                   # let h0 = h;
@@ -1407,7 +1413,7 @@
   @32 5 @65 5 @70 @4 127 @32 0 @65 16 @70 @5 @65 0 @11 @4 64  # if kind == K_fn && op == 16
     @16 num @33 6                               # let f = num();
     @32 6 @35 n_fun @79 @4 64                   # if f >= n_fun
-      @65 232735 @65 39 @16 wrong               # wrong("không có hàm này / no such function");
+      @65 232800 @65 39 @16 wrong               # wrong("không có hàm này / no such function");
     @11
     @32 6 @16 type_of @33 11                    # let y = type_of(f);
     @32 3 @4 64                                 # if live
@@ -1422,7 +1428,7 @@
     @16 num @33 12                              # let j = num();
     @35 TYP @65 16 @32 9 @108 @106 @33 11       # let y = TYP + 16 * i;
     @32 9 @35 n_typ @79 @4 127 @65 1 @5 @32 12 @16 table @40 @65 112 @71 @11 @4 64  # if i >= n_typ || u32[table(j)] != FUNCREF
-      @65 232774 @65 59 @16 wrong               # wrong("call_indirect sai kiểu hay sai bảng / bad call_indirect");
+      @65 232839 @65 59 @16 wrong               # wrong("call_indirect sai kiểu hay sai bảng / bad call_indirect");
     @11
     @65 127 @16 drop                            # drop(I32);
     @32 3 @4 64                                 # if live
@@ -1502,7 +1508,7 @@
       @11
     @5                                          # else
       @32 10 @40 2 4 @69 @4 64                  # if !u32[g + 4]
-        @65 232833 @65 60 @16 wrong             # wrong("biến toàn cục không đổi được / immutable global");
+        @65 232898 @65 60 @16 wrong             # wrong("biến toàn cục không đổi được / immutable global");
       @11
       @32 10 @40 @16 drop                       # drop(u32[g]);
       @32 3 @4 64                               # if live
@@ -1547,10 +1553,10 @@
   @32 0 @65 210 @70 @4 64                       # if op == 210
     @16 num @33 6                               # let f = num();
     @32 6 @35 n_fun @79 @4 64                   # if f >= n_fun
-      @65 232735 @65 39 @16 wrong               # wrong("không có hàm này / no such function");
+      @65 232800 @65 39 @16 wrong               # wrong("không có hàm này / no such function");
     @11
     @35 DECL @32 6 @106 @45 @69 @4 64           # if !u8[DECL + f]
-      @65 232893 @65 68 @16 wrong               # wrong("ref.func trỏ tới hàm chưa khai / undeclared function reference");
+      @65 232958 @65 68 @16 wrong               # wrong("ref.func trỏ tới hàm chưa khai / undeclared function reference");
     @11
     @65 112 @16 push                            # push(FUNCREF);
     @32 3 @4 64                                 # if live
@@ -1576,7 +1582,7 @@
     @65 0 @33 9                                 # let i = 0;
     @2 64 @3 64 @32 9 @65 16 @73 @69 @13 1      # while i < 16
       @32 15 @32 9 @106 @45 @65 31 @75 @4 64    # if u8[p + i] > 31
-        @65 232961 @65 46 @16 wrong             # wrong("i8x16.shuffle: làn vượt 31 / lane above 31");
+        @65 233026 @65 46 @16 wrong             # wrong("i8x16.shuffle: làn vượt 31 / lane above 31");
       @11
       @32 9 @65 1 @106 @33 9                    # i += 1;
     @12 0 @11 @11
@@ -1591,7 +1597,7 @@
   @11
   @32 5 @65 9 @70 @4 127 @65 1 @5 @32 5 @65 10 @70 @11 @4 64  # if kind == K_mem || kind == K_ml
     @16 num @32 2 @45 0 6 @65 15 @113 @75 @4 64  # if num() > (u8[s + 6] & 15)
-      @65 233007 @65 42 @16 wrong               # wrong("căn lề quá lớn / alignment too large");
+      @65 233072 @65 42 @16 wrong               # wrong("căn lề quá lớn / alignment too large");
     @11
     @65 0 @16 num @173 @16 set                  # set(0, num() as i64);
     @16 memory_needed                           # memory_needed();
@@ -1600,7 +1606,7 @@
     @16 byte @33 16                             # let l = byte();
     @32 2 @45 0 6 @65 4 @118 @33 10             # let g = u8[s + 6] >> 4;
     @32 16 @32 10 @116 @65 15 @75 @4 64         # if l << g > 15
-      @65 233049 @65 35 @16 wrong               # wrong("không có làn này / no such lane");
+      @65 233114 @65 35 @16 wrong               # wrong("không có làn này / no such lane");
     @11
     @65 1 @32 16 @32 10 @116 @173 @16 set       # set(1, (l << g) as i64);
     @65 2 @32 16 @173 @16 set                   # set(2, l as i64);
@@ -1619,7 +1625,7 @@
   @32 5 @65 19 @70 @4 127 @65 1 @5 @32 5 @65 20 @70 @11 @4 64  # if kind == K_dat || kind == K_dz
     @16 num @33 9                               # let i = num();
     @35 data_count @65 -1 @70 @4 127 @65 1 @5 @32 9 @35 data_count @79 @11 @4 64  # if data_count == ANY || i >= data_count
-      @65 233084 @65 58 @16 wrong               # wrong("không có đoạn dữ liệu này / no such data segment");
+      @65 233149 @65 58 @16 wrong               # wrong("không có đoạn dữ liệu này / no such data segment");
     @11
     @65 0 @32 9 @173 @16 set                    # set(0, i as i64);
     @32 5 @65 20 @70 @4 64                      # if kind == K_dz
@@ -1640,7 +1646,7 @@
     @65 0 @32 9 @173 @16 set                    # set(0, i as i64);
     @65 1 @32 12 @173 @16 set                   # set(1, j as i64);
     @32 9 @16 elem @40 2 12 @32 12 @16 table @40 @71 @4 64  # if u32[elem(i) + 12] != u32[table(j)]
-      @65 233142 @65 76 @16 wrong               # wrong("table.init: đoạn và bảng khác kiểu / segment and table types differ");
+      @65 233207 @65 76 @16 wrong               # wrong("table.init: đoạn và bảng khác kiểu / segment and table types differ");
     @11
   @11
   @32 5 @65 18 @70 @4 64                        # if kind == K_tt
@@ -1649,7 +1655,7 @@
     @65 0 @32 9 @173 @16 set                    # set(0, i as i64);
     @65 1 @32 12 @173 @16 set                   # set(1, j as i64);
     @32 9 @16 table @40 @32 12 @16 table @40 @71 @4 64  # if u32[table(i)] != u32[table(j)]
-      @65 233218 @65 56 @16 wrong               # wrong("table.copy: hai bảng khác kiểu / table types differ");
+      @65 233283 @65 56 @16 wrong               # wrong("table.copy: hai bảng khác kiểu / table types differ");
     @11
   @11
   @32 5 @65 23 @70 @4 64                        # if kind == K_tbl
@@ -1707,7 +1713,7 @@
 
 @0:1 -memory_needed :
   @35 has_mem @69 @4 64                         # if !has_mem
-    @65 233274 @65 55 @16 wrong                 # wrong("lệnh bộ nhớ mà không có bộ nhớ / no memory");
+    @65 233339 @65 55 @16 wrong                 # wrong("lệnh bộ nhớ mà không có bộ nhớ / no memory");
   @11
 @11
 
@@ -1745,7 +1751,7 @@
 
 @0:1 -other :
   @35 ct @40 @65 3 @71 @4 64                    # if u32[ct] != 3
-    @65 233329 @65 44 @16 wrong                 # wrong("else không nằm trong if / else without if");
+    @65 233394 @65 44 @16 wrong                 # wrong("else không nằm trong if / else without if");
   @11
   @16 leave                                     # leave();
   @35 ct @40 2 32 @69 @4 64                     # if !u32[ct + C_GHOST]
@@ -1829,19 +1835,19 @@
     @11
     @32 1 @32 2 @106 @45 @33 3                  # let c = u8[p + i];
     @32 3 @65 127 @70 @4 64                     # if c == I32
-      @65 128 @65 233373 @65 3 @16 puts         # puts(TXT, "i32");
+      @65 128 @65 233438 @65 3 @16 puts         # puts(TXT, "i32");
     @5 @32 3 @65 126 @70 @4 64                  # else if c == I64
-      @65 128 @65 233376 @65 3 @16 puts         # puts(TXT, "i64");
+      @65 128 @65 233441 @65 3 @16 puts         # puts(TXT, "i64");
     @5 @32 3 @65 125 @70 @4 64                  # else if c == F32
-      @65 128 @65 233379 @65 3 @16 puts         # puts(TXT, "f32");
+      @65 128 @65 233444 @65 3 @16 puts         # puts(TXT, "f32");
     @5 @32 3 @65 124 @70 @4 64                  # else if c == F64
-      @65 128 @65 233382 @65 3 @16 puts         # puts(TXT, "f64");
+      @65 128 @65 233447 @65 3 @16 puts         # puts(TXT, "f64");
     @5 @32 3 @65 123 @70 @4 64                  # else if c == V128
-      @65 128 @65 233385 @65 4 @16 puts         # puts(TXT, "v128");
+      @65 128 @65 233450 @65 4 @16 puts         # puts(TXT, "v128");
     @5 @32 3 @65 112 @70 @4 64                  # else if c == FUNCREF
-      @65 128 @65 233389 @65 7 @16 puts         # puts(TXT, "funcref");
+      @65 128 @65 233454 @65 7 @16 puts         # puts(TXT, "funcref");
     @5                                          # else
-      @65 128 @65 233396 @65 9 @16 puts         # puts(TXT, "externref");
+      @65 128 @65 233461 @65 9 @16 puts         # puts(TXT, "externref");
     @11 @11 @11 @11 @11 @11
     @32 2 @65 1 @106 @33 2                      # i += 1;
   @12 0 @11 @11
@@ -1892,7 +1898,7 @@
       @35 mem_max @36 cap                       # cap = mem_max;
     @11
     @35 mem_min @35 cap @75 @4 64               # if mem_min > cap
-      @65 233405 @65 54 @16 err                 # err("bộ nhớ vượt trần / the memory exceeds its cap");
+      @65 233470 @65 54 @16 err                 # err("bộ nhớ vượt trần / the memory exceeds its cap");
     @11
   @11
   @35 n_imp @4 127 @35 entry @65 -1 @71 @5 @65 0 @11 @36 wasi  # wasi = n_imp && entry != ANY;
@@ -1901,37 +1907,42 @@
   @65 128 @65 1048576 @16 buffer                # buffer(TXT, ONE_MB);
 @11
 
-# biến toàn cục, cỡ bảng, đoạn dữ liệu, đoạn phần tử / globals, table sizes, data and element segments
-@0:1 -segments :
-@0:2 127 127 127 127   # i, k, q, n
+# biến toàn cục / globals
+@0:1 -globals_part :
+@0:2 127 127   # i, q
   @65 0 @33 0                                   # let i = 0;
-  @65 0 @33 1                                   # let k = 0;
-  @65 128 @65 233459 @65 11 @16 puts            # puts(TXT, "__globals:\n");
+  @65 128 @65 233524 @65 11 @16 puts            # puts(TXT, "__globals:\n");
   @2 64 @3 64 @32 0 @35 n_glb @73 @69 @13 1     # while i < n_glb
-    @35 GLB @65 24 @32 0 @108 @106 @33 2        # let q = GLB + 24 * i;
+    @35 GLB @65 24 @32 0 @108 @106 @33 1        # let q = GLB + 24 * i;
     @65 1024 @16 room                           # room(1024);
-    @65 0 @32 2 @41 3 8 @16 set                 # set(0, u64[q + 8]);
-    @65 1 @32 2 @41 3 16 @16 set                # set(1, u64[q + 16]);
+    @65 0 @32 1 @41 3 8 @16 set                 # set(0, u64[q + 8]);
+    @65 1 @32 1 @41 3 16 @16 set                # set(1, u64[q + 16]);
     @35 wide @4 64                              # if wide
-      @65 233470 @65 17 @16 w                   # w(" .quad $0, $1\n");
+      @65 233535 @65 17 @16 w                   # w(" .quad $0, $1\n");
     @5                                          # else
-      @65 233487 @65 13 @16 w                   # w(" .quad $0\n");
+      @65 233552 @65 13 @16 w                   # w(" .quad $0\n");
     @11
     @32 0 @65 1 @106 @33 0                      # i += 1;
   @12 0 @11 @11
   @35 n_glb @69 @4 64                           # if !n_glb
-    @65 128 @65 233500 @65 12 @16 puts          # puts(TXT, " .quad 0\n");
+    @65 128 @65 233565 @65 12 @16 puts          # puts(TXT, " .quad 0\n");
   @11
-  @65 0 @33 0                                   # i = 0;
+@11
+
+# cỡ bảng, độ dài đoạn dữ liệu, đoạn phần tử / table sizes, data segment lengths, element segments
+@0:1 -sizes_part :
+@0:2 127 127 127 127   # i, k, q, n
+  @65 0 @33 0                                   # let i = 0;
+  @65 0 @33 1                                   # let k = 0;
   @2 64 @3 64 @32 0 @35 n_tab @73 @69 @13 1     # while i < n_tab
     @65 1024 @16 room                           # room(1024);
-    @65 233512 @65 22 @32 0 @35 TAB @65 12 @32 0 @108 @106 @40 2 4 @16 w2  # w2("__tsz$0:\n .quad $1\n", i, u32[TAB + 12 * i + 4]);
+    @65 233577 @65 22 @32 0 @35 TAB @65 12 @32 0 @108 @106 @40 2 4 @16 w2  # w2("__tsz$0:\n .quad $1\n", i, u32[TAB + 12 * i + 4]);
     @32 0 @65 1 @106 @33 0                      # i += 1;
   @12 0 @11 @11
   @65 0 @33 0                                   # i = 0;
   @2 64 @3 64 @32 0 @35 n_dat @73 @69 @13 1     # while i < n_dat
     @65 1024 @16 room                           # room(1024);
-    @65 233534 @65 23 @32 0 @35 DAT @65 16 @32 0 @108 @106 @40 2 8 @16 w2  # w2("__dlen$0:\n .quad $1\n", i, u32[DAT + 16 * i + 8]);
+    @65 233599 @65 23 @32 0 @35 DAT @65 16 @32 0 @108 @106 @40 2 8 @16 w2  # w2("__dlen$0:\n .quad $1\n", i, u32[DAT + 16 * i + 8]);
     @32 0 @65 1 @106 @33 0                      # i += 1;
   @12 0 @11 @11
   @65 0 @33 0                                   # i = 0;
@@ -1943,28 +1954,33 @@
     @32 2 @40 @65 2 @70 @4 64                   # if u32[q] == 2
       @65 0 @33 1                               # k = 0;
     @11
-    @65 233557 @65 33 @32 0 @32 1 @16 w2        # w2("__elen$0:\n .quad $1\n__elem$0:\n", i, k);
+    @65 233622 @65 33 @32 0 @32 1 @16 w2        # w2("__elen$0:\n .quad $1\n__elem$0:\n", i, k);
     @65 0 @33 1                                 # k = 0;
     @2 64 @3 64 @32 1 @32 3 @73 @69 @13 1       # while k < n
       @65 64 @16 room                           # room(64);
-      @65 233487 @65 13 @32 2 @40 2 20 @65 4 @32 1 @108 @106 @40 @16 w1  # w1(" .quad $0\n", u32[u32[q + 20] + 4 * k]);
+      @65 233552 @65 13 @32 2 @40 2 20 @65 4 @32 1 @108 @106 @40 @16 w1  # w1(" .quad $0\n", u32[u32[q + 20] + 4 * k]);
       @32 1 @65 1 @106 @33 1                    # k += 1;
     @12 0 @11 @11
     @32 0 @65 1 @106 @33 0                      # i += 1;
   @12 0 @11 @11
-  @65 0 @33 0                                   # i = 0;
+@11
+
+@0:1 -bytes_part :
+@0:2 127 127 127 127   # i, k, q, n
+  @65 0 @33 0                                   # let i = 0;
+  @65 0 @33 1                                   # let k = 0;
   @2 64 @3 64 @32 0 @35 n_dat @73 @69 @13 1     # while i < n_dat
     @35 DAT @65 16 @32 0 @108 @106 @33 2        # let q = DAT + 16 * i;
     @32 2 @40 2 8 @33 3                         # let n = u32[q + 8];
     @65 1024 @16 room                           # room(1024);
-    @65 233590 @65 10 @32 0 @16 w1              # w1("__data$0:\n", i);
+    @65 233655 @65 10 @32 0 @16 w1              # w1("__data$0:\n", i);
     @65 0 @33 1                                 # k = 0;
     @2 64 @3 64 @32 1 @32 3 @73 @69 @13 1       # while k < n
       @65 64 @16 room                           # room(64);
       @32 1 @4 64                               # if k
-        @65 128 @65 233600 @65 2 @16 puts       # puts(TXT, ", ");
+        @65 128 @65 233665 @65 2 @16 puts       # puts(TXT, ", ");
       @5                                        # else
-        @65 233602 @65 6 @16 ins                # ins(".byte ");
+        @65 233667 @65 6 @16 ins                # ins(".byte ");
       @11
       @32 2 @40 2 12 @32 1 @106 @45 @173 @16 dec  # dec(u8[u32[q + 12] + k] as i64);
       @32 1 @65 1 @106 @33 1                    # k += 1;
@@ -2003,7 +2019,7 @@
       @65 1 @33 1                               # n = 1;
     @11
     @65 1024 @16 room                           # room(1024);
-    @65 233608 @65 37 @32 0 @65 8 @32 1 @108 @16 w2  # w2(" .p2align 3\n__tab$0:\n .zero $1\n", i, 8 * n);
+    @65 233673 @65 37 @32 0 @65 8 @32 1 @108 @16 w2  # w2(" .p2align 3\n__tab$0:\n .zero $1\n", i, 8 * n);
     @32 0 @65 1 @106 @33 0                      # i += 1;
   @12 0 @11 @11
 @11
@@ -2012,13 +2028,13 @@
 # nạp số 64 bit: mov r32 khi vừa 31 bit, còn lại movabs / load a 64-bit number. r: 0 rax 1 rdi 2 rdx 3 r14
 @0:1 -load_imm 127 126 :   # r, v
   @32 1 @66 2147483648 @84 @4 64                # if v < 0x80000000
-    @65 233645 @65 4 @16 ins                    # ins("mov ");
+    @65 233710 @65 4 @16 ins                    # ins("mov ");
     @65 128 @65 226920 @65 4 @32 0 @108 @106 @65 3 @32 0 @65 3 @70 @106 @16 puts  # puts(TXT, REG32 + 4 * r, 3 + (r == 3));
   @5                                            # else
-    @65 233649 @65 7 @16 ins                    # ins("movabs ");
+    @65 233714 @65 7 @16 ins                    # ins("movabs ");
     @65 128 @65 226936 @65 3 @32 0 @108 @106 @65 3 @16 puts  # puts(TXT, REG64 + 3 * r, 3);
   @11
-  @65 128 @65 233600 @65 2 @16 puts             # puts(TXT, ", ");
+  @65 128 @65 233665 @65 2 @16 puts             # puts(TXT, ", ");
   @32 1 @16 dec                                 # dec(v);
   @65 128 @65 10 @16 put                        # put(TXT, '\n');
 @11
@@ -2030,9 +2046,9 @@
     @15                                         # return;
   @11
   @32 0 @66 2147483648 @84 @4 64                # if v < 0x80000000
-    @65 233656 @65 16 @16 w                     # w(" add rax, $0\n");
+    @65 233721 @65 16 @16 w                     # w(" add rax, $0\n");
   @5                                            # else
-    @65 233672 @65 33 @16 w                     # w(" mov edx, $0\n add rax, rdx\n");
+    @65 233737 @65 33 @16 w                     # w(" mov edx, $0\n add rax, rdx\n");
   @11
 @11
 
@@ -2055,7 +2071,7 @@
     @32 3 @65 24 @106 @33 3                     # q += 24;
   @12 0 @11 @11
   @35 n_vk @65 65536 @79 @4 64                  # if n_vk >= MAX_VK
-    @65 233705 @65 60 @16 wrong                 # wrong("quá 65536 hằng 16 byte / more than 65536 vector constants");
+    @65 233770 @65 60 @16 wrong                 # wrong("quá 65536 hằng 16 byte / more than 65536 vector constants");
   @11
   @32 3 @32 0 @54                               # u32[q] = i;
   @32 3 @32 1 @55 3 8                           # u64[q + 8] = a;
@@ -2089,12 +2105,17 @@
     @12 0 @11 @11
     @15                                         # return;
   @11
-  @65 128 @65 233765 @65 3 @16 puts             # puts(TXT, "shf");
+  @65 128 @65 233830 @65 3 @16 puts             # puts(TXT, "shf");
   @32 1 @16 hex64                               # hex64(a);
   @65 128 @65 95 @16 put                        # put(TXT, '_');
   @32 2 @16 hex64                               # hex64(b);
 @11
 
+@0:1 -slot_line 127 127 : 127   # p, k
+  @32 0                                         # return p;
+@11
+
+# chỉ RISC-V cần / RISC-V only
 @0:1 -konst 127 :   # i
 @0:2 127   # q
   @65 226760 @65 16 @32 0 @108 @106 @33 1       # let q = VKV + 16 * i;
@@ -2106,9 +2127,9 @@
 @0:1 -copy 127 127 127 127 :   # b1, o1, b2, o2
   @65 3 @32 3 @173 @16 set                      # set(3, o2 as i64);
   @35 S @65 8 @70 @4 64                         # if S == 8
-    @65 233768 @65 66 @32 0 @32 1 @32 2 @16 w3  # w3(" mov rax, qword ptr [%0 + $1]\n mov qword ptr [%2 + $3], rax\n", b1, o1, b2);
+    @65 233833 @65 66 @32 0 @32 1 @32 2 @16 w3  # w3(" mov rax, qword ptr [%0 + $1]\n mov qword ptr [%2 + $3], rax\n", b1, o1, b2);
   @5                                            # else
-    @65 233834 @65 78 @32 0 @32 1 @32 2 @16 w3  # w3(" movups xmm0, xmmword ptr [%0 + $1]\n movups xmmword ptr [%2 + $3], xmm0\n", b1, o1, b2);
+    @65 233899 @65 78 @32 0 @32 1 @32 2 @16 w3  # w3(" movups xmm0, xmmword ptr [%0 + $1]\n movups xmmword ptr [%2 + $3], xmm0\n", b1, o1, b2);
   @11
 @11
 
@@ -2117,19 +2138,19 @@
 @11
 
 @0:1 -a_unreachable :
-  @65 128 @65 233912 @65 27 @16 puts            # puts(TXT, " jmp __trap_unreachable\n");
+  @65 128 @65 233977 @65 27 @16 puts            # puts(TXT, " jmp __trap_unreachable\n");
 @11
 
 @0:1 -a_label 127 :   # l
-  @65 233939 @65 6 @32 0 @16 w1                 # w1(".L$0:\n", l);
+  @65 234004 @65 6 @32 0 @16 w1                 # w1(".L$0:\n", l);
 @11
 
 @0:1 -a_jump 127 :   # l
-  @65 233945 @65 13 @32 0 @16 w1                # w1(" jmp .L$0\n", l);
+  @65 234010 @65 13 @32 0 @16 w1                # w1(" jmp .L$0\n", l);
 @11
 
 @0:1 -a_if 127 127 :   # k, l
-  @65 233958 @65 44 @32 0 @16 slot @32 1 @16 w2  # w2(" cmp dword ptr [rsp + $0], 0\n je .L$1\n", slot(k), l);
+  @65 234023 @65 44 @32 0 @16 slot @32 1 @16 w2  # w2(" cmp dword ptr [rsp + $0], 0\n je .L$1\n", slot(k), l);
 @11
 
 @0:1 -a_br_if 127 127 :   # f, k
@@ -2141,39 +2162,39 @@
 @11
 
 @0:1 -a_switch 127 :   # k
-  @65 234002 @65 34 @32 0 @16 slot @16 w1       # w1(" mov ecx, dword ptr [rsp + $0]\n", slot(k));
+  @65 234067 @65 34 @32 0 @16 slot @16 w1       # w1(" mov ecx, dword ptr [rsp + $0]\n", slot(k));
 @11
 
 @0:1 -a_case 127 127 127 :   # i, f, k
 @0:2 127   # l
   @16 new @33 3                                 # let l = new();
-  @65 234036 @65 29 @32 0 @32 3 @16 w2          # w2(" cmp ecx, $0\n jne .L$1\n", i, l);
+  @65 234101 @65 29 @32 0 @32 3 @16 w2          # w2(" cmp ecx, $0\n jne .L$1\n", i, l);
   @32 1 @32 2 @16 branch                        # branch(f, k);
   @32 3 @16 a_label                             # a_label(l);
 @11
 
 @0:1 -a_call 127 127 :   # f, base
-  @65 234065 @65 34 @32 1 @16 slot @16 w1       # w1(" lea rdi, [rsp + $0]\n call f", slot(base));
+  @65 234130 @65 34 @32 1 @16 slot @16 w1       # w1(" lea rdi, [rsp + $0]\n call f", slot(base));
   @35 S @65 16 @70 @4 127 @32 0 @35 n_imp @73 @5 @65 0 @11 @4 64  # if S == 16 && f < n_imp
     @65 128 @65 119 @16 put                     # put(TXT, 'w');
   @11
-  @65 234099 @65 3 @32 0 @16 w1                 # w1("$0\n", f);
+  @65 234164 @65 3 @32 0 @16 w1                 # w1("$0\n", f);
 @11
 
 @0:1 -a_call_indirect 127 127 127 :   # i, j, k
-  @65 234102 @65 123 @32 2 @16 slot @32 1 @16 w2  # w2(" mov eax, dword ptr [rsp + $0]\n cmp rax, qword ptr [rip + __tsz$1]\n jae __trap_table\n lea r10, [rip + __tab$1]\n", slot(k), j);
-  @65 234225 @65 121 @35 n_fun @16 w1           # w1(" mov r11, qword ptr [r10 + rax*8]\n test r11, r11\n jz __trap_null\n dec r11\n cmp r11, $0\n jae __trap_sig\n", n_fun);
-  @65 234346 @65 198 @32 0 @16 canon @32 2 @35 TYP @65 16 @32 0 @108 @106 @40 @107 @16 slot @16 w2  # w2(" lea r10, [rip + __fsig]\n cmp dword ptr [r10 + r11*4], $0\n jne __trap_sig\n lea r10, [rip + __ftab]\n shl r11, 4\n mov r11, qword ptr [r10 + r11]\n lea rdi, [rsp + $1]\n call r11\n", canon(i), slot(k - u32[TYP + 16 * i]));
+  @65 234167 @65 123 @32 2 @16 slot @32 1 @16 w2  # w2(" mov eax, dword ptr [rsp + $0]\n cmp rax, qword ptr [rip + __tsz$1]\n jae __trap_table\n lea r10, [rip + __tab$1]\n", slot(k), j);
+  @65 234290 @65 121 @35 n_fun @16 w1           # w1(" mov r11, qword ptr [r10 + rax*8]\n test r11, r11\n jz __trap_null\n dec r11\n cmp r11, $0\n jae __trap_sig\n", n_fun);
+  @65 234411 @65 198 @32 0 @16 canon @32 2 @35 TYP @65 16 @32 0 @108 @106 @40 @107 @16 slot @16 w2  # w2(" lea r10, [rip + __fsig]\n cmp dword ptr [r10 + r11*4], $0\n jne __trap_sig\n lea r10, [rip + __ftab]\n shl r11, 4\n mov r11, qword ptr [r10 + r11]\n lea rdi, [rsp + $1]\n call r11\n", canon(i), slot(k - u32[TYP + 16 * i]));
 @11
 
 @0:1 -a_select 127 :   # k
 @0:2 127   # l
   @35 S @65 8 @70 @4 64                         # if S == 8
-    @65 234544 @65 153 @32 0 @65 3 @107 @16 slot @32 0 @65 2 @107 @16 slot @32 0 @65 1 @107 @16 slot @16 w3  # w3(" mov rax, qword ptr [rsp + $0]\n mov rcx, qword ptr [rsp + $1]\n cmp dword ptr [rsp + $2], 0\n cmove rax, rcx\n mov qword ptr [rsp + $0], rax\n", slot(k - 3), slot(k - 2), slot(k - 1));
+    @65 234609 @65 153 @32 0 @65 3 @107 @16 slot @32 0 @65 2 @107 @16 slot @32 0 @65 1 @107 @16 slot @16 w3  # w3(" mov rax, qword ptr [rsp + $0]\n mov rcx, qword ptr [rsp + $1]\n cmp dword ptr [rsp + $2], 0\n cmove rax, rcx\n mov qword ptr [rsp + $0], rax\n", slot(k - 3), slot(k - 2), slot(k - 1));
     @15                                         # return;
   @11
   @16 new @33 1                                 # let l = new();
-  @65 234697 @65 45 @32 0 @65 1 @107 @16 slot @32 1 @16 w2  # w2(" cmp dword ptr [rsp + $0], 0\n jne .L$1\n", slot(k - 1), l);
+  @65 234762 @65 45 @32 0 @65 1 @107 @16 slot @32 1 @16 w2  # w2(" cmp dword ptr [rsp + $0], 0\n jne .L$1\n", slot(k - 1), l);
   @32 0 @65 2 @107 @32 0 @65 3 @107 @16 a_move  # a_move(k - 2, k - 3);
   @32 1 @16 a_label                             # a_label(l);
 @11
@@ -2195,7 +2216,7 @@
 @11
 
 @0:1 -store_rax 127 :   # k
-  @65 234742 @65 34 @32 0 @16 slot @16 w1       # w1(" mov qword ptr [rsp + $0], rax\n", slot(k));
+  @65 234807 @65 34 @32 0 @16 slot @16 w1       # w1(" mov qword ptr [rsp + $0], rax\n", slot(k));
 @11
 
 @0:1 -a_const 127 126 127 :   # ty, v, k
@@ -2207,18 +2228,18 @@
 @11
 
 @0:1 -a_null 127 :   # k
-  @65 234776 @65 32 @32 0 @16 slot @16 w1       # w1(" mov qword ptr [rsp + $0], 0\n", slot(k));
+  @65 234841 @65 32 @32 0 @16 slot @16 w1       # w1(" mov qword ptr [rsp + $0], 0\n", slot(k));
 @11
 
 @0:1 -a_func 127 127 :   # f, k
-  @65 234808 @65 33 @32 1 @16 slot @32 0 @65 1 @106 @16 w2  # w2(" mov qword ptr [rsp + $0], $1\n", slot(k), f + 1);
+  @65 234873 @65 33 @32 1 @16 slot @32 0 @65 1 @106 @16 w2  # w2(" mov qword ptr [rsp + $0], $1\n", slot(k), f + 1);
 @11
 
 @0:1 -a_v128 127 127 :   # p, k
   @65 0 @32 0 @41 @16 load_imm                  # load_imm(0, u64[p]);
   @32 1 @16 store_rax                           # store_rax(k);
   @65 0 @32 0 @41 3 8 @16 load_imm              # load_imm(0, u64[p + 8]);
-  @65 234841 @65 38 @32 1 @16 slot @16 w1       # w1(" mov qword ptr [rsp + $0 + 8], rax\n", slot(k));
+  @65 234906 @65 38 @32 1 @16 slot @16 w1       # w1(" mov qword ptr [rsp + $0 + 8], rax\n", slot(k));
 @11
 
 # chỉ số của pshufb: làn của toán hạng thứ j giữ số, làn kia thành 0x80 / pshufb selectors: 0x80 for lanes of the other operand
@@ -2240,65 +2261,65 @@
 @0:1 -a_shuffle 127 127 :   # p, k
 @0:2 127 126 126   # j, a, b
   @65 0 @33 2                                   # let j = 0;
-  @65 234879 @65 80 @32 1 @65 2 @107 @16 slot @32 1 @65 1 @107 @16 slot @16 w2  # w2(" movups xmm0, xmmword ptr [rsp + $0]\n movups xmm1, xmmword ptr [rsp + $1]\n", slot(k - 2), slot(k - 1));
+  @65 234944 @65 80 @32 1 @65 2 @107 @16 slot @32 1 @65 1 @107 @16 slot @16 w2  # w2(" movups xmm0, xmmword ptr [rsp + $0]\n movups xmm1, xmmword ptr [rsp + $1]\n", slot(k - 2), slot(k - 1));
   @2 64 @3 64 @32 2 @65 2 @73 @69 @13 1         # while j < 2
     @32 0 @32 2 @16 half @33 3                  # let a = half(p, j);
     @32 0 @65 8 @106 @32 2 @16 half @33 4       # let b = half(p + 8, j);
     @65 -1 @32 3 @32 4 @16 konst_use            # konst_use(ANY, a, b);
-    @65 234959 @65 0 @16 ins                    # ins("");
-    @65 234959 @65 38 @32 2 @16 w1              # w1("pshufb xmm$0, xmmword ptr [rip + __vk_", j);
+    @65 235024 @65 0 @16 ins                    # ins("");
+    @65 235024 @65 38 @32 2 @16 w1              # w1("pshufb xmm$0, xmmword ptr [rip + __vk_", j);
     @65 -1 @32 3 @32 4 @16 konst_name           # konst_name(ANY, a, b);
-    @65 128 @65 234997 @65 2 @16 puts           # puts(TXT, "]\n");
+    @65 128 @65 235062 @65 2 @16 puts           # puts(TXT, "]\n");
     @32 2 @65 1 @106 @33 2                      # j += 1;
   @12 0 @11 @11
-  @65 234999 @65 59 @32 1 @65 2 @107 @16 slot @16 w1  # w1(" por xmm0, xmm1\n movups xmmword ptr [rsp + $0], xmm0\n", slot(k - 2));
+  @65 235064 @65 59 @32 1 @65 2 @107 @16 slot @16 w1  # w1(" por xmm0, xmm1\n movups xmmword ptr [rsp + $0], xmm0\n", slot(k - 2));
 @11
 
 @0:1 -a_return 127 127 :   # n, p
 @0:2 127   # i
   @65 0 @33 2                                   # let i = 0;
-  @65 235058 @65 34 @35 maxh @16 slot @16 w1    # w1(" mov rdi, qword ptr [rsp + $0]\n", slot(maxh));
+  @65 235123 @65 34 @35 maxh @16 slot @16 w1    # w1(" mov rdi, qword ptr [rsp + $0]\n", slot(maxh));
   @2 64 @3 64 @32 2 @32 0 @73 @69 @13 1         # while i < n
     @65 256 @16 room                            # room(256);
     @32 1 @32 2 @106 @45 @65 123 @70 @4 64      # if u8[p + i] == V128
       @65 0 @32 2 @16 slot @65 2 @35 S @32 2 @108 @16 copy  # copy(0, slot(i), 2, S * i);
     @5                                          # else
-      @65 235092 @65 68 @32 2 @16 slot @35 S @32 2 @108 @16 w2  # w2(" mov rax, qword ptr [rsp + $0]\n mov qword ptr [rdi + $1], rax\n", slot(i), S * i);
+      @65 235157 @65 68 @32 2 @16 slot @35 S @32 2 @108 @16 w2  # w2(" mov rax, qword ptr [rsp + $0]\n mov qword ptr [rdi + $1], rax\n", slot(i), S * i);
       @35 S @65 16 @70 @4 64                    # if S == 16
-        @65 235160 @65 32 @65 16 @32 2 @108 @65 8 @106 @16 w1  # w1(" mov qword ptr [rdi + $0], 0\n", 16 * i + 8);
+        @65 235225 @65 32 @65 16 @32 2 @108 @65 8 @106 @16 w1  # w1(" mov qword ptr [rdi + $0], 0\n", 16 * i + 8);
       @11
     @11
     @32 2 @65 1 @106 @33 2                      # i += 1;
   @12 0 @11 @11
-  @65 128 @65 235192 @65 37 @16 puts            # puts(TXT, " mov rsp, rbp\n pop rbp\n ret\n");
+  @65 128 @65 235257 @65 37 @16 puts            # puts(TXT, " mov rsp, rbp\n pop rbp\n ret\n");
 @11
 
 @0:1 -a_prologue 127 :   # y
 @0:2 127 127   # n, i
   @32 0 @40 @33 1                               # let n = u32[y];
   @65 0 @33 2                                   # let i = 0;
-  @65 235229 @65 89 @35 fun @35 S @35 n_loc @35 maxh @106 @65 1 @106 @108 @65 15 @106 @65 -16 @113 @16 w2  # w2("\nf$0:\n push rbp\n mov rbp, rsp\n sub rsp, $1\n cmp rsp, r12\n jb __trap_stack\n", fun, S * (n_loc + maxh + 1) + 15 & 0xFFFFFFF0);
-  @65 235318 @65 34 @35 maxh @16 slot @16 w1    # w1(" mov qword ptr [rsp + $0], rdi\n", slot(maxh));
+  @65 235294 @65 89 @35 fun @35 S @35 n_loc @35 maxh @106 @65 1 @106 @108 @65 15 @106 @65 -16 @113 @16 w2  # w2("\nf$0:\n push rbp\n mov rbp, rsp\n sub rsp, $1\n cmp rsp, r12\n jb __trap_stack\n", fun, S * (n_loc + maxh + 1) + 15 & 0xFFFFFFF0);
+  @65 235383 @65 34 @35 maxh @16 slot @16 w1    # w1(" mov qword ptr [rsp + $0], rdi\n", slot(maxh));
   @2 64 @3 64 @32 2 @32 1 @73 @69 @13 1         # while i < n
     @65 2 @35 S @32 2 @108 @65 0 @35 S @32 2 @108 @16 copy  # copy(2, S * i, 0, S * i);
     @32 2 @65 1 @106 @33 2                      # i += 1;
   @12 0 @11 @11
   @35 S @65 16 @70 @4 127 @35 n_loc @32 1 @75 @5 @65 0 @11 @4 64  # if S == 16 && n_loc > n
-    @65 128 @65 235352 @65 21 @16 puts          # puts(TXT, " xorps xmm0, xmm0\n");
+    @65 128 @65 235417 @65 21 @16 puts          # puts(TXT, " xorps xmm0, xmm0\n");
   @11
   @2 64 @3 64 @32 2 @35 n_loc @73 @69 @13 1     # while i < n_loc
     @35 S @65 8 @70 @4 64                       # if S == 8
-      @65 234776 @65 32 @35 S @32 2 @108 @16 w1  # w1(" mov qword ptr [rsp + $0], 0\n", S * i);
+      @65 234841 @65 32 @35 S @32 2 @108 @16 w1  # w1(" mov qword ptr [rsp + $0], 0\n", S * i);
     @5                                          # else
-      @65 235373 @65 40 @35 S @32 2 @108 @16 w1  # w1(" movups xmmword ptr [rsp + $0], xmm0\n", S * i);
+      @65 235438 @65 40 @35 S @32 2 @108 @16 w1  # w1(" movups xmmword ptr [rsp + $0], xmm0\n", S * i);
     @11
     @32 2 @65 1 @106 @33 2                      # i += 1;
   @12 0 @11 @11
-  @65 235413 @65 16 @35 fun @16 w1              # w1("
+  @65 235478 @65 16 @35 fun @16 w1              # w1("
   @32 1 @32 0 @40 2 4 @16 types_text            # types_text(n, u32[y + 4]);
-  @65 128 @65 235429 @65 3 @16 puts             # puts(TXT, " : ");
+  @65 128 @65 235494 @65 3 @16 puts             # puts(TXT, " : ");
   @32 0 @40 2 8 @32 0 @40 2 12 @16 types_text   # types_text(u32[y + 8], u32[y + 12]);
-  @65 235432 @65 52 @35 n_loc @35 maxh @16 w2   # w2(", $0 biến cục bộ, ngăn xếp tối đa $1 ô\n", n_loc, maxh);
+  @65 235497 @65 52 @35 n_loc @35 maxh @16 w2   # w2(", $0 biến cục bộ, ngăn xếp tối đa $1 ô\n", n_loc, maxh);
 @11
 
 # đích Windows / Windows target
@@ -2314,7 +2335,7 @@
   @35 win @4 64                                 # if win
     @16 write_pe                                # write_pe();
   @5                                            # else
-    @65 62 @65 0 @65 4096 @65 352 @16 write_elf  # write_elf(62, 0, 4096, 0x160);
+    @65 62 @65 0 @65 2097152 @65 4096 @65 4096 @65 352 @16 write_elf  # write_elf(62, 0, 0x200000, 4096, 4096, 0x160);
   @11
 @11
 
@@ -2325,9 +2346,9 @@
     @15                                         # return;
   @11
   @65 1 @32 1 @40 2 8 @173 @16 load_imm         # load_imm(1, u32[e + 8] as i64);
-  @65 128 @65 235484 @65 17 @16 puts            # puts(TXT, " xor esi, esi\n");
+  @65 128 @65 235549 @65 17 @16 puts            # puts(TXT, " xor esi, esi\n");
   @65 2 @32 1 @40 2 16 @173 @16 load_imm        # load_imm(2, u32[e + 16] as i64);
-  @65 235501 @65 191 @32 0 @32 1 @40 2 4 @16 w2  # w2(" lea rcx, [rip + __elem$0]\n mov r8, qword ptr [rip + __elen$0]\n lea r9, [rip + __tab$1]\n mov r10, qword ptr [rip + __tsz$1]\n call __tinit\n mov qword ptr [rip + __elen$0], 0\n", j, u32[e + 4]);
+  @65 235566 @65 191 @32 0 @32 1 @40 2 4 @16 w2  # w2(" lea rcx, [rip + __elem$0]\n mov r8, qword ptr [rip + __elen$0]\n lea r9, [rip + __tab$1]\n mov r10, qword ptr [rip + __tsz$1]\n call __tinit\n mov qword ptr [rip + __elen$0], 0\n", j, u32[e + 4]);
 @11
 
 @0:1 -data_init 127 :   # j
@@ -2337,9 +2358,9 @@
     @15                                         # return;
   @11
   @65 1 @32 1 @40 2 4 @173 @16 load_imm         # load_imm(1, u32[d + 4] as i64);
-  @65 128 @65 235484 @65 17 @16 puts            # puts(TXT, " xor esi, esi\n");
+  @65 128 @65 235549 @65 17 @16 puts            # puts(TXT, " xor esi, esi\n");
   @65 2 @32 1 @40 2 8 @173 @16 load_imm         # load_imm(2, u32[d + 8] as i64);
-  @65 235692 @65 124 @32 0 @16 w1               # w1(" lea rcx, [rip + __data$0]\n mov r8, qword ptr [rip + __dlen$0]\n call __minit\n mov qword ptr [rip + __dlen$0], 0\n", j);
+  @65 235757 @65 124 @32 0 @16 w1               # w1(" lea rcx, [rip + __data$0]\n mov r8, qword ptr [rip + __dlen$0]\n call __minit\n mov qword ptr [rip + __dlen$0], 0\n", j);
 @11
 
 # ô rộng: cầu cho hàm nhập, dồn ô 16 byte về 8 byte rồi giãn kết quả ra / wide slots: imports take 8-byte arguments
@@ -2348,27 +2369,27 @@
   @32 0 @16 type_of @33 1                       # let y = type_of(i);
   @65 1 @33 2                                   # let k = 1;
   @32 1 @40 2 8 @33 3                           # let n = u32[y + 8];
-  @65 235816 @65 20 @32 0 @16 w1                # w1("\nfw$0:\n push rdi\n", i);
+  @65 235881 @65 20 @32 0 @16 w1                # w1("\nfw$0:\n push rdi\n", i);
   @2 64 @3 64 @32 2 @32 1 @40 @73 @69 @13 1     # while k < u32[y]
-    @65 235836 @65 68 @65 16 @32 2 @108 @65 8 @32 2 @108 @16 w2  # w2(" mov rax, qword ptr [rdi + $0]\n mov qword ptr [rdi + $1], rax\n", 16 * k, 8 * k);
+    @65 235901 @65 68 @65 16 @32 2 @108 @65 8 @32 2 @108 @16 w2  # w2(" mov rax, qword ptr [rdi + $0]\n mov qword ptr [rdi + $1], rax\n", 16 * k, 8 * k);
     @32 2 @65 1 @106 @33 2                      # k += 1;
   @12 0 @11 @11
-  @65 235904 @65 25 @32 0 @16 w1                # w1(" call f$0\n pop rdi\n", i);
+  @65 235969 @65 25 @32 0 @16 w1                # w1(" call f$0\n pop rdi\n", i);
   @2 64 @3 64 @32 3 @69 @13 1                   # while n
     @32 3 @65 1 @107 @33 3                      # n -= 1;
     @32 3 @4 64                                 # if n
-      @65 235836 @65 68 @65 8 @32 3 @108 @65 16 @32 3 @108 @16 w2  # w2(" mov rax, qword ptr [rdi + $0]\n mov qword ptr [rdi + $1], rax\n", 8 * n, 16 * n);
+      @65 235901 @65 68 @65 8 @32 3 @108 @65 16 @32 3 @108 @16 w2  # w2(" mov rax, qword ptr [rdi + $0]\n mov qword ptr [rdi + $1], rax\n", 8 * n, 16 * n);
     @11
-    @65 235160 @65 32 @65 16 @32 3 @108 @65 8 @106 @16 w1  # w1(" mov qword ptr [rdi + $0], 0\n", 16 * n + 8);
+    @65 235225 @65 32 @65 16 @32 3 @108 @65 8 @106 @16 w1  # w1(" mov qword ptr [rdi + $0], 0\n", 16 * n + 8);
   @12 0 @11 @11
-  @65 128 @65 235929 @65 8 @16 puts             # puts(TXT, " ret\n");
+  @65 128 @65 235994 @65 8 @16 puts             # puts(TXT, " ret\n");
 @11
 
 # Windows: tay nắm vào ra, giữ chỗ bộ nhớ cho cả trần, xin thật phần đầu / standard handles, reserve up to the cap, commit the first pages
 @0:1 -runtime_win 126 :   # min
   @65 148921 @16 t                              # t(T_TAY_NAM_WIN);
   @35 cap @69 @4 64                             # if !cap
-    @65 128 @65 235937 @65 27 @16 puts          # puts(TXT, " lea r15, [rip + __mem]\n");
+    @65 128 @65 236002 @65 27 @16 puts          # puts(TXT, " lea r15, [rip + __mem]\n");
     @15                                         # return;
   @11
   @65 149496 @16 t                              # t(T_GIU1_WIN);
@@ -2394,10 +2415,10 @@
   @35 win @4 64                                 # if win
     @32 1 @16 runtime_win                       # runtime_win(min);
     @35 wasi @4 64                              # if wasi
-      @65 128 @65 235964 @65 17 @16 puts        # puts(TXT, " call __wargs\n");
+      @65 128 @65 236029 @65 17 @16 puts        # puts(TXT, " call __wargs\n");
     @11
     @35 n_imp @4 64                             # if n_imp
-      @65 128 @65 235981 @65 17 @16 puts        # puts(TXT, " call __winit\n");
+      @65 128 @65 236046 @65 17 @16 puts        # puts(TXT, " call __winit\n");
     @11
   @5 @35 n_imp @4 64                            # else if n_imp
     @65 99809 @16 t                             # t(T_SAU_WASI);
@@ -2417,10 +2438,10 @@
   @12 0 @11 @11
   @65 65536 @16 room                            # room(65536);
   @35 start @65 -1 @71 @4 64                    # if start != ANY
-    @65 235998 @65 41 @35 start @16 w1          # w1(" lea rdi, [rip + __args]\n call f$0\n", start);
+    @65 236063 @65 41 @35 start @16 w1          # w1(" lea rdi, [rip + __args]\n call f$0\n", start);
   @11
   @35 wasi @4 64                                # if wasi
-    @65 236039 @65 73 @35 entry @16 w1          # w1(" lea rdi, [rip + __args]\n call f$0\n xor edi, edi\n jmp __exit\n", entry);
+    @65 236104 @65 73 @35 entry @16 w1          # w1(" lea rdi, [rip + __args]\n call f$0\n xor edi, edi\n jmp __exit\n", entry);
   @11
   @65 0 @35 n_fun @173 @16 set                  # set(0, n_fun as i64);
   @65 1 @35 cap @173 @16 set                    # set(1, cap as i64);
@@ -2468,23 +2489,23 @@
   @65 0 @33 0                                   # let i = 0;
   @2 64 @3 64 @32 0 @35 n_fun @73 @69 @13 1     # while i < n_fun
     @65 1024 @16 room                           # room(1024);
-    @65 236112 @65 7 @16 ins                    # ins(".quad f");
+    @65 236177 @65 7 @16 ins                    # ins(".quad f");
     @35 wide @4 127 @32 0 @35 n_imp @73 @5 @65 0 @11 @4 64  # if wide && i < n_imp
       @65 128 @65 119 @16 put                   # put(TXT, 'w');
     @11
     @32 0 @16 type_of @33 1                     # let y = type_of(i);
-    @65 236119 @65 20 @32 0 @32 1 @40 @32 1 @40 2 8 @16 w3  # w3("$0\n .long $1, $2\n", i, u32[y], u32[y + 8]);
+    @65 236184 @65 20 @32 0 @32 1 @40 @32 1 @40 2 8 @16 w3  # w3("$0\n .long $1, $2\n", i, u32[y], u32[y + 8]);
     @32 0 @65 1 @106 @33 0                      # i += 1;
   @12 0 @11 @11
-  @65 128 @65 236139 @65 23 @16 puts            # puts(TXT, " .p2align 2\n__fsig:\n");
+  @65 128 @65 236204 @65 23 @16 puts            # puts(TXT, " .p2align 2\n__fsig:\n");
   @65 0 @33 0                                   # i = 0;
   @2 64 @3 64 @32 0 @35 n_fun @73 @69 @13 1     # while i < n_fun
     @65 1024 @16 room                           # room(1024);
-    @65 236162 @65 13 @35 FUN @65 4 @32 0 @108 @106 @40 @16 canon @16 w1  # w1(" .long $0\n", canon(u32[FUN + 4 * i]));
+    @65 236227 @65 13 @35 FUN @65 4 @32 0 @108 @106 @40 @16 canon @16 w1  # w1(" .long $0\n", canon(u32[FUN + 4 * i]));
     @32 0 @65 1 @106 @33 0                      # i += 1;
   @12 0 @11 @11
   @35 n_fun @69 @4 64                           # if !n_fun
-    @65 128 @65 236175 @65 12 @16 puts          # puts(TXT, " .long 0\n");
+    @65 128 @65 236240 @65 12 @16 puts          # puts(TXT, " .long 0\n");
   @11
   @65 65536 @16 room                            # room(65536);
   @35 win @4 64                                 # if win
@@ -2503,15 +2524,17 @@
   @2 64 @3 64 @32 0 @35 n_vk @73 @69 @13 1      # while i < n_vk
     @35 VK @65 24 @32 0 @108 @106 @33 2         # let q = VK + 24 * i;
     @65 1024 @16 room                           # room(1024);
-    @65 128 @65 236187 @65 20 @16 puts          # puts(TXT, " .p2align 4\n__vk_");
+    @65 128 @65 236252 @65 20 @16 puts          # puts(TXT, " .p2align 4\n__vk_");
     @32 2 @40 @32 2 @41 3 8 @32 2 @41 3 16 @16 konst_name  # konst_name(u32[q], u64[q + 8], u64[q + 16]);
     @65 0 @32 2 @41 3 8 @16 set                 # set(0, u64[q + 8]);
     @65 1 @32 2 @41 3 16 @16 set                # set(1, u64[q + 16]);
-    @65 236207 @65 19 @16 w                     # w(":\n .quad $0, $1\n");
+    @65 236272 @65 19 @16 w                     # w(":\n .quad $0, $1\n");
     @32 0 @65 1 @106 @33 0                      # i += 1;
   @12 0 @11 @11
-  @65 128 @65 236226 @65 15 @16 puts            # puts(TXT, " .p2align 4\n");
-  @16 segments                                  # segments();
+  @65 128 @65 236291 @65 15 @16 puts            # puts(TXT, " .p2align 4\n");
+  @16 globals_part                              # globals_part();
+  @16 sizes_part                                # sizes_part();
+  @16 bytes_part                                # bytes_part();
 @11
 
 @0:1 -bss_part :
@@ -2533,7 +2556,7 @@
   @35 win @4 127 @65 1 @5 @35 cap @69 @11 @4 64  # if win || !cap
     @65 0 @66 16 @16 set                        # set(0, 16);
   @11
-  @65 236241 @65 36 @16 w                       # w(" .p2align 12\n__mem:\n .zero $0\n");
+  @65 236306 @65 36 @16 w                       # w(" .p2align 12\n__mem:\n .zero $0\n");
 @11
 
 # mô-đun đã đọc -> trọn tệp hợp ngữ / the module read -> the whole assembly file
@@ -2562,7 +2585,7 @@
 @11
 
 @0:1 -unknown :
-  @65 236277 @65 67 @16 wrong_line              # wrong_line("hợp ngữ ngoài tập được hỗ trợ / unsupported assembly");
+  @65 236342 @65 67 @16 wrong_line              # wrong_line("hợp ngữ ngoài tập được hỗ trợ / unsupported assembly");
 @11
 
 @0:1 -word_key 127 127 :   # p, n
@@ -2599,7 +2622,7 @@
     @32 0 @65 6 @106 @32 0 @45 0 1 @16 word_key  # word_key(p + 6, u8[p + 1]);
     @32 0 @45 @16 word_slot @33 1               # let s = word_slot(u8[p]);
     @32 1 @40 2 8 @4 64                         # if u32[s + 8]
-      @65 236344 @65 51 @16 err                 # err("lỗi trong: trùng từ / internal: duplicate word");
+      @65 236409 @65 51 @16 err                 # err("lỗi trong: trùng từ / internal: duplicate word");
     @11
     @32 1 @65 1 @54 2 8                         # u32[s + 8] = 1;
     @32 1 @32 0 @40 2 2 @54 2 12                # u32[s + 12] = u32[p + 2];
@@ -2634,7 +2657,7 @@
     @35 HSH @65 4 @32 3 @108 @106 @40 @33 4     # let s = u32[HSH + 4 * i];
     @32 4 @69 @4 64                             # if !s
       @35 n_sym @35 hmask @65 1 @118 @75 @4 64  # if n_sym > hmask >> 1
-        @65 236395 @65 50 @16 wrong_line        # wrong_line("có nhãn không được đặt / undefined label");
+        @65 236460 @65 50 @16 wrong_line        # wrong_line("có nhãn không được đặt / undefined label");
       @11
       @35 HSH @65 4 @32 3 @108 @106 @35 n_sym @65 1 @106 @54  # u32[HSH + 4 * i] = n_sym + 1;
       @35 SYM @65 24 @35 n_sym @108 @106 @33 4  # s = SYM + 24 * n_sym;
@@ -2668,7 +2691,7 @@
 @0:2 127   # s
   @35 SYM @65 24 @35 n_sym @108 @106 @33 0      # let s = SYM + 24 * n_sym;
   @35 n_sym @35 hmask @65 1 @118 @75 @4 64      # if n_sym > hmask >> 1
-    @65 236395 @65 50 @16 wrong_line            # wrong_line("có nhãn không được đặt / undefined label");
+    @65 236460 @65 50 @16 wrong_line            # wrong_line("có nhãn không được đặt / undefined label");
   @11
   @32 0 @35 q @54                               # u32[s] = q;
   @32 0 @65 1 @54 2 4                           # u32[s + 4] = 1;
@@ -2719,7 +2742,7 @@
     @32 0 @32 1 @16 symbol @33 2                # s = symbol(p, n);
   @11
   @32 2 @40 2 8 @65 -1 @71 @4 64                # if u32[s + 8] != ANY
-    @65 236445 @65 44 @16 wrong_line            # wrong_line("nhãn đặt hai lần / label defined twice");
+    @65 236510 @65 44 @16 wrong_line            # wrong_line("nhãn đặt hai lần / label defined twice");
   @11
   @32 2 @35 sec @54 2 8                         # u32[s + 8] = sec;
   @32 2 @16 here @54 2 12                       # u32[s + 12] = here();
@@ -2945,7 +2968,7 @@
     @32 2 @65 1 @106 @33 2                      # n += 1;
   @12 0 @11 @11
   @32 1 @32 0 @70 @4 127 @65 1 @5 @32 1 @65 1 @107 @45 @65 10 @71 @11 @4 64  # if e == p || u8[e - 1] != '\n'
-    @65 236489 @65 82 @16 err                   # err("hợp ngữ rỗng hay thiếu dòng mới cuối / empty text or no final newline");
+    @65 236554 @65 82 @16 err                   # err("hợp ngữ rỗng hay thiếu dòng mới cuối / empty text or no final newline");
   @11
   @65 1024 @36 hmask                            # hmask = 1024;
   @2 64 @3 64 @35 hmask @65 4 @32 3 @108 @73 @69 @13 1  # while hmask < 4 * labels
@@ -2999,8 +3022,19 @@
   @32 0 @35 GRW @65 4 @32 1 @108 @106 @40 @106   # return v + u32[GRW + 4 * j];
 @11
 
+@0:1 -jump_distance 127 : 127   # i
+@0:2 127 127   # j, s
+  @35 JMP @65 16 @32 0 @108 @106 @33 1          # let j = JMP + 16 * i;
+  @32 1 @40 2 4 @33 2                           # let s = u32[j + 4];
+  @32 2 @40 2 8 @4 64                           # if u32[s + 8]
+    @65 0 @36 line                              # line = 0;
+    @65 236636 @65 55 @32 2 @40 @32 2 @40 2 4 @16 fail  # fail("nhảy tới nhãn không có / jump to a missing label", u32[s], u32[s + 4]);
+  @11
+  @32 2 @40 2 12 @32 2 @40 2 16 @16 text_at @32 1 @40 @32 0 @16 text_at @107   # return text_at(u32[s + 12], u32[s + 16]) - text_at(u32[j], i);
+@11
+
 @0:1 -relax :
-@0:2 127 127 127 127 127   # again, i, g, j, s
+@0:2 127 127 127 127 127   # again, i, g, j, n
   @65 1 @33 0                                   # let again = 1;
   @65 4 @35 n_jmp @108 @65 4 @106 @16 arena @36 GRW  # GRW = arena(4 * n_jmp + 4);
   @2 64 @3 64 @32 0 @69 @13 1                   # while again
@@ -3016,19 +3050,45 @@
     @65 0 @33 1                                 # i = 0;
     @2 64 @3 64 @32 1 @35 n_jmp @73 @69 @13 1   # while i < n_jmp
       @35 JMP @65 16 @32 1 @108 @106 @33 3      # let j = JMP + 16 * i;
-      @32 3 @40 2 4 @33 4                       # let s = u32[j + 4];
-      @32 4 @40 2 8 @4 64                       # if u32[s + 8]
-        @65 0 @36 line                          # line = 0;
-        @65 236571 @65 55 @32 4 @40 @32 4 @40 2 4 @16 fail  # fail("nhảy tới nhãn không có / jump to a missing label", u32[s], u32[s + 4]);
-      @11
       @32 3 @40 2 12 @69 @4 64                  # if !u32[j + 12]
-        @32 4 @40 2 12 @32 4 @40 2 16 @16 text_at @32 3 @40 @32 1 @16 text_at @107 @65 2 @107 @65 128 @106 @65 255 @75 @4 64  # if text_at(u32[s + 12], u32[s + 16]) - text_at(u32[j], i) - 2 + 128 > 255
-          @32 3 @65 3 @32 3 @40 2 8 @65 235 @71 @106 @54 2 12  # u32[j + 12] = 3 + (u32[j + 8] != 0xEB);
+        @32 3 @40 2 8 @32 1 @16 jump_distance @16 jump_grow @33 4  # let n = jump_grow(u32[j + 8], jump_distance(i));
+        @32 4 @4 64                             # if n
+          @32 3 @32 4 @54 2 12                  # u32[j + 12] = n;
           @65 1 @33 0                           # again = 1;
         @11
       @11
       @32 1 @65 1 @106 @33 1                    # i += 1;
     @12 0 @11 @11
+  @12 0 @11 @11
+@11
+
+@0:1 -add_jump 127 127 :   # kind, s
+@0:2 127   # j
+  @35 JMP @65 16 @35 n_jmp @108 @106 @33 2      # let j = JMP + 16 * n_jmp;
+  @32 2 @65 144 @16 size @54                    # u32[j] = size(CODE);
+  @32 2 @32 1 @54 2 4                           # u32[j + 4] = s;
+  @32 2 @32 0 @54 2 8                           # u32[j + 8] = kind;
+  @35 n_jmp @65 1 @106 @36 n_jmp                # n_jmp += 1;
+@11
+
+# chép .text ra chỗ out, chèn dạng dài của các lệnh nhảy / copy .text to out with long jumps expanded
+@0:1 -place_text 127 :   # out
+@0:2 127 127 127 127 127   # i, from, src, j, to
+  @65 0 @33 1                                   # let i = 0;
+  @65 0 @33 2                                   # let from = 0;
+  @65 148 @40 @33 3                             # let src = u32[CODE + 4];
+  @2 64 @3 64 @32 1 @35 n_jmp @77 @69 @13 1     # while i <= n_jmp
+    @35 JMP @65 16 @32 1 @108 @106 @33 4        # let j = JMP + 16 * i;
+    @65 144 @16 size @33 5                      # let to = size(CODE);
+    @32 1 @35 n_jmp @73 @4 64                   # if i < n_jmp
+      @32 4 @40 @33 5                           # to = u32[j];
+    @11
+    @32 0 @32 2 @32 1 @16 text_at @106 @32 3 @32 2 @106 @32 5 @32 2 @107 @252:10  # memory.copy(out + text_at(from, i), src + from, to - from);
+    @32 1 @35 n_jmp @73 @4 64                   # if i < n_jmp
+      @32 0 @32 5 @32 1 @16 text_at @106 @32 4 @40 2 8 @32 1 @16 jump_distance @32 4 @40 2 12 @16 write_jump  # write_jump(out + text_at(to, i), u32[j + 8], jump_distance(i), u32[j + 12]);
+      @32 5 @65 2 @106 @33 2                    # from = to + JUMP;
+    @11
+    @32 1 @65 1 @106 @33 1                      # i += 1;
   @12 0 @11 @11
 @11
 
@@ -3048,7 +3108,7 @@
   @32 1 @65 3 @70 @4 64                         # if k == 3
     @32 2 @15                                   # return v;
   @11
-  @65 236626 @65 45 @32 0 @40 @32 0 @40 2 4 @16 fail  # fail("nhãn chưa được đặt / undefined label", u32[s], u32[s + 4]);
+  @65 236691 @65 45 @32 0 @40 @32 0 @40 2 4 @16 fail  # fail("nhãn chưa được đặt / undefined label", u32[s], u32[s + 4]);
   @65 0                                         # return 0;
 @11
 
@@ -3081,7 +3141,7 @@
     @11
     @16 skip_space                              # skip_space();
     @16 word                                    # word();
-    @35 wp @35 wn @65 236671 @65 3 @16 same @69 @4 64  # if !same(wp, wn, "ptr")
+    @35 wp @35 wn @65 236736 @65 3 @16 same @69 @4 64  # if !same(wp, wn, "ptr")
       @16 unknown                               # unknown();
     @11
     @16 skip_space                              # skip_space();
@@ -3302,13 +3362,7 @@
 @11
 
 @0:1 -jump 127 :   # cc
-@0:2 127   # j
-  @35 JMP @65 16 @35 n_jmp @108 @106 @33 1      # let j = JMP + 16 * n_jmp;
-  @32 1 @65 144 @16 size @54                    # u32[j] = size(CODE);
-  @32 1 @65 280 @40 @54 2 4                     # u32[j + 4] = u32[A + O_SYM];
-  @32 1 @32 0 @54 2 8                           # u32[j + 8] = cc;
-  @32 1 @65 0 @54 2 12                          # u32[j + 12] = 0;
-  @35 n_jmp @65 1 @106 @36 n_jmp                # n_jmp += 1;
+  @32 0 @65 280 @40 @16 add_jump                # add_jump(cc, u32[A + O_SYM]);
   @32 0 @16 code                                # code(cc);
   @65 0 @16 code                                # code(0);
 @11
@@ -3642,40 +3696,26 @@
   @32 1 @65 8 @16 imm_bytes                     # imm_bytes(v, 8);
 @11
 
-# ---- điền địa chỉ / filling addresses ----
-# chép .text ra chỗ out, chèn dạng dài của các lệnh nhảy / copy .text to out with long jumps expanded
-@0:1 -place_text 127 :   # out
-@0:2 127 127 127 127 127 127 127 127 127   # i, from, src, j, to, s, p, d, cc
-  @65 0 @33 1                                   # let i = 0;
-  @65 0 @33 2                                   # let from = 0;
-  @65 148 @40 @33 3                             # let src = u32[CODE + 4];
-  @2 64 @3 64 @32 1 @35 n_jmp @77 @69 @13 1     # while i <= n_jmp
-    @35 JMP @65 16 @32 1 @108 @106 @33 4        # let j = JMP + 16 * i;
-    @65 144 @16 size @33 5                      # let to = size(CODE);
-    @32 1 @35 n_jmp @73 @4 64                   # if i < n_jmp
-      @32 4 @40 @33 5                           # to = u32[j];
-    @11
-    @32 0 @32 2 @32 1 @16 text_at @106 @32 3 @32 2 @106 @32 5 @32 2 @107 @252:10  # memory.copy(out + text_at(from, i), src + from, to - from);
-    @32 1 @35 n_jmp @73 @4 64                   # if i < n_jmp
-      @32 4 @40 2 4 @33 6                       # let s = u32[j + 4];
-      @32 0 @32 5 @32 1 @16 text_at @106 @33 7  # let p = out + text_at(to, i);
-      @32 6 @40 2 12 @32 6 @40 2 16 @16 text_at @32 5 @32 1 @16 text_at @107 @65 2 @107 @32 4 @40 2 12 @107 @33 8  # let d = text_at(u32[s + 12], u32[s + 16]) - text_at(to, i) - 2 - u32[j + 12];
-      @32 4 @40 2 8 @33 9                       # let cc = u32[j + 8];
-      @32 4 @40 2 12 @69 @4 64                  # if !u32[j + 12]
-        @32 7 @32 9 @58                         # u8[p] = cc;
-        @32 7 @32 8 @58 0 1                     # u8[p + 1] = d;
-      @5 @32 9 @65 235 @70 @4 64                # else if cc == 0xEB
-        @32 7 @65 233 @58                       # u8[p] = 0xE9;
-        @32 7 @32 8 @54 2 1                     # u32[p + 1] = d;
-      @5                                        # else
-        @32 7 @65 15 @58                        # u8[p] = 0x0F;
-        @32 7 @32 9 @65 16 @106 @58 0 1         # u8[p + 1] = cc + 16;
-        @32 7 @32 8 @54 2 2                     # u32[p + 2] = d;
-      @11 @11
-      @32 5 @65 2 @106 @33 2                    # from = to + 2;
-    @11
-    @32 1 @65 1 @106 @33 1                      # i += 1;
-  @12 0 @11 @11
+@0:1 -jump_grow 127 127 : 127   # kind, d
+  @32 1 @65 2 @107 @65 128 @106 @65 255 @75 @4 64  # if d - 2 + 128 > 255
+    @65 3 @32 0 @65 235 @71 @106 @15            # return 3 + (kind != 0xEB);
+  @11
+  @65 0                                         # return 0;
+@11
+
+@0:1 -write_jump 127 127 127 127 :   # p, kind, d, more
+  @32 2 @65 2 @107 @32 3 @107 @33 2             # d = d - 2 - more;
+  @32 3 @69 @4 64                               # if !more
+    @32 0 @32 1 @58                             # u8[p] = kind;
+    @32 0 @32 2 @58 0 1                         # u8[p + 1] = d;
+  @5 @32 1 @65 235 @70 @4 64                    # else if kind == 0xEB
+    @32 0 @65 233 @58                           # u8[p] = 0xE9;
+    @32 0 @32 2 @54 2 1                         # u32[p + 1] = d;
+  @5                                            # else
+    @32 0 @65 15 @58                            # u8[p] = 0x0F;
+    @32 0 @32 1 @65 16 @106 @58 0 1             # u8[p + 1] = kind + 16;
+    @32 0 @32 2 @54 2 2                         # u32[p + 2] = d;
+  @11 @11
 @11
 
 @0:1 -fill 127 127 :   # text, data
@@ -3709,34 +3749,41 @@
   @32 0 @32 7 @173 @55 3 48                     # u64[p + 48] = al as i64;
 @11
 
-# page: cỡ trang lớn nhất của chip; o_text: chỗ của .text trong tệp / the chip's largest page size; where .text sits in the file
-@0:1 -write_elf 127 127 127 127 :   # machine, flags, page, o_text
-@0:2 127 127 127 127 127   # n_text, n_data, o_data, e, f
-  @65 144 @16 size @35 GRW @65 4 @35 n_jmp @108 @106 @40 @106 @33 4  # let n_text = size(CODE) + u32[GRW + 4 * n_jmp];
-  @65 160 @16 size @33 5                        # let n_data = size(DATA);
-  @32 3 @32 4 @106 @65 15 @106 @65 -16 @113 @33 6  # let o_data = o_text + n_text + 15 & 0 - 16;
-  @65 2097152 @32 2 @106 @32 3 @106 @36 base_text  # base_text = 0x200000 + page + o_text;
-  @35 base_text @32 4 @106 @33 7                # let e = base_text + n_text;
-  @32 7 @32 2 @106 @65 1 @107 @65 0 @32 2 @107 @113 @32 7 @32 2 @65 1 @107 @113 @106 @65 15 @106 @65 -16 @113 @36 base_data  # base_data = (e + page - 1 & 0 - page) + (e & page - 1) + 15 & 0 - 16;
-  @35 base_data @32 5 @106 @32 2 @106 @65 1 @107 @65 0 @32 2 @107 @113 @36 base_bss  # base_bss = base_data + n_data + page - 1 & 0 - page;
-  @32 6 @32 5 @106 @65 8 @106 @16 arena @33 8   # let f = arena(o_data + n_data + 8);
-  @32 8 @66 282584257676671 @55                 # u64[f] = 0x00010102464C457F;
-  @32 8 @32 0 @65 16 @116 @65 2 @114 @54 2 16   # u32[f + 16] = machine << 16 | 2;
-  @32 8 @65 1 @54 2 20                          # u32[f + 20] = 1;
-  @32 8 @65 231860 @65 6 @16 symbol @16 address @173 @55 3 24  # u64[f + 24] = address(symbol("_start")) as i64;
-  @32 8 @66 64 @55 3 32                         # u64[f + 32] = 64;
-  @32 8 @32 1 @54 2 48                          # u32[f + 48] = flags;
-  @32 8 @65 56 @65 16 @116 @65 64 @114 @54 2 52  # u32[f + 52] = 56 << 16 | 64;
-  @32 8 @65 5 @54 2 56                          # u32[f + 56] = 5;
-  @32 8 @65 64 @106 @65 6 @65 4 @65 64 @65 2097216 @65 280 @66 280 @65 8 @16 segment  # segment(f + 64, 6, 4, 64, 0x200040, 280, 280 as i64, 8);
-  @32 8 @65 120 @106 @65 1 @65 4 @65 0 @65 2097152 @65 344 @66 344 @32 2 @16 segment  # segment(f + 120, 1, 4, 0, 0x200000, 344, 344 as i64, page);
-  @32 8 @65 176 @106 @65 1 @65 5 @32 3 @35 base_text @32 4 @32 4 @173 @32 2 @16 segment  # segment(f + 176, 1, 5, o_text, base_text, n_text, n_text as i64, page);
-  @32 8 @65 232 @106 @65 1 @65 6 @32 6 @35 base_data @32 5 @35 base_bss @35 base_data @107 @173 @35 bss @124 @32 2 @16 segment  # segment(f + 232, 1, 6, o_data, base_data, n_data, ((base_bss - base_data) as i64) + bss, page);
-  @32 8 @65 288 @106 @65 1685382481 @65 6 @65 0 @65 0 @65 0 @66 0 @65 0 @16 segment  # segment(f + 288, 0x6474E551, 6, 0, 0, 0, 0 as i64, 0);
-  @32 8 @32 3 @106 @16 place_text               # place_text(f + o_text);
-  @32 8 @32 6 @106 @65 164 @40 @32 5 @252:10    # memory.copy(f + o_data, u32[DATA + 4], n_data);
-  @32 8 @32 3 @106 @32 8 @32 6 @106 @16 fill    # fill(f + o_text, f + o_data);
-  @65 1 @32 8 @32 6 @32 5 @106 @16 write_all    # write_all(1, f, o_data + n_data);
+# .riscv.attributes, chỉ RISC-V / RISC-V only
+@0:1 -write_elf 127 127 127 127 127 127 :   # machine, flags, org, page, room_bss, o_text
+@0:2 127 127 127 127 127 127 127   # n_text, n_data, heads, o_data, top_head, e, f
+  @65 144 @16 size @35 GRW @65 4 @35 n_jmp @108 @106 @40 @106 @33 6  # let n_text = size(CODE) + u32[GRW + 4 * n_jmp];
+  @65 160 @16 size @33 7                        # let n_data = size(DATA);
+  @65 5 @35 n_attr @65 0 @71 @106 @33 8         # let heads = 5 + (n_attr != 0);
+  @32 5 @32 6 @106 @33 9                        # let o_data = o_text + n_text;
+  @65 64 @65 56 @32 8 @108 @106 @33 10          # let top_head = 64 + 56 * heads;
+  @32 2 @32 3 @106 @32 5 @106 @36 base_text     # base_text = org + page + o_text;
+  @35 base_text @32 6 @106 @33 11               # let e = base_text + n_text;
+  @32 11 @32 3 @106 @65 1 @107 @65 0 @32 3 @107 @113 @32 11 @32 3 @65 1 @107 @113 @106 @65 15 @106 @65 -16 @113 @36 base_data  # base_data = (e + page - 1 & 0 - page) + (e & page - 1) + 15 & 0 - 16;
+  @32 9 @35 base_data @32 9 @107 @32 4 @65 1 @107 @113 @106 @33 9  # o_data += base_data - o_data & room_bss - 1;
+  @35 base_data @32 7 @106 @32 4 @106 @65 1 @107 @65 0 @32 4 @107 @113 @36 base_bss  # base_bss = base_data + n_data + room_bss - 1 & 0 - room_bss;
+  @32 9 @32 7 @106 @35 n_attr @106 @65 8 @106 @16 arena @33 12  # let f = arena(o_data + n_data + n_attr + 8);
+  @32 12 @66 282584257676671 @55                # u64[f] = 0x00010102464C457F;
+  @32 12 @32 0 @65 16 @116 @65 2 @114 @54 2 16  # u32[f + 16] = machine << 16 | 2;
+  @32 12 @65 1 @54 2 20                         # u32[f + 20] = 1;
+  @32 12 @65 231925 @65 6 @16 symbol @16 address @173 @55 3 24  # u64[f + 24] = address(symbol("_start")) as i64;
+  @32 12 @66 64 @55 3 32                        # u64[f + 32] = 64;
+  @32 12 @32 1 @54 2 48                         # u32[f + 48] = flags;
+  @32 12 @65 56 @65 16 @116 @65 64 @114 @54 2 52  # u32[f + 52] = 56 << 16 | 64;
+  @32 12 @32 8 @54 2 56                         # u32[f + 56] = heads;
+  @32 12 @65 64 @106 @65 6 @65 4 @65 64 @32 2 @65 64 @106 @65 56 @32 8 @108 @65 56 @32 8 @108 @173 @65 8 @16 segment  # segment(f + 64, 6, 4, 64, org + 64, 56 * heads, (56 * heads) as i64, 8);
+  @32 12 @65 120 @106 @65 1 @65 4 @65 0 @32 2 @32 10 @32 10 @173 @32 3 @16 segment  # segment(f + 120, 1, 4, 0, org, top_head, top_head as i64, page);
+  @32 12 @65 176 @106 @65 1 @65 5 @32 5 @35 base_text @32 6 @32 6 @173 @32 3 @16 segment  # segment(f + 176, 1, 5, o_text, base_text, n_text, n_text as i64, page);
+  @32 12 @65 232 @106 @65 1 @65 6 @32 9 @35 base_data @32 7 @35 base_bss @35 base_data @107 @173 @35 bss @124 @32 4 @16 segment  # segment(f + 232, 1, 6, o_data, base_data, n_data, ((base_bss - base_data) as i64) + bss, room_bss);
+  @32 12 @65 288 @106 @65 1685382481 @65 6 @65 0 @65 0 @65 0 @66 0 @65 0 @16 segment  # segment(f + 288, 0x6474E551, 6, 0, 0, 0, 0 as i64, 0);
+  @35 n_attr @4 64                              # if n_attr
+    @32 12 @65 344 @106 @65 1879048195 @65 4 @32 9 @32 7 @106 @65 0 @35 n_attr @35 n_attr @173 @65 1 @16 segment  # segment(f + 344, 0x70000003, 4, o_data + n_data, 0, n_attr, n_attr as i64, 1);
+    @32 12 @32 9 @106 @32 7 @106 @35 ATTR @35 n_attr @252:10  # memory.copy(f + o_data + n_data, ATTR, n_attr);
+  @11
+  @32 12 @32 5 @106 @16 place_text              # place_text(f + o_text);
+  @32 12 @32 9 @106 @65 164 @40 @32 7 @252:10   # memory.copy(f + o_data, u32[DATA + 4], n_data);
+  @32 12 @32 5 @106 @32 12 @32 9 @106 @16 fill  # fill(f + o_text, f + o_data);
+  @65 1 @32 12 @32 9 @32 7 @106 @35 n_attr @106 @16 write_all  # write_all(1, f, o_data + n_data + n_attr);
 @11
 
 # chỗ kế tiếp trong tệp, trong bộ nhớ; dòng bảng phần / next file offset, next address, next section header
@@ -3745,11 +3792,11 @@
 @11
 
 @0:1 -is_import 127 : 127   # s
-  @32 0 @40 2 8 @65 -1 @70 @4 127 @32 0 @40 2 4 @65 6 @75 @5 @65 0 @11 @4 127 @32 0 @40 @65 6 @65 236674 @65 6 @16 same @5 @65 0 @11   # return u32[s + 8] == ANY && u32[s + 4] > 6 && same(u32[s], 6, "__imp_");
+  @32 0 @40 2 8 @65 -1 @70 @4 127 @32 0 @40 2 4 @65 6 @75 @5 @65 0 @11 @4 127 @32 0 @40 @65 6 @65 236739 @65 6 @16 same @5 @65 0 @11   # return u32[s + 8] == ANY && u32[s + 4] > 6 && same(u32[s], 6, "__imp_");
 @11
 
 @0:1 -dll_of 127 : 127   # s
-  @32 0 @40 @65 6 @106 @65 6 @65 236680 @65 6 @16 same   # return same(u32[s] + 6, 6, "BCrypt");
+  @32 0 @40 @65 6 @106 @65 6 @65 236745 @65 6 @16 same   # return same(u32[s] + 6, 6, "BCrypt");
 @11
 
 # 0 kernel32, 1 bcrypt
@@ -3827,7 +3874,7 @@
   @32 19 @32 14 @106 @65 4096 @16 up @36 base_data  # base_data = up(rdata + n_rdata, 4096);
   @35 base_data @32 1 @65 4096 @16 up @106 @36 base_bss  # base_bss = base_data + up(n_data, 4096);
   @35 bss @66 31 @136 @66 0 @82 @4 64           # if bss >> 31 != 0
-    @65 236686 @65 71 @16 err                   # err("vùng trống quá lớn cho tệp PE / .bss is too large for a PE file");
+    @65 236751 @65 71 @16 err                   # err("vùng trống quá lớn cho tệp PE / .bss is too large for a PE file");
   @11
   @35 base_bss @35 base_data @107 @35 bss @167 @106 @33 20  # let m_data = base_bss - base_data + (bss as i32);
   @65 0 @33 5                                   # i = 0;
@@ -3880,7 +3927,7 @@
   @32 25 @65 144 @106 @33 30                    # let O = F + 144;
   @32 30 @32 0 @65 512 @16 up @54 2 4           # u32[O + 4] = up(n_text, 512);
   @32 30 @35 o_file @65 1024 @107 @32 0 @65 512 @16 up @107 @54 2 8  # u32[O + 8] = o_file - 1024 - up(n_text, 512);
-  @32 30 @65 231860 @65 6 @16 symbol @16 address @54 2 16  # u32[O + 16] = address(symbol("_start"));
+  @32 30 @65 231925 @65 6 @16 symbol @16 address @54 2 16  # u32[O + 16] = address(symbol("_start"));
   @32 30 @65 4096 @54 2 20                      # u32[O + 20] = 0x1000;
   @32 30 @66 5368709120 @55 3 24                # u64[O + 24] = IMAGE;
   @32 30 @65 4096 @54 2 32                      # u32[O + 32] = 4096;
@@ -3908,9 +3955,9 @@
     @32 31 @32 19 @32 11 @106 @32 32 @106 @54 2 16  # u32[q + 16] = rdata + iat + skip;
     @32 5 @65 1 @106 @33 5                      # i += 1;
   @12 0 @11 @11
-  @32 27 @32 13 @106 @65 236757 @65 12 @252:10  # memory.copy(f_rdata + dlls, "kernel32.dll");
+  @32 27 @32 13 @106 @65 236822 @65 12 @252:10  # memory.copy(f_rdata + dlls, "kernel32.dll");
   @32 4 @4 64                                   # if nb
-    @32 27 @32 13 @106 @65 13 @106 @65 236769 @65 10 @252:10  # memory.copy(f_rdata + dlls + 13, "bcrypt.dll");
+    @32 27 @32 13 @106 @65 13 @106 @65 236834 @65 10 @252:10  # memory.copy(f_rdata + dlls + 13, "bcrypt.dll");
   @11
   @65 0 @33 5                                   # i = 0;
   @32 12 @33 6                                  # names = hints;
@@ -3943,21 +3990,21 @@
 @0:1 -options :
 @0:2 127 127 127 127   # n, p, s, i
   @65 32 @65 36 @16 args_sizes_get @4 64        # if args_sizes_get(32, 36)
-    @65 236779 @65 62 @16 err                   # err("không đọc được đối số / cannot read the arguments");
+    @65 236844 @65 62 @16 err                   # err("không đọc được đối số / cannot read the arguments");
   @11
   @65 32 @40 @33 0                              # let n = u32[32];
   @65 4 @32 0 @108 @16 arena @33 1              # let p = arena(4 * n);
   @65 36 @40 @65 8 @106 @16 arena @33 2         # let s = arena(u32[36] + 8);
   @65 1 @33 3                                   # let i = 1;
   @32 1 @32 2 @16 args_get @4 64                # if args_get(p, s)
-    @65 236779 @65 62 @16 err                   # err("không đọc được đối số / cannot read the arguments");
+    @65 236844 @65 62 @16 err                   # err("không đọc được đối số / cannot read the arguments");
   @11
   @2 64 @3 64 @32 3 @32 0 @73 @69 @13 1         # while i < n
     @32 1 @65 4 @32 3 @108 @106 @40 @33 2       # s = u32[p + 4 * i];
     @32 2 @45 @65 45 @70 @4 127 @32 2 @45 0 1 @65 115 @70 @5 @65 0 @11 @4 127 @32 2 @45 0 2 @69 @5 @65 0 @11 @4 64  # if u8[s] == '-' && u8[s + 1] == 's' && !u8[s + 2]
       @65 1 @36 text_only                       # text_only = 1;
     @5 @32 2 @45 @65 45 @71 @4 127 @65 1 @5 @32 2 @45 0 2 @11 @4 127 @65 1 @5 @32 2 @45 0 1 @16 option @69 @11 @4 64  # else if u8[s] != '-' || u8[s + 2] || !option(u8[s + 1])
-      @65 236841 @65 33 @32 2 @65 2 @16 fail    # fail("đối số lạ / unknown option", s, 2);
+      @65 236906 @65 33 @32 2 @65 2 @16 fail    # fail("đối số lạ / unknown option", s, 2);
     @11 @11
     @32 3 @65 1 @106 @33 3                      # i += 1;
   @12 0 @11 @11
@@ -3989,139 +4036,140 @@
 @0:11 231206 "không phải UTF-8 / not UTF-8"
 @0:11 231237 "tệp .wasm bị cụt / truncated .wasm file"
 @0:11 231282 "mô-đun không hợp lệ / invalid module"
-@0:11 231325 "bộ nhớ hay bảng dùng chung, 64 bit: chưa hỗ trợ / shared or 64-bit limits are not supported"
-@0:11 231428 "biểu thức hằng này chưa hỗ trợ (chỉ nhận hằng số, ref.null, ref.func) / unsupported constant expression"
-@0:11 231551 "chỉ nhập được hàm / only functions can be imported"
-@0:11 231610 "wasi_snapshot_preview1"
-@0:11 231632 "hàm nhập chưa hỗ trợ (chỉ WASI preview1) / unsupported import (WASI preview1 only)"
-@0:11 231724 "hàm nhập sai chữ ký WASI / import has the wrong WASI signature"
-@0:11 231792 "bảng vượt trần 65536 ô / a table exceeds the 65536-entry cap"
-@0:11 231860 "_start"
-@0:11 231866 "đoạn phần tử vượt bảng ban đầu / an element segment exceeds the initial table"
-@0:11 231958 "đoạn dữ liệu vượt bộ nhớ ban đầu / a data segment exceeds the initial memory"
-@0:11 232051 "không phải tệp .wasm / not a .wasm file"
-@0:11 232095 "không phải tệp .wasm bản 1 / not a version 1 .wasm file"
-@0:11 232157 "Hàm "
-@0:11 232162 "sai kiểu trên ngăn xếp / type mismatch"
-@0:11 232206 "ngăn xếp quá cao / the stack is too tall"
-@0:11 232250 "lồng khối quá sâu / blocks nested too deeply"
-@0:11 232300 "nhảy quá số khối / branch depth out of range"
-@0:11 232351 "không có biến cục bộ này / no such local"
-@0:11 232400 "không có biến toàn cục này / no such global"
-@0:11 232451 "không có bảng này / no such table"
-@0:11 232489 "không có đoạn phần tử này / no such element segment"
-@0:11 232550 "quá 50000 biến cục bộ / more than 50000 locals"
-@0:11 232603 "lỗi trong: vùng chữ không ở cuối / internal: the text buffer is not last"
-@0:11 232685 ".L"
-@0:11 232687 "mã lệnh chưa hỗ trợ / unsupported opcode"
-@0:11 232735 "không có hàm này / no such function"
-@0:11 232774 "call_indirect sai kiểu hay sai bảng / bad call_indirect"
-@0:11 232833 "biến toàn cục không đổi được / immutable global"
-@0:11 232893 "ref.func trỏ tới hàm chưa khai / undeclared function reference"
-@0:11 232961 "i8x16.shuffle: làn vượt 31 / lane above 31"
-@0:11 233007 "căn lề quá lớn / alignment too large"
-@0:11 233049 "không có làn này / no such lane"
-@0:11 233084 "không có đoạn dữ liệu này / no such data segment"
-@0:11 233142 "table.init: đoạn và bảng khác kiểu / segment and table types differ"
-@0:11 233218 "table.copy: hai bảng khác kiểu / table types differ"
-@0:11 233274 "lệnh bộ nhớ mà không có bộ nhớ / no memory"
-@0:11 233329 "else không nằm trong if / else without if"
-@0:11 233373 "i32"
-@0:11 233376 "i64"
-@0:11 233379 "f32"
-@0:11 233382 "f64"
-@0:11 233385 "v128"
-@0:11 233389 "funcref"
-@0:11 233396 "externref"
-@0:11 233405 "bộ nhớ vượt trần / the memory exceeds its cap"
-@0:11 233459 "__globals:\n"
-@0:11 233470 "    .quad $0, $1\n"
-@0:11 233487 "    .quad $0\n"
-@0:11 233500 "    .quad 0\n"
-@0:11 233512 "__tsz$0:\n    .quad $1\n"
-@0:11 233534 "__dlen$0:\n    .quad $1\n"
-@0:11 233557 "__elen$0:\n    .quad $1\n__elem$0:\n"
-@0:11 233590 "__data$0:\n"
-@0:11 233600 ", "
-@0:11 233602 ".byte "
-@0:11 233608 "    .p2align 3\n__tab$0:\n    .zero $1\n"
-@0:11 233645 "mov "
-@0:11 233649 "movabs "
-@0:11 233656 "    add rax, $0\n"
-@0:11 233672 "    mov edx, $0\n    add rax, rdx\n"
-@0:11 233705 "quá 65536 hằng 16 byte / more than 65536 vector constants"
-@0:11 233765 "shf"
-@0:11 233768 "    mov rax, qword ptr [%0 + $1]\n    mov qword ptr [%2 + $3], rax\n"
-@0:11 233834 "    movups xmm0, xmmword ptr [%0 + $1]\n    movups xmmword ptr [%2 + $3], xmm0\n"
-@0:11 233912 "    jmp __trap_unreachable\n"
-@0:11 233939 ".L$0:\n"
-@0:11 233945 "    jmp .L$0\n"
-@0:11 233958 "    cmp dword ptr [rsp + $0], 0\n    je .L$1\n"
-@0:11 234002 "    mov ecx, dword ptr [rsp + $0]\n"
-@0:11 234036 "    cmp ecx, $0\n    jne .L$1\n"
-@0:11 234065 "    lea rdi, [rsp + $0]\n    call f"
-@0:11 234099 "$0\n"
-@0:11 234102 "    mov eax, dword ptr [rsp + $0]\n    cmp rax, qword ptr [rip + __tsz$1]\n    jae __trap_table\n    lea r10, [rip + __tab$1]\n"
-@0:11 234225 "    mov r11, qword ptr [r10 + rax*8]\n    test r11, r11\n    jz __trap_null\n    dec r11\n    cmp r11, $0\n    jae __trap_sig\n"
-@0:11 234346 "    lea r10, [rip + __fsig]\n    cmp dword ptr [r10 + r11*4], $0\n    jne __trap_sig\n    lea r10, [rip + __ftab]\n    shl r11, 4\n    mov r11, qword ptr [r10 + r11]\n    lea rdi, [rsp + $1]\n    call r11\n"
-@0:11 234544 "    mov rax, qword ptr [rsp + $0]\n    mov rcx, qword ptr [rsp + $1]\n    cmp dword ptr [rsp + $2], 0\n    cmove rax, rcx\n    mov qword ptr [rsp + $0], rax\n"
-@0:11 234697 "    cmp dword ptr [rsp + $0], 0\n    jne .L$1\n"
-@0:11 234742 "    mov qword ptr [rsp + $0], rax\n"
-@0:11 234776 "    mov qword ptr [rsp + $0], 0\n"
-@0:11 234808 "    mov qword ptr [rsp + $0], $1\n"
-@0:11 234841 "    mov qword ptr [rsp + $0 + 8], rax\n"
-@0:11 234879 "    movups xmm0, xmmword ptr [rsp + $0]\n    movups xmm1, xmmword ptr [rsp + $1]\n"
-@0:11 234959 ""
-@0:11 234959 "pshufb xmm$0, xmmword ptr [rip + __vk_"
-@0:11 234997 "]\n"
-@0:11 234999 "    por xmm0, xmm1\n    movups xmmword ptr [rsp + $0], xmm0\n"
-@0:11 235058 "    mov rdi, qword ptr [rsp + $0]\n"
-@0:11 235092 "    mov rax, qword ptr [rsp + $0]\n    mov qword ptr [rdi + $1], rax\n"
-@0:11 235160 "    mov qword ptr [rdi + $0], 0\n"
-@0:11 235192 "    mov rsp, rbp\n    pop rbp\n    ret\n"
-@0:11 235229 "\nf$0:\n    push rbp\n    mov rbp, rsp\n    sub rsp, $1\n    cmp rsp, r12\n    jb __trap_stack\n"
-@0:11 235318 "    mov qword ptr [rsp + $0], rdi\n"
-@0:11 235352 "    xorps xmm0, xmm0\n"
-@0:11 235373 "    movups xmmword ptr [rsp + $0], xmm0\n"
-@0:11 235413 "    // hàm $0: "
-@0:11 235429 " : "
-@0:11 235432 ", $0 biến cục bộ, ngăn xếp tối đa $1 ô\n"
-@0:11 235484 "    xor esi, esi\n"
-@0:11 235501 "    lea rcx, [rip + __elem$0]\n    mov r8, qword ptr [rip + __elen$0]\n    lea r9, [rip + __tab$1]\n    mov r10, qword ptr [rip + __tsz$1]\n    call __tinit\n    mov qword ptr [rip + __elen$0], 0\n"
-@0:11 235692 "    lea rcx, [rip + __data$0]\n    mov r8, qword ptr [rip + __dlen$0]\n    call __minit\n    mov qword ptr [rip + __dlen$0], 0\n"
-@0:11 235816 "\nfw$0:\n    push rdi\n"
-@0:11 235836 "    mov rax, qword ptr [rdi + $0]\n    mov qword ptr [rdi + $1], rax\n"
-@0:11 235904 "    call f$0\n    pop rdi\n"
-@0:11 235929 "    ret\n"
-@0:11 235937 "    lea r15, [rip + __mem]\n"
-@0:11 235964 "    call __wargs\n"
-@0:11 235981 "    call __winit\n"
-@0:11 235998 "    lea rdi, [rip + __args]\n    call f$0\n"
-@0:11 236039 "    lea rdi, [rip + __args]\n    call f$0\n    xor edi, edi\n    jmp __exit\n"
-@0:11 236112 ".quad f"
-@0:11 236119 "$0\n    .long $1, $2\n"
-@0:11 236139 "    .p2align 2\n__fsig:\n"
-@0:11 236162 "    .long $0\n"
-@0:11 236175 "    .long 0\n"
-@0:11 236187 "    .p2align 4\n__vk_"
-@0:11 236207 ":\n    .quad $0, $1\n"
-@0:11 236226 "    .p2align 4\n"
-@0:11 236241 "    .p2align 12\n__mem:\n    .zero $0\n"
-@0:11 236277 "hợp ngữ ngoài tập được hỗ trợ / unsupported assembly"
-@0:11 236344 "lỗi trong: trùng từ / internal: duplicate word"
-@0:11 236395 "có nhãn không được đặt / undefined label"
-@0:11 236445 "nhãn đặt hai lần / label defined twice"
-@0:11 236489 "hợp ngữ rỗng hay thiếu dòng mới cuối / empty text or no final newline"
-@0:11 236571 "nhảy tới nhãn không có / jump to a missing label"
-@0:11 236626 "nhãn chưa được đặt / undefined label"
-@0:11 236671 "ptr"
-@0:11 236674 "__imp_"
-@0:11 236680 "BCrypt"
-@0:11 236686 "vùng trống quá lớn cho tệp PE / .bss is too large for a PE file"
-@0:11 236757 "kernel32.dll"
-@0:11 236769 "bcrypt.dll"
-@0:11 236779 "không đọc được đối số / cannot read the arguments"
-@0:11 236841 "đối số lạ / unknown option"
+@0:11 231325 "kiểu tham chiếu chưa hỗ trợ / unsupported reference type"
+@0:11 231390 "bộ nhớ hay bảng dùng chung, 64 bit: chưa hỗ trợ / shared or 64-bit limits are not supported"
+@0:11 231493 "biểu thức hằng này chưa hỗ trợ (chỉ nhận hằng số, ref.null, ref.func) / unsupported constant expression"
+@0:11 231616 "chỉ nhập được hàm / only functions can be imported"
+@0:11 231675 "wasi_snapshot_preview1"
+@0:11 231697 "hàm nhập chưa hỗ trợ (chỉ WASI preview1) / unsupported import (WASI preview1 only)"
+@0:11 231789 "hàm nhập sai chữ ký WASI / import has the wrong WASI signature"
+@0:11 231857 "bảng vượt trần 65536 ô / a table exceeds the 65536-entry cap"
+@0:11 231925 "_start"
+@0:11 231931 "đoạn phần tử vượt bảng ban đầu / an element segment exceeds the initial table"
+@0:11 232023 "đoạn dữ liệu vượt bộ nhớ ban đầu / a data segment exceeds the initial memory"
+@0:11 232116 "không phải tệp .wasm / not a .wasm file"
+@0:11 232160 "không phải tệp .wasm bản 1 / not a version 1 .wasm file"
+@0:11 232222 "Hàm "
+@0:11 232227 "sai kiểu trên ngăn xếp / type mismatch"
+@0:11 232271 "ngăn xếp quá cao / the stack is too tall"
+@0:11 232315 "lồng khối quá sâu / blocks nested too deeply"
+@0:11 232365 "nhảy quá số khối / branch depth out of range"
+@0:11 232416 "không có biến cục bộ này / no such local"
+@0:11 232465 "không có biến toàn cục này / no such global"
+@0:11 232516 "không có bảng này / no such table"
+@0:11 232554 "không có đoạn phần tử này / no such element segment"
+@0:11 232615 "quá 50000 biến cục bộ / more than 50000 locals"
+@0:11 232668 "lỗi trong: vùng chữ không ở cuối / internal: the text buffer is not last"
+@0:11 232750 ".L"
+@0:11 232752 "mã lệnh chưa hỗ trợ / unsupported opcode"
+@0:11 232800 "không có hàm này / no such function"
+@0:11 232839 "call_indirect sai kiểu hay sai bảng / bad call_indirect"
+@0:11 232898 "biến toàn cục không đổi được / immutable global"
+@0:11 232958 "ref.func trỏ tới hàm chưa khai / undeclared function reference"
+@0:11 233026 "i8x16.shuffle: làn vượt 31 / lane above 31"
+@0:11 233072 "căn lề quá lớn / alignment too large"
+@0:11 233114 "không có làn này / no such lane"
+@0:11 233149 "không có đoạn dữ liệu này / no such data segment"
+@0:11 233207 "table.init: đoạn và bảng khác kiểu / segment and table types differ"
+@0:11 233283 "table.copy: hai bảng khác kiểu / table types differ"
+@0:11 233339 "lệnh bộ nhớ mà không có bộ nhớ / no memory"
+@0:11 233394 "else không nằm trong if / else without if"
+@0:11 233438 "i32"
+@0:11 233441 "i64"
+@0:11 233444 "f32"
+@0:11 233447 "f64"
+@0:11 233450 "v128"
+@0:11 233454 "funcref"
+@0:11 233461 "externref"
+@0:11 233470 "bộ nhớ vượt trần / the memory exceeds its cap"
+@0:11 233524 "__globals:\n"
+@0:11 233535 "    .quad $0, $1\n"
+@0:11 233552 "    .quad $0\n"
+@0:11 233565 "    .quad 0\n"
+@0:11 233577 "__tsz$0:\n    .quad $1\n"
+@0:11 233599 "__dlen$0:\n    .quad $1\n"
+@0:11 233622 "__elen$0:\n    .quad $1\n__elem$0:\n"
+@0:11 233655 "__data$0:\n"
+@0:11 233665 ", "
+@0:11 233667 ".byte "
+@0:11 233673 "    .p2align 3\n__tab$0:\n    .zero $1\n"
+@0:11 233710 "mov "
+@0:11 233714 "movabs "
+@0:11 233721 "    add rax, $0\n"
+@0:11 233737 "    mov edx, $0\n    add rax, rdx\n"
+@0:11 233770 "quá 65536 hằng 16 byte / more than 65536 vector constants"
+@0:11 233830 "shf"
+@0:11 233833 "    mov rax, qword ptr [%0 + $1]\n    mov qword ptr [%2 + $3], rax\n"
+@0:11 233899 "    movups xmm0, xmmword ptr [%0 + $1]\n    movups xmmword ptr [%2 + $3], xmm0\n"
+@0:11 233977 "    jmp __trap_unreachable\n"
+@0:11 234004 ".L$0:\n"
+@0:11 234010 "    jmp .L$0\n"
+@0:11 234023 "    cmp dword ptr [rsp + $0], 0\n    je .L$1\n"
+@0:11 234067 "    mov ecx, dword ptr [rsp + $0]\n"
+@0:11 234101 "    cmp ecx, $0\n    jne .L$1\n"
+@0:11 234130 "    lea rdi, [rsp + $0]\n    call f"
+@0:11 234164 "$0\n"
+@0:11 234167 "    mov eax, dword ptr [rsp + $0]\n    cmp rax, qword ptr [rip + __tsz$1]\n    jae __trap_table\n    lea r10, [rip + __tab$1]\n"
+@0:11 234290 "    mov r11, qword ptr [r10 + rax*8]\n    test r11, r11\n    jz __trap_null\n    dec r11\n    cmp r11, $0\n    jae __trap_sig\n"
+@0:11 234411 "    lea r10, [rip + __fsig]\n    cmp dword ptr [r10 + r11*4], $0\n    jne __trap_sig\n    lea r10, [rip + __ftab]\n    shl r11, 4\n    mov r11, qword ptr [r10 + r11]\n    lea rdi, [rsp + $1]\n    call r11\n"
+@0:11 234609 "    mov rax, qword ptr [rsp + $0]\n    mov rcx, qword ptr [rsp + $1]\n    cmp dword ptr [rsp + $2], 0\n    cmove rax, rcx\n    mov qword ptr [rsp + $0], rax\n"
+@0:11 234762 "    cmp dword ptr [rsp + $0], 0\n    jne .L$1\n"
+@0:11 234807 "    mov qword ptr [rsp + $0], rax\n"
+@0:11 234841 "    mov qword ptr [rsp + $0], 0\n"
+@0:11 234873 "    mov qword ptr [rsp + $0], $1\n"
+@0:11 234906 "    mov qword ptr [rsp + $0 + 8], rax\n"
+@0:11 234944 "    movups xmm0, xmmword ptr [rsp + $0]\n    movups xmm1, xmmword ptr [rsp + $1]\n"
+@0:11 235024 ""
+@0:11 235024 "pshufb xmm$0, xmmword ptr [rip + __vk_"
+@0:11 235062 "]\n"
+@0:11 235064 "    por xmm0, xmm1\n    movups xmmword ptr [rsp + $0], xmm0\n"
+@0:11 235123 "    mov rdi, qword ptr [rsp + $0]\n"
+@0:11 235157 "    mov rax, qword ptr [rsp + $0]\n    mov qword ptr [rdi + $1], rax\n"
+@0:11 235225 "    mov qword ptr [rdi + $0], 0\n"
+@0:11 235257 "    mov rsp, rbp\n    pop rbp\n    ret\n"
+@0:11 235294 "\nf$0:\n    push rbp\n    mov rbp, rsp\n    sub rsp, $1\n    cmp rsp, r12\n    jb __trap_stack\n"
+@0:11 235383 "    mov qword ptr [rsp + $0], rdi\n"
+@0:11 235417 "    xorps xmm0, xmm0\n"
+@0:11 235438 "    movups xmmword ptr [rsp + $0], xmm0\n"
+@0:11 235478 "    // hàm $0: "
+@0:11 235494 " : "
+@0:11 235497 ", $0 biến cục bộ, ngăn xếp tối đa $1 ô\n"
+@0:11 235549 "    xor esi, esi\n"
+@0:11 235566 "    lea rcx, [rip + __elem$0]\n    mov r8, qword ptr [rip + __elen$0]\n    lea r9, [rip + __tab$1]\n    mov r10, qword ptr [rip + __tsz$1]\n    call __tinit\n    mov qword ptr [rip + __elen$0], 0\n"
+@0:11 235757 "    lea rcx, [rip + __data$0]\n    mov r8, qword ptr [rip + __dlen$0]\n    call __minit\n    mov qword ptr [rip + __dlen$0], 0\n"
+@0:11 235881 "\nfw$0:\n    push rdi\n"
+@0:11 235901 "    mov rax, qword ptr [rdi + $0]\n    mov qword ptr [rdi + $1], rax\n"
+@0:11 235969 "    call f$0\n    pop rdi\n"
+@0:11 235994 "    ret\n"
+@0:11 236002 "    lea r15, [rip + __mem]\n"
+@0:11 236029 "    call __wargs\n"
+@0:11 236046 "    call __winit\n"
+@0:11 236063 "    lea rdi, [rip + __args]\n    call f$0\n"
+@0:11 236104 "    lea rdi, [rip + __args]\n    call f$0\n    xor edi, edi\n    jmp __exit\n"
+@0:11 236177 ".quad f"
+@0:11 236184 "$0\n    .long $1, $2\n"
+@0:11 236204 "    .p2align 2\n__fsig:\n"
+@0:11 236227 "    .long $0\n"
+@0:11 236240 "    .long 0\n"
+@0:11 236252 "    .p2align 4\n__vk_"
+@0:11 236272 ":\n    .quad $0, $1\n"
+@0:11 236291 "    .p2align 4\n"
+@0:11 236306 "    .p2align 12\n__mem:\n    .zero $0\n"
+@0:11 236342 "hợp ngữ ngoài tập được hỗ trợ / unsupported assembly"
+@0:11 236409 "lỗi trong: trùng từ / internal: duplicate word"
+@0:11 236460 "có nhãn không được đặt / undefined label"
+@0:11 236510 "nhãn đặt hai lần / label defined twice"
+@0:11 236554 "hợp ngữ rỗng hay thiếu dòng mới cuối / empty text or no final newline"
+@0:11 236636 "nhảy tới nhãn không có / jump to a missing label"
+@0:11 236691 "nhãn chưa được đặt / undefined label"
+@0:11 236736 "ptr"
+@0:11 236739 "__imp_"
+@0:11 236745 "BCrypt"
+@0:11 236751 "vùng trống quá lớn cho tệp PE / .bss is too large for a PE file"
+@0:11 236822 "kernel32.dll"
+@0:11 236834 "bcrypt.dll"
+@0:11 236844 "không đọc được đối số / cannot read the arguments"
+@0:11 236906 "đối số lạ / unknown option"
 
 # Khuôn câu / text templates
 @0:11 1024 "\x00    // @0 (unreachable)\n\x00"
@@ -5000,7 +5048,7 @@
 @0:11 225696 240 75 3 0 244 75 3 0 248 75 3 0 252 75 3 0 2 76 3 0 8 76 3 0 13 76 3 0 19 76 3 0
 @0:11 225728 25 76 3 0 33 76 3 0
 
-# SIGS: 46 chữ ký WASI / WASI signatures
+# SIGS: chữ ký các hàm WASI / WASI signatures
 @0:11 225736 8 6 97 114 103 115 95 103 101 116 96 2 127 127 1 127 14 6 97 114 103 115 95 115 105 122 101 115 95 103 101 116
 @0:11 225768 96 2 127 127 1 127 11 6 101 110 118 105 114 111 110 95 103 101 116 96 2 127 127 1 127 17 6 101 110 118 105 114
 @0:11 225800 111 110 95 115 105 122 101 115 95 103 101 116 96 2 127 127 1 127 13 6 99 108 111 99 107 95 114 101 115 95 103 101

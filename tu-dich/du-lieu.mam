@@ -17,9 +17,9 @@ fn open_text() {
   konst_reset(); buffer(TXT, ONE_MB);
 }
 
-// biến toàn cục, cỡ bảng, đoạn dữ liệu, đoạn phần tử / globals, table sizes, data and element segments
-fn segments() {
-  let i = 0; let k = 0;
+// biến toàn cục / globals
+fn globals_part() {
+  let i = 0;
   puts(TXT, "__globals:\n");
   while i < n_glb {
     let q = GLB + 24 * i;
@@ -27,7 +27,10 @@ fn segments() {
     if wide { w("    .quad $0, $1\n"); } else { w("    .quad $0\n"); } i += 1;
   }
   if !n_glb { puts(TXT, "    .quad 0\n"); }
-  i = 0;
+}
+// cỡ bảng, độ dài đoạn dữ liệu, đoạn phần tử / table sizes, data segment lengths, element segments
+fn sizes_part() {
+  let i = 0; let k = 0;
   while i < n_tab { room(1024); w2("__tsz$0:\n    .quad $1\n", i, u32[TAB + 12 * i + 4]); i += 1; }
   i = 0;
   while i < n_dat { room(1024); w2("__dlen$0:\n    .quad $1\n", i, u32[DAT + 16 * i + 8]); i += 1; }
@@ -40,7 +43,9 @@ fn segments() {
     while k < n { room(64); w1("    .quad $0\n", u32[u32[q + 20] + 4 * k]); k += 1; }
     i += 1;
   }
-  i = 0;
+}
+fn bytes_part() {                                                // byte của các đoạn dữ liệu / data segment bytes
+  let i = 0; let k = 0;
   while i < n_dat {
     let q = DAT + 16 * i; let n = u32[q + 8];
     room(1024); w1("__data$0:\n", i);

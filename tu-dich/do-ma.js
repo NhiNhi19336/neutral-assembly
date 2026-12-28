@@ -8,7 +8,9 @@
 // Dạng câu / a shape: "ldr w0,[sp,#]": số thanh ghi thành 0, số thành #, số âm #-, bội 4096 #K, nhãn @. Mỗi dòng bảng / a table line: dạng, mã gốc, loại nhãn, các ô.
 // Ô / a field: "toán hạng chỗ rộng bậc dấu cộng ít nhất nhiều nhất bội": bit = (±(v >> bậc) + cộng) mod 2^rộng ở chỗ đó / operand pos width scale sign add min max multiple-of-2^k.
 "use strict";
-const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process"), { REPO, wasm } = require("./mau.js"), { bai, rng } = require("./bai.js");
+const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process"), { REPO, NHAP, wasm } = require("./mau.js"), { bai, rng } = require("./bai.js");
+const XR = "zero ra sp gp tp t0 t1 t2 s0 s1 a0 a1 a2 a3 a4 a5 a6 a7 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 t3 t4 t5 t6".split(" ");
+const FR = "ft0 ft1 ft2 ft3 ft4 ft5 ft6 ft7 fs0 fs1 fa0 fa1 fa2 fa3 fa4 fa5 fa6 fa7 fs2 fs3 fs4 fs5 fs6 fs7 fs8 fs9 fs10 fs11 ft8 ft9 ft10 ft11".split(" ");
 const CHIP = {
   arm64: { dich: b => require(path.join(REPO, "src/arm64.js")).compile(b).asm, co: ["--target=aarch64-linux-gnu"], bai: {},
     // tên thanh ghi -> [loại, số] / register name -> [class, number]
@@ -17,6 +19,11 @@ const CHIP = {
     // words whose numbers belong to the shape: 1 as mnemonic, 2 as a word; 4: numbers from 4096 up become #K, multiples of 4096
     tu: { cmp: 4, cmn: 4, add: 4, sub: 4, and: 1, orr: 1, eor: 1, tst: 1, ubfx: 1, lsl: 2 },
     nhan: m => ({ adrp: "PAGE", b: "B26", bl: "B26", cbz: "B19", cbnz: "B19", tbz: "B14", tbnz: "B14", add: "LO12", str: "LO12_8", ldr: "LO12_8" }[m] || (m.startsWith("b.") ? "B19" : null)) },
+  // li, la, call, tail là nhiều lệnh, viết tay ở riscv64.mam; đích nhảy thử bằng "." vì clang nới lệnh nhảy tới nhãn lạ / multi-instruction pseudos live in riscv64.mam
+  riscv64: { dich: b => require(path.join(REPO, "src/riscv64.js")).compile(b).asm, co: ["--target=riscv64-linux-gnu", "-march=rv64g", "-mabi=lp64d"], dau: ".option norvc; .option norelax; ",
+    bai: { simd: false, nhap: require(path.join(REPO, "src/riscv64-wasi.js")).DONE.map(t => NHAP.findIndex(x => x[0] === t)) },
+    thanhGhi: Object.fromEntries([["x", XR], ["f", FR]].flatMap(([c, a]) => a.map((t, i) => [t, [c, i]]))), ten: (c, i) => (c === "x" ? XR : FR)[i], dich0: ".", bo: /^(li|la|call|tail)$/,
+    tu: {}, nhan: m => m === "j" ? "J" : m[0] === "b" ? "B" : null },
 };
 // câu -> { dang, so, khuc }; khuc: câu chừa chỗ \0 cho mỗi số / a line -> its shape, numbers, and itself with \0 for each number
 function tach(cau, C) {
@@ -36,10 +43,10 @@ function tach(cau, C) {
   });
   return { dang: khuc.replace(/#([-K]?)\0/g, "#$1").replace(/\0/g, "0"), khuc, so, m };
 }
-const dien = (khuc, so) => { let i = 0; return khuc.replace(/(K?)\0/g, (_, k) => k ? so[i++] * 4096 : so[i++]).replace("@", "__s"); };
+const dien = (khuc, so, C) => { let i = 0; return khuc.replace(/([a-zK]?)\0/g, (_, k) => { const n = so[i++]; return k === "K" ? n * 4096 : k ? (C.ten ? C.ten(k, n) : k + n) : n; }); };
 
 function hoi(cau, C, d) {                                        // clang ghép từng câu; câu nó chê cho null / clang assembles each line; refused lines give null
-  const f = path.join(d, "a"), chay = ds => { fs.writeFileSync(f + ".s", ds.join("\n") + "\n"); return cp.spawnSync("clang", [...C.co, "-c", f + ".s", "-o", f + ".o"], { encoding: "utf8", maxBuffer: 1 << 28 }); };
+  const f = path.join(d, "a"), chay = ds => { fs.writeFileSync(f + ".s", (C.dau || "") + ds.join("\n").replace(/@/g, C.dich0 || "__s") + "\n"); return cp.spawnSync("clang", [...C.co, "-c", f + ".s", "-o", f + ".o"], { encoding: "utf8", maxBuffer: 1 << 28 }); };
   let r = chay(cau); const sai = new Set([...r.stderr.matchAll(/^\S+\.s:(\d+):\d+: error/gm)].map(x => x[1] - 1)), tot = cau.map((c, i) => sai.has(i) ? "" : c);
   if (sai.size) r = chay(tot);
   if (r.status) throw new Error(r.stderr.slice(0, 500));
@@ -62,11 +69,11 @@ function timO(cap, thu) {
   return o;
 }
 const MAC_DINH = " 0 0 0 0 31 0";                              // thanh ghi thường: ô 5 bit / a plain register field
-const SO = [...Array(66).keys(), 80, 127, 128, 255, 256, 504, 511, 512, 1000, 1008, 1024, 2048, 4080, 4095, 4096, 8190, 16380, 16384, 32760, 32768, 65520, 65535, 65536];
+const SO = [...Array(66).keys(), 80, 127, 128, 255, 256, 504, 511, 512, 1000, 1008, 1024, 2047, 2048, 4080, 4095, 4096, 8190, 16380, 16384, 32760, 32768, 65520, 65535, 65536];
 
 function dungBang(chip) {
   const C = CHIP[chip], d = fs.mkdtempSync(path.join(os.tmpdir(), "do-ma-")), mau = new Map();
-  const them = asm => { for (let l of asm.split("\n")) { l = l.trim().replace(/^\d+:$/, ""); if (!l || /^(\/\/|#|\.)|:$/.test(l)) continue; const t = tach(l, C); t.l = l; if (!mau.has(t.dang)) mau.set(t.dang, t); } };
+  const them = asm => { for (let l of asm.split("\n")) { l = l.trim().replace(/^\d+:$/, ""); if (!l || /^(\/\/|#|\.)|:$/.test(l) || C.bo && C.bo.test(l.split(" ")[0])) continue; const t = tach(l, C); t.l = l; if (!mau.has(t.dang)) mau.set(t.dang, t); } };
   for (let i = 1; i <= 400; i++) them(C.dich(bai(i, C.bai)));
   // br_table quá 4096 đích; khung hàm to; chương trình WASI / more than 4096 br_table targets; a large frame; a WASI program
   them(C.dich(wasm({ types: [[[127], []]], codes: [[[[600, 126]], [2, 64, 32, 0, 14, 0x89, 0x20, ...Array(4106).fill(0), 11, 32, 0, 16, 0, 11]]] })));
@@ -74,9 +81,9 @@ function dungBang(chip) {
   const ds = [...mau.values()].sort((a, b) => a.dang < b.dang ? -1 : 1), cau = [], cho = [];
   for (const t of ds) {
     const goc = t.khuc.match(/.\0/g) || [];
-    if (goc.length !== t.so.length || tach(dien(t.khuc, t.so), C).dang !== t.dang) throw new Error("tách sai: " + t.l);
-    t.n = t.so.map((_, i) => { const tg = /^[a-z]/.test(goc[i]); return (tg ? [...Array(32).keys()] : SO).map(v => { const s = t.so.slice(); s[i] = v; cho.push(cau.length); cau.push(dien(t.khuc, s)); return [v, cau.length - 1]; }); });
-    t.g = cau.push(dien(t.khuc, t.so)) - 1;
+    if (goc.length !== t.so.length || tach(dien(t.khuc, t.so, C), C).dang !== t.dang) throw new Error("tách sai: " + t.l);
+    t.n = t.so.map((_, i) => { const tg = /^[a-z]/.test(goc[i]); return (tg ? [...Array(32).keys()] : SO).map(v => { const s = t.so.slice(); s[i] = v; cho.push(cau.length); cau.push(dien(t.khuc, s, C)); return [v, cau.length - 1]; }); });
+    t.g = cau.push(dien(t.khuc, t.so, C)) - 1;
   }
   const ma = hoi(cau, C, d), ra = [];
   for (const t of ds) {
@@ -96,7 +103,7 @@ function dungBang(chip) {
   }
   // kiểm lại: số ngẫu nhiên trong khoảng, đổi mọi toán hạng cùng lúc / check with random numbers in every operand at once
   const r = rng(7), thu = ds.flatMap(t => Array.from({ length: 40 }, () => { const s = t.so.map((v, i) => { const f = t.o.find(x => x[0] === i); return f && f[7] !== 31 ? f[6] + (r(f[7] - f[6] + 1) >> f[8] << f[8]) : v; });
-    let w = t.goc; for (const [i, p, n, sc, neg, add] of t.o) w += ((((neg ? -1 : 1) * (s[i] >> sc) + add) % 2 ** n + 2 ** n) % 2 ** n) * 2 ** p; return [dien(t.khuc, s), w]; }));
+    let w = t.goc; for (const [i, p, n, sc, neg, add] of t.o) w += ((((neg ? -1 : 1) * (s[i] >> sc) + add) % 2 ** n + 2 ** n) % 2 ** n) * 2 ** p; return [dien(t.khuc, s, C), w]; }));
   const that = hoi(thu.map(x => x[0]), C, d); let dung = 0; thu.forEach(([c, w], i) => { if (that[i] === null) return; if (that[i] !== w) throw new Error(`${c}: clang ${that[i].toString(16)}, bảng ${w.toString(16)}`); dung++; });
   fs.rmSync(d, { recursive: true }); console.log(`${ds.length} dạng câu, ${cau.length} câu dò, ${dung} câu thử ngẫu nhiên trùng clang`);
   return ra.join("\n") + "\n";

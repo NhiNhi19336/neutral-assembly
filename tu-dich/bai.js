@@ -14,7 +14,7 @@ function bai(hat, { simd = true, nhap = true } = {}) {
   const KIEU = [127, 126, 125, 124, FR, XR, ...(rong ? [123] : [])];
   const MA = BM.OPS.filter(o => o.pop && !TAY.has(o.imm) && ![0, 1, 5, 11, 15].includes(o.code) && (rong || o.code !== 253)), theo = {}, cau = [];
   for (const o of MA) (o.push.length ? theo[K[o.push[0]]] ??= [] : cau).push(o);
-  const im = nhap && r(3) ? day(1 + r(4), () => (hat * 7 + r(46)) % 46) : [], types = [[[], []], ...im.map(i => NHAP[i][1]), ...day(5, () => [day(r(5), () => lay(KIEU)), day(r(4), () => lay(KIEU))])];
+  const im = nhap && r(3) ? day(1 + r(4), () => nhap === true ? (hat * 7 + r(46)) % 46 : nhap[(hat * 7 + r(46)) % nhap.length]) : [], types = [[[], []], ...im.map(i => NHAP[i][1]), ...day(5, () => [day(r(5), () => lay(KIEU)), day(r(4), () => lay(KIEU))])];
   const nf = 3 + r(4), funcs = day(nf, () => im.length + 1 + r(5)), kieuHam = [...im.map((_, i) => i + 1), ...funcs], tong = kieuHam.length;
   const tables = [[FR, 4 + r(9), 20 + r(99)], [FR, 6], [XR, 3, 3 + r(5)]], globals = KIEU;
   const so32 = () => lay([0, 1, 2, 127, 128, 255, 32767, 65535, 65536, 0x7fffffff, 0x80000000, 0xffffffff, r(1 << 30), r(300)]) | 0, so64 = () => lay([0n, 1n, -1n, 1n << 31n, 1n << 32n, -(1n << 63n), BigInt(so32()), BigInt(so32()) << 29n]);

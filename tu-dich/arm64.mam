@@ -2,8 +2,9 @@
 // Theo đúng src/arm64.js: cách đặt giá trị, thanh ghi, thứ tự nhãn. Lệnh không có số riêng nằm ở khuôn dò (mau-arm64.js).
 // Follows src/arm64.js exactly: value layout, registers, label order. Opcodes without operands of their own come from probed templates.
 fn option(c) -> i32 { return 0; }
-fn program() { write_elf(183, 0, 65536, 0x158); }
+fn program() { write_elf(183, 0, 0x200000, 65536, 65536, 0x158); }
 fn konst_reset() { }
+fn slot_line(p, k) -> i32 { return p; }                          // chỉ RISC-V cần / RISC-V only
 fn konst(i) { err("lỗi trong: ARM64 không có hằng 16 byte / internal: no vector constants on ARM64"); }
 
 // nạp số bằng movz + movk, bỏ nửa bằng 0 / load a number, skipping zero halves. bits: 32 thanh ghi w, 64 thanh ghi x
@@ -171,7 +172,7 @@ fn data_part() {
   t(T_TLEN);
   if n_imp { t(T_DL_WASI); }
   if wide { puts(TXT, "    .p2align 4\n"); }
-  segments();
+  globals_part(); sizes_part(); bytes_part();
 }
 fn bss_part() {
   room(65536);
@@ -195,6 +196,11 @@ fn translate() {
 }
 
 // ---- điền nhãn vào mã / labels into instruction words ----
+fn pseudo() -> i32 { return 0; }
+fn place_label(kind, x) { fix(kind, size(CODE), target, 0); }
+const JUMP = 4;                                                  // không có lệnh nhảy nào phải nới / no jump ever grows
+fn jump_grow(kind, d) -> i32 { return 0; }
+fn write_jump(p, kind, d, more) { }
 // trả 1 khi đã xử lý luôn chỗ kế tiếp / returns 1 when the next place was handled too
 fn patch(k, p, v, d, f) -> i32 {
   let x = u32[p];

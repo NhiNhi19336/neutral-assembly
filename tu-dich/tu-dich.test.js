@@ -3,13 +3,13 @@
 //
 // Kiểm các bộ dịch chip viết bằng @_x: hợp ngữ và tệp chạy phải trùng từng byte với bản JS (src/) đi qua LLVM.
 // Checks the chip translators written in @_x: assembly text and programs must equal the JS translators' (src/) output through LLVM, byte for byte.
-//   node --test tu-dich/tu-dich.test.js          cần / needs clang, lld, llvm; ARM64 chạy bằng qemu-aarch64 nếu máy khác chip / qemu-aarch64 runs ARM64 programs elsewhere
+//   node --test tu-dich/tu-dich.test.js          cần / needs clang, lld, llvm; chương trình của chip khác chạy bằng qemu-aarch64, qemu-riscv64 / qemu runs programs of other chips
 //   ATX_GIAY=30 ATX_HAT=9 …                      số giây cho bài ngẫu nhiên mỗi đích, hạt giống / seconds of random modules per target, seed
 //   ATX_BO_THU=<thư mục .wasm> …                 thêm bộ thử chính thức, tách bằng wast2json / the official testsuite, split by wast2json
 //   ATX_PHAN=0/4 …                               chỉ làm một phần tư bộ thử chính thức / one quarter of it, to run in parallel
 "use strict";
 const test = require("node:test"), assert = require("node:assert"), fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");
-const { REPO, wasm: tep, uleb } = require("./mau.js"), nap = f => require(path.join(REPO, f)), { assemble } = nap("src/ghep.js");
+const { REPO, NHAP, wasm: tep, uleb, sleb } = require("./mau.js"), nap = f => require(path.join(REPO, f)), { assemble } = nap("src/ghep.js");
 const { bai, rng } = require("./bai.js"), { DICH } = require("./dich.js"), { tao, BO } = require("./tao.js"), mo = require("./chay.js"), { CHIP, dungBang } = require("./do-ma.js");
 const GIAY = Number(process.env.ATX_GIAY || 5), HAT = Number(process.env.ATX_HAT || 1), CHON = process.env.ATX_CHIP, PHA = process.env.ATX_LENH;
 
@@ -37,12 +37,26 @@ const LUAT = {
 };
 
 // Bài ở sát các ngưỡng; bài nào bản JS hay LLVM chê thì bản @_x cũng phải chê / modules at the thresholds; what JS or LLVM refuses must be refused here too
+const CO_BAN = CHIP.riscv64.bai.nhap, HANG = (() => {               // 2^i ± d, và tổng hiệu của vài khúc bit ở chỗ bất kỳ / 2^i ± d, and sums of random bit runs
+  const r = rng(11), a = []; for (let i = 0n; i < 64n; i++) for (const d of [-1n, 0n, 1n, 0x7ffn, 0x800n]) a.push((1n << i) + d, -(1n << i) + d);
+  for (let i = 0; i < 2000; i++) { let v = 0n; for (let k = 1 + r(4); k--;) { const x = BigInt(r(1 << [4, 8, 12, 13, 16, 20, 30][r(7)])) << BigInt(r(64)); v = r(2) ? v + x : v - x; } a.push(v); }
+  return a.map(v => BigInt.asIntN(64, v)); })();
 const N = 0x7e, dai = (n, b, kieu, m) => tep({ types: [kieu || [[], []], [[127], []]], codes: [[[[n, N]], [...b, 11]]], mem: [1, 1], ...m });
 const NGUONG = {
   "br_table 4 107 đích": dai(0, [2, 64, 32, 0, 14, 0x8a, 0x20, ...Array(4107).fill(0), 11], [[127], []]),
   ...Object.fromEntries([4091, 4092, 4093, 4094].map(n => [`khung hàm ${n} biến`, dai(n, [66, 1, 26])])),
   ...Object.fromEntries([510, 511, 512, 2046, 2047, 2048, 2049].map(n => [`gọi hàm, tham số ở ô ${n}`, dai(n, [65, 1, 16, 1], undefined, { funcs: [0, 1], codes: [[[[n, N]], [65, 1, 16, 1, 65, 0, 4, 64, 11, 11]], [[], [11]]] })])),
   ...Object.fromEntries([0, 4095, 4096, 65535, 65536, 0x7fffffff, 0x80000000, 0xffffffff].map(v => [`độ lệch bộ nhớ ${v}`, dai(0, [65, 0, 45, 0, ...uleb(v), 26])])),
+  // RISC-V: ô, biến toàn cục, kết quả quanh mốc 2 047 byte; hằng 64 bit đủ kiểu; lệnh nhảy có điều kiện quanh mốc 4 KB
+  // RISC-V: slots, globals and results around 2 047 bytes; 64-bit constants of every kind; conditional branches around 4 KB
+  ...Object.fromEntries([250, 251, 252, 253, 254, 255, 256].map(n => [`ô quanh 2 047 byte, ${n} biến`, dai(n, [65, 1, 65, 2, 106, 65, 0, 65, 7, 65, 1, 27, 71, 4, 64, 66, 5, 33, ...uleb(n - 1), 11])])),
+  "đọc ghi bộ nhớ, bảng ở ô xa": dai(400, [65, 0, 65, 0, 40, 2, 9, 54, 2, 0xb9, 0x60, 65, 1, 37, 1, 26, 252, 16, 1, 26], undefined, { tables: [[112, 1], [111, 9]] }),
+  ...Object.fromEntries([254, 255, 256, 257, 300].map(n => [`${n} tham số và kết quả`, dai(0, Array.from({ length: n }, (_, i) => [32, ...uleb(i)]).flat(), [Array(n).fill(N), Array(n).fill(N)])])),
+  "biến toàn cục quanh 2 047 byte": tep({ codes: [[[], [...[254, 255, 256, 257].flatMap(i => [35, ...uleb(i), 36, ...uleb(i)]), 11]]], globals: Array(300).fill([N, 1, 66, 0, 11]) }),
+  "hằng 64 bit": tep({ codes: [[[], [...HANG.flatMap(v => [66, ...sleb(v), 26]), 11]]] }),
+  // danh sách thứ hai được tìm sao cho có một lệnh nhảy dài đúng 4 096 byte / the second list was searched for: one branch spans exactly 4 096 bytes
+  ...Object.fromEntries([Array.from({ length: 60 }, (_, k) => k * 7 % 11), [2, 6, 1, 5, 6, 2, 1, 5, 0, 6, 5, 4, 3, 8, 0, 1, 1, 3, 7, 8, 1, 3, 9, 10, 3, 1, 3, 0, 0, 10, 6, 1, 3, 5, 3, 9, 5, 9]]
+    .map(ds => [`${ds.length} hàm nhập`, tep({ types: [[[], []], ...CO_BAN.map(i => NHAP[i][1])], imports: ds.map(k => ["wasi_snapshot_preview1", NHAP[CO_BAN[k]][0], k + 1]), codes: [[[], [11]]] })])),
   ...Object.fromEntries([4096, 4097].map(n => [`${n} biến toàn cục`, tep({ codes: [[[], [35, ...uleb(n - 1), 26, 11]]], globals: Array(n).fill([N, 0, 66, 0, 11]) })])),
   ...Object.fromEntries([1017, 1018, 1019, 1020, 1021, 1022].map(n => [`khung rộng ${n} biến`, tep({ codes: [[[[n, 0x7b]], [32, 0, 26, 11]]] })])),
 };

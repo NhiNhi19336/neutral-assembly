@@ -45,7 +45,7 @@ fn leb(bits, sg) -> i64 {
 fn num() -> i32 { return leb(32, 0) as i32; }
 
 fn val_type(t) -> i32 { if t - V128 >= 5 && t != FUNCREF && t != EXTERNREF { bad(); } if t == V128 { wide = 1; } return t; }
-fn ref_type(t) -> i32 { if t != FUNCREF && t != EXTERNREF { bad(); } return t; }
+fn ref_type(t) -> i32 { if t != FUNCREF && t != EXTERNREF { wrong("kiểu tham chiếu chưa hỗ trợ / unsupported reference type"); } return t; }
 
 // chỗ cho n mục; mỗi mục dài ít nhất một byte trong tệp / room for n entries, each at least one byte in the file
 fn list(n, size) -> i32 { need(n); return arena(n * size + 8); }

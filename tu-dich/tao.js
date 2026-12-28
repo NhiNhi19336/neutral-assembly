@@ -17,6 +17,7 @@ const viet = s => JSON.stringify(s).replace(/\\u00([0-9a-f]{2})|\\([bfr])/g, (_,
 const CHIP = {
   x64: { ten: "x86-64", goc: ["x64", "hop-ngu", "x64-ma", "elf", "pe"], nen: "rspr13rdi", chiThi: ".intel_syntax:0 .short:12 .long:14", os: [["linux", ""], ["windows", "_WIN"]], bang: bangX64 },
   arm64: { ten: "ARM64", goc: ["arm64", "hop-ngu", "ma4", "elf"], nen: "sp x26x11x0 ", chiThi: ".word:14", os: [["linux", ""]], bang: bangMa4 },
+  riscv64: { ten: "RISC-V", goc: ["riscv64", "hop-ngu", "ma4", "riscv64-ma", "elf"], nen: "sp ", chiThi: ".option:0 .word:14", os: [["linux", ""]], bang: bangMa4 },
 };
 const BO = Object.keys(CHIP);
 const CHI_THI = ".globl:0 .text:1 .data:2 .bss:3 .p2align:4 .zero:5 .ascii:6 .byte:11 .quad:18";
@@ -38,6 +39,7 @@ function bangMa4({ byte, hang }, chip) {                           // bảng c�
   nhan.forEach((n, i) => { hang["F_" + n] = i + 1; });
   for (const t of B) { cho.push(ghi.length); ghi.push(...le(t.goc, 4), nhan.indexOf(t.nhan) + 1, t.o.length, ...t.o.map(oSo)); while (ghi.length & 3) ghi.push(0); }
   if (o.length > 255) throw new Error("quá 255 loại ô bit");
+  if (chip === "riscv64") { hang.N_ATTRS = 67; byte("ATTRS", [...Buffer.from("A\x42\0\0\0riscv\0\x01\x38\0\0\0\x05rv64i2p1_m2p0_a2p1_f2p2_d2p2_zicsr2p0_zifencei2p0\0")], "phần .riscv.attributes / the attributes section"); }
   byte("FIELDS", o.flatMap(x => x.split(",").map(Number)), "các ô bit, 16 byte mỗi ô / bit fields");
   byte("RECORDS", ghi, "mỗi dạng câu một bản ghi / one record per line shape");
   return [...Object.entries(C[chip].thanhGhi).map(([t, [c, n]]) => tu(1, t, c.charCodeAt(0), n)), ...Object.entries(C[chip].tu).map(([t, v]) => tu(4, t, v)), ...B.map((t, i) => tu(3, t.dang, ...le(hang.RECORDS + cho[i], 4)))];
@@ -51,12 +53,13 @@ function tao(chip) {
   LOAI.forEach((l, i) => { if (l) hang["K_" + l] = i; });
   const sig = Array(768 * 8).fill(0), opt = Array(768).fill(0), khuon = khongKiem(() => bangMa(M.KHUON));
   for (const o of BM.OPS) {
+    if (M.KHUON.hep && o.code === 253) continue;                  // chip chưa có SIMD / no SIMD on this chip
     const loai = LOAI.indexOf(o.imm || "none"); if (loai < 1) throw new Error("loại toán hạng lạ: " + o.imm);
     const pop = (o.pop || []).map(t => KIEU[t]), lan = o.lanes ? Math.log2(16 / o.lanes) : 0;
     sig.splice(8 * so(o), 8, pop.length, ...[0, 1, 2].map(i => pop[i] || 0), KIEU[(o.push || [])[0]] || 0, loai, (o.align || 0) | lan << 4, 1);
     const k = khuon[o.key];
     if (k && k[0] && k[0] !== k[1]) throw new Error("khuôn ô hẹp khác ô rộng: @" + o.key);
-    opt[so(o)] = cau(k ? k[1] : `\0    // @${o.code}${o.sub === undefined ? ` (${o.ref})` : ""}\n` + (o.code === 253 ? `    // ${o.ref}\n` : ""));
+    opt[so(o)] = cau(k ? k[1] : `\0    ${M.KHUON.dau || "//"} @${o.code}${o.sub === undefined ? ` (${o.ref})` : ""}\n` + (o.code === 253 ? `    // ${o.ref}\n` : ""));
   }
   const W = {};
   for (const [os, hau] of C.os) {
@@ -69,7 +72,7 @@ function tao(chip) {
   byte("SIG", sig, "8 byte mỗi mã: số lấy ra, 3 kiểu, kiểu đẩy vào, loại số đi kèm, căn lề | log2 làn << 4, có / per opcode");
   for (const k in W) byte(k, W[k].flatMap(x => le(x, 4)), "khuôn hàm nhập WASI / WASI import templates");
   if (ten.length) byte("VKN", ten.flatMap(x => le(x, 4)), "tên hằng 16 byte / vector constant names");
-  byte("SIGS", [...NHAP.flatMap(([t, [p, r]]) => { const c = [96, p.length, ...p, r.length, ...r]; return [t.length, c.length, ...Buffer.from(t), ...c]; }), 0], "46 chữ ký WASI / WASI signatures");
+  byte("SIGS", [...(M.HAM || NHAP).flatMap(([t, [p, r]]) => { const c = [96, p.length, ...p, r.length, ...r]; return [t.length, c.length, ...Buffer.from(t), ...c]; }), 0], "chữ ký các hàm WASI / WASI signatures");
   byte("BASES", [...Buffer.from(C.nen)], "thanh ghi gốc / base registers");
   const rieng = C.bang({ byte, hang }, chip), chung = `${CHI_THI} ${C.chiThi}`.split(" ").map(x => x.split(":")).map(([t, n]) => tu(2, t, +n));
   byte("WORDLIST", [...rieng, ...chung].flat().concat(0), "từ của trình hợp ngữ / the assembler's words");

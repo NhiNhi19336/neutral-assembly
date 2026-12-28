@@ -29,6 +29,7 @@ fn plain_word() -> i32 {
   return m != ANY && (m & 2) != 0;
 }
 fn instruction() {
+  if pseudo() { return; }
   let kind = meaning(4, wp, wn);                                 // xem "tu" trong do-ma.js / see "tu" in do-ma.js
   if kind == ANY { kind = 0; }
   let literal = kind & 1;
@@ -75,12 +76,11 @@ fn encode_line() {
     x = x | (v + (u32[f + 4] >> 16) & (1 << u8[f + 2]) - 1) << u8[f + 1];
     i += 1;
   }
-  if u8[r + 4] { fix(u8[r + 4], size(CODE), target, 0); }
+  if u8[r + 4] { place_label(u8[r + 4], x); }
   put32(CODE, x);
 }
 
 // ---- điền địa chỉ / filling addresses ----
-fn place_text(out) { memory.copy(out, u32[CODE + 4], size(CODE)); }
 // d: khoảng cách phải vừa số có dấu n bit, chia hết cho 4 / a distance that must fit n signed bits
 fn distance(d, n) -> i32 {
   if d + (1 << n - 1) >> n || d & 3 { err("nhảy quá xa / jump out of range"); }
@@ -89,9 +89,9 @@ fn distance(d, n) -> i32 {
 fn fill(text, data) {
   let i = 0;
   while i < n_fix {
-    let f = FIX + 24 * i; let s = u32[f + 8]; let v = address(s) + u32[f + 12]; let at = u32[f + 4]; let k = u32[f + 16]; let p = text + at;
+    let f = FIX + 24 * i; let s = u32[f + 8]; let v = address(s) + u32[f + 12]; let at = u32[f + 4]; let k = u32[f + 16]; let p = 0;
     if k == F_ABS64 { u64[data + at] = v as i64; }
-    else { i += patch(k, p, v, v - base_text - at, f); }
+    else { at = text_at(at, u32[f + 20]); p = text + at; i += patch(k, p, v, v - base_text - at, f); }
     i += 1;
   }
 }

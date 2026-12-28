@@ -4,7 +4,7 @@
 // Các đích để so: bản JS dịch ra hợp ngữ (dich), LLVM ghép và nối thành tệp chạy (noi), và cách chạy tệp đó trên máy này (chay).
 // The targets to compare: the JS translator (dich), LLVM assembling and linking (noi), and how to run the result here (chay).
 "use strict";
-const fs = require("fs"), path = require("path"), cp = require("child_process"), { REPO } = require("./mau.js"), nap = f => require(path.join(REPO, f));
+const fs = require("fs"), path = require("path"), cp = require("child_process"), { REPO } = require("./mau.js"), { CHIP } = require("./do-ma.js"), nap = f => require(path.join(REPO, f));
 const chay = (c, ...a) => cp.execFileSync(c, a, { stdio: ["ignore", "pipe", "pipe"] });
 const co = c => { try { cp.execFileSync(c, ["--version"], { stdio: "ignore" }); return true; } catch { return false; } };
 
@@ -32,5 +32,6 @@ const DICH = [
   { chip: "x64", ten: "x86-64 Linux", doi: [], dich: b => X.compile(b).asm, noi: elf("--target=x86_64-linux-gnu"), chay: tren("x64") },
   { chip: "x64", ten: "x86-64 Windows", doi: ["-w"], dich: b => X.compile(b, { os: "windows" }).asm, noi: pe, chay: null },
   { chip: "arm64", ten: "ARM64 Linux", doi: [], dich: b => nap("src/arm64.js").compile(b).asm, noi: elf("--target=aarch64-linux-gnu"), chay: tren("arm64", "qemu-aarch64") },
+  { chip: "riscv64", ten: "RISC-V Linux", doi: [], bai: CHIP.riscv64.bai, dich: b => nap("src/riscv64.js").compile(b).asm, noi: elf("--target=riscv64-linux-gnu", "-march=rv64g", "-mabi=lp64d"), chay: tren("riscv64", "qemu-riscv64") },
 ];
 module.exports = { DICH };
