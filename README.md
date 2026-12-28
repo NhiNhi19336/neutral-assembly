@@ -260,6 +260,7 @@ Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)
     - `f32`: CPU `8.3 ms` | GPU with copy `60.2 ms` | GPU without copy `4.6 ms`
   - Note: Excluding buffer transfer overhead, raw GPU compute is ~2× faster than single-threaded Wasm CPU at 8.38M elements; including transfer, CPU remains faster because element-wise addition is memory-bound.
 - **CPU x64 (WASI / `kiem-x64.js`):** All **342,223** test calls matched Node `v26.15.1` on Windows x64.
+- **CPU x64 (WASI / `kiem-x64.js`):** Verified on two personal Windows x64 laptops (**Intel Core i5** and **Intel Core i7**) — all **342,223** test calls matched Node `v26.15.1`.
 
 ## Tác giả / Author
 
