@@ -1,0 +1,60 @@
+// ================ ghi hợp ngữ / writing the assembly text ================
+const PR = 64;                                                   // 8 tham số, 8 byte mỗi cái / eight 8-byte parameters
+const TXT = 128;                                                 // vùng chữ hợp ngữ, luôn ở cuối bộ nhớ / the text buffer, always last in memory
+const ONE_MB = 1048576;
+
+var S, lab, wide_now;                                            // cỡ ô; nhãn kế tiếp / slot size; next label
+
+// luôn còn chỗ cho n byte nữa / keep room for n more bytes
+fn room(n) {
+  if u32[TXT + 8] - u32[TXT] < n {
+    if top != u32[TXT + 8] { err("lỗi trong: vùng chữ không ở cuối / internal: the text buffer is not last"); }
+    if n < ONE_MB { n = ONE_MB; }
+    let p = arena(n); u32[TXT + 8] = top;
+  }
+}
+
+fn dec(v: i64) {
+  let p = 224;
+  while 1 { p -= 1; u8[p] = '0' + ((v % 10) as i32); v = v / 10; if v == 0 { break; } }
+  puts(TXT, p, 224 - p);
+}
+fn slot(k) -> i32 { return S * (n_loc + k); }
+fn new() -> i32 { lab += 1; return lab - 1; }
+fn set(i, v: i64) { u64[PR + 8 * i] = v; }
+
+// câu viết tay: $i = tham số i; %i = thanh ghi gốc thứ i / a hand-written line: $i is parameter i; %i a base register
+fn w(p, n) {
+  let e = p + n;
+  while p < e {
+    let c = u8[p]; p += 1;
+    if c == '$' { dec(u64[PR + 8 * (u8[p] - '0')]); p += 1; }
+    else if c == '%' { puts(TXT, BASES + 3 * u32[PR + 8 * (u8[p] - '0')], 3); p += 1; }
+    else { put(TXT, c); }
+  }
+}
+fn ins(p, n) { put(TXT, ' '); put(TXT, ' '); put(TXT, ' '); put(TXT, ' '); puts(TXT, p, n); }   // mở một câu / start an instruction
+fn w1(p, n, a) { set(0, a as i64); w(p, n); }
+fn w2(p, n, a, b) { set(1, b as i64); w1(p, n, a); }
+fn w3(p, n, a, b, c) { set(2, c as i64); w2(p, n, a, b); }
+
+// khuôn dò từ bản JS, xem mau.js; ô ngăn xếp tính từ at / a template probed from the JS translator (see mau.js); slots count from at
+var at;
+fn t(p) {
+  let base = lab;
+  lab += u8[p]; p += 1;
+  while 1 {
+    let c = u8[p]; let k = u8[p + 1]; p += 1;
+    if c > 7 { put(TXT, c); continue; }
+    if !c { return; }
+    if c == 6 { add_offset(); continue; }
+    p += 1;
+    if c == 1 { dec(slot(at - k) as i64); }
+    else if c == 2 { dec((slot(at - k) + u8[p]) as i64); p += 1; }
+    else if c == 3 { puts(TXT, ".L"); dec((base + k) as i64); }
+    else if c == 4 { dec(u64[PR + 8 * k]); }
+    else if c == 5 { load_imm(u8[p], u64[PR + 8 * k]); p += 1; }
+    else { konst(k); }
+  }
+}
+fn tpl(table, i) { t(u32[table + 4 * i]); }

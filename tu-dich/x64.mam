@@ -1,0 +1,285 @@
+// ================ x86-64: từng lệnh / x86-64: instruction by instruction ================
+// Theo đúng src/x64.js: cách đặt giá trị, thanh ghi, thứ tự nhãn. Lệnh không có số riêng nằm ở khuôn dò (mau-x64.js).
+// Follows src/x64.js exactly: value layout, registers, label order. Opcodes without operands of their own come from probed templates.
+var VK, n_vk;                                                    // hằng 16 byte đã dùng: 24 byte (số thứ tự hay ANY, thấp, cao) / constants used so far
+
+// nạp số 64 bit: mov r32 khi vừa 31 bit, còn lại movabs / load a 64-bit number. r: 0 rax 1 rdi 2 rdx 3 r14
+fn load_imm(r, v: i64) {
+  if v < 0x80000000 { ins("mov "); puts(TXT, REG32 + 4 * r, 3 + (r == 3)); }
+  else { ins("movabs "); puts(TXT, REG64 + 3 * r, 3); }
+  puts(TXT, ", "); dec(v); put(TXT, '\n');
+}
+fn add_offset() {                                                // độ lệch của lệnh bộ nhớ / the memory offset
+  let v = u64[PR];
+  if v == 0 { return; }
+  if v < 0x80000000 { w("    add rax, $0\n"); } else { w("    mov edx, $0\n    add rax, rdx\n"); }
+}
+
+// ---- hằng 16 byte / 16-byte constants ----
+fn konst_reset() { n_vk = 0; }
+fn konst_use(i, a: i64, b: i64) {
+  let q = VK; let e = VK + 24 * n_vk;
+  while q < e { if u32[q] == i && u64[q + 8] == a && u64[q + 16] == b { return; } q += 24; }
+  if n_vk >= MAX_VK { wrong("quá 65536 hằng 16 byte / more than 65536 vector constants"); }
+  u32[q] = i; u64[q + 8] = a; u64[q + 16] = b; n_vk += 1;
+}
+fn hex64(v: i64) {
+  let s: i64 = 60;
+  while s != 0 && v >> s == 0 { s = s - 4; }
+  while 1 { let d = (v >> s & 15) as i32; put(TXT, d + '0' + (d > 9) * 39); if s == 0 { break; } s = s - 4; }
+}
+fn konst_name(i, a: i64, b: i64) {
+  if i != ANY { let p = u32[VKN + 4 * i]; while u8[p] { put(TXT, u8[p]); p += 1; } return; }
+  puts(TXT, "shf"); hex64(a); put(TXT, '_'); hex64(b);
+}
+fn konst(i) { let q = VKV + 16 * i; konst_use(i, u64[q], u64[q + 8]); konst_name(i, 0, 0); }
+
+// ---- lệnh có số riêng / opcodes with operands of their own ----
+fn copy(b1, o1, b2, o2) {                                        // chép một ô [b1 + o1] -> [b2 + o2] / copy one slot
+  set(3, o2 as i64);
+  if S == 8 { w3("    mov rax, qword ptr [%0 + $1]\n    mov qword ptr [%2 + $3], rax\n", b1, o1, b2); }
+  else { w3("    movups xmm0, xmmword ptr [%0 + $1]\n    movups xmmword ptr [%2 + $3], xmm0\n", b1, o1, b2); }
+}
+fn a_move(a, b) { copy(0, slot(a), 0, slot(b)); }
+fn a_unreachable() { puts(TXT, "    jmp __trap_unreachable\n"); }
+fn a_label(l) { w1(".L$0:\n", l); }
+fn a_jump(l) { w1("    jmp .L$0\n", l); }
+fn a_if(k, l) { w2("    cmp dword ptr [rsp + $0], 0\n    je .L$1\n", slot(k), l); }
+fn a_br_if(f, k) { let l = new(); a_if(k, l); branch(f, k); a_label(l); }
+fn a_switch(k) { w1("    mov ecx, dword ptr [rsp + $0]\n", slot(k)); }
+fn a_case(i, f, k) { let l = new(); w2("    cmp ecx, $0\n    jne .L$1\n", i, l); branch(f, k); a_label(l); }
+fn a_call(f, base) {
+  w1("    lea rdi, [rsp + $0]\n    call f", slot(base));
+  if S == 16 && f < n_imp { put(TXT, 'w'); }
+  w1("$0\n", f);
+}
+fn a_call_indirect(i, j, k) {
+  w2("    mov eax, dword ptr [rsp + $0]\n    cmp rax, qword ptr [rip + __tsz$1]\n    jae __trap_table\n    lea r10, [rip + __tab$1]\n", slot(k), j);
+  w1("    mov r11, qword ptr [r10 + rax*8]\n    test r11, r11\n    jz __trap_null\n    dec r11\n    cmp r11, $0\n    jae __trap_sig\n", n_fun);
+  w2("    lea r10, [rip + __fsig]\n    cmp dword ptr [r10 + r11*4], $0\n    jne __trap_sig\n    lea r10, [rip + __ftab]\n    shl r11, 4\n    mov r11, qword ptr [r10 + r11]\n    lea rdi, [rsp + $1]\n    call r11\n", canon(i), slot(k - u32[TYP + 16 * i]));
+}
+fn a_select(k) {
+  if S == 8 {
+    w3("    mov rax, qword ptr [rsp + $0]\n    mov rcx, qword ptr [rsp + $1]\n    cmp dword ptr [rsp + $2], 0\n    cmove rax, rcx\n    mov qword ptr [rsp + $0], rax\n", slot(k - 3), slot(k - 2), slot(k - 1));
+    return;
+  }
+  let l = new();
+  w2("    cmp dword ptr [rsp + $0], 0\n    jne .L$1\n", slot(k - 1), l); a_move(k - 2, k - 3); a_label(l);
+}
+fn a_get(i, k) { copy(0, S * i, 0, slot(k)); }
+fn a_set(i, k) { copy(0, slot(k), 0, S * i); }
+fn a_global_get(i, k) { copy(1, S * i, 0, slot(k)); }
+fn a_global_set(i, k) { copy(0, slot(k), 1, S * i); }
+fn store_rax(k) { w1("    mov qword ptr [rsp + $0], rax\n", slot(k)); }
+fn a_const(ty, v: i64, k) {
+  if ty == I32 { v = v & 0xFFFFFFFF; }
+  load_imm(0, v); store_rax(k);
+}
+fn a_null(k) { w1("    mov qword ptr [rsp + $0], 0\n", slot(k)); }
+fn a_func(f, k) { w2("    mov qword ptr [rsp + $0], $1\n", slot(k), f + 1); }
+fn a_v128(p, k) {
+  load_imm(0, u64[p]); store_rax(k);
+  load_imm(0, u64[p + 8]); w1("    mov qword ptr [rsp + $0 + 8], rax\n", slot(k));
+}
+// chỉ số của pshufb: làn của toán hạng thứ j giữ số, làn kia thành 0x80 / pshufb selectors: 0x80 for lanes of the other operand
+fn half(p, j) -> i64 {
+  let v: i64 = 0; let i = 8;
+  while i { i -= 1; let l = u8[p + i] ^ 16 * j; if l > 15 { l = 0x80; } v = v << 8 | l as i64; }
+  return v;
+}
+fn a_shuffle(p, k) {
+  let j = 0;
+  w2("    movups xmm0, xmmword ptr [rsp + $0]\n    movups xmm1, xmmword ptr [rsp + $1]\n", slot(k - 2), slot(k - 1));
+  while j < 2 {
+    let a = half(p, j); let b = half(p + 8, j);
+    konst_use(ANY, a, b);
+    ins(""); w1("pshufb xmm$0, xmmword ptr [rip + __vk_", j); konst_name(ANY, a, b); puts(TXT, "]\n");
+    j += 1;
+  }
+  w1("    por xmm0, xmm1\n    movups xmmword ptr [rsp + $0], xmm0\n", slot(k - 2));
+}
+
+fn a_return(n, p) {                                              // ghi kết quả đè lên ô tham số của bên gọi / results over the caller's argument slots
+  let i = 0;
+  w1("    mov rdi, qword ptr [rsp + $0]\n", slot(maxh));
+  while i < n {
+    room(256);
+    if u8[p + i] == V128 { copy(0, slot(i), 2, S * i); }
+    else {
+      w2("    mov rax, qword ptr [rsp + $0]\n    mov qword ptr [rdi + $1], rax\n", slot(i), S * i);
+      if S == 16 { w1("    mov qword ptr [rdi + $0], 0\n", 16 * i + 8); }
+    }
+    i += 1;
+  }
+  puts(TXT, "    mov rsp, rbp\n    pop rbp\n    ret\n");
+}
+fn a_prologue(y) {
+  let n = u32[y]; let i = 0;
+  w2("\nf$0:\n    push rbp\n    mov rbp, rsp\n    sub rsp, $1\n    cmp rsp, r12\n    jb __trap_stack\n", fun, S * (n_loc + maxh + 1) + 15 & 0xFFFFFFF0);
+  w1("    mov qword ptr [rsp + $0], rdi\n", slot(maxh));
+  while i < n { copy(2, S * i, 0, S * i); i += 1; }
+  if S == 16 && n_loc > n { puts(TXT, "    xorps xmm0, xmm0\n"); }
+  while i < n_loc {
+    if S == 8 { w1("    mov qword ptr [rsp + $0], 0\n", S * i); } else { w1("    movups xmmword ptr [rsp + $0], xmm0\n", S * i); }
+    i += 1;
+  }
+  w1("    // hàm $0: ", fun); types_text(n, u32[y + 4]); puts(TXT, " : "); types_text(u32[y + 8], u32[y + 12]);
+  w2(", $0 biến cục bộ, ngăn xếp tối đa $1 ô\n", n_loc, maxh);
+}
+
+// ================ x86-64: phần chạy / the runtime ================
+var win, wasi, cap;                                              // đích Windows; chương trình WASI; trần memory.grow / Windows target; WASI program; memory cap
+
+// kiểu đầu tiên giống kiểu i / the first type equal to type i
+fn canon(i) -> i32 {
+  let j = 0;
+  while !same_type(TYP + 16 * j, TYP + 16 * i) { j += 1; }
+  return j;
+}
+fn page_bytes(n) -> i64 { return (n as i64) << 16; }
+
+fn elem_init(j) {
+  let e = ELM + 24 * j;
+  if u32[e] { return; }
+  load_imm(1, u32[e + 8] as i64); puts(TXT, "    xor esi, esi\n"); load_imm(2, u32[e + 16] as i64);
+  w2("    lea rcx, [rip + __elem$0]\n    mov r8, qword ptr [rip + __elen$0]\n    lea r9, [rip + __tab$1]\n    mov r10, qword ptr [rip + __tsz$1]\n    call __tinit\n    mov qword ptr [rip + __elen$0], 0\n", j, u32[e + 4]);
+}
+fn data_init(j) {
+  let d = DAT + 16 * j;
+  if u32[d] { return; }
+  load_imm(1, u32[d + 4] as i64); puts(TXT, "    xor esi, esi\n"); load_imm(2, u32[d + 8] as i64);
+  w1("    lea rcx, [rip + __data$0]\n    mov r8, qword ptr [rip + __dlen$0]\n    call __minit\n    mov qword ptr [rip + __dlen$0], 0\n", j);
+}
+// ô rộng: cầu cho hàm nhập, dồn ô 16 byte về 8 byte rồi giãn kết quả ra / wide slots: imports take 8-byte arguments
+fn bridge(i) {
+  let y = type_of(i); let k = 1; let n = u32[y + 8];
+  w1("\nfw$0:\n    push rdi\n", i);
+  while k < u32[y] { w2("    mov rax, qword ptr [rdi + $0]\n    mov qword ptr [rdi + $1], rax\n", 16 * k, 8 * k); k += 1; }
+  w1("    call f$0\n    pop rdi\n", i);
+  while n {
+    n -= 1;
+    if n { w2("    mov rax, qword ptr [rdi + $0]\n    mov qword ptr [rdi + $1], rax\n", 8 * n, 16 * n); }
+    w1("    mov qword ptr [rdi + $0], 0\n", 16 * n + 8);
+  }
+  puts(TXT, "    ret\n");
+}
+
+// Windows: tay nắm vào ra, giữ chỗ bộ nhớ cho cả trần, xin thật phần đầu / standard handles, reserve up to the cap, commit the first pages
+fn runtime_win(min: i64) {
+  t(T_TAY_NAM_WIN);
+  if !cap { puts(TXT, "    lea r15, [rip + __mem]\n"); return; }
+  t(T_GIU1_WIN); load_imm(2, page_bytes(cap)); t(T_GIU2_WIN);
+  if min != 0 { t(T_XIN_WIN); }
+}
+
+fn runtime() {
+  let i = 0; let min = page_bytes(mem_min);
+  room(65536);
+  if wasi && !win { t(T_VAO_WASI); } else { t(T_VAO); }
+  t(T_NGAN_XEP); load_imm(3, min);
+  if win { runtime_win(min); if wasi { puts(TXT, "    call __wargs\n"); } if n_imp { puts(TXT, "    call __winit\n"); } }
+  else if n_imp { t(T_SAU_WASI); } else { t(T_SAU); }
+  while i < n_elm { room(1024); elem_init(i); i += 1; }
+  i = 0;
+  while i < n_dat { room(1024); data_init(i); i += 1; }
+  room(65536);
+  if start != ANY { w1("    lea rdi, [rip + __args]\n    call f$0\n", start); }
+  if wasi { w1("    lea rdi, [rip + __args]\n    call f$0\n    xor edi, edi\n    jmp __exit\n", entry); }
+  set(0, n_fun as i64); set(1, cap as i64); set(2, (3 + wide) as i64);
+  if win { t(T_VONG_WIN); } else { t(T_VONG); }
+  i = 0;
+  while i < n_imp {
+    room(65536); set(0, i as i64);
+    if win { tpl(NHAP_WIN, u32[IMP + 12 * i + 8]); } else { tpl(NHAP, u32[IMP + 12 * i + 8]); }
+    i += 1;
+  }
+  room(65536);
+  if n_imp { if win { t(T_CHUNG_WIN); if wasi { t(T_WARGS_WIN); } } else { t(T_CHUNG); } }
+  i = 0;
+  if wide { while i < n_imp { room(65536); bridge(i); i += 1; } }
+  t(T_BAY);
+}
+
+fn data_part() {
+  let i = 0; let k = 0;
+  while i < n_fun {
+    room(1024);
+    ins(".quad f"); if wide && i < n_imp { put(TXT, 'w'); }
+    let y = type_of(i);
+    w3("$0\n    .long $1, $2\n", i, u32[y], u32[y + 8]); i += 1;
+  }
+  puts(TXT, "    .p2align 2\n__fsig:\n");
+  i = 0;
+  while i < n_fun { room(1024); w1("    .long $0\n", canon(u32[FUN + 4 * i])); i += 1; }
+  if !n_fun { puts(TXT, "    .long 0\n"); }
+  room(65536);
+  if win { t(T_TLEN_WIN); } else { t(T_TLEN); }
+  if n_imp { if win { t(T_DL_WASI_WIN); } else { t(T_DL_WASI); } }
+  i = 0;
+  while i < n_vk {
+    let q = VK + 24 * i;
+    room(1024);
+    puts(TXT, "    .p2align 4\n__vk_"); konst_name(u32[q], u64[q + 8], u64[q + 16]);
+    set(0, u64[q + 8]); set(1, u64[q + 16]); w(":\n    .quad $0, $1\n"); i += 1;
+  }
+  puts(TXT, "    .p2align 4\n__globals:\n");
+  i = 0;
+  while i < n_glb {
+    let q = GLB + 24 * i;
+    room(1024); set(0, u64[q + 8]); set(1, u64[q + 16]);
+    if wide { w("    .quad $0, $1\n"); } else { w("    .quad $0\n"); } i += 1;
+  }
+  if !n_glb { puts(TXT, "    .quad 0\n"); }
+  i = 0;
+  while i < n_tab { room(1024); w2("__tsz$0:\n    .quad $1\n", i, u32[TAB + 12 * i + 4]); i += 1; }
+  i = 0;
+  while i < n_dat { room(1024); w2("__dlen$0:\n    .quad $1\n", i, u32[DAT + 16 * i + 8]); i += 1; }
+  i = 0;
+  while i < n_elm {
+    let q = ELM + 24 * i; let n = u32[q + 16];
+    room(1024); k = n; if u32[q] == 2 { k = 0; }
+    w2("__elen$0:\n    .quad $1\n__elem$0:\n", i, k);
+    k = 0;
+    while k < n { room(64); w1("    .quad $0\n", u32[u32[q + 20] + 4 * k]); k += 1; }
+    i += 1;
+  }
+  i = 0;
+  while i < n_dat {
+    let q = DAT + 16 * i; let n = u32[q + 8];
+    room(1024); w1("__data$0:\n", i);
+    k = 0;
+    while k < n {
+      room(64);
+      if k { puts(TXT, ", "); } else { ins(".byte "); }
+      dec(u8[u32[q + 12] + k] as i64); k += 1;
+    }
+    if n { put(TXT, '\n'); }
+    i += 1;
+  }
+}
+fn bss_part() {
+  let i = 0; let n = 1;
+  while i < n_typ { let q = TYP + 16 * i; if u32[q] > n { n = u32[q]; } if u32[q + 8] > n { n = u32[q + 8]; } i += 1; }
+  room(65536);
+  set(0, (S * (n + 1)) as i64);
+  if win { t(T_BSS_WIN); if n_imp { t(T_BSS_WASI_WIN); } } else { t(T_BSS); if n_imp { t(T_BSS_WASI); } }
+  i = 0;
+  while i < n_tab {
+    room(1024); n = u32[TAB + 12 * i + 8]; if !n { n = 1; }
+    w2("    .p2align 3\n__tab$0:\n    .zero $1\n", i, 8 * n); i += 1;
+  }
+  set(0, page_bytes(cap)); if win || !cap { set(0, 16); }
+  w("    .p2align 12\n__mem:\n    .zero $0\n");
+}
+
+// mô-đun đã đọc -> trọn tệp hợp ngữ / the module read -> the whole assembly file
+fn translate() {
+  cap = 0;
+  if has_mem { cap = 256; if mem_max != ANY { cap = mem_max; } if mem_min > cap { err("bộ nhớ vượt trần / the memory exceeds its cap"); } }
+  wasi = n_imp && entry != ANY;
+  check_open(); VK = arena(MAX_VK * 24);
+  buffer(TXT, ONE_MB);
+  if win { t(T_DAU_WIN); } else { t(T_DAU); }
+  functions();
+  runtime(); data_part(); bss_part();
+}

@@ -1,0 +1,28 @@
+// ================ tệp ELF tĩnh cho Linux / static ELF files for Linux ================
+// Bố cục của ld.lld, bỏ bảng phần (như llvm-objcopy --strip-sections): đầu tệp, .text, .data; .bss chỉ có trong bộ nhớ.
+// ld.lld's layout without the section table: header, .text, .data; .bss exists only in memory.
+fn program(p, type, flags, off, addr, file, mem: i64, al) {
+  u32[p] = type; u32[p + 4] = flags; u64[p + 8] = off as i64; u64[p + 16] = addr as i64; u64[p + 24] = addr as i64;
+  u64[p + 32] = file as i64; u64[p + 40] = mem; u64[p + 48] = al as i64;
+}
+fn write_elf(machine, flags) {
+  let n_text = size(CODE) + u32[GRW + 4 * n_jmp]; let n_data = size(DATA);
+  let o_text = 0x160; let o_data = o_text + n_text + 15 & 0 - 16;
+  base_text = 0x201000 + o_text;
+  // mỗi phần sang trang mới, giữ phần lẻ của chỗ trong tệp / each segment starts on a new page at the same page offset
+  let e = base_text + n_text;
+  base_data = (e + 4095 & 0 - 4096) + (e & 4095) + 15 & 0 - 16;
+  base_bss = base_data + n_data + 4095 & 0 - 4096;
+  let f = arena(o_data + n_data + 8);
+  u64[f] = 0x00010102464C457F; u32[f + 16] = machine << 16 | 2; u32[f + 20] = 1;
+  u64[f + 24] = address(symbol("_start")) as i64; u64[f + 32] = 64; u32[f + 48] = flags; u32[f + 52] = 56 << 16 | 64; u32[f + 56] = 5;
+  program(f + 64, 6, 4, 64, 0x200040, 280, 280 as i64, 8);
+  program(f + 120, 1, 4, 0, 0x200000, 344, 344 as i64, 4096);
+  program(f + 176, 1, 5, o_text, base_text, n_text, n_text as i64, 4096);
+  program(f + 232, 1, 6, o_data, base_data, n_data, ((base_bss - base_data) as i64) + bss, 4096);
+  program(f + 288, 0x6474E551, 6, 0, 0, 0, 0 as i64, 0);
+  place_text(f + o_text);
+  memory.copy(f + o_data, u32[DATA + 4], n_data);
+  fill(f + o_text, f + o_data);
+  write_all(1, f, o_data + n_data);
+}

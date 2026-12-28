@@ -1,0 +1,301 @@
+// ================ đi qua thân hàm / walking a function body ================
+// Mỗi hàm đi hai lượt như bản JS: lượt 1 lấy chiều cao ngăn xếp (maxh), lượt 2 ghi thật; chữ của lượt 1 bỏ đi. Kiểu được kiểm ở cả hai lượt.
+// Two passes per function, like the JS translator: the first finds maxh and its text is dropped, the second counts. Types are checked in both.
+// Các hàm a_… do từng chip viết / the a_… functions belong to each chip.
+
+var maxh, code0;
+fn grow(n) { if n > maxh { maxh = n; } }
+fn note(k) { tpl(OPT, k); }
+fn sig(k) -> i32 { return SIG + 8 * k; }
+
+// kiểu khối: (bn, bp) tham số, (bm, bq) kết quả / a block type
+var bn, bp, bm, bq;
+fn block_type() {
+  need(1);
+  let c = u8[rd];
+  bn = 0; bp = 0; bm = 0; bq = rd;
+  if c == 0x40 { rd += 1; return; }
+  if (c & 0xC0) == 0x40 { bm = 1; let k = val_type(byte()); return; }
+  let i = leb(33, 1) as i32;
+  if i >= n_typ { bad(); }
+  let q = TYP + 16 * i;
+  bn = u32[q]; bp = u32[q + 4]; bm = u32[q + 8]; bq = u32[q + 12];
+}
+
+// chép giá trị mang theo về chỗ của khối f rồi nhảy; hh: chiều cao lúc nhảy / move carried values to block f's height and jump
+fn branch(f, hh) {
+  let n = u32[carried(f)]; let to = u32[f + C_H]; let from = hh - n; let i = 0;
+  if from != to { while i < n { room(256); a_move(from + i, to + i); i += 1; } }
+  if u32[f] == 2 { a_jump(u32[f + C_LAB2]); } else { a_jump(u32[f + C_LAB]); }
+}
+fn same_carried(f, g) {                                          // các đích của br_table mang cùng số giá trị / equal arity
+  if u32[carried(f)] != u32[carried(g)] { mismatch(); }
+}
+// kiểu trên đỉnh có hợp với n kiểu ở p không, không lấy ra / compare the top types without popping
+fn check_top(n, p) {
+  let i = h;
+  while n {
+    n -= 1;
+    if i == u32[ct + C_H] { if !u32[ct + C_DEAD] { mismatch(); } return; }
+    i -= 1;
+    if u8[VS + i] && u8[VS + i] != u8[p + n] { mismatch(); }
+  }
+}
+
+fn numeric(t) { if t == FUNCREF || t == EXTERNREF { mismatch(); } }
+
+// trả 1 khi hết hàm / returns 1 at the end of the function
+fn step() -> i32 {
+  let op = byte(); let k = op;
+  if op >= 0xFC {
+    k = num();
+    if op > 0xFD || k > 255 { wrong("mã lệnh chưa hỗ trợ / unsupported opcode"); }
+    k += (op - 251) * 256;
+  }
+  let s = sig(k);
+  if !u8[s + 7] { wrong("mã lệnh chưa hỗ trợ / unsupported opcode"); }
+  let live = !dead(); let h0 = h; let kind = u8[s + 5];
+  at = h;
+  if op == 0xFD && live { wide = 1; }
+
+  if kind == K_bt { block(op, live); return 0; }
+  if op == 11 { return finish(); }
+  if op == 5 { other(); return 0; }
+  if kind == K_lbl || op == 15 {
+    let f = CS;
+    if op == 13 { drop(I32); }
+    if op != 15 { f = frame(num()); }
+    let c = carried(f);
+    pops(u32[c], u32[c + 4]);
+    if live { note(k); if op == 13 { a_br_if(f, h0 - 1); } else { branch(f, h0); } }
+    if op == 13 { pushes(u32[c], u32[c + 4]); } else { unreachable_here(); }
+    return 0;
+  }
+  if kind == K_brt {
+    drop(I32);
+    if live { note(k); a_switch(h0 - 1); }
+    let n = num(); let i = 0; let g = 0;
+    need(n);
+    while i <= n {
+      let f = frame(num()); let c = carried(f);
+      if i { same_carried(f, g); }
+      g = f;
+      check_top(u32[c], u32[c + 4]);
+      if live { room(1024); if i < n { a_case(i, f, h0 - 1); } else { branch(f, h0 - 1); } }
+      i += 1;
+    }
+    unreachable_here();
+    return 0;
+  }
+  if kind == K_fn && op == 16 {
+    let f = num();
+    if f >= n_fun { wrong("không có hàm này / no such function"); }
+    let y = type_of(f);
+    if live { note(k); a_call(f, h0 - u32[y]); }
+    called(y, live);
+    return 0;
+  }
+  if kind == K_ci {
+    let i = num(); let j = num(); let y = TYP + 16 * i;
+    if i >= n_typ || u32[table(j)] != FUNCREF { wrong("call_indirect sai kiểu hay sai bảng / bad call_indirect"); }
+    drop(I32);
+    if live { note(k); a_call_indirect(i, j, h0 - 1); }
+    called(y, live);
+    return 0;
+  }
+  if op == 26 { drop(0); if live { note(k); } return 0; }
+  if op == 27 || op == 28 {
+    let y = 0;
+    if op == 28 {
+      if num() != 1 { bad(); }
+      let old = wide; y = val_type(byte());
+      if !live { wide = old; }                                   // v128 ở mã không tới được không đổi cỡ ô / does not widen slots when unreachable
+    }
+    drop(I32);
+    if op == 28 { drop(y); drop(y); }
+    else { y = pop(0); numeric(y); y = pop(y); numeric(y); }
+    push(y);
+    if live { note(k); a_select(h0); }
+    return 0;
+  }
+  if kind == K_loc {
+    let i = num(); let y = local_type(i);
+    if op == 32 { push(y); if live { grow(h); note(k); a_get(i, h0); } }
+    else { drop(y); if op == 34 { push(y); } if live { note(k); a_set(i, h0 - 1); } }
+    return 0;
+  }
+  if kind == K_glb {
+    let i = num(); let g = global(i);
+    if op == 35 { push(u32[g]); if live { grow(h); note(k); a_global_get(i, h0); } }
+    else { if !u32[g + 4] { wrong("biến toàn cục không đổi được / immutable global"); } drop(u32[g]); if live { note(k); a_global_set(i, h0 - 1); } }
+    return 0;
+  }
+  if kind == K_i32 || kind == K_i64 || kind == K_f32 || kind == K_f64 {
+    let v: i64 = 0;
+    if kind == K_i32 { v = leb(32, 1); }
+    else if kind == K_i64 { v = leb(64, 1); }
+    else if kind == K_f32 { need(4); v = u32[rd] as i64; rd += 4; }
+    else { need(8); v = u64[rd]; rd += 8; }
+    push(u8[s + 4]);
+    if live { grow(h); note(k); a_const(u8[s + 4], v, h0); }
+    return 0;
+  }
+  if op == 208 { push(ref_type(byte())); if live { grow(h); note(k); a_null(h0); } return 0; }
+  if op == 210 {
+    let f = num();
+    if f >= n_fun { wrong("không có hàm này / no such function"); }
+    if !u8[DECL + f] { wrong("ref.func trỏ tới hàm chưa khai / undeclared function reference"); }
+    push(FUNCREF);
+    if live { grow(h); note(k); a_func(f, h0); }
+    return 0;
+  }
+  if kind == K_v16 || kind == K_shf {
+    let p = rd;
+    need(16); rd += 16;
+    if kind == K_v16 { push(V128); if live { grow(h); note(k); a_v128(p, h0); } return 0; }
+    let i = 0;
+    while i < 16 { if u8[p + i] > 31 { wrong("i8x16.shuffle: làn vượt 31 / lane above 31"); } i += 1; }
+    drop(V128); drop(V128); push(V128);
+    if live { note(k); a_shuffle(p, h0); }
+    return 0;
+  }
+
+  // ---- mã còn lại: đọc số đi kèm, kiểm kiểu theo bảng SIG, ghi khuôn / all other opcodes: operands, types from SIG, template ----
+  if kind == K_mem || kind == K_ml {
+    if num() > (u8[s + 6] & 15) { wrong("căn lề quá lớn / alignment too large"); }
+    set(0, num() as i64);
+    memory_needed();
+  }
+  if kind == K_ln || kind == K_ml {
+    let l = byte(); let g = u8[s + 6] >> 4;                      // g = log2 cỡ làn / log2 of the lane size
+    if l << g > 15 { wrong("không có làn này / no such lane"); }
+    set(1, (l << g) as i64);
+  }
+  if kind == K_z || kind == K_zz { memory_needed(); if byte() { bad(); } if kind == K_zz { if byte() { bad(); } } }
+  if kind == K_dat || kind == K_dz {
+    let i = num();
+    if data_count == ANY || i >= data_count { wrong("không có đoạn dữ liệu này / no such data segment"); }
+    set(0, i as i64);
+    if kind == K_dz { memory_needed(); if byte() { bad(); } }
+  }
+  if kind == K_elm { let i = num(); set(0, i as i64); i = elem(i); }
+  if kind == K_et {
+    let i = num(); let j = num();
+    set(0, i as i64); set(1, j as i64);
+    if u32[elem(i) + 12] != u32[table(j)] { wrong("table.init: đoạn và bảng khác kiểu / segment and table types differ"); }
+  }
+  if kind == K_tt {
+    let i = num(); let j = num();
+    set(0, i as i64); set(1, j as i64);
+    if u32[table(i)] != u32[table(j)] { wrong("table.copy: hai bảng khác kiểu / table types differ"); }
+  }
+  if kind == K_tbl {
+    let i = num(); let q = table(i); let y = u32[q];
+    set(0, i as i64); set(1, u32[q + 8] as i64);
+    if op == 37 { drop(I32); push(y); }
+    else if op == 38 { drop(y); drop(I32); }
+    else if (k & 255) == 15 { drop(I32); drop(y); push(I32); }
+    else if (k & 255) == 17 { drop(I32); drop(y); drop(I32); }
+    else { push(I32); if live { grow(h); } }
+  }
+  else if op == 209 { let y = pop(0); if y && y != FUNCREF && y != EXTERNREF { mismatch(); } push(I32); }
+  else {
+    pops(u8[s], s + 1);
+    if u8[s + 4] { push(u8[s + 4]); if live && !u8[s] { grow(h); } }
+  }
+  if live { note(k); }
+  if !op { if live { a_unreachable(); } unreachable_here(); }
+  return 0;
+}
+fn memory_needed() { if !has_mem { wrong("lệnh bộ nhớ mà không có bộ nhớ / no memory"); } }
+
+fn called(y, live) {
+  pops(u32[y], u32[y + 4]);
+  if live { grow(h + u32[y]); grow(h + u32[y + 8]); }
+  pushes(u32[y + 8], u32[y + 12]);
+}
+
+fn block(op, live) {
+  if live { note(op); }
+  block_type();
+  if op == 4 { drop(I32); }
+  enter(op - 1, bn, bp, bm, bq);
+  if live {
+    u32[ct + C_LAB] = new();
+    if op > 2 { u32[ct + C_LAB2] = new(); }
+    if op == 3 { a_label(u32[ct + C_LAB2]); }
+    if op == 4 { a_if(at - 1, u32[ct + C_LAB2]); }
+  }
+}
+fn other() {
+  if u32[ct] != 3 { wrong("else không nằm trong if / else without if"); }
+  leave();
+  if !u32[ct + C_GHOST] {
+    note(5);
+    if !u32[ct + C_DEAD] { a_jump(u32[ct + C_LAB]); }
+    a_label(u32[ct + C_LAB2]);
+  }
+  u32[ct] = 4; u32[ct + C_DEAD] = 0;
+  pushes(u32[ct + C_IN], u32[ct + C_IN + 4]);
+}
+fn finish() -> i32 {
+  let n = u32[ct + C_OUT]; let p = u32[ct + C_OUT + 4]; let kind = u32[ct];
+  leave();
+  if kind == 3 { if !same(u32[ct + C_IN + 4], u32[ct + C_IN], p, n) { mismatch(); } }
+  if !u32[ct + C_GHOST] {
+    note(11);
+    if kind == 3 { a_label(u32[ct + C_LAB2]); }
+    a_label(u32[ct + C_LAB]);
+  }
+  ct -= C_SIZE;
+  if !kind { a_return(n, p); if rd != end { bad(); } return 1; }
+  pushes(n, p);
+  return 0;
+}
+
+fn walk(y) {
+  rd = code0; h = 0; ct = CS - C_SIZE;
+  enter(0, 0, 0, u32[y + 8], u32[y + 12]);
+  u32[ct + C_LAB] = new();
+  room(4096);
+  while !step() { room(4096); }
+}
+
+fn function(i) {
+  let y = type_of(n_imp + i);
+  fun = n_imp + i;
+  rd = u32[COD + 8 * i]; end = u32[COD + 8 * i + 4];
+  read_locals(y);
+  code0 = rd; maxh = 0;
+  let mark = u32[TXT];
+  walk(y);
+  u32[TXT] = mark;
+  room(65536 + 256 * n_loc);
+  a_prologue(y);
+  walk(y);
+}
+
+// chữ kiểu: "i32 i64" / type names
+fn types_text(n, p) {
+  let i = 0;
+  while i < n {
+    if i { put(TXT, ' '); }
+    let c = u8[p + i];
+    if c == I32 { puts(TXT, "i32"); } else if c == I64 { puts(TXT, "i64"); } else if c == F32 { puts(TXT, "f32"); } else if c == F64 { puts(TXT, "f64"); }
+    else if c == V128 { puts(TXT, "v128"); } else if c == FUNCREF { puts(TXT, "funcref"); } else { puts(TXT, "externref"); }
+    i += 1;
+  }
+}
+
+// mọi hàm; gặp SIMD khi ô đang 8 byte thì làm lại từ đầu với ô 16 byte / all functions; restart with 16-byte slots when SIMD shows up
+fn functions() {
+  let mark = u32[TXT]; let i = 0;
+  wide_now = wide;
+  while i < n_cod {
+    S = 8 + 8 * wide_now;
+    function(i); i += 1;
+    if wide && !wide_now { wide_now = 1; i = 0; u32[TXT] = mark; lab = 0; konst_reset(); }
+  }
+  S = 8 + 8 * wide_now;
+  wide = wide_now;
+}

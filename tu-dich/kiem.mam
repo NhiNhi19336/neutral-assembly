@@ -1,0 +1,75 @@
+// ================ kiểm kiểu trên ngăn xếp / stack type checking ================
+// Luật kiểm của đặc tả WebAssembly 2.0: ngăn xếp kiểu VS, ngăn xếp khối (ct trỏ khối trong cùng). Bộ dịch dùng luôn h và các khối này.
+// The validation algorithm of the WebAssembly 2.0 specification: a type stack VS and a block stack (ct = innermost). The translator reuses both.
+const MAX_H = 1048576;
+const MAX_DEPTH = 65536;
+// khối, 48 byte / a block, 48 bytes
+const C_KIND = 0;                                                // 0 hàm 1 block 2 loop 3 if 4 else / function, block, loop, if, else
+const C_H = 4; const C_IN = 8; const C_OUT = 16;                 // chiều cao lúc vào; (số, chỗ) tham số, kết quả / height; (count, pointer) of params and results
+const C_LAB = 24; const C_LAB2 = 28;                             // nhãn cuối; nhãn đầu loop hay nhãn else / end label; loop start or else label
+const C_GHOST = 32; const C_DEAD = 36;                           // khối nằm trong mã không tới được; phần sau đó không tới được / inside, or after, unreachable code
+const C_SIZE = 48;
+
+var VS, CS, ct, h, fun;                                          // fun: số hàm đang xét / the current function
+var LT, n_loc, max_loc;                                          // kiểu biến cục bộ / local types
+
+// lỗi trong thân hàm / an error inside a function body
+fn wrong(p, n) { write_all(2, "Hàm "); write_dec(fun); write_all(2, ": "); err(p, n); }
+fn mismatch() { wrong("sai kiểu trên ngăn xếp / type mismatch"); }
+
+fn dead() -> i32 { return u32[ct + C_GHOST] | u32[ct + C_DEAD]; }
+
+fn push(t) { if h >= MAX_H { wrong("ngăn xếp quá cao / the stack is too tall"); } u8[VS + h] = t; h += 1; }
+// lấy một giá trị kiểu t (0 = kiểu nào cũng được), trả kiểu thật (0 = không rõ) / pop a value of type t (0 = any); returns the real type (0 = unknown)
+fn pop(t) -> i32 {
+  if h == u32[ct + C_H] { if !u32[ct + C_DEAD] { mismatch(); } return t; }
+  h -= 1;
+  let v = u8[VS + h];
+  if v && t && v != t { mismatch(); }
+  if v { return v; }
+  return t;
+}
+fn drop(t) { let v = pop(t); }
+fn pops(n, p) { while n { n -= 1; drop(u8[p + n]); } }
+fn pushes(n, p) { let i = 0; while i < n { push(u8[p + i]); i += 1; } }
+
+fn unreachable_here() { h = u32[ct + C_H]; u32[ct + C_DEAD] = 1; }
+
+fn enter(kind, n, p, m, q) {
+  let g = ct >= CS && dead();
+  pops(n, p);
+  ct += C_SIZE;
+  if ct >= CS + MAX_DEPTH * C_SIZE { wrong("lồng khối quá sâu / blocks nested too deeply"); }
+  u32[ct] = kind; u32[ct + C_H] = h; u32[ct + C_IN] = n; u32[ct + C_IN + 4] = p; u32[ct + C_OUT] = m; u32[ct + C_OUT + 4] = q;
+  u32[ct + C_GHOST] = g; u32[ct + C_DEAD] = 0;
+  pushes(n, p);
+}
+// cuối phần thân của khối: đúng kết quả, không thừa / the end of a block body: exactly the results
+fn leave() {
+  pops(u32[ct + C_OUT], u32[ct + C_OUT + 4]);
+  if h != u32[ct + C_H] { mismatch(); }
+}
+
+fn frame(d) -> i32 { if d > (ct - CS) / C_SIZE { wrong("nhảy quá số khối / branch depth out of range"); } return ct - d * C_SIZE; }
+// kiểu mang theo khi nhảy tới khối f: chỗ của cặp (số, chỗ) / the types a branch to block f carries
+fn carried(f) -> i32 { if u32[f] == 2 { return f + C_IN; } return f + C_OUT; }
+
+fn local_type(i) -> i32 { if i >= n_loc { wrong("không có biến cục bộ này / no such local"); } return u8[LT + i]; }
+fn global(i) -> i32 { if i >= n_glb { wrong("không có biến toàn cục này / no such global"); } return GLB + 24 * i; }
+fn table(i) -> i32 { if i >= n_tab { wrong("không có bảng này / no such table"); } return TAB + 12 * i; }
+fn elem(i) -> i32 { if i >= n_elm { wrong("không có đoạn phần tử này / no such element segment"); } return ELM + 24 * i; }
+
+// kiểu biến của hàm: tham số rồi biến khai trong thân / a function's locals: parameters, then declared ones
+fn read_locals(t) {
+  n_loc = 0;
+  let k = 0; let n = u32[t]; let groups = 0;
+  while k < n { add_local(u8[u32[t + 4] + k], 1); k += 1; }
+  groups = num();
+  while groups { let c = num(); add_local(val_type(byte()), c); groups -= 1; }
+}
+fn add_local(t, n) {
+  if n > 50000 || n_loc + n > 50000 { wrong("quá 50000 biến cục bộ / more than 50000 locals"); }
+  memory.fill(LT + n_loc, t, n); n_loc += n;
+}
+
+fn check_open() { VS = arena(MAX_H); CS = arena(MAX_DEPTH * C_SIZE); LT = arena(50008); }
