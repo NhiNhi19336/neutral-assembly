@@ -99,7 +99,8 @@ test("từng khai báo: đổi qua đổi về không mất chữ nào", () => {
 
 // ---- Mọi tệp .lenh thật trong repo (trừ chip/: đó là hợp ngữ CPU, bảng mã khác) / every real .lenh file except chip/ ----
 const NEED = { "lib/str.lenh": ["lib/mem.lenh"], "lib/audio.lenh": ["lib/vec.lenh", "lib/math.lenh"], "lib/io.lenh": ["lib/mem.lenh", "lib/str.lenh", "lib/alloc.lenh"],
-  "hien-thi/life-khung.lenh": ["hien-thi/life-loi.lenh"], "hien-thi/life-tty.lenh": ["hien-thi/life-loi.lenh"] };
+  "hien-thi/life-khung.lenh": ["hien-thi/life-loi.lenh"], "hien-thi/life-tty.lenh": ["hien-thi/life-loi.lenh"],
+  "tay-robot/ban-tay.lenh": ["tay-robot/tay.lenh"], "tay-robot/dieu-phoi.lenh": ["tay-robot/tay.lenh", "tay-robot/ban-tay.lenh"] };
 const STUB = { "lib/io.lenh": "@0:5 1\n@0:7 2 0 memory\n" };
 const list = d => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap(e => {
   const f = d ? `${d}/${e.name}` : e.name;
