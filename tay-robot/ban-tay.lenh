@@ -1,0 +1,61 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# ban-tay.lenh: bàn tay gắn cuối tay.lenh: trục lên xuống, cổ tay ±360°, kẹp hai má theo lực / the hand at the end of tay.lenh: lift, wrist ±360°, force-sensing two-jaw gripper
+# Mét, radian, giây. dt do dieu-phoi.lenh đưa, đã nằm trong (0, 0.1] / dt comes from dieu-phoi.lenh, already in (0, 0.1]
+
+@0:6 124 0 0.12 cao                 # độ cao đi ngang; 0 = mặt bàn / travel height; 0 = table
+@0:6 124 0 0.08 mo                  # má kẹp mở hết / jaws fully open
+@0:7 3 cao
+@0:7 3 mo
+@0:6 124 1 0.12 z
+@0:6 124 1 0 c                      # góc cổ tay so với khúc dưới / wrist relative to the forearm
+@0:6 124 1 0.08 k                   # khoảng hở hai má / jaw gap
+@0:6 124 1 0 luc                    # cảm biến lực kẹp, niutơn / grip force sensor, newtons
+@0:6 127 1 0 truot                  # cảm biến trượt, khác 0 = vật đang tuột / slip sensor, non-zero = the object is slipping
+
+@0:1 -nhich 124 124 124 : 124       # (đang, đích, bước) đi tối đa một bước, tới thì đúng bằng đích / one step at most, lands exactly on the target
+@32 1
+@32 0 @32 2 @32 1 @32 0 @161 @166 @160
+@32 1 @32 0 @161 @153 @32 2 @101 @27
+@11
+
+@0:1 -z_toi 124 124 : 127           # (đích, dt) 0.25 m/s; 1 = tới / arrived
+@35 z @32 0 @32 1 @68 0.25 @162 @16 nhich @36 z
+@35 z @32 0 @97
+@11
+
+@0:1 -k_toi 124 124 : 127           # (đích, dt) 0.2 m/s
+@35 k @32 0 @32 1 @68 0.2 @162 @16 nhich @36 k
+@35 k @32 0 @97
+@11
+
+@0:1 -ngang 124 124 124 : 127       # (x, y, dt) đi ngang tới (x, y) / travel to (x, y)
+@32 0 @32 1 @16 dat @26 @32 2 @16 buoc
+@11
+
+@0:1 -c_toi 124 124 : 127           # (đích, dt) 4 rad/s, giới hạn ±360° / limited to ±360°
+@32 0 @68 6.283185307179586 @16 kep @33 0
+@35 c @32 0 @32 1 @68 4 @162 @16 nhich @36 c
+@35 c @32 0 @97
+@11
+
+@0:1 -du 124 124 : 124              # (góc, vòng) dư nằm trong ±nửa vòng / remainder within half a period
+@32 0 @32 0 @32 1 @163 @158 @32 1 @162 @161
+@11
+
+# Kẹp theo lực: mỗi nhịp khép tối đa 0.5 mm khi chưa chạm, 0.1 mm khi đã chạm, nên lực chỉ tăng từng chút dù nhịp dài hay ngắn
+# Force grip: per tick at most 0.5 mm before contact and 0.1 mm after, so the force grows in small steps whatever the tick length
+@0:1 -siet 124                      # (dt)
+@35 k @68 0 @32 0 @68 0.2 @162 @68 0.0001 @68 0.0005 @35 luc @68 0 @100 @27 @164 @16 nhich @36 k
+@11
+
+@0:1 tay_z : 124
+@35 z
+@11
+@0:1 do_mo : 124
+@35 k
+@11
+@0:1 tay_goc : 124                  # góc kẹp so với bàn / jaw angle on the table
+@35 q1 @35 q2 @160 @35 c @160
+@11

@@ -1,0 +1,168 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# dieu-phoi.lenh: bộ điều phối việc, ghép động tác của tay.lenh và ban-tay.lenh thành thao tác / job scheduler, builds operations from the moves of the arm and hand
+# Việc gấp chen ngang việc thường. Tay đang cầm đồ thì đặt xuống xong mới đổi việc; việc bị chen được làm lại từ đầu.
+# Urgent jobs interrupt ordinary ones. While holding something the hand puts it down first; an interrupted job starts over.
+# Chống bỏ quên: xong 3 việc gấp liền nhau mà còn việc thường thì việc thường cũ nhất được làm trọn, không ai chen.
+# No starvation: after 3 urgent jobs in a row, the oldest waiting ordinary job runs to the end without interruption.
+#
+# Nạp / load:  node lenh.js chay tay-robot/dieu-phoi.lenh viec 1 0.3 0.2 0 0.3 0.2 0 0 --lib tay-robot/tay.lenh --lib tay-robot/ban-tay.lenh
+#
+# Bộ nhớ không xuất ra ngoài. 16 ô, mỗi ô 64 byte: xA, yA, gócA, xB, yB, gócB (f64); số việc, loại (0 trống, 1 thường, 2 gấp), thao tác (i32)
+# Memory is not exported. 16 slots of 64 bytes: xA, yA, angleA, xB, yB, angleB (f64); job id, kind (0 empty, 1 ordinary, 2 urgent), operation (i32)
+
+@0:5 1 1
+# Thao tác = dãy động tác, 0 là hết / an operation = a list of moves, 0 ends it:
+# 1 nhấc lên / lift    2 ngang tới A / travel to A    3 ngang tới B / travel to B    4 hạ xuống / lower
+# 5 kẹp tới 0.3 N / close to 0.3 N    6 mở / open    7 đợi 0.3 giây / wait    8 khép hết / close fully
+# 9 nhấc thử 1 mm, trượt thì siết thêm / trial lift by 1 mm, tighten while slipping
+@0:11 1040 1 8 2 4 7 1 0            # thao tác 1, nhấn vào A / press at A
+@0:11 1056 1 6 2 4 5 9 1 3 4 6 1 0  # thao tác 2, dời đồ từ A sang B / move an object from A to B
+@0:11 1072 1 6 2 4 5 9 3 4 6 1 0    # thao tác 3, vặn tại chỗ từ góc A sang góc B, tối đa một vòng / twist in place from angle A to angle B, up to a full turn
+
+@0:6 127 1 0 dem                    # số việc đã nhận / jobs accepted
+@0:6 127 1 0 lien                   # việc gấp xong liền nhau trong lúc việc thường chờ / urgent jobs finished in a row while an ordinary one waits
+@0:6 127 1 0 nay                    # việc đang làm, 0 = rảnh / current job, 0 = idle
+@0:6 127 1 0 o                      # ô của việc đang làm / its slot
+@0:6 127 1 0 ct                     # động tác thứ mấy / index of the current move
+@0:6 127 1 0 khoa                   # khác 0 = đang kẹp hay đã nhấn, không ai được chen / gripping or pressed, no interruption
+@0:6 127 1 0 cam                    # đang cầm đồ / holding
+@0:6 124 0 4 luc_max                # lực kẹp tối đa, niutơn / grip force limit
+@0:7 3 luc_max
+@0:6 124 1 0 lech                   # góc kẹp trừ góc vật lúc kẹp / jaw angle minus object angle at the grip
+@0:6 127 1 0 ly_do                  # việc vừa hỏng vì: 1 không thấy đồ, 2 nặng hay trơn quá / why the last job failed: 1 nothing there, 2 too heavy or slippery
+@0:6 124 1 0 cho                    # đã đợi bao lâu / time waited
+@0:6 127 1 0 nghi                   # khác 0 = đang dừng / non-zero = stopped
+
+@0:1 -tim 127 : 127                 # (loại) -> địa chỉ ô có số việc nhỏ nhất thuộc loại đó, -1 = không có / slot with the lowest id of a kind
+@0:2 127 127 127                    # ô, tốt nhất, số việc / slot, best, id
+@65 -1 @33 2 @65 0x7FFFFFFF @33 3
+@3 64
+  @32 1 @40 2 52 @32 0 @70 @4 64
+    @32 1 @40 2 48 @32 3 @72 @4 64 @32 1 @34 2 @40 2 48 @33 3 @11
+  @11
+  @32 1 @65 64 @106 @34 1 @65 1024 @72 @13 0
+@11
+@32 2
+@11
+
+@0:1 viec 127 124 124 124 124 124 124 127 : 127   # (thao tác, xA, yA, gócA, xB, yB, gócB, gấp) -> số việc > 0
+@0:2 127                            # bị từ chối / refused: -1..-4 như thu, -5 thao tác hay góc sai / bad operation or angle, -6 hết ô / no free slot
+@32 0 @65 2 @71 @4 64 @32 1 @33 4 @32 2 @33 5 @11   # chỉ dời đồ mới có chỗ B / only a move has a place B
+@32 1 @32 2 @16 thu @34 8 @4 64 @65 0 @32 8 @107 @15 @11
+@32 4 @32 5 @16 thu @34 8 @4 64 @65 0 @32 8 @107 @15 @11
+@32 0 @65 1 @107 @65 3 @73 @32 3 @153 @68 100 @101 @113 @32 6 @153 @68 100 @101 @113 @69 @4 64 @65 -5 @15 @11
+@32 0 @65 3 @70 @32 6 @32 3 @161 @153 @68 6.283185308 @100 @113 @4 64 @65 -5 @15 @11   # vặn quá một vòng / more than a full turn
+@65 0 @16 tim @34 8 @65 0 @72 @4 64 @65 -6 @15 @11
+@32 8 @32 1 @57 3 0 @32 8 @32 2 @57 3 8 @32 8 @32 3 @57 3 16
+@32 8 @32 4 @57 3 24 @32 8 @32 5 @57 3 32 @32 8 @32 6 @57 3 40
+@32 8 @35 dem @65 1 @106 @36 dem @35 dem @54 2 48
+@32 8 @65 2 @65 1 @32 7 @27 @54 2 52
+@32 8 @32 0 @54 2 56
+@35 dem
+@11
+
+@0:1 -chon : 127                    # ô việc phải làm lúc này, -1 = không có / the slot to work on now
+@0:2 127 127                        # thường, gấp / ordinary, urgent
+@35 khoa @4 64 @35 o @15 @11
+@65 1 @16 tim @33 0 @65 2 @16 tim @33 1
+@32 0 @32 1
+@32 1 @65 0 @72 @35 lien @65 3 @78 @32 0 @65 0 @78 @113 @114
+@27
+@11
+
+@0:1 -goc_a : 124                   # góc cổ tay để kẹp vật ở A; hai má đối xứng nên lệch 180° vẫn kẹp được / wrist angle to grip at A; the jaws may be 180° off
+@0:2 124 124                        # vặn thì lùi trước về phía ngược chiều để đủ chỗ cho cả vòng / a twist starts from the opposite side, leaving room for a full turn
+@35 o @43 3 16 @35 d1 @161 @35 d2 @161 @68 3.141592653589793 @16 du @33 0
+@35 o @40 2 56 @65 3 @70 @4 64
+  @35 o @43 3 40 @35 o @43 3 16 @161 @33 1                            # chiều vặn / twist direction
+  @32 0 @32 1 @162 @68 0 @100 @4 64 @32 0 @68 3.141592653589793 @32 1 @166 @161 @33 0 @11
+@11
+@32 0
+@11
+
+@0:1 -goc_b : 124                   # góc cổ tay để vật quay đúng góc ở B / wrist angle that turns the object to its angle at B
+@0:2 124
+@35 o @43 3 40 @35 lech @160 @35 d1 @161 @35 d2 @161 @33 0
+@32 0 @32 0 @68 6.283185307179586 @16 du @35 o @40 2 56 @65 3 @70 @27
+@11
+
+@0:1 -lam 127 124 : 127             # (động tác, dt) một nhịp; 1 = động tác xong / one tick of a move; 1 = move done
+@2 64 @2 64 @2 64 @2 64 @2 64 @2 64 @2 64 @2 64 @2 64
+@32 0 @65 1 @107 @14 0 1 2 3 4 5 6 7 8
+@11 @35 cao @32 1 @16 z_toi @15
+@11 @35 o @43 3 0 @35 o @43 3 8 @32 1 @16 ngang @16 goc_a @32 1 @16 c_toi @113 @15
+@11 @35 o @43 3 24 @35 o @43 3 32 @32 1 @16 ngang @16 goc_b @32 1 @16 c_toi @113 @15
+@11 @68 0 @32 1 @16 z_toi @15
+@11 @35 luc @68 0.3 @102 @35 k @68 0 @97 @114 @4 64 @65 1 @15 @11 @32 1 @16 siet @65 0 @15
+@11 @35 mo @32 1 @16 k_toi @15
+@11 @35 cho @32 1 @160 @36 cho @35 cho @68 0.3 @102 @15
+@11 @68 0 @32 1 @16 k_toi @15
+@11 @35 truot @4 64 @68 0 @36 cho @32 1 @16 siet @65 0 @15 @11
+@35 z @68 0.001 @97 @4 64 @35 cho @32 1 @160 @36 cho @35 cho @68 0.2 @102 @15 @11   # giữ yên ở 1 mm 0.2 giây không trượt mới tin, vì cảm biến thật báo trễ / hold 0.2 s at 1 mm without slip, as real sensors report late
+@68 0.001 @32 1 @16 z_toi @26 @65 0
+@11
+
+@0:1 thao_tac : 127                 # động tác đang làm 1..8, 0 = rảnh / current move, 0 = idle
+@35 nay @69 @4 64 @65 0 @15 @11
+@35 o @40 2 56 @65 4 @116 @35 ct @106 @45 0 1024
+@11
+
+@0:1 -het : 127                     # đóng việc đang làm, trả số việc / close the current job, return its id
+@35 lien @65 1 @106 @65 0
+@35 o @40 2 52 @65 2 @70 @65 1 @16 tim @65 0 @78 @113 @27 @36 lien
+@35 o @65 0 @54 2 52
+@65 0 @36 khoa
+@35 nay
+@65 0 @36 nay
+@11
+
+@0:1 dieu_phoi 124 : 127            # (dt) một nhịp; trả số việc vừa xong, số âm = việc hỏng nên bỏ (xem vi_sao), 0 = chưa / one tick; finished job id, negative = failed (see vi_sao), 0 = none
+@0:2 127 127                        # ô, động tác / slot, move
+@35 nghi @32 0 @68 0 @100 @69 @114 @4 64 @65 0 @15 @11
+@32 0 @68 0.1 @164 @33 0
+@16 chon @34 1 @65 0 @72 @4 64 @65 0 @36 nay @35 cao @32 0 @16 z_toi @26 @65 0 @15 @11
+@32 1 @40 2 48 @35 nay @71 @4 64 @32 1 @36 o @32 1 @40 2 48 @36 nay @65 0 @36 ct @68 0 @36 cho @65 0 @36 ly_do @11
+@16 thao_tac @33 2
+@32 2 @65 5 @70 @4 64 @65 1 @36 khoa @11     # bắt đầu khép là khóa: bị chen lúc má đã chạm vật thì sẽ bóp hỏng hay làm rơi / locked from the first closing tick
+@32 2 @65 5 @70 @35 k @68 0 @97 @113 @35 luc @68 0 @97 @113 @4 64 @65 1 @36 ly_do @65 0 @16 het @107 @15 @11   # khép hết mà không chạm gì / closed on nothing
+@32 2 @65 9 @70 @35 truot @113 @35 luc @35 luc_max @102 @35 k @68 0 @97 @114 @113 @4 64   # hết lực hay hết cỡ mà vẫn trượt: đặt xuống, nhả / at the force limit or fully closed and still slipping: put down, release
+  @65 2 @36 ly_do @65 10 @35 o @40 2 56 @107 @36 ct @65 0 @15        # ct tới đoạn 4 6 1 cuối dãy / jump to the closing 4 6 1
+@11
+@32 2 @65 6 @70 @4 64 @65 0 @36 cam @11      # má kẹp vừa nhả là hết cầm / opening means no longer holding
+@32 2 @32 0 @16 lam @69 @4 64 @65 0 @15 @11
+@32 2 @65 5 @70 @4 64 @65 1 @36 cam @16 tay_goc @35 o @43 3 16 @161 @36 lech @11
+@32 2 @65 7 @70 @4 64 @65 1 @36 khoa @11
+@35 ct @65 1 @106 @36 ct
+@16 thao_tac @4 64 @65 0 @15 @11
+@16 het @34 1 @65 0 @32 1 @107 @35 ly_do @69 @27
+@11
+
+@0:1 vi_sao : 127                   # lý do việc vừa hỏng: 1 không thấy đồ, 2 nặng hay trơn quá / why the last job failed
+@35 ly_do
+@11
+
+@0:1 cam_bien 124 127               # (lực N, trượt) bên ngoài báo mỗi nhịp; số vô lý thì coi như cảm biến hỏng và dừng ngay / reported by the host every tick; nonsense means a broken sensor: stop at once
+@32 0 @68 0 @102 @32 0 @68 1000 @101 @113 @69 @4 64 @65 1 @36 nghi @15 @11
+@32 0 @36 luc @32 1 @36 truot
+@11
+
+@0:1 dung 127                       # khác 0 = dừng ngay, đứng yên, vẫn giữ đồ đang cầm; 0 = làm tiếp / non-zero = stop at once and keep holding, 0 = go on
+@32 0 @36 nghi
+@11
+
+@0:1 dang_lam : 127                 # số việc đang làm, 0 = rảnh / current job
+@35 nay
+@11
+
+@0:1 dang_cam : 127                 # 1 = đang cầm đồ / holding
+@35 cam
+@11
+
+@0:1 xem 127 : 127 127 127          # (ô 0..15) -> (số việc, loại, thao tác); ô khác thì bẫy / other slots trap
+@32 0 @65 16 @79 @4 64 @0 @11
+@32 0 @65 6 @116 @34 0 @40 2 48
+@32 0 @40 2 52
+@32 0 @40 2 56
+@11

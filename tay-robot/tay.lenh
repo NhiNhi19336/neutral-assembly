@@ -1,0 +1,204 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# tay.lenh: não của cánh tay robot ảo 2 khớp nhìn từ trên xuống (kiểu SCARA) / brain of a simulated 2-joint arm, top view (SCARA type)
+# Mô phỏng: không có động cơ, cảm biến hay chứng nhận an toàn. Tính theo công thức, không phải AI tự học.
+# Simulation only: no motors, sensors or safety certification. Closed-form formulas, not a learned model.
+#
+# Đơn vị: mét, radian, giây. Gốc tọa độ ở khớp vai, x là hướng góc 0. q1 = góc vai, q2 = góc khuỷu so với khúc trên.
+# Units: metres, radians, seconds. Origin at the shoulder, x is angle 0. q1 = shoulder, q2 = elbow relative to the upper link.
+#
+# Mã trả về / return codes of dat, thu:
+#   0 nhận / accepted      1 không phải số hữu hạn / not finite     2 quá xa / too far
+#   3 quá gần / too near   4 khớp vai không xoay tới / shoulder cannot turn there
+
+@0:6 124 0 0.3 dai1                 # khúc trên 30 cm / upper link
+@0:6 124 0 0.25 dai2                # khúc dưới 25 cm / forearm
+@0:6 124 0 3.141592653589793 gh1    # vai ±180°, đủ vòng quanh thân / shoulder limit, all the way round
+@0:6 124 0 2.5307274153917776 gh2    # khuỷu ±145° / elbow limit
+@0:6 124 0 2 toc                    # tốc độ khớp tối đa, rad/s / max joint speed
+@0:6 124 0 1e-12 bu                 # bù sai số làm tròn ở mép tầm với / rounding slack at the edge of reach
+@0:7 3 dai1
+@0:7 3 dai2
+@0:7 3 gh1
+@0:7 3 gh2
+@0:7 3 toc
+# Góc hiện tại và góc đích; không xuất trực tiếp nên bên ngoài không ghi đè được / not exported, so the host cannot overwrite them
+@0:6 124 1 0 q1
+@0:6 124 1 0 q2
+@0:6 124 1 0 d1
+@0:6 124 1 0 d2
+
+# ---------------- não / brain ----------------
+
+@0:1 -kep 124 124 : 124             # (x, g) kẹp x vào [-g, g] / clamp
+@32 0 @32 1 @164 @32 1 @154 @165
+@11
+
+@0:1 -khuyu 124 124 : 127 124       # (x, y) -> (mã, |q2|), định lý cos / law of cosines
+@0:2 124                            # c = cos q2
+@32 0 @68 0 @162 @32 1 @68 0 @162 @160 @68 0 @98 @4 64 @65 1 @68 0 @15 @11   # NaN, vô cực / non-finite
+@32 0 @32 0 @162 @32 1 @32 1 @162 @160
+@35 dai1 @35 dai1 @162 @161 @35 dai2 @35 dai2 @162 @161
+@35 dai1 @35 dai2 @162 @68 2 @162 @163 @34 2
+@68 1 @35 bu @160 @100 @4 64 @65 2 @68 0 @15 @11
+@32 2 @68 1 @16 kep @33 2
+@68 1 @32 2 @161 @68 1 @32 2 @160 @162 @159 @32 2 @16 atan2 @34 2       # atan2(√((1-c)(1+c)), c)
+@35 gh2 @35 bu @160 @100 @4 64 @65 3 @68 0 @15 @11
+@65 0 @32 2 @35 gh2 @16 kep
+@11
+
+@0:1 -vai 124 124 124 : 124         # (x, y, q2) -> q1 trong [-π, π] / in [-π, π]
+@32 1 @32 0 @16 atan2
+@35 dai2 @32 2 @16 q_sin @162 @35 dai1 @35 dai2 @32 2 @16 q_cos @162 @160 @16 atan2 @161 @33 2
+@32 2 @68 6.283185307179586 @32 2 @166 @161 @32 2 @32 2 @153 @68 3.141592653589793 @100 @27
+@11
+
+@0:1 -xa 124 124 : 124              # (q1, q2) khớp phải xoay nhiều nhất bao nhiêu; vô cực nếu vai vượt giới hạn / largest joint travel, or infinity
+@32 0 @35 q1 @161 @153 @32 1 @35 q2 @161 @153 @165
+@68 0x7FF0000000000000
+@32 0 @153 @35 gh1 @35 bu @160 @101 @27
+@11
+
+@0:1 -giai 124 124 : 127 124 124    # (x, y) -> (mã, q1, q2): trong hai thế khuỷu, chọn thế hợp lệ phải xoay ít hơn / pick the valid elbow side with less travel
+@0:2 124 124 124 124 124 127        # q2, q1 thế trái, q1 thế phải, xa trái, xa phải, mã
+@32 0 @32 1 @16 khuyu @33 2
+@34 7 @4 64 @32 7 @68 0 @68 0 @15 @11
+@32 0 @32 1 @32 2 @16 vai @34 3 @32 2 @16 xa @33 5
+@32 0 @32 1 @32 2 @154 @16 vai @34 4 @32 2 @154 @16 xa @33 6
+@32 5 @32 6 @164 @68 0x7FF0000000000000 @97 @4 64 @65 4 @68 0 @68 0 @15 @11
+@65 0
+@32 3 @32 4 @32 5 @32 6 @101 @27 @35 gh1 @16 kep
+@32 2 @32 2 @154 @32 5 @32 6 @101 @27
+@11
+
+@0:1 thu 124 124 : 127              # (x, y) hỏi thử, không đổi gì / query only
+@32 0 @32 1 @16 giai @26 @26
+@11
+
+@0:1 dat 124 124 : 127              # (x, y) đặt đích; bị từ chối thì mọi góc giữ nguyên / set the target; a refusal changes nothing
+@0:2 124 124
+@32 0 @32 1 @16 giai @33 3 @33 2
+@69 @4 127
+  @32 2 @36 d1 @32 3 @36 d2 @65 0
+@5
+  @32 0 @32 1 @16 thu
+@11
+@11
+
+@0:1 buoc 124 : 127                 # (dt) xoay về đích, hai khớp tới cùng lúc; 1 = đã tới. dt sai thì đứng yên, dt > 0.1 tính là 0.1
+@0:2 124 124                        # xa nhất, tỉ lệ / (dt) move towards the target, both joints arrive together; 1 = arrived
+@35 d1 @35 d2 @16 xa @33 1
+@32 1 @68 0 @97 @4 64 @65 1 @15 @11
+@32 0 @68 0 @100 @69 @4 64 @65 0 @15 @11
+@35 toc @32 0 @68 0.1 @164 @162 @34 2
+@32 1 @102 @4 64 @35 d1 @36 q1 @35 d2 @36 q2 @65 1 @15 @11
+@32 2 @32 1 @163 @33 2
+@35 q1 @35 d1 @35 q1 @161 @32 2 @162 @160 @35 gh1 @16 kep @36 q1
+@35 q2 @35 d2 @35 q2 @161 @32 2 @162 @160 @35 gh2 @16 kep @36 q2
+@65 0
+@11
+
+@0:1 goc1 : 124
+@35 q1
+@11
+@0:1 goc2 : 124
+@35 q2
+@11
+@0:1 dich1 : 124
+@35 d1
+@11
+@0:1 dich2 : 124
+@35 d2
+@11
+
+# Động học thuận: vị trí khuỷu và bàn tay từ góc hiện tại / forward kinematics: elbow and hand from the current angles
+@0:1 khuyu_x : 124
+@35 dai1 @35 q1 @16 q_cos @162
+@11
+@0:1 khuyu_y : 124
+@35 dai1 @35 q1 @16 q_sin @162
+@11
+@0:1 tay_x : 124
+@16 khuyu_x @35 dai2 @35 q1 @35 q2 @160 @16 q_cos @162 @160
+@11
+@0:1 tay_y : 124
+@16 khuyu_y @35 dai2 @35 q1 @35 q2 @160 @16 q_sin @162 @160
+@11
+
+# ---------------- atan2 (WebAssembly không có sẵn / WebAssembly has none) ----------------
+# t = nhỏ/lớn trong [0, 1]; chia đôi góc hai lần bằng t/(1+√(1+t²)) nên t <= tan(π/16); rồi chuỗi Taylor tới t^23, nhân 4.
+# t = min/max in [0, 1]; halve the angle twice so t <= tan(π/16); then the Taylor series up to t^23, times 4.
+
+@0:1 -nua 124 : 124                 # tan(a) -> tan(a/2)
+@32 0 @68 1 @68 1 @32 0 @32 0 @162 @160 @159 @160 @163
+@11
+
+@0:1 atan2 124 124 : 124            # (y, x) số hữu hạn cỡ thường / finite, ordinary size; atan2(0, 0) = 0
+@0:2 124 124 124                    # |y|, |x|; t; t²
+@32 0 @153 @32 1 @153 @165 @34 2 @68 0 @97 @4 64 @68 0 @15 @11
+@32 0 @153 @32 1 @153 @164 @32 2 @163 @16 nua @16 nua @34 3 @32 3 @162 @33 4
+@32 3
+@68 -0.043478260869565216 @32 4 @162 @68 0.047619047619047616 @160 @32 4 @162 @68 -0.05263157894736842 @160 @32 4 @162 @68 0.058823529411764705 @160
+@32 4 @162 @68 -0.06666666666666667 @160 @32 4 @162 @68 0.07692307692307693 @160 @32 4 @162 @68 -0.09090909090909091 @160 @32 4 @162 @68 0.1111111111111111 @160
+@32 4 @162 @68 -0.14285714285714285 @160 @32 4 @162 @68 0.2 @160 @32 4 @162 @68 -0.3333333333333333 @160 @32 4 @162 @68 1 @160
+@162 @68 4 @162 @33 3
+@68 1.5707963267948966 @32 3 @161 @32 3 @32 0 @153 @32 1 @153 @100 @27 @33 3
+@68 3.141592653589793 @32 3 @161 @32 3 @32 1 @68 0 @99 @27
+@32 0 @166
+@11
+
+# ---------------- sin, cos (WebAssembly không có sẵn / WebAssembly has none) ----------------
+# Rút gọn: k = làm tròn(x·2/π), r = x - k·P1 - k·P2 với P1 + P2 = π/2 (hai số của fdlibm, k·P1 đúng tuyệt đối khi |k| < 2^20),
+# rồi đa thức Taylor trên |r| <= π/4 (sin tới r^15, cos tới r^16). Nhận |x| <= 1e6, ngoài đó hay NaN thì bẫy.
+# Reduce x to |r| <= π/4 with a two-part π/2 (fdlibm constants), then Taylor polynomials. Accepts |x| <= 1e6, else traps.
+
+@0:1 -reduce 124 : 127 124          # (x) -> (k, r)
+#ok doikieu: |x| <= 1e6 và không NaN đã kiểm trước, nên |k| <= 636620 / checked first, so |k| <= 636620
+@0:2 124
+@32 0 @153 @68 1000000 @101 @69 @4 64 @0 @11
+@32 0 @68 0.6366197723675814 @162 @158 @33 1
+@32 1 @170
+@32 0 @32 1 @68 1.5707963267341256 @162 @161 @32 1 @68 6.077100506506192e-11 @162 @161
+@11
+
+@0:1 -sin_k 124 : 124               # sin r, |r| <= π/4
+@0:2 124
+@32 0 @32 0 @162 @33 1
+@32 0
+@32 0 @32 1 @162
+@68 -7.647163731819816e-13 @32 1 @162 @68 1.6059043836821613e-10 @160 @32 1 @162 @68 -2.505210838544172e-8 @160
+@32 1 @162 @68 0.0000027557319223985893 @160 @32 1 @162 @68 -0.0001984126984126984 @160
+@32 1 @162 @68 0.008333333333333333 @160 @32 1 @162 @68 -0.16666666666666666 @160
+@162 @160
+@11
+
+@0:1 -cos_k 124 : 124               # cos r, |r| <= π/4
+@0:2 124
+@32 0 @32 0 @162 @33 1
+@68 1
+@32 1
+@68 4.779477332387385e-14 @32 1 @162 @68 -1.1470745597729725e-11 @160 @32 1 @162 @68 2.08767569878681e-9 @160
+@32 1 @162 @68 -2.755731922398589e-7 @160 @32 1 @162 @68 0.0000248015873015873 @160
+@32 1 @162 @68 -0.001388888888888889 @160 @32 1 @162 @68 0.041666666666666664 @160
+@32 1 @162 @68 -0.5 @160
+@162 @160
+@11
+
+@0:1 -sin_q 127 124 : 124           # (k, r) sin(r + k·π/2): k&1 chọn sin/cos, k&2 đổi dấu / k&1 picks sin or cos, k&2 negates
+@0:2 124
+@32 1 @16 cos_k @32 1 @16 sin_k @32 0 @65 1 @113 @27 @33 2
+@32 2 @154 @32 2 @32 0 @65 2 @113 @27
+@11
+
+@0:1 q_sin 124 : 124                # sin x, |x| <= 1e6
+@0:2 127 124
+@32 0 @16 reduce @33 2 @33 1
+@32 1 @32 2 @16 sin_q
+@11
+
+@0:1 q_cos 124 : 124                # cos x = sin(x + π/2), |x| <= 1e6
+@0:2 127 124
+@32 0 @16 reduce @33 2 @33 1
+@32 1 @65 1 @106 @32 2 @16 sin_q
+@11

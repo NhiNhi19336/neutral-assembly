@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>Tay robot ảo</title>
+<meta name="claude:search" content="Mô phỏng cánh tay robot nhìn từ trên xuống, với đủ 360 độ, biết gắp, nhấc, xoay, đặt, vặn, nhấn và kẹp nhẹ theo lực. Chạm món đồ rồi chạm chỗ muốn đặt; đánh dấu việc gấp để thấy nó chen ngang. Nền vàng, cánh tay đen, đồ màu xanh. Tên khác: robot arm simulator, SCARA, inverse kinematics, @_x.">
+<meta name="viewport" content="width=device-width">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6cf2e,#352d08);--zone:light-dark(#fff3b8,#57490d);--ink:light-dark(#1c1a10,#fff4c2);--arm:light-dark(#1c1a10,#ffe04a);--hot:light-dark(#c4161c,#ff8a75);--vat:light-dark(#0f6b74,#8fe3ea);--on:light-dark(#fff3b8,#352d08)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0 auto;max-width:1080px;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+html{background:var(--bg)}
+h1{font-size:32px;line-height:1.05;margin:0 0 4px}
+h2{font-size:20px;margin:28px 0 6px}
+#noi{margin:0 0 10px;min-height:48px}
+#noi.hot{color:var(--hot);font-weight:600}
+main{display:grid;gap:16px}
+canvas{display:block;width:100%;aspect-ratio:1.12;cursor:crosshair;touch-action:manipulation}
+.hang{display:flex;flex-wrap:wrap;gap:8px}
+button{flex:1 1 auto;min-height:48px;padding:0 14px;font:600 16px system-ui,sans-serif;color:var(--ink);background:none;border:2px solid var(--ink);border-radius:8px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--on)}
+#gap[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:var(--on)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+dl{display:flex;flex-wrap:wrap;gap:4px 24px;margin:14px 0}
+dt{font-size:14px}dd{margin:0;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+ol{list-style:none;margin:0;padding:0;min-height:120px}
+li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--ink);font-variant-numeric:tabular-nums}
+li.hot{color:var(--hot)}li.nay{font-weight:700}
+section p{margin:0 0 8px;max-width:68ch}
+@media(min-width:820px){main{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+</style></head><body>
+<h1>Tay robot ảo</h1>
+<p id="noi" role="status">Chạm một món đồ, rồi chạm chỗ muốn đặt.</p>
+<main>
+<canvas id="ban" role="img" aria-label="Cánh tay robot nhìn từ trên xuống; chạm món đồ rồi chạm chỗ muốn đặt"></canvas>
+<div>
+<div class="hang"><button id="thuong" aria-pressed="true">Việc thường</button><button id="gap" aria-pressed="false">Việc gấp</button></div>
+<div class="hang" style="margin-top:8px"><button id="xoay">Xoay khi đặt: 0°</button><button id="van" disabled>Vặn một vòng</button></div>
+<div class="hang" style="margin-top:8px"><button id="mau">Giao 3 việc bất kỳ</button><button id="dung" aria-pressed="false">Dừng</button></div>
+<dl><div><dt>Góc vai</dt><dd id="g1"></dd></div><div><dt>Góc khuỷu</dt><dd id="g2"></dd></div><div><dt>Độ cao tay</dt><dd id="cao"></dd></div><div><dt>Lực kẹp</dt><dd id="luc"></dd></div><div><dt>Xong / đã nhận</dt><dd id="dem"></dd></div></dl>
+<ol id="ds"></ol>
+</div>
+</main>
+<section>
+<h2>Não làm gì</h2>
+<p>Mã @_x tính góc các khớp, giữ giới hạn góc và tốc độ, từ chối điểm không với tới, kẹp theo lực, ghép từng động tác thành thao tác và xếp thứ tự việc. Trang này vẽ lại, giả lập đồ trên bàn và báo cho não hai số đo ở kẹp: lực và trượt.</p>
+<p>Để không bóp hỏng đồ, tay khép từng chút tới khi chạm nhẹ, nhấc thử 1 mm, thấy trượt thì siết thêm chút xíu. Tới 4 niutơn mà vẫn tuột thì đặt lại và báo, như món tạ.</p>
+<p>Vai xoay đủ quanh thân, cổ tay vặn trọn một vòng. Tay chỉ đi ngang khi đã nhấc lên. Chạm chỗ trống khi chưa chọn đồ thì tay nhấn xuống đó một cái.</p>
+<p>Việc gấp chen ngang, nhưng đang cầm đồ thì đặt xuống xong mới đổi việc; việc bị chen được làm lại từ đầu. Xong 3 việc gấp liền nhau thì việc thường cũ nhất được làm trọn, nên không việc nào bị bỏ quên. Nút Dừng đứng trên mọi việc.</p>
+<h2>Cái này không phải gì</h2>
+<p>Đây là mô phỏng: không động cơ, không camera, cảm biến kẹp là giả lập, độ cứng và sức chịu của các món là số giả định. Tay không tự nhìn thấy đồ, không né vật cản, và chưa có chứng nhận an toàn nào. Não chạy theo công thức và luật cố định, không phải AI tự học.</p>
+</section>
+<script>
+{
+const CACH = 0.1;                                                           // hai món cách nhau ít nhất 10 cm để má kẹp không đụng / spacing so the jaws clear
+function taoBan(e, dat) {
+  const do_ = dat.map(d => ({ ...d, z: 0 })), viec = new Map();
+  let giu = null;                                                           // món đang chạm cả hai má / the object touching both jaws
+  const xa = (a, x, y) => Math.hypot(a.x - x, a.y - y);
+  const lech = (a, vong) => Math.abs(a - vong * Math.round(a / vong));      // lệch, bỏ qua số vòng / difference modulo a period
+  const trong = (x, y, tru) => do_.every(d => d === tru || xa(d, x, y) >= CACH) && [...viec.values()].every(v => xa(v, x, y) >= CACH);
+  const duoiKep = () => do_.find(d => !d.mat && Math.abs(d.z - e.tay_z()) <= 0.002 && xa(d, e.tay_x(), e.tay_y()) < 0.003 && lech(d.g - e.tay_goc(), Math.PI) < 0.05);
+  const lucKep = () => giu ? giu.cung * (giu.w - e.do_mo()) : 0;
+  return {
+    do: do_, viec, trong, lech, luc: lucKep,
+    giu: () => giu,
+    // tt: 1 nhấn, 2 dời, 3 vặn. Trả số việc; -1..-6 do não từ chối; -7 chỗ đó vướng; -8 món đó đang có việc / refused: 1..6 by the brain, 7 occupied, 8 busy
+    giao(tt, d, x, y, g, gap) {
+      if (tt > 1 && [...viec.values()].some(v => v.d === d)) return -8;
+      if (tt < 3 && e.thu(x, y) === 0 && !trong(x, y)) return -7;
+      const id = tt === 1 ? e.viec(1, x, y, 0, x, y, 0, gap) : e.viec(tt, d.x, d.y, d.g, x, y, g, gap);
+      if (id > 0) viec.set(id, { id, tt, d, x: tt === 3 ? d.x : x, y: tt === 3 ? d.y : y, g, gap });
+      return id;
+    },
+    nhip(dt) {
+      e.cam_bien(lucKep(), giu && lucKep() < giu.can && e.tay_z() > giu.z ? 1 : 0);
+      const z = e.tay_z(), goc = e.tay_goc(), id = e.dieu_phoi(dt), v = viec.get(Math.abs(id));
+      const d = giu || duoiKep();
+      giu = d && e.do_mo() < d.w ? d : null;
+      if (d) {
+        const luc = lucKep();
+        d.maxLuc = Math.max(d.maxLuc || 0, luc);
+        if (luc > d.vo) d.hong = true;
+        if (giu && (luc >= d.can || d.z === 0 && e.tay_z() === 0)) { d.x = e.tay_x(); d.y = e.tay_y(); d.g += e.tay_goc() - goc; if (luc >= d.can) d.z += e.tay_z() - z; if (d.z < 1e-9) d.z = 0; }   // dưới 1 nanomet là chạm bàn / below 1 nm counts as on the table
+        else if (d.z > 0 || e.tay_z() - d.z > 0.002) { if (d.z > 0) d.roi = true; giu = null; d.z = 0; }   // tuột khi đang ở trên không / slipped in mid-air
+      }
+      viec.delete(Math.abs(id));
+      return { id, v };
+    },
+  };
+}
+const e = new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from("0061736d0100000001731360017f017f60087f7c7c7c7c7c7c7f017f6000017f6000017c60027f7c017f60017c017f60027c7f0060017f0060017f037f7f7f60027c7c017c60027c7c027f7c60037c7c7c017c60027c7c037f7c7c60027c7c017f60017c017c60017c027f7c60027f7c017c60037c7c7c017f60017c00033231000102030304020205020607020208090a0b090c0d0d0503030303030303030e090f0e0e100e0e0b0d0d110d09120303030504010101010697021d7f0141000b7f0141000b7f0141000b7f0141000b7f0141000b7f0141000b7f0141000b7c004400000000000010400b7c014400000000000000000b7f0141000b7c014400000000000000000b7f0141000b7c0044333333333333d33f0b7c0044000000000000d03f0b7c0044182d4454fb2109400b7c00441a96e103ee3e04400b7c004400000000000000400b7c004411ea2d819997713d0b7c014400000000000000000b7c014400000000000000000b7c014400000000000000000b7c014400000000000000000b7c0044b81e85eb51b8be3f0b7c00447b14ae47e17ab43f0b7c0144b81e85eb51b8be3f0b7c014400000000000000000b7c01447b14ae47e17ab43f0b7c014400000000000000000b7f0141000b0792022204766965630001087468616f5f746163000609646965755f70686f6900080676695f73616f00090863616d5f6269656e000a0464756e67000b0864616e675f6c616d000c0864616e675f63616d000d0378656d000e0374687500140364617400150462756f63001604676f6331001704676f633200180564696368310019056469636832001a076b687579755f78001b076b687579755f79001c057461795f78001d057461795f79001e056174616e32002005715f73696e002505715f636f730026057461795f7a002e05646f5f6d6f002f077461795f676f630030076c75635f6d617803070464616931030c0464616932030d03676831030e03676832030f03746f6303100363616f0316026d6f03170a9116314201037f417f210241ffffffff072103034020012802342000460440200128023020034804402001220228023021030b0b200141c0006a2201418008480d000b20020bd90101017f2000410247044020012104200221050b20012002101422080440410020086b0f0b20042005101422080440410020086b0f0b200041016b41034920039944000000000000594065712006994400000000000059406571450440417b0f0b200041034620062003a1994450455254fb21194064710440417b0f0b4100100022084100480440417a0f0b2008200139030020082002390308200820033903102008200439031820082005390320200820063903282008230041016a2400230036023020084102410120071b3602342008200036023823000b2e01027f2305044023030f0b410110002100410210002101200020012001410048230141034e200041004e71721b0b5901027c23032b03102314a12315a144182d4454fb210940102c21002303280238410346044023032b032823032b0310a1210120002001a2440000000000000000640440200044182d4454fb2109402001a6a121000b0b20000b2c01017c23032b03282308a02314a12315a121002000200044182d4454fb211940102c23032802384103461b0b870200024002400240024002400240024002400240200041016b0e080001020304050607080b2316200110280f0b23032b030023032b03082001102a10032001102b710f0b23032b031823032b03202001102a10042001102b710f0b440000000000000000200110280f0b231b44333333333333d33f66231a4400000000000000006172044041010f0b2001102d41000f0b2317200110290f0b230a2001a0240a230a44333333333333d33f660f0b440000000000000000200110290f0b231c0440440000000000000000240a2001102d41000f0b231844fca9f1d24d62503f610440230a2001a0240a230a449a9999999999c93f660f0b44fca9f1d24d62503f200110281a41000b1a00230245044041000f0b230328023841047423046a2d0080080b2d00230141016a410023032802344102464101100041004e711b240123034100360234410024052302410024020bab0201027f230b2000440000000000000000644572044041000f0b2000449a9999999999b93fa42100100222014100480440410024022316200010281a41000f0b20012802302302470440200124032001280230240241002404440000000000000000240a410024090b1006210220024105460440410124050b2002410546231a4400000000000000006171231b4400000000000000006171044041012409410010076b0f0b2002410946231c71231b230766231a440000000000000000617271044041022409410a23032802386b240441000f0b20024106460440410024060b20022000100545044041000f0b2002410546044041012406103023032b0310a124080b20024107460440410124050b230441016a24041006044041000f0b10072201410020016b2309451b0b040023090b2c002000440000000000000000662000440000000000408f4065714504404101240b0f0b2000241b2001241c0b06002000240b0b040023020b040023060b1f00200041104f0440000b20004106742200280230200028023420002802380b0b0020002001a420019aa50bc70101017c2000440000000000000000a22001440000000000000000a2a044000000000000000062044041014400000000000000000f0b20002000a220012001a2a0230c230ca2a1230d230da2a1230c230da2440000000000000040a2a3220244000000000000f03f2311a064044041024400000000000000000f0b200244000000000000f03f100f210244000000000000f03f2002a144000000000000f03f2002a0a29f200210202202230f2311a064044041034400000000000000000f0b41002002230f100f0b3d00200120001020230d20021025a2230c230d20021026a2a01020a12102200244182d4454fb2119402002a6a1200220029944182d4454fb210940641b0b220020002312a19920012313a199a544000000000000f07f200099230e2311a0651b0b8c0102057c017f20002001101021022207044020074400000000000000004400000000000000000f0b200020012002101122032002101221052000200120029a1011220420029a1012210620052006a444000000000000f07f61044041044400000000000000004400000000000000000f0b41002003200420052006651b230e100f200220029a20052006651b0b0a002000200110131a1a0b2301027c2000200110132103210245047f20022414200324154100052000200110140b0b7e01027c2314231510122101200144000000000000000061044041010f0b20004400000000000000006445044041000f0b23102000449a9999999999b93fa4a222022001660440231424122315241341010f0b20022001a32102231223142312a12002a2a0230e100f2412231323152313a12002a2a0230f100f241341000b040023120b040023130b040023140b040023150b0900230c23121026a20b0900230c23121025a20b0f00101b230d23122313a01026a2a00b0f00101c230d23122313a01025a2a00b1f00200044000000000000f03f44000000000000f03f20002000a2a09fa0a30b960201037c200099200199a522024400000000000000006104404400000000000000000f0b200099200199a42002a3101f101f22032003a2210420034464210b59c842a6bf2004a244188661188661a83fa02004a24428afa1bc86f2aabfa02004a2441e1e1e1e1e1eae3fa02004a244111111111111b1bfa02004a244143bb1133bb1b33fa02004a24446175d74d145b7bfa02004a2441cc7711cc771bc3fa02004a244922449922449c2bfa02004a2449a9999999999c93fa02004a244555555555555d5bfa02004a244000000000000f03fa0a2440000000000001040a2210344182d4454fb21f93f2003a12003200099200199641b210344182d4454fb2109402003a120032001440000000000000000631b2000a60b4401017c200099440000000080842e4165450440000b20004483c8c96d305fe43fa29e21012001aa200020014400004054fb21f93fa2a12001443163621a61b4d03da2a10b6b01017c20002000a22101200020002001a2441fb833e7f3e76abd2001a244096da8134612e63da02001a244e444f56745e65abea02001a24434c756a5e31dc73ea02001a2441aa0011aa0012abfa02001a244111111111111813fa02001a244555555555555c5bfa0a2a00b7c01017c20002000a2210144000000000000f03f2001441fb833e7f3e72a3d2001a2449d7cc0a87439a9bda02001a24498d8f8efd8ee213ea02001a2445c9f78b74f7e92bea02001a2441aa0011aa001fa3ea02001a244176cc1166cc156bfa02001a244555555555555a53fa02001a244000000000000e0bfa0a2a00b1f01017c200110232001102220004101711b210220029a200220004102711b0b1402017f017c20001021210221012001200210240b1702017f017c2000102121022101200141016a200210240b190020012000200220012000a1a6a020012000a1992002651b0b1b0023182000200144000000000000d03fa21027241823182000610b1b00231a20002001449a9999999999c93fa21027241a231a2000610b0d002000200110151a200210160b2a00200044182d4454fb211940100f2100231920002001440000000000001040a21027241923192000610b0e00200020002001a39e2001a2a10b3d00231a4400000000000000002000449a9999999999c93fa2442d431cebe2361a3f44fca9f1d24d62403f231b440000000000000000641ba41027241a0b040023180b0400231a0b0a0023122313a02319a00b0b3103004190080b07010802040701000041a0080b0c0106020405090103040601000041b0080b0b0106020405090304060100".match(/../g), h => parseInt(h, 16)))).exports;
+const $ = i => document.getElementById(i), cv = $("ban"), g = cv.getContext("2d");
+const W = 1.232, H = 1.1, X0 = 0.616, Y0 = 0.55;                            // khung nhìn, mét; gốc ở giữa / view in metres, origin centred
+const LOI = { 1: "Điểm không hợp lệ.", 2: "Xa quá, tay không với tới.", 3: "Gần thân quá, khuỷu không gập được tới đó.", 4: "Khớp vai không xoay tới phía đó.", 5: "Góc không hợp lệ.", 6: "Đang có 16 việc rồi, chờ bớt đã.", 7: "Chỗ đó sát món khác hoặc đã có việc.", 8: "Món này đang có việc rồi." };
+const LAM = ["", "đang nhấc tay", "đang tới nơi", "đang mang đi", "đang hạ xuống", "đang kẹp", "đang mở kẹp", "đang nhấn", "đang khép kẹp", "nhấc thử, siết nhẹ"];
+// Độ cứng, lực cần để cầm, lực làm hỏng: số giả định / stiffness, holding force, breaking force: assumed values
+const w = taoBan(e, [["trứng", 0.36, 0.3, 0.6, 0.042, 0.055, 1500, 0.8, 4], ["nho", 0.02, -0.42, 0, 0.02, 0.02, 400, 0.2, 1.2], ["ốc", 0.42, -0.16, 0, 0.006, 0.012, 5000, 0.15, 50], ["hộp", -0.32, 0.22, 0.3, 0.045, 0.06, 2500, 1.5, 20], ["tạ", -0.3, -0.2, 0, 0.035, 0.05, 6000, 12, 100]]
+  .map(([ten, x, y, g, w, dai, cung, can, vo]) => ({ ten, x, y, g, w, dai, cung, can, vo, tron: ten === "trứng" || ten === "nho" })));
+const HONG = ["", "không thấy đồ nên bỏ", "nặng hay trơn quá, kẹp hết mức cho phép vẫn tuột nên đặt lại"];
+const chen = new Set();
+let mau = {}, vung, nhan = 0, xong = 0, gap = 0, dung = 0, truoc = 0, tu, lan = "", chon = null, xoay = 0, nayCu = 0;
+
+const noi = (s, hot) => { $("noi").textContent = s; $("noi").className = hot ? "hot" : ""; };
+const ten = v => v.tt === 1 ? "nhấn" : `${v.tt === 2 ? "dời" : "vặn"} ${v.d.ten}`;
+const chonDo = d => { chon = d; $("van").disabled = !d; };
+function giao(tt, d, x, y, goc, g) {
+  const id = w.giao(tt, d, x, y, goc, g);
+  if (id < 0) { noi(LOI[-id], true); tu = { x, y, t: performance.now() }; return false; }
+  nhan++; chonDo(null);
+  noi(`Đã nhận việc ${id}${g ? ", gấp" : ""}: ${ten(w.viec.get(id))}.`);
+  return true;
+}
+function mauSac() {
+  for (const k of ["bg", "zone", "ink", "arm", "hot", "on", "vat"]) { cv.style.color = `var(--${k})`; mau[k] = getComputedStyle(cv).color; }
+  cv.style.color = "";
+  const n = 616, h = 550, im = new ImageData(n, h);                         // hỏi não từng ô 2 mm có với tới không / ask the brain about every 2 mm cell
+  for (let j = 0; j < h; j++) for (let i = 0; i < n; i++) if (!e.thu((i + 0.5) / n * W - X0, Y0 - (j + 0.5) / h * H)) im.data[4 * (j * n + i) + 3] = 255;
+  vung = Object.assign(document.createElement("canvas"), { width: n, height: h });
+  const c = vung.getContext("2d");
+  c.putImageData(im, 0, 0); c.globalCompositeOperation = "source-in"; c.fillStyle = mau.zone; c.fillRect(0, 0, n, h);
+}
+function ve(t) {
+  const wd = Math.round(cv.clientWidth * devicePixelRatio), h = Math.round(wd * H / W), s = wd / W;
+  if (cv.width !== wd || cv.height !== h) { cv.width = wd; cv.height = h; }
+  const X = x => (x + X0) * s, Y = y => (Y0 - y) * s;
+  const tron = (x, y, r, c) => { g.beginPath(); g.arc(X(x), Y(y), r * s, 0, 7); g.fillStyle = c; g.fill(); };
+  const khuc = (a, b, c, d, r, m) => { g.beginPath(); g.moveTo(X(a), Y(b)); g.lineTo(X(c), Y(d)); g.lineWidth = r * s; g.strokeStyle = m; g.stroke(); };
+  const o = (x, y, goc, k, f) => { g.save(); g.translate(X(x), Y(y)); g.rotate(-goc); g.scale(k * s, k * s); f(); g.restore(); };
+  const chu = (t, x, y, c, r) => { g.fillStyle = c; g.font = `700 ${r * s}px system-ui,sans-serif`; g.fillText(t, X(x), Y(y)); };
+  const hinh = (d, v) => { g.beginPath(); if (d.tron) g.ellipse(0, 0, d.w / 2 + v, d.dai / 2 + v, 0, 0, 7); else g.rect(-d.w / 2 - v, -d.dai / 2 - v, d.w + 2 * v, d.dai + 2 * v); };
+  const mon = d => {                                                        // cao hơn thì to hơn, bóng xa hơn / higher: larger, shadow further
+    if (d.z > 0.002) o(d.x + d.z / 4, d.y - d.z / 4, d.g, 1, () => { g.globalAlpha = 0.25; g.fillStyle = mau.ink; hinh(d, 0); g.fill(); });
+    o(d.x, d.y, d.g, 1 + d.z * 2, () => {
+      g.fillStyle = d.hong ? mau.hot : mau.vat; hinh(d, 0); g.fill();
+      g.fillStyle = mau.on; g.fillRect(-d.w / 10, -d.dai / 2, d.w / 5, d.dai / 4);   // vạch cho thấy hướng / a mark shows the heading
+      if (d === chon) { g.lineWidth = 0.006; g.strokeStyle = mau.ink; hinh(d, 0.01); g.stroke(); }
+    });
+    chu(d.ten, d.x, d.y - 0.05, mau.ink, 0.03);
+  };
+  g.clearRect(0, 0, wd, h); g.lineCap = "round"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.drawImage(vung, 0, 0, wd, h);
+  const kx = e.khuyu_x(), ky = e.khuyu_y(), tx = e.tay_x(), ty = e.tay_y(), z = e.tay_z(), giu = w.giu();
+  for (const d of w.do) if (d !== giu) mon(d);
+  khuc(0, 0, kx, ky, 0.065, mau.arm); khuc(kx, ky, tx, ty, 0.04, mau.arm);
+  tron(0, 0, 0.05, mau.arm); tron(0, 0, 0.02, mau.zone); tron(kx, ky, 0.014, mau.zone);
+  if (giu) mon(giu);
+  o(tx, ty, e.tay_goc(), 1 + z * 2, () => { const k = e.do_mo() / 2; for (const a of [-k - 0.012, k]) { g.fillStyle = mau.arm; g.fillRect(a, -0.02, 0.012, 0.04); g.lineWidth = 0.003; g.strokeStyle = mau.zone; g.strokeRect(a, -0.02, 0.012, 0.04); } });
+  for (const v of w.viec.values()) {
+    const c = v.gap ? mau.hot : mau.ink, d = v.tt === 1 ? { w: 0.05, dai: 0.05, tron: true } : v.d;
+    if (v.tt < 3) o(v.x, v.y, v.g, 1, () => { g.setLineDash([0.012, 0.009]); g.lineCap = "butt"; g.lineWidth = 0.005; g.strokeStyle = c; hinh(d, 0.004); g.stroke(); });
+    tron(v.x + 0.042, v.y + 0.042, 0.021, c); chu(v.id, v.x + 0.042, v.y + 0.042, mau.on, 0.026);
+  }
+  if (tu && t - tu.t < 900) { const r = 0.022; khuc(tu.x - r, tu.y - r, tu.x + r, tu.y + r, 0.01, mau.hot); khuc(tu.x - r, tu.y + r, tu.x + r, tu.y - r, 0.01, mau.hot); }
+}
+function bang() {
+  const so = (v, n) => v.toFixed(n).replace(".", ","), do_ = r => so(r * 180 / Math.PI, 1).replace(/^-(0,0)$/, "$1") + "°", nay = e.dang_lam();
+  if (nay !== nayCu) { if (w.viec.has(nayCu)) chen.add(nayCu); chen.delete(nay); nayCu = nay; }
+  $("g1").textContent = do_(e.goc1()); $("g2").textContent = do_(e.goc2()); $("cao").textContent = so(e.tay_z() * 100, 1) + " cm"; $("luc").textContent = so(w.luc(), 1) + " N"; $("dem").textContent = `${xong} / ${nhan}`;
+  const html = [...w.viec.values()].sort((a, b) => (b.id === nay) - (a.id === nay) || b.gap - a.gap || a.id - b.id)
+    .map(v => `<li class="${v.gap ? "hot " : ""}${v.id === nay ? "nay" : ""}"><span>Việc ${v.id}${v.gap ? ", gấp" : ""}: ${ten(v)}</span><span>${v.id === nay ? (dung ? "đang dừng" : LAM[e.thao_tac()]) : chen.has(v.id) ? "bị chen, làm lại sau" : "chờ"}</span></li>`).join("");
+  if (html !== lan) $("ds").innerHTML = lan = html;
+}
+function nhip(t) {
+  const { id, v } = w.nhip((t - truoc) / 1000); truoc = t;
+  if (id > 0) { xong++; noi(`Xong việc ${id}: ${ten(v)}.${w.viec.size ? "" : " Hết việc, chạm để giao thêm."}`); }
+  if (id < 0) noi(`Việc ${-id}, ${ten(v)}: ${HONG[e.vi_sao()]}.`, true);
+  ve(t); bang(); requestAnimationFrame(nhip);
+}
+const doiGap = v => { gap = v; $("gap").setAttribute("aria-pressed", !!v); $("thuong").setAttribute("aria-pressed", !v); };
+$("gap").onclick = () => doiGap(1); $("thuong").onclick = () => doiGap(0);
+$("xoay").onclick = () => { xoay = (xoay + 90) % 360; $("xoay").textContent = `Xoay khi đặt: ${xoay}°`; };
+$("van").onclick = () => { if (chon) giao(3, chon, chon.x, chon.y, chon.g + 2 * Math.PI, gap); };
+$("dung").onclick = () => { e.dung(dung = dung ? 0 : 1); $("dung").textContent = dung ? "Chạy tiếp" : "Dừng"; $("dung").setAttribute("aria-pressed", !!dung); noi(!dung ? "Làm tiếp." : e.dang_cam() ? "Đã dừng, tay vẫn giữ món đang cầm." : "Đã dừng."); };
+$("mau").onclick = () => {                                                  // hai việc thường, rồi một việc gấp / two ordinary jobs, then an urgent one
+  const ranh = w.do.filter(d => d.can < 4 && ![...w.viec.values()].some(v => v.d === d));
+  for (let i = 0; i < 3; i++) {
+    const d = ranh[i];
+    let x, y, thu = 0;
+    do { x = (Math.random() - 0.5) * 1.1; y = (Math.random() - 0.5) * 1.1; } while (++thu < 500 && (e.thu(x, y) || !w.trong(x, y)));
+    if (!giao(d ? 2 : 1, d || null, x, y, d ? d.g + Math.PI / 2 * i : 0, i === 2 ? 1 : 0)) break;
+  }
+};
+cv.onclick = v => {
+  const r = cv.getBoundingClientRect(), x = (v.clientX - r.left) / r.width * W - X0, y = Y0 - (v.clientY - r.top) / r.height * H;
+  const d = w.do.find(d => d !== w.giu() && Math.hypot(d.x - x, d.y - y) < 0.045);
+  if (d && d === chon) { chonDo(null); noi("Đã bỏ chọn."); }
+  else if (d && [...w.viec.values()].some(v => v.d === d)) noi(LOI[8], true);
+  else if (d) { chonDo(d); noi(`Đã chọn ${d.ten}. Chạm chỗ muốn đặt, hoặc bấm Vặn một vòng.`); }
+  else if (chon) giao(2, chon, x, y, chon.g + xoay * Math.PI / 180, gap);
+  else giao(1, null, x, y, 0, gap);
+};
+new MutationObserver(mauSac).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", mauSac);
+mauSac(); giao(2, w.do[0], -0.12, 0.38, 0, 0); giao(3, w.do[3], 0, 0, w.do[3].g + 2 * Math.PI, 0); noi("Chạm một món đồ, rồi chạm chỗ muốn đặt.");
+requestAnimationFrame(t => { truoc = t; nhip(t); });
+}
+</script></body></html>
