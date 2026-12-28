@@ -29,7 +29,7 @@ fn w(p, n) {
   while p < e {
     let c = u8[p]; p += 1;
     if c == '$' { dec(u64[PR + 8 * (u8[p] - '0')]); p += 1; }
-    else if c == '%' { puts(TXT, BASES + 3 * u32[PR + 8 * (u8[p] - '0')], 3); p += 1; }
+    else if c == '%' { let b = BASES + 3 * u32[PR + 8 * (u8[p] - '0')]; puts(TXT, b, 3 - (u8[b + 2] == ' ')); p += 1; }
     else { put(TXT, c); }
   }
 }

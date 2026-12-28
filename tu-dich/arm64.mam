@@ -1,0 +1,220 @@
+// ================ ARM64: từng lệnh / ARM64: instruction by instruction ================
+// Theo đúng src/arm64.js: cách đặt giá trị, thanh ghi, thứ tự nhãn. Lệnh không có số riêng nằm ở khuôn dò (mau-arm64.js).
+// Follows src/arm64.js exactly: value layout, registers, label order. Opcodes without operands of their own come from probed templates.
+fn option(c) -> i32 { return 0; }
+fn program() { write_elf(183, 0, 65536, 0x158); }
+fn konst_reset() { }
+fn konst(i) { err("lỗi trong: ARM64 không có hằng 16 byte / internal: no vector constants on ARM64"); }
+
+// nạp số bằng movz + movk, bỏ nửa bằng 0 / load a number, skipping zero halves. bits: 32 thanh ghi w, 64 thanh ghi x
+fn load(r, v: i64, bits) {
+  let s = 0; let first = 1;
+  while s < bits {
+    let k = (v >> (s as i64)) & 0xFFFF;
+    if k != 0 || first && s + 16 == bits {
+      ins("mov"); if first { put(TXT, 'z'); } else { put(TXT, 'k'); }
+      put(TXT, ' '); if bits == 32 { put(TXT, 'w'); } else { put(TXT, 'x'); }
+      dec(r as i64); puts(TXT, ", "); put(TXT, '#'); dec(k); puts(TXT, ", lsl "); put(TXT, '#'); dec(s as i64); put(TXT, '\n');
+      first = 0;
+    }
+    s += 16;
+  }
+}
+fn load_imm(r, v: i64) { load(r, v, 64); }
+fn add_offset() {                                                // độ lệch của lệnh bộ nhớ / the memory offset
+  let v = u64[PR];
+  if v == 0 { return; }
+  if v < 4096 { w("    add x10, x10, #$0\n"); } else { load(11, v, 64); puts(TXT, "    add x10, x10, x11\n"); }
+}
+
+// ---- lệnh có số riêng / opcodes with operands of their own ----
+fn copy(b1, o1, b2, o2) {                                        // chép một ô [b1 + o1] -> [b2 + o2] / copy one slot
+  set(3, o2 as i64);
+  if S == 8 { w3("    ldr x9, [%0, #$1]\n    str x9, [%2, #$3]\n", b1, o1, b2); }
+  else { w3("    ldr q9, [%0, #$1]\n    str q9, [%2, #$3]\n", b1, o1, b2); }
+}
+fn a_move(a, b) { copy(0, slot(a), 0, slot(b)); }
+fn a_unreachable() { puts(TXT, "    b __trap_unreachable\n"); }
+fn a_label(l) { w1(".L$0:\n", l); }
+fn a_jump(l) { w1("    b .L$0\n", l); }
+fn a_if(k, l) { w2("    ldr w9, [sp, #$0]\n    cbz w9, .L$1\n", slot(k), l); }
+fn a_br_if(f, k) { let l = new(); a_if(k, l); branch(f, k); a_label(l); }
+fn a_switch(k) { w1("    ldr w13, [sp, #$0]\n", slot(k)); }
+fn a_case(i, f, k) {
+  let l = new();
+  if i < 4096 { w1("    cmp w13, #$0\n", i); } else { load(14, i as i64, 32); puts(TXT, "    cmp w13, w14\n"); }
+  w1("    b.ne .L$0\n", l); branch(f, k); a_label(l);
+}
+fn arguments(k) {                                                // x0 = địa chỉ ô k / the address of slot k
+  let v = slot(k);
+  if v < 4096 { w1("    add x0, sp, #$0\n", v); } else { load(16, v as i64, 64); puts(TXT, "    add x0, sp, x16\n"); }
+}
+fn a_call(f, base) {
+  arguments(base); ins("bl f"); if S == 16 && f < n_imp { put(TXT, 'w'); }
+  w1("$0\n", f);
+}
+fn a_call_indirect(i, j, k) {
+  w2("    ldr w9, [sp, #$0]\n    adrp x10, __tsz$1\n    add x10, x10, :lo12:__tsz$1\n    ldr x11, [x10]\n    cmp x9, x11\n    b.hs __trap_table\n    adrp x10, __tab$1\n    add x10, x10, :lo12:__tab$1\n", slot(k), j);
+  puts(TXT, "    ldr x12, [x10, x9, lsl #3]\n    cbz x12, __trap_null\n    sub x12, x12, #1\n");
+  load(15, n_fun as i64, 64);
+  puts(TXT, "    cmp x12, x15\n    b.hs __trap_sig\n    adrp x13, __fsig\n    add x13, x13, :lo12:__fsig\n    ldr w14, [x13, x12, lsl #2]\n");
+  load(15, canon(i) as i64, 32);
+  puts(TXT, "    cmp w14, w15\n    b.ne __trap_sig\n    adrp x13, __ftab\n    add x13, x13, :lo12:__ftab\n    lsl x12, x12, #4\n    ldr x16, [x13, x12]\n");
+  arguments(k - u32[TYP + 16 * i]); puts(TXT, "    blr x16\n");
+}
+fn a_select(k) {
+  if S == 8 {
+    w3("    ldr x9, [sp, #$0]\n    ldr x10, [sp, #$1]\n    ldr w11, [sp, #$2]\n    cmp w11, #0\n    csel x9, x9, x10, ne\n    str x9, [sp, #$0]\n", slot(k - 3), slot(k - 2), slot(k - 1));
+    return;
+  }
+  let l = new();
+  w2("    ldr w11, [sp, #$0]\n    cbnz w11, .L$1\n", slot(k - 1), l); a_move(k - 2, k - 3); a_label(l);
+}
+fn a_get(i, k) { copy(0, S * i, 0, slot(k)); }
+fn a_set(i, k) { copy(0, slot(k), 0, S * i); }
+fn a_global_get(i, k) { copy(1, S * i, 0, slot(k)); }
+fn a_global_set(i, k) { copy(0, slot(k), 1, S * i); }
+fn store(k, c) { w1("    str x9, [sp, #$0]\n", slot(k) + c); }
+fn a_const(ty, v: i64, k) {
+  if ty == I32 || ty == F32 { load(9, v & 0xFFFFFFFF, 32); } else { load(9, v, 64); }
+  store(k, 0);
+}
+fn a_null(k) { w1("    str xzr, [sp, #$0]\n", slot(k)); }
+fn a_func(f, k) { load(9, (f + 1) as i64, 64); store(k, 0); }
+fn a_v128(p, k) { load(9, u64[p], 64); store(k, 0); load(9, u64[p + 8], 64); store(k, 8); }
+fn a_shuffle(p, k) {
+  w2("    ldr q1, [sp, #$0]\n    ldr q2, [sp, #$1]\n", slot(k - 2), slot(k - 1));
+  load(9, u64[p], 64); load(10, u64[p + 8], 64);
+  w1("    fmov d3, x9\n    ins v3.d[1], x10\n    tbl v0.16b, {v1.16b, v2.16b}, v3.16b\n    str q0, [sp, #$0]\n", slot(k - 2));
+}
+
+fn a_return(n, p) {                                              // ghi kết quả đè lên ô tham số của bên gọi / results over the caller's argument slots
+  let i = 0;
+  w1("    ldr x11, [sp, #$0]\n", slot(maxh));
+  while i < n {
+    room(256);
+    if S == 8 || u8[p + i] == V128 { copy(0, slot(i), 2, S * i); }
+    else { w3("    ldr x9, [sp, #$0]\n    str x9, [x11, #$1]\n    str xzr, [x11, #$2]\n", slot(i), 16 * i, 16 * i + 8); }
+    i += 1;
+  }
+  puts(TXT, "    mov sp, x29\n    ldp x29, x30, [sp], #16\n    ret\n");
+}
+fn a_prologue(y) {
+  let n = u32[y]; let i = 0; let frame = S * (n_loc + maxh + 1) + 15 & 0 - 16;
+  if frame > 32760 || wide_now && frame > 16368 { wrong("khung hàm quá lớn / the function frame is too large"); }
+  w1("f$0:\n    stp x29, x30, [sp, #-16]!\n    mov x29, sp\n", fun);
+  if frame < 4096 { w1("    sub sp, sp, #$0\n", frame); } else { load(16, frame as i64, 64); puts(TXT, "    sub sp, sp, x16\n"); }
+  w1("    cmp sp, x25\n    b.lo __trap_stack\n    str x0, [sp, #$0]\n", slot(maxh));
+  while i < n { copy(3, S * i, 0, S * i); i += 1; }
+  while i < n_loc { a_null(i - n_loc); if S == 16 { w1("    str xzr, [sp, #$0]\n", 16 * i + 8); } i += 1; }
+  w1("    // hàm $0: ", fun); types_text(n, u32[y + 4]); puts(TXT, " : "); types_text(u32[y + 8], u32[y + 12]);
+  w2(", $0 biến cục bộ, ngăn xếp tối đa $1 ô\n", n_loc, maxh);
+}
+
+// ================ ARM64: phần chạy / the runtime ================
+fn elem_init(j) {
+  let e = ELM + 24 * j;
+  if u32[e] { return; }
+  load(0, u32[e + 8] as i64, 64); puts(TXT, "    mov x1, #0\n"); load(2, u32[e + 16] as i64, 64);
+  w2("    adrp x3, __elem$0\n    add x3, x3, :lo12:__elem$0\n    adrp x9, __elen$0\n    add x9, x9, :lo12:__elen$0\n    ldr x4, [x9]\n    adrp x5, __tab$1\n    add x5, x5, :lo12:__tab$1\n", j, u32[e + 4]);
+  w2("    adrp x9, __tsz$1\n    add x9, x9, :lo12:__tsz$1\n    ldr x6, [x9]\n    bl __tinit\n    adrp x9, __elen$0\n    add x9, x9, :lo12:__elen$0\n    str xzr, [x9]\n", j, u32[e + 4]);
+}
+fn data_init(j) {
+  let d = DAT + 16 * j;
+  if u32[d] { return; }
+  load(0, u32[d + 4] as i64, 64); puts(TXT, "    mov x1, #0\n"); load(2, u32[d + 8] as i64, 64);
+  w1("    adrp x3, __data$0\n    add x3, x3, :lo12:__data$0\n    adrp x9, __dlen$0\n    add x9, x9, :lo12:__dlen$0\n    ldr x4, [x9]\n    bl __minit\n    adrp x9, __dlen$0\n    add x9, x9, :lo12:__dlen$0\n    str xzr, [x9]\n", j);
+}
+fn run(f) { w1("    adrp x0, __args\n    add x0, x0, :lo12:__args\n    bl f$0\n", f); }
+// ô rộng: cầu cho hàm nhập, dồn ô 16 byte về 8 byte / wide slots: imports take 8-byte arguments
+fn bridge(i) {
+  let k = 1; let n = u32[type_of(i)];
+  w1("fw$0:\n", i);
+  while k < n { w2("    ldr x9, [x0, #$0]\n    str x9, [x0, #$1]\n", 16 * k, 8 * k); k += 1; }
+  w1("    b f$0\n", i);
+}
+fn runtime() {
+  let i = 0;
+  room(65536);
+  if wasi { t(T_VAO_WASI); } else { t(T_VAO); }
+  load(27, page_bytes(mem_min), 64); t(T_SAU);
+  if n_imp { puts(TXT, "    bl __winit\n"); }
+  while i < n_elm { room(4096); elem_init(i); i += 1; }
+  i = 0;
+  while i < n_dat { room(4096); data_init(i); i += 1; }
+  room(65536);
+  if start != ANY { run(start); }
+  if wasi { run(entry); puts(TXT, "    mov x0, #0\n    mov x8, #94\n    svc #0\n"); }
+  set(0, n_fun as i64); set(2, (3 + wide) as i64);
+  t(T_VONG);
+  i = 0;
+  while i < n_imp { room(65536); set(0, i as i64); tpl(NHAP, u32[IMP + 12 * i + 8]); i += 1; }
+  room(65536);
+  if n_imp { t(T_CHUNG); }
+  i = 0;
+  if wide { while i < n_imp { room(65536); bridge(i); i += 1; } }
+  t(T_BAY);
+}
+fn data_part() {
+  let i = 0;
+  while i < n_fun {
+    room(1024);
+    ins(".quad f"); if wide && i < n_imp { put(TXT, 'w'); }
+    let y = type_of(i);
+    w3("$0\n    .word $1, $2\n", i, u32[y], u32[y + 8]); i += 1;
+  }
+  puts(TXT, "    .p2align 2\n__fsig:\n");
+  i = 0;
+  while i < n_fun { room(1024); w1("    .word $0\n", canon(u32[FUN + 4 * i])); i += 1; }
+  if !n_fun { puts(TXT, "    .word 0\n"); }
+  room(65536);
+  t(T_TLEN);
+  if n_imp { t(T_DL_WASI); }
+  if wide { puts(TXT, "    .p2align 4\n"); }
+  segments();
+}
+fn bss_part() {
+  room(65536);
+  set(0, args_size()); set(1, 16); if n_imp { set(1, 16384); }
+  t(T_BSS);
+  tables_room();
+  room(65536);
+  if n_imp { t(T_BSS_WASI); }
+  set(0, page_bytes(cap)); if !cap { set(0, 16); }
+  w("    .p2align 16\n__mem:\n    .zero $0\n");
+}
+
+// mô-đun đã đọc -> trọn tệp hợp ngữ / the module read -> the whole assembly file
+fn translate() {
+  open_text();
+  set(7, cap as i64);
+  t(T_DAU);
+  functions();
+  if (S * n_glb) > 32768 { err("quá nhiều biến toàn cục / too many globals"); }
+  runtime(); data_part(); bss_part();
+}
+
+// ---- điền nhãn vào mã / labels into instruction words ----
+// trả 1 khi đã xử lý luôn chỗ kế tiếp / returns 1 when the next place was handled too
+fn patch(k, p, v, d, f) -> i32 {
+  let x = u32[p];
+  if k == F_PAGE {
+    // như ld.lld: adrp + add tới đầu một phần, trong tầm 1 MiB, thành nop + adr / as ld.lld relaxes adrp + add to a section start within 1 MiB
+    let g = f + 24; let r = x & 31;
+    if !u32[u32[f + 8] + 12] && g < FIX + 24 * n_fix {
+      if u32[g + 16] == F_LO12 && u32[g + 8] == u32[f + 8] && u32[g + 4] == u32[f + 4] + 4 && (u32[p + 4] & 1023) == r * 33 && d - 4 + 0x100000 >> 21 == 0 {
+        d -= 4; u32[p] = 0xD503201F; u32[p + 4] = 0x10000000 | r | (d & 3) << 29 | (d >> 2 & 0x7FFFF) << 5;
+        return 1;
+      }
+    }
+    d = (v >> 12) - (v - d >> 12);
+    x = x | (d & 3) << 29 | (d >> 2 & 0x7FFFF) << 5;
+  }
+  else if k == F_LO12 { x = x | (v & 4095) << 10; }
+  else if k == F_LO12_8 { if v & 7 { err("nhãn không căn 8 byte / label not 8-byte aligned"); } x = x | (v & 4095) << 7; }
+  else if k == F_B26 { x = x | distance(d, 28); }
+  else if k == F_B19 { x = x | distance(d, 21) << 5; }
+  else { x = x | distance(d, 16) << 5; }
+  u32[p] = x;
+  return 0;
+}

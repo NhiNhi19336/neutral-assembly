@@ -169,7 +169,7 @@ fn step() -> i32 {
   if kind == K_ln || kind == K_ml {
     let l = byte(); let g = u8[s + 6] >> 4;                      // g = log2 cỡ làn / log2 of the lane size
     if l << g > 15 { wrong("không có làn này / no such lane"); }
-    set(1, (l << g) as i64);
+    set(1, (l << g) as i64); set(2, l as i64);
   }
   if kind == K_z || kind == K_zz { memory_needed(); if byte() { bad(); } if kind == K_zz { if byte() { bad(); } } }
   if kind == K_dat || kind == K_dz {

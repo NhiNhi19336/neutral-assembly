@@ -4,7 +4,7 @@
 // Bảng từ của trình hợp ngữ x86-64 (x64-ma.mam): tên -> [dạng, x, mã, y] / the x86-64 assembler's word table.
 "use strict";
 const DANG = ["", "FIXED", "REP", "JUMP", "CALL", "PUSH", "UNARY", "SET", "IMUL", "SSE", "CMPPS", "ALU", "MOV", "MOVABS", "LEA", "TEST", "SHIFT", "BT", "GPRM", "MOVX", "SSESHIFT", "MOVPS", "MOVD", "CVTIN", "CVTOUT"];
-const I = Object.fromEntries(DANG.map((d, i) => [d, i])), LENH = {}, THANH_GHI = {}, CHI_THI = {};
+const I = Object.fromEntries(DANG.map((d, i) => [d, i])), LENH = {}, THANH_GHI = {};
 const f = (d, s) => s.trim().split(/\s+/).forEach(x => { const [t, ...b] = x.split(":"); LENH[t] = [I[d], ...b.map(h => parseInt(h, 16))]; });
 f("FIXED", "ret:0:c3 cld:0:fc std:0:fd cdq:0:99 cqo:48:99 syscall:f:5 movsb:0:a4 movsq:48:a5 stosb:0:aa stosq:48:ab"); f("REP", "rep");
 const CC = "o no b ae e ne be a s ns p np l ge le g".split(" "), CUNG = { z: "e", nz: "ne", c: "b", nc: "ae" }, cc = [...CC.map((c, i) => [c, i]), ...Object.entries(CUNG).map(([a, b]) => [a, CC.indexOf(b)])];
@@ -39,6 +39,4 @@ for (let i = 8; i < 16; i++) [["", 64], ["d", 32], ["w", 16], ["b", 8]].forEach(
 for (let i = 0; i < 16; i++) THANH_GHI["xmm" + i] = [i, 128];
 [["byte", 8], ["word", 16], ["dword", 32], ["qword", 64], ["xmmword", 128]].forEach(([t, z]) => { THANH_GHI[t] = [32, z]; });
 THANH_GHI.rip = [33, 64];
-[".globl:0 .intel_syntax:0 .text:1 .data:2 .bss:3 .p2align:4 .zero:5 .ascii:6 .byte:11 .short:12 .long:14 .quad:18"].join().split(" ").forEach(x => { const [t, n] = x.split(":"); CHI_THI[t] = [+n]; });
-const bang = [[1, THANH_GHI], [2, CHI_THI], [3, LENH]].flatMap(([k, b]) => Object.entries(b).flatMap(([t, v]) => [k, t.length, ...[0, 1, 2, 3].map(i => v[i] || 0), ...Buffer.from(t)])).concat(0);
-module.exports = { bang, DANG, LENH };
+module.exports = { DANG, LENH, THANH_GHI };

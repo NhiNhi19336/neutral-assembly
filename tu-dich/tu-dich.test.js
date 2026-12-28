@@ -3,14 +3,14 @@
 //
 // Kiểm các bộ dịch chip viết bằng @_x: hợp ngữ và tệp chạy phải trùng từng byte với bản JS (src/) đi qua LLVM.
 // Checks the chip translators written in @_x: assembly text and programs must equal the JS translators' (src/) output through LLVM, byte for byte.
-//   node --test tu-dich/tu-dich.test.js          cần / needs clang, lld, llvm
+//   node --test tu-dich/tu-dich.test.js          cần / needs clang, lld, llvm; ARM64 chạy bằng qemu-aarch64 nếu máy khác chip / qemu-aarch64 runs ARM64 programs elsewhere
 //   ATX_GIAY=30 ATX_HAT=9 …                      số giây cho bài ngẫu nhiên mỗi đích, hạt giống / seconds of random modules per target, seed
 //   ATX_BO_THU=<thư mục .wasm> …                 thêm bộ thử chính thức, tách bằng wast2json / the official testsuite, split by wast2json
 //   ATX_PHAN=0/4 …                               chỉ làm một phần tư bộ thử chính thức / one quarter of it, to run in parallel
 "use strict";
 const test = require("node:test"), assert = require("node:assert"), fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");
-const { REPO, wasm: tep } = require("./mau.js"), nap = f => require(path.join(REPO, f)), { assemble } = nap("src/ghep.js");
-const { bai, rng } = require("./bai.js"), { DICH } = require("./dich.js"), { tao, BO } = require("./tao.js"), mo = require("./chay.js");
+const { REPO, wasm: tep, uleb } = require("./mau.js"), nap = f => require(path.join(REPO, f)), { assemble } = nap("src/ghep.js");
+const { bai, rng } = require("./bai.js"), { DICH } = require("./dich.js"), { tao, BO } = require("./tao.js"), mo = require("./chay.js"), { CHIP, dungBang } = require("./do-ma.js");
 const GIAY = Number(process.env.ATX_GIAY || 5), HAT = Number(process.env.ATX_HAT || 1), CHON = process.env.ATX_CHIP, PHA = process.env.ATX_LENH;
 
 const tam = fs.mkdtempSync(path.join(os.tmpdir(), "tu-dich-"));
@@ -36,10 +36,24 @@ const LUAT = {
   "hàm nhập": [than([], undefined, { imports: [["wasi_snapshot_preview1", "proc_exit", 1]] }), than([], undefined, { imports: [["wasi_snapshot_preview1", "proc_exit", 0]] }), than([], undefined, { imports: [["wasi_snapshot_preview1", "proc_exi", 1]] })],
 };
 
+// Bài ở sát các ngưỡng; bài nào bản JS hay LLVM chê thì bản @_x cũng phải chê / modules at the thresholds; what JS or LLVM refuses must be refused here too
+const N = 0x7e, dai = (n, b, kieu, m) => tep({ types: [kieu || [[], []], [[127], []]], codes: [[[[n, N]], [...b, 11]]], mem: [1, 1], ...m });
+const NGUONG = {
+  "br_table 4 107 đích": dai(0, [2, 64, 32, 0, 14, 0x8a, 0x20, ...Array(4107).fill(0), 11], [[127], []]),
+  ...Object.fromEntries([4091, 4092, 4093, 4094].map(n => [`khung hàm ${n} biến`, dai(n, [66, 1, 26])])),
+  ...Object.fromEntries([510, 511, 512, 2046, 2047, 2048, 2049].map(n => [`gọi hàm, tham số ở ô ${n}`, dai(n, [65, 1, 16, 1], undefined, { funcs: [0, 1], codes: [[[[n, N]], [65, 1, 16, 1, 65, 0, 4, 64, 11, 11]], [[], [11]]] })])),
+  ...Object.fromEntries([0, 4095, 4096, 65535, 65536, 0x7fffffff, 0x80000000, 0xffffffff].map(v => [`độ lệch bộ nhớ ${v}`, dai(0, [65, 0, 45, 0, ...uleb(v), 26])])),
+  ...Object.fromEntries([4096, 4097].map(n => [`${n} biến toàn cục`, tep({ codes: [[[], [35, ...uleb(n - 1), 26, 11]]], globals: Array(n).fill([N, 0, 66, 0, 11]) })])),
+  ...Object.fromEntries([1017, 1018, 1019, 1020, 1021, 1022].map(n => [`khung rộng ${n} biến`, tep({ codes: [[[[n, 0x7b]], [32, 0, 26, 11]]] })])),
+};
+
 for (const chip of BO) {
   if (CHON && CHON !== chip) continue;
   const LENH = PHA || path.join(__dirname, chip + ".lenh"), wasm = ghep(fs.readFileSync(LENH, "utf8")), chay = mo(wasm);
   test(`${chip}.lenh đúng là đầu ra của tao.js / is what tao.js generates`, { skip: !!PHA }, () => assert.ok(fs.readFileSync(LENH, "utf8") === tao(chip)));
+
+  // bảng mã máy rút từ clang phải đúng như tệp đang có / the encoding table derived from clang must be the committed one
+  if (CHIP[chip]) test(`${chip}.bang đúng là đầu ra của do-ma.js / is what do-ma.js derives`, { skip: !!PHA }, () => assert.ok(fs.readFileSync(path.join(__dirname, chip + ".bang"), "utf8") === dungBang(chip)));
 
   for (const D of DICH.filter(d => d.chip === chip)) {
     // So một mô-đun: cùng nhận thì trùng chữ, cùng từ chối thì không ghi gì. tep: so cả tệp chạy / compare one module; tep: the program file too
@@ -53,7 +67,11 @@ for (const chip of BO) {
       assert.equal(r.ma, 0, `${ten}: ${r.loi}`);
       if (r.ra.toString() !== js) { const a = js.split("\n"), c = r.ra.toString().split("\n"), k = a.findIndex((x, i) => x !== c[i]); assert.fail(`${ten}: khác ở dòng ${k + 1}\nJS:  ${a.slice(k, k + 3).join(" | ")}\n@_x: ${c.slice(k, k + 3).join(" | ")}`); }
       dem.trung++;
-      if (tep) { const t = chay(b, D.doi); assert.equal(t.ma, 0, `${ten}: ${t.loi}`); assert.ok(t.ra.equals(D.noi(js, tam)), `${ten}: tệp chạy khác byte`); dem.tep++; }
+      if (tep) { 
+        const t = chay(b, D.doi); let y;
+        try { y = D.noi(js, tam); } catch { assert.ok(t.ma === 1 && !t.ra.length && t.loi, `${ten}: LLVM chê, bản @_x nhận`); dem.tuChoi++; return; }
+        assert.equal(t.ma, 0, `${ten}: ${t.loi}`); assert.ok(t.ra.equals(y), `${ten}: tệp chạy khác byte`); dem.tep++;
+      }
     };
     const moi = hong => ({ trung: 0, tep: 0, tuChoi: 0, som: 0, hong }), ke = (t, d) => t.diagnostic(`${d.trung} mô-đun trùng chữ, ${d.tep} tệp chạy trùng byte, ${d.tuChoi} cùng từ chối, ${d.som} báo sớm`);
 
@@ -80,6 +98,7 @@ for (const chip of BO) {
         assert.equal(d.tuChoi, sai.length, ten + ": bài sai");
       }
     });
+    test(`${D.ten}: sát ngưỡng / at the thresholds`, t => { const d = moi(); for (const [ten, b] of Object.entries(NGUONG)) so(ten, Buffer.from(b), d, true); ke(t, d); });
     test(`${D.ten}: bộ thử chính thức của WebAssembly 2.0 / the official testsuite`, { skip: !process.env.ATX_BO_THU }, t => {
       const d = moi(), [i, n] = (process.env.ATX_PHAN || "0/1").split("/").map(Number), T = process.env.ATX_BO_THU;
       fs.readdirSync(T).filter(f => f.endsWith(".wasm")).forEach((f, k) => { if (k % n === i) so(f, fs.readFileSync(path.join(T, f)), d, true); });

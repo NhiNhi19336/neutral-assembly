@@ -16,7 +16,7 @@ fn add_offset() {                                                // độ lệch
 }
 
 // ---- hằng 16 byte / 16-byte constants ----
-fn konst_reset() { n_vk = 0; }
+fn konst_reset() { if !VK { VK = arena(MAX_VK * 24); } n_vk = 0; }
 fn konst_use(i, a: i64, b: i64) {
   let q = VK; let e = VK + 24 * n_vk;
   while q < e { if u32[q] == i && u64[q + 8] == a && u64[q + 16] == b { return; } q += 24; }
@@ -128,15 +128,9 @@ fn a_prologue(y) {
 }
 
 // ================ x86-64: phần chạy / the runtime ================
-var win, wasi, cap;                                              // đích Windows; chương trình WASI; trần memory.grow / Windows target; WASI program; memory cap
-
-// kiểu đầu tiên giống kiểu i / the first type equal to type i
-fn canon(i) -> i32 {
-  let j = 0;
-  while !same_type(TYP + 16 * j, TYP + 16 * i) { j += 1; }
-  return j;
-}
-fn page_bytes(n) -> i64 { return (n as i64) << 16; }
+var win;                                                         // đích Windows / Windows target
+fn option(c) -> i32 { if c == 'w' { win = 1; return 1; } return 0; }
+fn program() { if win { write_pe(); } else { write_elf(62, 0, 4096, 0x160); } }
 
 fn elem_init(j) {
   let e = ELM + 24 * j;
@@ -201,7 +195,7 @@ fn runtime() {
 }
 
 fn data_part() {
-  let i = 0; let k = 0;
+  let i = 0;
   while i < n_fun {
     room(1024);
     ins(".quad f"); if wide && i < n_imp { put(TXT, 'w'); }
@@ -222,63 +216,21 @@ fn data_part() {
     puts(TXT, "    .p2align 4\n__vk_"); konst_name(u32[q], u64[q + 8], u64[q + 16]);
     set(0, u64[q + 8]); set(1, u64[q + 16]); w(":\n    .quad $0, $1\n"); i += 1;
   }
-  puts(TXT, "    .p2align 4\n__globals:\n");
-  i = 0;
-  while i < n_glb {
-    let q = GLB + 24 * i;
-    room(1024); set(0, u64[q + 8]); set(1, u64[q + 16]);
-    if wide { w("    .quad $0, $1\n"); } else { w("    .quad $0\n"); } i += 1;
-  }
-  if !n_glb { puts(TXT, "    .quad 0\n"); }
-  i = 0;
-  while i < n_tab { room(1024); w2("__tsz$0:\n    .quad $1\n", i, u32[TAB + 12 * i + 4]); i += 1; }
-  i = 0;
-  while i < n_dat { room(1024); w2("__dlen$0:\n    .quad $1\n", i, u32[DAT + 16 * i + 8]); i += 1; }
-  i = 0;
-  while i < n_elm {
-    let q = ELM + 24 * i; let n = u32[q + 16];
-    room(1024); k = n; if u32[q] == 2 { k = 0; }
-    w2("__elen$0:\n    .quad $1\n__elem$0:\n", i, k);
-    k = 0;
-    while k < n { room(64); w1("    .quad $0\n", u32[u32[q + 20] + 4 * k]); k += 1; }
-    i += 1;
-  }
-  i = 0;
-  while i < n_dat {
-    let q = DAT + 16 * i; let n = u32[q + 8];
-    room(1024); w1("__data$0:\n", i);
-    k = 0;
-    while k < n {
-      room(64);
-      if k { puts(TXT, ", "); } else { ins(".byte "); }
-      dec(u8[u32[q + 12] + k] as i64); k += 1;
-    }
-    if n { put(TXT, '\n'); }
-    i += 1;
-  }
+  puts(TXT, "    .p2align 4\n");
+  segments();
 }
 fn bss_part() {
-  let i = 0; let n = 1;
-  while i < n_typ { let q = TYP + 16 * i; if u32[q] > n { n = u32[q]; } if u32[q + 8] > n { n = u32[q + 8]; } i += 1; }
   room(65536);
-  set(0, (S * (n + 1)) as i64);
+  set(0, args_size());
   if win { t(T_BSS_WIN); if n_imp { t(T_BSS_WASI_WIN); } } else { t(T_BSS); if n_imp { t(T_BSS_WASI); } }
-  i = 0;
-  while i < n_tab {
-    room(1024); n = u32[TAB + 12 * i + 8]; if !n { n = 1; }
-    w2("    .p2align 3\n__tab$0:\n    .zero $1\n", i, 8 * n); i += 1;
-  }
+  tables_room();
   set(0, page_bytes(cap)); if win || !cap { set(0, 16); }
   w("    .p2align 12\n__mem:\n    .zero $0\n");
 }
 
 // mô-đun đã đọc -> trọn tệp hợp ngữ / the module read -> the whole assembly file
 fn translate() {
-  cap = 0;
-  if has_mem { cap = 256; if mem_max != ANY { cap = mem_max; } if mem_min > cap { err("bộ nhớ vượt trần / the memory exceeds its cap"); } }
-  wasi = n_imp && entry != ANY;
-  check_open(); VK = arena(MAX_VK * 24);
-  buffer(TXT, ONE_MB);
+  open_text();
   if win { t(T_DAU_WIN); } else { t(T_DAU); }
   functions();
   runtime(); data_part(); bss_part();

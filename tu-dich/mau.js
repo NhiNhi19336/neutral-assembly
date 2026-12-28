@@ -46,4 +46,65 @@ function dien(t, g) {
   }
   return r;
 }
-module.exports = { REPO, BM, khongKiem, wasm, uleb, sleb, vec, dien, esc };
+// ---- Khuôn từng mã / one template per opcode ----
+// C: { dich(byte) -> { asm, wide }, so: hai cặp [số biến, số ô], o: chỗ có độ lệch ô ngăn xếp, lech(n): câu cộng độ lệch bộ nhớ, lan(chữ, làn): thay số làn, cap, tru: sức chứa bảng và trần bộ nhớ, nap(r, v): câu nạp số, ten: tên hằng }
+// C describes a chip: how to translate, two probe layouts, where slot offsets stand, the memory-offset lines, lane numbers, the table capacity, constant loads, constant names
+const FR = 112, I32 = 127, I64 = 126, V128 = 123;
+function khuonMa(C, ma, rong, { mem, lan, chiSo } = {}) {
+  // thân hàm = H lần local.get, block end, MÃ, block end, unreachable / the probe body
+  const doMa = (ma, [NL, H]) => {
+    const code = [...Array(H).fill([32, 0]).flat(), 2, 64, 11, ...ma, 2, 64, 11, 0, 11];
+    const r = C.dich(wasm({ types: [[[], []]], tables: Array.from({ length: 5 }, (_, i) => [FR, 5, 4321 + i]), mem: [1, 7], globals: [[I32, 1, 65, 0, 11]],
+      elems: Array(5).fill([1, 0, 0]), datas: Array(5).fill([1, 0]), codes: [[[[NL, rong ? V128 : I64]], code]] }));
+    if (r.wide !== !!rong) throw new Error("sai bề rộng ô");
+    const m = r.asm.match(/ {4}\/\/ @2 \(block\)\n {4}\/\/ @11 \(end\)\n\.L(\d+):\n([^]*?) {4}\/\/ @2 \(block\)\n {4}\/\/ @11 \(end\)\n\.L(\d+):\n {4}\/\/ @0 /);
+    return { chu: m[2], lab: +m[1] + 1, nl: +m[3] - m[1] - 1, slot: k => (rong ? 16 : 8) * (NL + H - k) };
+  };
+  const lam = (so, off, i, j, l) => doMa(mem ? [...ma, 0, ...uleb(off), ...(lan ? [l] : [])] : lan ? [...ma, l] : chiSo ? [...ma, ...chiSo(i, j)] : ma, so);
+  const a = lam(C.so[0], 54321, 3, 2, lan && lan[0]), b = lam(C.so[1], 3333333, 1, 4, lan && lan[0] - 1);
+  let t = a.chu;
+  if (chiSo) t = C.cap(t.replace(/(?<=__(?:tab|tsz|elem|elen|data|dlen))[32]/g, n => esc(4, n === "3" ? 0 : 1)));
+  if (mem) t = t.replace(C.lech(54321), esc(6));
+  if (lan) t = C.lan(t, lan);
+  if (C.tru) t = C.tru(t);
+  t = t.replace(/\.L(\d+)/g, (_, n) => esc(3, n - a.lab));
+  t = t.replace(C.o, n => { for (let k = 0; k < 8; k++) { const c = n - a.slot(k); if (c === 0) return esc(1, k); if (c > 0 && c < 8) return esc(2, k, c); if (c === 8 && rong) return esc(2, k, c); } throw new Error("độ lệch lạ " + n); });
+  if (C.ten) t = t.replace(/__vk_(\w+)/g, (_, n) => "__vk_" + esc(7, C.ten.indexOf(n)));
+  t = S(a.nl) + t;
+  const g = { slot: b.slot, lab: b.lab, par: chiSo ? [1, chiSo.length > 1 ? 4 : 4322] : [3333333, lan && (lan[0] - 1) * lan[1], lan && lan[0] - 1], them: () => C.lech(3333333), imm: C.nap, ten: C.ten };
+  g.par[7] = 7;
+  if (dien(t, g) !== b.chu) throw new Error(`khuôn @${ma} không khớp lần dò hai:\n${dien(t, g)}\n--\n${b.chu}`);
+  return t;
+}
+// Khuôn từng mã: [ô hẹp, ô rộng]; mã có số riêng (nhảy, gọi, biến, hằng) viết ở tệp .mam của chip / opcodes with their own numbers are written in the chip's .mam file
+const RIENG = new Set(["bt", "lbl", "brt", "fn", "ci", "loc", "glb", "i32", "i64", "f32", "f64", "v16", "shf", "vt", "rt"]);
+const CHI_SO = { tbl: i => [i], dat: i => [i], elm: i => [i], dz: i => [i, 0], et: (i, j) => [i, j], tt: (i, j) => [i, j] };
+function bangMa(C) {
+  const ra = {};
+  for (const o of BM.OPS) {
+    if (RIENG.has(o.imm) || [0, 5, 11, 15, 27].includes(o.code)) continue;
+    const ma = o.sub === undefined ? [o.code] : [o.code, ...uleb(o.sub)], z = o.imm === "z" ? [0] : o.imm === "zz" ? [0, 0] : [];
+    const them = { mem: o.imm === "mem" || o.imm === "ml", lan: /^(ln|ml)$/.test(o.imm) ? [o.lanes - 1, 16 / o.lanes] : null, chiSo: CHI_SO[o.imm] };
+    const r = khuonMa(C, [...ma, ...z], true, them);
+    ra[o.key] = [o.code === 253 ? null : khuonMa(C, [...ma, ...z], false, them), r];
+  }
+  return ra;
+}
+
+// ---- Phần chạy: cắt theo mốc, thay số đánh dấu / the runtime: cut at landmarks, replace markers ----
+const cat = (s, tu, den) => { const i = s.indexOf(tu); if (i < 0) throw new Error("không thấy mốc " + tu); const j = den === null ? s.length : s.indexOf(den, i + tu.length); if (j < 0) throw new Error("không thấy mốc " + den); return s.slice(i, j); };
+const thay = (t, m) => { for (const [a, b] of m) { if (!t.includes(a)) throw new Error("không thấy số " + a); t = t.split(a).join(b); } return "\0" + t; };
+const WASI = require(path.join(REPO, "src/wasi.js")), NHAP = Object.entries(WASI.FUNCS), W1 = "wasi_snapshot_preview1";
+// hàm nhập WASI dò ở hai thứ tự; trả [đoạn dùng chung, [[tên, khuôn]]] / imported WASI functions probed in two orders: [shared helpers, templates]
+function hamNhap(goi) {
+  const lay = thuTu => goi({ types: [[[], []], ...thuTu.map(i => NHAP[i][1])], imports: thuTu.map((i, j) => [W1, NHAP[i][0], j + 1]), codes: [[[], [11]]], mem: [1, 7] }, { mode: "goi" });
+  const xuoi = NHAP.map((_, i) => i), A = lay(xuoi), B = lay([...xuoi].reverse());
+  // đoạn chung = phần đuôi giống nhau của hai thứ tự, tính từ nhãn __ đầu tiên / the common tail of both orders, from its first __ label
+  const [cA, cB] = [A, B].map(s => cat(s, "\nf0:\n    // nhập ", "\n__trap_unreachable:\n"));
+  let n = 0; while (cA[cA.length - 1 - n] === cB[cB.length - 1 - n]) n++;
+  let duoi = cA.slice(cA.length - n); duoi = duoi.slice(duoi.search(/^__\w+:/m)) + "\n";
+  const khoi = (s, i) => { const x = s.indexOf(`\nf${i}:\n    // nhập `) + 1, y = s.indexOf(`\nf${i + 1}:\n    // nhập `); return s.slice(x, y < 0 ? s.indexOf("\n" + duoi) + 1 : y + 1); };
+  const doi = (s, j) => "\0" + khoi(s, j).replace(new RegExp(`^f${j}(?=:)|(?<=\\.Lw)${j}(?=_)`, "gm"), x => (x[0] === "f" ? "f" : "") + esc(4, 0));
+  return ["\0" + duoi, NHAP.map(([ten], i) => { const x = doi(A, i); if (x !== doi(B, NHAP.length - 1 - i) || !x.includes("." + ten)) throw new Error("hàm nhập không khớp: " + ten); return [ten, x]; })];
+}
+module.exports = { REPO, BM, NHAP, khongKiem, wasm, uleb, sleb, vec, dien, esc, bangMa, cat, thay, hamNhap };

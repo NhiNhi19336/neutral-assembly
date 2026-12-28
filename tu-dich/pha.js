@@ -7,7 +7,7 @@
 "use strict";
 const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process"), { tao } = require("./tao.js");
 const LOI = {                                                      // [tên, đoạn gốc, đoạn hỏng]
-  x64: [
+  chung: [                                                         // phần dùng chung, thử ở mọi chip / shared code, tried on every chip
     ["LEB dài quá vẫn nhận", "if s >= bits { bad(); }", "if s >= bits + 7 { bad(); }"],
     ["LEB thừa bit không báo", "else { if v >> (bits as i64) != 0 { bad(); } }", ""],
     ["thứ tự phần không kiểm", "|| k <= seen", ""],
@@ -23,6 +23,9 @@ const LOI = {                                                      // [tên, đo
     ["nhảy về loop như block", "if u32[f] == 2 { a_jump(u32[f + C_LAB2]); }", "if 0 { }"],
     ["chép giá trị mang theo lệch", "a_move(from + i, to + i)", "a_move(from + i, to)"],
     ["ô rộng không làm lại", "if wide && !wide_now {", "if 0 {"],
+    [".bss sai trang", "base_bss = base_data + n_data + page - 1 & 0 - page;", "base_bss = base_data + n_data + 15 & 0 - 16;"],
+  ],
+  x64: [
     ["độ lệch lớn dùng số có dấu", "if v < 0x80000000 { w(\"    add rax", "if v < 0x100000000 { w(\"    add rax"],
     ["hằng 16 byte trùng", "if u32[q] == i && u64[q + 8] == a && u64[q + 16] == b { return; }", ""],
     ["nhảy ngắn tới 128", "- 2 + 128 > 255", "- 2 + 128 > 256"],
@@ -32,13 +35,31 @@ const LOI = {                                                      // [tên, đo
     ["số 1 byte lệch biên", "return v + 128 < 256; }", "return v + 128 < 255; }"],
     ["số theo sau quên trừ", "d - 4 - tail)", "d - 4)"],
     ["thanh ghi byte thiếu REX", "&& u32[o + O_REG] - 4 < 4;", "&& u32[o + O_REG] - 4 < 2;"],
-    [".bss sai trang", "base_bss = base_data + n_data + 4095 & 0 - 4096;", "base_bss = base_data + n_data + 15 & 0 - 16;"],
     ["PE: tên không xếp", "return u8[p + i] < u8[r + i];", "return 0;"],
     ["PE: .reloc một khối", "if (v & 0 - 4096) != page {", "if page == ANY {"],
   ],
+  arm64: [
+    ["hằng: quên nửa bằng 0 cuối", "if k != 0 || first && s + 16 == bits {", "if k != 0 || s == 0 {"],
+    ["độ lệch 4096 vẫn để trong lệnh", "if v < 4096 { w(\"    add x10", "if v < 4097 { w(\"    add x10"],
+    ["br_table quá 4096", "if i < 4096 {", "if i < 8192 {"],
+    ["khung hàm quá to vẫn nhận", "if frame > 32760 ||", "if frame > 40000 ||"],
+    ["khung rộng quá to vẫn nhận", "frame > 16368", "frame > 16384"],
+    ["quá nhiều biến toàn cục", "if (S * n_glb) > 32768 {", "if 0 {"],
+    ["ô rộng gọi thẳng hàm nhập", "ins(\"bl f\"); if S == 16 && f < n_imp", "ins(\"bl f\"); if 0"],
+    ["adrp sai trang", "d = (v >> 12) - (v - d >> 12);", "d = d >> 12;"],
+    ["adrp + add rút gọn bừa", "if !u32[u32[f + 8] + 12] && g", "if g"],
+    ["quên rút gọn adrp + add", "if u32[g + 16] == F_LO12 &&", "if 0 &&"],
+    ["lo12 của str lệch", "x = x | (v & 4095) << 7;", "x = x | (v & 4095) << 10;"],
+    ["nhảy có điều kiện lệch chỗ", "x = x | distance(d, 21) << 5;", "x = x | distance(d, 21) << 4;"],
+    ["số ngoài tầm vẫn nhận", "if v - lo > u32[f + 12] - lo ||", "if 0 ||"],
+    ["số âm không đổi dấu", "if u8[f + 4] { v = 0 - v; }", ""],
+    ["bội 4096 không chia", "mix('K'); v = v >> 12;", "mix('K');"],
+    ["nhãn số không đặt lại", "u32[k] = s; u32[k + 4] = 0;", "u32[k] = s;"],
+    ["hệ tám đọc như hệ mười", "v = v << 3 |", "v = v * 10 +"],
+  ],
 };
 const chip = process.argv[2] || "x64", d = fs.mkdtempSync(path.join(os.tmpdir(), "pha-")), goc = fs.readFileSync;
-const viec = [...LOI[chip].entries()].filter(([, l]) => l[0].includes(process.env.ATX_CHON || "")), tong = viec.length;
+const viec = [...LOI.chung, ...LOI[chip]].entries().toArray().filter(([, l]) => l[0].includes(process.env.ATX_CHON || "")), tong = viec.length;
 let lot = 0;
 async function lam() {
   for (let v; (v = viec.shift());) {

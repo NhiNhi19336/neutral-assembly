@@ -26,9 +26,11 @@ const pe = (asm, d) => {
   chay("lld-link", "/nologo", "/subsystem:console", "/entry:_start", "/nodefaultlib", "/stack:0x800000,0x800000", "/timestamp:0", f + ".obj", ...libs[d], "/out:" + f + ".exe");
   return fs.readFileSync(f + ".exe");
 };
-const LINUX = process.platform === "linux";
+// chạy trên chip thật khi máy cùng loại, không thì qemu nếu có / on the real chip when it matches, else qemu if present
+const LINUX = process.platform === "linux", tren = (arch, qemu) => !LINUX ? null : process.arch === arch ? f => [f, []] : qemu && co(qemu) ? f => [qemu, [f]] : null;
 const DICH = [
-  { chip: "x64", ten: "x86-64 Linux", doi: [], dich: b => X.compile(b).asm, noi: elf("--target=x86_64-linux-gnu"), chay: LINUX && process.arch === "x64" ? f => [f, []] : null },
+  { chip: "x64", ten: "x86-64 Linux", doi: [], dich: b => X.compile(b).asm, noi: elf("--target=x86_64-linux-gnu"), chay: tren("x64") },
   { chip: "x64", ten: "x86-64 Windows", doi: ["-w"], dich: b => X.compile(b, { os: "windows" }).asm, noi: pe, chay: null },
+  { chip: "arm64", ten: "ARM64 Linux", doi: [], dich: b => nap("src/arm64.js").compile(b).asm, noi: elf("--target=aarch64-linux-gnu"), chay: tren("arm64", "qemu-aarch64") },
 ];
 module.exports = { DICH };
