@@ -67,6 +67,7 @@ jobs:
           k -zz -r /pdk/ihp-sg13g2/libs.tech/klayout/tech/drc/ihp-sg13g2.drc -rd input=/loi/ve.gds -rd topcell=atx_core -rd report=/loi/ve.lyrdb -rd no_recommended=true -rd run_mode=deep > /dev/null
           grep "<category>'M1.b'</category>" /tmp/loi/ve.lyrdb
       - name: Cất bản vẽ GDS và số đo (tải ở trang lượt chạy, không vào repo)
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: atx-core-ihp-sg13g2

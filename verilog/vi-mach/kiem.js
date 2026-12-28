@@ -113,10 +113,16 @@ async function chinh([luot, pdk]) {
     const cong = await moPhong(oChuan(pdk, d, luoi), bo), k = khac(bo, rtl, cong), cn = soNode(bo, cong);
     k.concat(cn.lech).slice(0, 10).forEach(x => console.log("  " + x));
     ok = goc(!k.length && !cn.lech.length, `mạch cổng sau khi đi dây: ${cong.flat().length} ca, ${k.length} khác Verilog gốc (kết quả, bẫy, số nhịp), ${cn.lech.length} lệch Node; bỏ ${bot} ca dài / post-route netlist: calls, differences from the RTL, from Node; long calls left out`) && ok;
-    // Lỗi cài: đổi một cổng XNOR thành XOR trong mạch cổng thì phải lệch / planted fault: one XNOR gate turned into XOR must show
-    const hong = path.join(d, "hong.v"), chu_ = fs.readFileSync(luoi, "utf8"), doi = chu_.replace(/\bsg13g2_xnor2_1\b/, "sg13g2_xor2_1"); fs.writeFileSync(hong, doi);
-    const it = { bai: bo.bai.filter((_, i) => i % 6 === 0) }, r6 = rtl.filter((_, i) => i % 6 === 0), h = khac(it, r6, await moPhong(oChuan(pdk, d, hong), it, ["-Ptb_cong.LIMIT=1000"]));
-    ok = goc(doi !== chu_ && h.length > 0, `lỗi cài (một cổng XNOR thành XOR) bị bắt ở ${h.length} ca / planted fault caught`) && ok;
+    // Lỗi cài: đổi một cổng NAND thành NOR, thử 8 chỗ rải đều trong mạch, mỗi lượt một chỗ, với 1/6 số bài. Có chỗ không lộ vì bài thử không
+    // chạm tới, nên in số bắt được. / Planted faults: a NAND turned into a NOR at 8 places spread over the netlist, one per run, on a sixth of
+    // the programs. Some stay hidden because no program reaches them, so the count is printed.
+    const chu_ = fs.readFileSync(luoi, "utf8"), cho = [...chu_.matchAll(/\bsg13g2_nand2_1\b/g)].map(x => x.index), hong = path.join(d, "hong.v"), bat = [];
+    const it = { bai: bo.bai.filter((_, i) => i % 6 === 0) }, r6 = rtl.filter((_, i) => i % 6 === 0);
+    for (let i = 1; i <= 8; i++) {
+      const p = cho[Math.floor(cho.length * i / 9)]; fs.writeFileSync(hong, chu_.slice(0, p) + "sg13g2_nor2_1" + chu_.slice(p + "sg13g2_nand2_1".length));
+      bat.push(khac(it, r6, await moPhong(oChuan(pdk, d, hong), it, ["-Ptb_cong.LIMIT=1000"])).length);
+    }
+    ok = goc(bat.filter(x => x).length >= 4, `lỗi cài (NAND thành NOR): bắt được ${bat.filter(x => x).length}/8 chỗ, số ca lệch mỗi chỗ ${bat.join(", ")} / planted faults caught, mismatching calls each`) && ok;
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
   return ok;
 }

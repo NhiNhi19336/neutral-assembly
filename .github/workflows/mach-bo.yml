@@ -60,5 +60,6 @@ jobs:
         run: node verilog/fpga/dung-bo.js colorlight-i5 "$RUNNER_TEMP/ecp5"
       - name: Lỗi cài phải bị bắt ngay trên tệp nạp
         run: |
-          if node verilog/fpga/soi-bit.js "$RUNNER_TEMP/hong" -D LOI_CAI_DIV_TRAN | tee "$RUNNER_TEMP/hong.txt"; then exit 1; fi
+          if node verilog/fpga/soi-bit.js "$RUNNER_TEMP/hong" -D LOI_CAI_DIV_TRAN > "$RUNNER_TEMP/hong.txt" 2>&1; then exit 1; fi
+          cat "$RUNNER_TEMP/hong.txt"
           grep -q "^✗ .*Node bẫy 3, chip 2147483648" "$RUNNER_TEMP/hong.txt"
