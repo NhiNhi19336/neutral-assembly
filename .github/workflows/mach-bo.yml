@@ -1,0 +1,63 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Lõi Verilog xuống bo: luật tự kiểm bằng SystemVerilog, rồi tệp nạp FPGA. Tệp nạp iCE40 được đọc ngược ra mạch và so với Node.
+# Máy GitHub không có bo, nên ở đây chưa tệp nạp nào chạy trên bo thật. Gói Ubuntu ghim phiên bản, pyosys ghim sha256.
+# The Verilog core towards boards: self-check rules in SystemVerilog, then FPGA bitstreams. The iCE40 bitstream is turned back into a
+# circuit and compared with Node. GitHub has no board, so no bitstream has run on real hardware here.
+name: FPGA bitstream (no board)
+on:
+  push:
+    branches: [main, vi-mach]
+    paths: ["verilog/**", "!verilog/**/*.md", "src/ghep.js", ".github/workflows/mach-bo.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mach-bo-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  luat:
+    name: Luật SystemVerilog của lõi / core rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - &lay
+        name: Lấy mã (git thường, không qua action ngoài)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Cài Verilator (Ubuntu), Yosys 0.72 (PyPI, ghim sha256)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends verilator=5.020-1
+          echo "pyosys==0.72 --hash=sha256:82fb15b668e82c8bf11f270c92ffee4e964d427d5ef83000ac99797723ae076d" > /tmp/pyosys.txt
+          python3 -m pip install -q --break-system-packages --no-deps --only-binary :all: --require-hashes -r /tmp/pyosys.txt
+      - name: Lõi cỡ đầy đủ chạy mọi bài, kèm mọi luật
+        run: node verilog/hinh-thuc/tu-kiem.js chay
+      - name: Chứng luật với mọi chuỗi lệnh, đúng cỡ đem vẽ vi mạch
+        run: node verilog/hinh-thuc/tu-kiem.js chung
+      - name: Lỗi cài phải bị bắt
+        run: node verilog/hinh-thuc/tu-kiem.js cai
+  tep-nap:
+    name: Tệp nạp FPGA / bitstreams
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - *lay
+      - name: Cài công cụ (gói Ubuntu, ghim phiên bản)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends yosys=0.33-5build2 nextpnr-ice40=0.6-3build5 nextpnr-ecp5=0.6-3build5 fpga-icestorm=0~20230218gitd20a5e9-1 fpga-trellis=1.4-2build4 verilator=5.020-1
+      - name: iCE40-HX8K, dựng rồi đọc ngược tệp nạp, so với Node
+        run: node verilog/fpga/soi-bit.js "$RUNNER_TEMP/ice40"
+      - name: Colorlight i5 (ECP5), dựng tệp nạp, phải đạt 25 MHz
+        run: node verilog/fpga/dung-bo.js colorlight-i5 "$RUNNER_TEMP/ecp5"
+      - name: Lỗi cài phải bị bắt ngay trên tệp nạp
+        run: |
+          if node verilog/fpga/soi-bit.js "$RUNNER_TEMP/hong" -D LOI_CAI_DIV_TRAN | tee "$RUNNER_TEMP/hong.txt"; then exit 1; fi
+          grep -q "^✗ .*Node bẫy 3, chip 2147483648" "$RUNNER_TEMP/hong.txt"

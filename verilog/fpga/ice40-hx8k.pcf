@@ -1,0 +1,6 @@
+# Chân của bo Lattice iCE40-HX8K Breakout (ct256): thạch anh 12 MHz, UART qua chip FTDI, đèn LED0.
+# Pins of the Lattice iCE40-HX8K Breakout Board (ct256): 12 MHz clock, UART through the FTDI chip, LED0.
+set_io clk J3
+set_io rx B10
+set_io tx B12
+set_io led B5
