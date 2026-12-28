@@ -251,6 +251,16 @@ f32 | từng bit | 7,6 | 46,7 | 3,4
 GPU và CPU khớp cả 8.388.608 ô. Bản i32: tính cả chép thì GPU chậm hơn CPU ở cỡ này.
 Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36
 ***lớp hợp dịch / trình biên dịch thử nghiệm (từ @_x sang Wasm và WGSL)
+### Real Hardware Verification (2026-12-28)
+
+- **GPU (WebGPU / `cong-mang.html`):** Verified on a real **NVIDIA GeForce RTX 3050 Laptop GPU** (`nvidia · ampere`, Chrome on Windows with `chrome://flags/#force-high-performance-gpu` enabled).
+  - Bit-exact match between CPU (Wasm) and GPU (WGSL) for both `i32` and `f32` across **1,048,576** and **8,388,608 elements**.
+  - At **8,388,608 elements** (median of 5 runs after 1 warmup):
+    - `i32`: CPU `8.4 ms` | GPU with copy `54.7 ms` | GPU without copy `4.1 ms`
+    - `f32`: CPU `8.3 ms` | GPU with copy `60.2 ms` | GPU without copy `4.6 ms`
+  - Note: Excluding buffer transfer overhead, raw GPU compute is ~2× faster than single-threaded Wasm CPU at 8.38M elements; including transfer, CPU remains faster because element-wise addition is memory-bound.
+- **CPU x64 (WASI / `kiem-x64.js`):** All **342,223** test calls matched Node `v26.15.1` on Windows x64.
+
 ## Tác giả / Author
 
 NhiNhi19336 tạo và thiết kế @_x: ý tưởng lệnh bằng số, cách đặt lõi, hướng đi, các thao tác kiểm trên máy cá nhân và các quyết định. Claude (Anthropic) hỗ trợ viết mã, bài thử và tài liệu theo yêu cầu.
