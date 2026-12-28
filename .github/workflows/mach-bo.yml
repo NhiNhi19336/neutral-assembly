@@ -36,7 +36,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends verilator=5.020-1
           echo "pyosys==0.72 --hash=sha256:82fb15b668e82c8bf11f270c92ffee4e964d427d5ef83000ac99797723ae076d" > /tmp/pyosys.txt
-          python3 -m pip install -q --break-system-packages --no-deps --only-binary :all: --require-hashes -r /tmp/pyosys.txt
+          python3 -m venv /tmp/py && echo /tmp/py/bin >> "$GITHUB_PATH"
+          /tmp/py/bin/pip install -q --no-deps --only-binary :all: --require-hashes -r /tmp/pyosys.txt
       - name: Lõi cỡ đầy đủ chạy mọi bài, kèm mọi luật
         run: node verilog/hinh-thuc/tu-kiem.js chay
       - name: Chứng luật với mọi chuỗi lệnh, đúng cỡ đem vẽ vi mạch
