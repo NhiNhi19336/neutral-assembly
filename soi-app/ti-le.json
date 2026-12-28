@@ -1,0 +1,26 @@
+{
+ "android": {
+  "bi-mat": {"hieuChinh":[3,44],"giuRieng":[0,11]},
+  "chu-ky-hong": {"hieuChinh":[1,44],"giuRieng":[0,11]},
+  "tep-an": {"hieuChinh":[4,44],"giuRieng":[1,11]},
+  "go-loi": {"hieuChinh":[21,44],"giuRieng":[7,11]},
+  "http-tran": {"hieuChinh":[35,44],"giuRieng":[8,11]},
+  "mo-ngoai": {"hieuChinh":[22,44],"giuRieng":[8,11]},
+  "quyen-nang": {"hieuChinh":[8,44],"giuRieng":[5,11]},
+  "nap-ma": {"hieuChinh":[7,44],"giuRieng":[3,11]},
+  "chay-lenh": {"hieuChinh":[18,44],"giuRieng":[7,11]},
+  "web-cau": {"hieuChinh":[4,44],"giuRieng":[2,11]},
+  "ssl-bo": {"hieuChinh":[7,44],"giuRieng":[5,11]},
+  "gui-sms": {"hieuChinh":[1,44],"giuRieng":[0,11]},
+  "dieu-khien": {"hieuChinh":[5,44],"giuRieng":[3,11]}
+ },
+ "windows": {
+  "chu-ky-hong": {"hieuChinh":[1,141],"giuRieng":[0,78]},
+  "ghi-chay": {"hieuChinh":[1,141],"giuRieng":[0,78]},
+  "tiem": {"hieuChinh":[0,141],"giuRieng":[2,78]},
+  "nghe-phim": {"hieuChinh":[16,141],"giuRieng":[8,78]},
+  "tai-chay": {"hieuChinh":[1,141],"giuRieng":[2,78]},
+  "tu-chay": {"hieuChinh":[1,141],"giuRieng":[2,78]},
+  "duoi-la": {"hieuChinh":[17,141],"giuRieng":[5,78]}
+ }
+}

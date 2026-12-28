@@ -1,0 +1,918 @@
+kho	nua	goi	tep	sha256	byte	dau
+android	giuRieng	maven:com.codeslap:github-jobs-android-app@1.4	github-jobs-android-app-1.4-aligned.apk	f96438a137413c3ffcd966f72ded2ffbc7d1bb31900bffe517d75707a3d4c18a	1697968	ssl-bo,web-cau,chay-lenh,http-tran
+android	giuRieng	maven:com.github.demidenko05:a-jetty@1.0.5	a-jetty-1.0.5-aligned.apk	e435753ebaed3b0252a57c10b54e5bc500c09b6685a81082d7ac0967cbdcaf61	1561752	ssl-bo,nap-ma,http-tran
+android	giuRieng	maven:com.github.spyhunter99:super-tooltip-demo@4.0.2	super-tooltip-demo-4.0.2-debug.apk	904891baab9e66741d628601797b1d8800e5927f99f7927114b56194fc758988	875324	go-loi,ssl-bo,chay-lenh,http-tran
+android	giuRieng	maven:com.viewpagerindicator:sample@2.2.3	sample-2.2.3-aligned.apk	1af730ab4825163735fe27de2b4793964796a7c529ee5b4c545864e2a3a06b75	186759	mo-ngoai,http-tran,go-loi
+android	giuRieng	maven:com.willowtreeapps:oak-demos@1.1.6	oak-demos-1.1.6-aligned.apk	7972d51dc716be09af10ea34c19e44d0a0c8e12830776e9ee8fb48f972daa24b	2343061	go-loi,mo-ngoai,ssl-bo,http-tran
+android	giuRieng	maven:org.l6n:sendlog@2.0.1	sendlog-2.0.1-aligned.apk	e21b6732557fc5e8c87a28811784917aea20515c5470c3f327fba77baa1f8233	23405	mo-ngoai,chay-lenh,http-tran
+android	giuRieng	npm:@devicefarmer/stfservice-prebuilt@3.0.1	package_prebuilt_noarch_STFService.apk	6f44a301059c9962bb352eac8a545cfd26807386781f0e963f1d26fca29b0bc7	1706044	mo-ngoai,quyen-nang,chay-lenh
+android	giuRieng	npm:appium-espresso-driver@11.7.4	package_espresso-server_app_build_outputs_apk_androidTest_debug_app-debug-androidTest.apk	f0d6648e8aa0df4209f9801b840ee1b88a10de0f8018dd1b610ace34fed37fc3	10396989	go-loi,dieu-khien,tep-an
+android	giuRieng	npm:appium-espresso-driver@11.7.4	package_node_modules_io.appium.settings_apks_settings_apk-debug.apk	c0abfde5e19ad848a52717cb9fbabbcac6dc69cadd8a2e7cebb3680c9354545b	3132625	go-loi,mo-ngoai,quyen-nang,nap-ma
+android	giuRieng	npm:sample-apps@2.0.4	package_pre-built_ContactManager-selendroid.apk	ef0893e98f97ba4e8310921117976c59189e03cd61660802b790a0146fefdfb9	26188	go-loi,quyen-nang,http-tran
+android	giuRieng	npm:sample-apps@2.0.4	package_pre-built_ContactManager.apk	7370e929d3ea2ef8dd030b2b0e2a86ea4e0019a6de3d1dd6aec40b0752e01722	25931	go-loi,quyen-nang,http-tran
+android	giuRieng	npm:sample-apps@2.0.4	package_pre-built_selendroid-test-app.apk	6d3c24239a7313f1c98c1897914547f6faca36aa3a2b1b8ae262ab5fa9007282	206853	go-loi,mo-ngoai,quyen-nang,chay-lenh,http-tran
+android	giuRieng	pypi:airtest@1.4.3	airtest-1.4.3_airtest_core_android_static_apks_Yosemite.apk	f888b95773d505c1640493d0482ec3d9e5a87b8c3796ba63a2a65b7a87f108e1	24617591	go-loi,mo-ngoai,quyen-nang,dieu-khien,ssl-bo,chay-lenh,nap-ma,web-cau,http-tran
+android	giuRieng	pypi:pocoui@1.0.94	pocoui-1.0.94_poco_drivers_android_lib_pocoservice-debug.apk	ed96af302a803ed8f7696fa5c1267c7b1c7a3a5d4b1ddd457eeb76e0d19b70d9	12332580	go-loi,mo-ngoai,quyen-nang,dieu-khien,chay-lenh
+android	hieuChinh	maven:com.actionbarsherlock:sample-demos@4.1.0	sample-demos-4.1.0-aligned.apk	c3bfe116f025f78c0c05ed15ecf59dacec6ab82baa2f8663748662fb80ad7ac4	638092	mo-ngoai,http-tran
+android	hieuChinh	maven:com.actionbarsherlock:sample-fragments@4.1.0	sample-fragments-4.1.0-aligned.apk	d17f13456586667281ff506e0fc2333b9c916efa1383ace500080fdb2fd837b0	619718	mo-ngoai,quyen-nang,http-tran
+android	hieuChinh	maven:com.actionbarsherlock:sample-known-bugs@4.1.0	sample-known-bugs-4.1.0-aligned.apk	dcca8779982b367f06d707ec737a13db2eb3a34b2af147456770d8b3e1574901	535672	mo-ngoai,http-tran
+android	hieuChinh	maven:com.actionbarsherlock:sample-roboguice@4.1.0	sample-roboguice-4.1.0-aligned.apk	eb6ceb983351c2ca696f79ca240f0856eafb5f5df9a790f3f5f16ec8c8e9dd6e	721611	http-tran
+android	hieuChinh	maven:com.actionbarsherlock:sample-styled@4.1.0	sample-styled-4.1.0-aligned.apk	b6072214292e979997b2a5e14de60657cf279e37fec266b876aa98c332cd42d9	609350	http-tran
+android	hieuChinh	maven:com.criteo.publisher:criteo-publisher-sdk-test-app@7.1.0-20240926.1418	criteo-publisher-sdk-test-app-7.1.0-20240926.1418-debug.apk	857b4de01698293599ef482931da6704837a365bbf12656566a12ee92f2f8ee5	18093217	go-loi,nap-ma,web-cau,bi-mat,chay-lenh,tep-an,http-tran
+android	hieuChinh	maven:com.github.devnied.emvnfccard:sample@2.1.1	sample-2.1.1-aligned.apk	7774eb376eb27803640ad3762d04fb2f3cdd4d897ac09f406601b0975f4fdcdd	1544241	http-tran
+android	hieuChinh	maven:com.github.epabst.scala-android-crud:sample-app@0.3-alpha6	sample-app-0.3-alpha6-signed-aligned.apk	73e333efc4eb326624b8ebcd83c4c86bf9fa3b219bf6f8033a80ac228577acdb	423204	http-tran
+android	hieuChinh	maven:com.iodesystems.android:demo@1.0.6	demo-1.0.6-unsigned.apk	347ca5306cf29f04d4bb87ea8d5494b94b8210766ecb8d845a942e7572771699	74190	go-loi,http-tran
+android	hieuChinh	maven:com.nineoldandroids:sample@2.2.0	sample-2.2.0-aligned.apk	49451c53a6eacd867d198a1d679790d9284f5ac88eecd1e9c169c0020f534871	84496	mo-ngoai,http-tran,go-loi
+android	hieuChinh	maven:com.peterlavalle.libgdx:demos.invaders.android@1.3.3	demos.invaders.android-1.3.3-aligned.apk	a57a5b3424a650272070cd3b7cd5953511884f62693e7f37cc8593e09c82bfd1	5393200	http-tran,chu-ky-hong,go-loi
+android	hieuChinh	maven:fr.norsys.asoape.it:test-application@1.1	test-application-1.1-aligned.apk	0b0668a5772d13efc4bc14e986a209d769bfcd5e0a1d8de02869f44bcd8bcba6	26197	http-tran,go-loi
+android	hieuChinh	maven:it.tidalwave.bluebill.android:bluebill-mobile-android-test-functional@0.15.RC1	bluebill-mobile-android-test-functional-0.15.RC1-aligned.apk	1bf2f32e3c9705e8301323cc61aec78e65c44d947097dddd212f1268fa07962d	825461	chay-lenh,http-tran
+android	hieuChinh	maven:it.tidalwave.bluebill.android:bluebill-mobile-android-test-integration@0.15.RC1	bluebill-mobile-android-test-integration-0.15.RC1-aligned.apk	f464d44e7b9739a9ccc5e4775486dd17467f8a476e4eed4cf39192aff1739ec3	799949	chay-lenh,http-tran
+android	hieuChinh	maven:it.tidalwave.bluebill.android:bluebill-mobile-android@0.15.RC1	bluebill-mobile-android-0.15.RC1-aligned.apk	a17ac8b1139c6363a1191a76a807bd08ebcbcd06a585655f19f112babd3a0118	5038702	mo-ngoai,chay-lenh,http-tran
+android	hieuChinh	maven:it.tidalwave.bluebill:bluebill-mobile-android-test-functional@1.0-ALPHA-4	bluebill-mobile-android-test-functional-1.0-ALPHA-4-aligned.apk	5a394ac6ea494897026aaa220b7dda898ab35a35358955cdb619bf8e812227b8	953829	chay-lenh,http-tran
+android	hieuChinh	maven:it.tidalwave.bluebill:bluebill-mobile-android-test-integration@1.0-ALPHA-4	bluebill-mobile-android-test-integration-1.0-ALPHA-4-aligned.apk	85279ccf97de9fc41a06c7674fe2855738cea81101aea67469eb758127d0f4b5	920275	chay-lenh,http-tran
+android	hieuChinh	maven:it.tidalwave.bluebill:bluebill-mobile-android@1.0-ALPHA-4	bluebill-mobile-android-1.0-ALPHA-4-aligned.apk	b3cf812b1f0b106051b9231cb2757c03fc905feedeb419e968e6684a74e056a0	17634019	mo-ngoai,chay-lenh,http-tran
+android	hieuChinh	maven:nz.co.senanque:madura-pizza-order-mobile@1.0.7	madura-pizza-order-mobile-1.0.7-android.apk	8ee37d79a05a89f7e4a1b3a9f0f5e01717b010d885b77704a364871ccc3118a9	570963	go-loi,mo-ngoai,web-cau,http-tran
+android	hieuChinh	maven:org.beigesoft:beige-accandr@1.1	beige-accandr-1.1-aligned.apk	4ee5f8c9508a6601cdcb35ac31a57e75e9bcb0da8efb908ebd06f8d869b0d20a	6015159	mo-ngoai,ssl-bo
+android	hieuChinh	maven:org.beigesoft:beige-uml-android@2.1.11	beige-uml-android-2.1.11-aligned.apk	464589732b92f727191e3df17b7cda4b6b09d36280fc7d8895ee7d9d979e4e6b	520663	http-tran
+android	hieuChinh	maven:org.beigesoft:beigesoft-accountingoio-android@1.1.8	beigesoft-accountingoio-android-1.1.8-aligned.apk	baf441f99f66fcc0a3e7855ca5dbe8d834ae3c9e21cc71535596d7dd889c00c9	6512769	ssl-bo,http-tran
+android	hieuChinh	maven:org.holoeverywhere:demo@1.6.8	demo-1.6.8-aligned.apk	612fe4eb059f3fa0528fe61237ce4e0ed57f0946e9a6d3d57bf42298b569c61c	3866475	go-loi,http-tran
+android	hieuChinh	maven:org.osmdroid:GoogleWrapperSample@6.0.1	GoogleWrapperSample-6.0.1-debug.apk	b03ef929fe83aa20d45fcf429af8660b2c5266e0d2565d2e5f92a3e885edf172	4188226	go-loi,mo-ngoai,nap-ma,web-cau,http-tran
+android	hieuChinh	maven:org.osmdroid:OpenStreetMapViewer@6.1.11	OpenStreetMapViewer-6.1.11-debug.apk	1feb8c10b39ea872cb5e991fdddfefed8c70b28d35eb51d8c1b6767287719e09	8062600	go-loi,mo-ngoai,ssl-bo,chay-lenh,http-tran
+android	hieuChinh	maven:org.osmdroid:osmdroid-forge-app@5.6.2	osmdroid-forge-app-5.6.2-debug.apk	2261933f656522e425fd59a0bfcf8beec3fdf8f3732cba2fca112c8135c2881f	1903195	go-loi,ssl-bo,chay-lenh,http-tran
+android	hieuChinh	maven:org.osmdroid:osmdroid-simple-map@6.1.11	osmdroid-simple-map-6.1.11-debug.apk	a6a6a57b64f6a819c1efac743bbd4b44800f5cfa71cc24fb8f574033377a0e54	2049251	go-loi
+android	hieuChinh	maven:org.solovyev.android:android-app@2.1.0	android-app-2.1.0-signed.apk	c25bf786077ba5d91197c6fb115174e3f94cda7b4de7f8d489ff8e7d5c721385	3079217	mo-ngoai,quyen-nang,ssl-bo,nap-ma,chay-lenh,http-tran
+android	hieuChinh	maven:org.solovyev.android:android-common-samples@1.1.0	android-common-samples-1.1.0-aligned.apk	bc2ced84c0279eef33018c6d0c1ce40c2a32bc900482eeb4205e183d9ec8ede1	1959316	go-loi,http-tran
+android	hieuChinh	maven:org.solovyev.android:calculatorpp-android-app@2.0.6	calculatorpp-android-app-2.0.6-aligned.apk	3d2ba55b9bab23a6f2f21688b73b962a00941a2948f7e843fc4ec562cbc9e978	2636775	mo-ngoai,quyen-nang,ssl-bo,chay-lenh,nap-ma,http-tran
+android	hieuChinh	maven:org.solovyev.android:calculatorpp-app@2.2.7	calculatorpp-app-2.2.7-signed.apk	783fcde79d34f70ee77b23dc47c12659d2297252ed433943db6a9edce320bb81	3794911	mo-ngoai,quyen-nang,nap-ma,web-cau,http-tran
+android	hieuChinh	maven:org.solovyev.android:calculatorpp@1.5.2-b	calculatorpp-1.5.2-b-aligned.apk	ba606c8834a059a5945748e7949bf0003201bf0a19dda46a05780dc96925edeb	2011456	mo-ngoai,quyen-nang,ssl-bo,chay-lenh,http-tran
+android	hieuChinh	maven:org.solovyev.android:checkout-app@1.2.5	checkout-app-1.2.5-signed.apk	4ae4c061d3caa4d463fef7b3cde6cb4514b28e35f59bf2ee38d91af89b47fc2f	983820	
+android	hieuChinh	maven:org.solovyev.android:checkout-app@1.3.2	checkout-app-1.3.2-signed.aab	77f86a1eef596ac3983aa9f7a15844953f7cf5f64f713cca2369c22621b73877	1341917	
+android	hieuChinh	maven:org.solovyev.android:dungeons_redux@1.0.1	dungeons_redux-1.0.1-aligned.apk	36021fa5e6abbd66229d6d95af206d880db547d61d5757ef52b3aab3d932431e	108885	go-loi,mo-ngoai,http-tran
+android	hieuChinh	npm:android-apidemos@5.0.0	package_apks_ApiDemos-debug.apk	5e59f42af4e89200fe33eb82a7c2a2a9224947a8aeb9af6e21b77d40827f7cbc	6419064	go-loi,mo-ngoai,quyen-nang,gui-sms,tep-an
+android	hieuChinh	npm:appium-android-ime@2.0.0	package_bin_UnicodeIME-debug.apk	ea4480f3d619196f0031cc99dc2b82828f1ce668014b864012536e315fedbc10	36795	go-loi,http-tran
+android	hieuChinh	npm:appium-uiautomator2-driver@10.13.0	package_node_modules_appium-uiautomator2-server_apks_appium-uiautomator2-server-debug-androidTest.apk	af976eb0130e1f2ff894954ee800b747cf66d0bdf705f6e6b5d16c0ef0ca382c	41535	go-loi
+android	hieuChinh	npm:appium-uiautomator2-driver@10.13.0	package_node_modules_appium-uiautomator2-server_apks_appium-uiautomator2-server-v11.10.2.apk	7832af8186b1bc549ddd15ac05129e0eaea3cb625cf8858ec18fbea69a413f70	5028437	go-loi,mo-ngoai,dieu-khien,chay-lenh,bi-mat,tep-an
+android	hieuChinh	npm:appium-uiautomator2-driver@10.13.0	package_node_modules_io.appium.settings_apks_settings_apk-debug.apk	c0abfde5e19ad848a52717cb9fbabbcac6dc69cadd8a2e7cebb3680c9354545b	3132625	go-loi,mo-ngoai,quyen-nang,nap-ma
+android	hieuChinh	npm:appium-uiautomator2-server@11.10.2	package_apks_appium-uiautomator2-server-debug-androidTest.apk	af976eb0130e1f2ff894954ee800b747cf66d0bdf705f6e6b5d16c0ef0ca382c	41535	go-loi
+android	hieuChinh	npm:appium-uiautomator2-server@11.10.2	package_apks_appium-uiautomator2-server-v11.10.2.apk	7832af8186b1bc549ddd15ac05129e0eaea3cb625cf8858ec18fbea69a413f70	5028437	go-loi,mo-ngoai,dieu-khien,chay-lenh,bi-mat,tep-an
+android	hieuChinh	npm:io.appium.settings@9.2.33	package_apks_settings_apk-debug.apk	c0abfde5e19ad848a52717cb9fbabbcac6dc69cadd8a2e7cebb3680c9354545b	3132625	go-loi,mo-ngoai,quyen-nang,nap-ma
+android	hieuChinh	npm:stf@3.4.1	package_vendor_STFService_STFService.apk	2487d842d2a6beaecefc8c9199717e4402ec5a87613d475010fc4d46fd5be1dd	1578504	mo-ngoai,chay-lenh,http-tran
+android	hieuChinh	npm:uiautomator-server@2.8.0	package_libs_UnicodeIME-debug.apk	ea4480f3d619196f0031cc99dc2b82828f1ce668014b864012536e315fedbc10	36795	go-loi,http-tran
+android	hieuChinh	npm:uiautomator-server@2.8.0	package_libs_app-uiautomator-test.apk	48ebfdadf128acc005fd014bce419907d27f2694de71367e4b1927bc878d4747	987776	go-loi,chay-lenh,dieu-khien,http-tran
+android	hieuChinh	npm:uiautomator-server@2.8.0	package_libs_app-uiautomator.apk	11b4a7c7c9d4f12d91330f66b7be5639314973480ea679144d6d4cfda3ce6984	1734284	go-loi,mo-ngoai,http-tran
+android	hieuChinh	pypi:uiautomator2@3.15.4	uiautomator2_assets_u2.apk	a3db9f77dd8dbcf05aef1bda597e8efd0db7ed8972ec58f646f8b185d5966e71	3725302	go-loi,chay-lenh,dieu-khien
+android	hieuChinh	pypi:uiautomator@1.0.2	uiautomator_libs_app-uiautomator-androidx.apk	8396483903c1c514ff68ed86007e4faf217aae2a7111ef897745cbeb64febe7b	1799569	mo-ngoai
+android	hieuChinh	pypi:uiautomator@1.0.2	uiautomator_libs_app-uiautomator-test-androidx.apk	f80cc52b67c559e99fd77198f6d1de688ae7dd39f7f341d797ce7cbd3a1e13d5	1359198	go-loi,mo-ngoai,dieu-khien
+android	hieuChinh	pypi:uiautomator@1.0.2	uiautomator_libs_app-uiautomator-test.apk	c449bb6f83795626b6ee763e7ee9ec342310694c3cb1cdf12dc886404a406fb2	983765	go-loi,chay-lenh,dieu-khien,http-tran
+android	hieuChinh	pypi:uiautomator@1.0.2	uiautomator_libs_app-uiautomator.apk	b46792bbea1dbf368b05a2b57535b62a3b19343ef56bdf581bfc30e56b1fd9a9	1596536	go-loi,mo-ngoai,http-tran
+windows	giuRieng	maven:com.darkspar:tenon-cli@0.1.1	tenon-cli-0.1.1-windows-x86_64.exe	4373424b2c4c584c7491ca218dfcd2306ce4ea3083477b02245d19b040d46439	3804672	
+windows	giuRieng	maven:com.engine:protoc-gen-markdown-jekyll@1.0.1	protoc-gen-markdown-jekyll-1.0.1-windows-x86_64.exe	cdac363b75bf64c0371350333e1c67ddd576677e016ad28b2fb5fc700d5218c5	52383744	
+windows	giuRieng	maven:com.engine:protoc-gen-markdown@1.0.1	protoc-gen-markdown-1.0.1-windows-x86_64.exe	567ec611ab4d66e49c8e5d6a0b77d00b0f83c61d885d5967f756f63afb9af174	52121600	
+windows	giuRieng	maven:com.gitee.kamismile:stone-compiler@1.9.0	stone-compiler-1.9.0-windows-x86_64.exe	0fc7f105e08046fde8488a0955e8daa3935816d2061baf5c223b76b5661ca876	2515676	
+windows	giuRieng	maven:com.github.bilderherunterlader:supertomcatupdater@1.0.3	supertomcatupdater-1.0.3-windows-exe.exe	4e234015f5ddb908ceea5046c4fefb05ec1570b8a40761c67d2bd79fdd8f36b8	160768	
+windows	giuRieng	maven:com.github.os72:protoc@3.7.0	protoc-3.7.0-windows-x86_64.exe	f57aadaff8975dd1f038ffef6aef3245d41d910b4267d6b78c378695074e8f70	2649088	
+windows	giuRieng	maven:com.google.protobuf:protoc-gen-javalite@3.0.0	protoc-gen-javalite-3.0.0-windows-x86_64.exe	016f88f05ed2874fd18597800489e4c8a1bf3c2bfda7db413d9f09f182d22beb	2787840	
+windows	giuRieng	maven:com.google.protobuf:protoc@21.0-rc-1	protoc-21.0-rc-1-windows-x86_64.exe	e9d38058c038ccc742ac5a07eddef583a2ded87b6e9126010e631df179b476ec	5936248	duoi-la
+windows	giuRieng	maven:com.indoorvivants:bindgen_native0.5_3@0.4.5	bindgen_native0.5_3-0.4.5-x86_64-windows.exe	c33d088867f36705c9d6846c160a61e4b4dff3056e8cc57cfb2d9a3d4b2795b3	20376064	
+windows	giuRieng	maven:com.jauntsdn.rsocket:rsocket-rpc-futures-compiler@1.6.0	rsocket-rpc-futures-compiler-1.6.0-windows-x86_64.exe	41b7d62669ffc6da8ba9a12243e2fcd23e27c8057807941df22ed23769008466	1054720	
+windows	giuRieng	maven:com.jauntsdn.rsocket:rsocket-rpc-grpc-compiler@1.6.0	rsocket-rpc-grpc-compiler-1.6.0-windows-x86_64.exe	26729193d05e40d11394003df68b9d8bcd7b8952abc9f8fd81744ef77afdfb3c	1067008	
+windows	giuRieng	maven:dev.openjavaformat:open-java-format-native@21.2.0	open-java-format-native-21.2.0-nativeImage-windows_x86-64.exe	fa65bde0ba93a7ceb1689b4ca538318311ce00ddb28bc13132d696ceeb702b54	84115456	
+windows	giuRieng	maven:io.envoyproxy.protoc-gen-validate:protoc-gen-validate@0.6.13	protoc-gen-validate-0.6.13-windows-x86_64.exe	6d9e740b46624b4b3f755603dbea4549ff29a440126595fd8b98810096f07d34	10167808	
+windows	giuRieng	maven:io.github.jinganix.webpb:webpb-protoc-java@0.0.47	webpb-protoc-java-0.0.47-windows-x86_64.exe	a87fdd2424f3d40e9ea2a292184bfdf4f918b7c10f3ca4ad3953e00880c35f35	6938112	
+windows	giuRieng	maven:io.github.jinganix.webpb:webpb-protoc-ts@0.0.47	webpb-protoc-ts-0.0.47-windows-x86_64.exe	a721d37890f6a65fd36ddb8244a950427c8177a629c41761d5ac3706f5674fe6	7062016	
+windows	giuRieng	maven:io.github.jubasse:seampact-compiler@1.1.0	seampact-compiler-1.1.0-windows-x86_64.exe	799ae0c88e2b22654880e22a154fd314d2be14a48eb0acdc54ebb41406b94cc1	96030720	
+windows	giuRieng	maven:io.github.kotpb:kotpb-grpc-codegen@0.4.0	kotpb-grpc-codegen-0.4.0-windows-x86_64.exe	5826f8ef7f68d0c2edddc4848a3a6d2a0ed097587b883b514bd6f03ceb426302	14098432	
+windows	giuRieng	maven:io.github.ngyewch:protoc-gen-twirp-java@0.1.1	protoc-gen-twirp-java-0.1.1-windows-x86_64.exe	a8a4194d9351b6e7f8833884393547552693e02f974757ee9fc8f29adec9ab54	10117120	
+windows	giuRieng	maven:io.github.pseudomuto:protoc-gen-doc@1.5.1	protoc-gen-doc-1.5.1-windows-aarch_64.exe	a3fc4548359abb77873b8ef4a23aaceb1ec0590c2c042f571eb3b5696c22f970	8139264	
+windows	giuRieng	maven:io.github.thunkware:protoc-gen-jersey@0.3.7	protoc-gen-jersey-0.3.7-windows-x86_64.exe	1dda47644e006c7cf0775f3c9d352711032fba652405e50f8c0b570d56d45a34	11568742	duoi-la
+windows	giuRieng	maven:io.github.yoheimuta:protoc-gen-protolint@0.60.0	protoc-gen-protolint-0.60.0-windows-aarch_64.exe	af4bd614c9baee8840b919cfa31161739f5b392e36a2243f2af3e5a9528f7385	14330880	
+windows	giuRieng	maven:io.rouz:grpc-kotlin-gen@0.1.4	grpc-kotlin-gen-0.1.4-windows-x86_64.exe	21f814fde5ec20a295c8e375132c1c632fc851d1ba53f78a94e948e4b67c84af	8900046	duoi-la
+windows	giuRieng	maven:org.apache.dubbo:dubbo-compiler@3.3.8	dubbo-compiler-3.3.8-windows-x86_64.exe	e510d03bf3b1c865d3302ee49f3c4d6fecba0478b5fc0552b9af32661d80e263	2532591	
+windows	giuRieng	maven:org.grpcmock:protoc-gen-java-optional@1.10.0	protoc-gen-java-optional-1.10.0-windows-x86_64.exe	15f2a152e6f8c5e6e138ddac459bef7380c3631d09f99febae7e1d8bc3378954	7906761	duoi-la
+windows	giuRieng	maven:org.mavai:mavai@0.26.0	mavai-0.26.0-windows-x86_64.exe	dae91bc740d29478249c27a2623320b58a2b5eb0a22e11269a6f23777bf00c47	3403264	
+windows	giuRieng	npm:7z-bin@26.6.1	package_bin_win_arm64_7z.dll	61812c2d4ab562c23d1ab0f39d8e591fe5bbf3bf80318652f5bc3e4e9e0c6611	1752576	
+windows	giuRieng	npm:7z-bin@26.6.1	package_bin_win_arm64_7z.exe	07cf11646461bcd50b81ed015db18af55d9f434126a08f30b8d92c3efaaa744e	564224	
+windows	giuRieng	npm:7z-bin@26.6.1	package_bin_win_arm_7z.dll	7572966d5ca727f6629df0532f5d81f0db76de1169b42a846b66dd858a821e5d	1458176	
+windows	giuRieng	npm:7z-bin@26.6.1	package_bin_win_arm_7z.exe	090af0b7ce59324b95770b7641c6f1b016d57b645470e00650a0e745a7f068d8	450560	
+windows	giuRieng	npm:7z-bin@26.6.1	package_bin_win_ia32_7z.dll	af55cda37bb7c02b9dbc91786e33d2a86095ce83878fe79a820ea9e22ab1e5b1	1312256	
+windows	giuRieng	npm:7z-bin@26.6.1	package_bin_win_ia32_7z.exe	decacebbb5855e69f70874836c69c90a4f589ea7b13772b90c90bd3c61da0edf	355840	
+windows	giuRieng	npm:7z-bin@26.6.1	package_bin_win_x64_7z.dll	500db9eb17f3c21b729ba41dd02ecfe1823da05028c7e4ba129084cc74cc364e	1897984	
+windows	giuRieng	npm:7z-bin@26.6.1	package_bin_win_x64_7z.exe	dc0493429fe28136fcb177a0e77c9875cbb3b0bff5f2f8eeba4df302e98cef76	574464	
+windows	giuRieng	npm:@dprint/win32-x64@0.67.2	package_dprint.exe	74222fc02e0ff384e53835394ef18b2605c650cb32b2ca492602a04a41f7237d	36086272	
+windows	giuRieng	npm:@ffprobe-installer/win32-x64@5.1.0	package_ffprobe.exe	f28c4751e7367205267025aaf0fcfc921e34d9b7edaa46bd9c8abaf367fc9051	80995328	nghe-phim
+windows	giuRieng	npm:@img/sharp-win32-x64@0.35.6	package_lib_libvips-42.dll	7179d5a0821f8633a47c1077b1a4609c0e6607d3bd98621b386c9742560a882c	19243008	
+windows	giuRieng	npm:@img/sharp-win32-x64@0.35.6	package_lib_libvips-cpp-8.18.8.dll	cee26e8889f15c8ec75f5ada6d776de01e08fe1c534104a281d8d773b7aaeea5	333824	
+windows	giuRieng	npm:@img/sharp-win32-x64@0.35.6	package_lib_sharp-win32-x64-0.35.6.node	3933d113bc5653963df1243ee35ee7ee35ec88fbcb6d9e59e8c2e84bd09246a9	443904	
+windows	giuRieng	npm:@node-rs/argon2-win32-x64-msvc@2.2.2	package_argon2.win32-x64-msvc.node	c43009ddbaa869f7d7ad21ea2d1bd0f4dd5daaee9f8393284593ad57a53ec11c	609280	
+windows	giuRieng	npm:@nut-tree-fork/libnut-win32@2.7.5	package_build_Release_api-ms-win-crt-heap-l1-1-0.dll	a57d8275c34c1094f6a4535e23c7bee4759532e08776ff84c5fe487c0f925eb4	19768	
+windows	giuRieng	npm:@nut-tree-fork/libnut-win32@2.7.5	package_build_Release_api-ms-win-crt-runtime-l1-1-0.dll	6e794d0fad29cc5bdd5d0511fd923d3434ed122cff0ed697903900c93c807582	22464	
+windows	giuRieng	npm:@nut-tree-fork/libnut-win32@2.7.5	package_build_Release_api-ms-win-crt-string-l1-1-0.dll	63de06332e8ff15a5bff699e70ed2537a9d273ba62463fa16265d261f3c5bb31	24888	
+windows	giuRieng	npm:@nut-tree-fork/libnut-win32@2.7.5	package_build_Release_libnut.node	a731d857d99a34a0e0cb180480296cd99bccd466d3781c89deaaca38a6e59d02	174592	
+windows	giuRieng	npm:@nut-tree-fork/libnut-win32@2.7.5	package_build_Release_msvcp140.dll	517cd3aac2177a357cca6032f07ad7360ee8ca212a02dd6e1301bf6cfade2094	633152	
+windows	giuRieng	npm:@nut-tree-fork/libnut-win32@2.7.5	package_build_Release_vcruntime140.dll	d89c7b863fc1ac3a179d45d5fe1b9fd35fb6fbd45171ca68d0d68ab1c1ad04fb	87888	
+windows	giuRieng	npm:@nut-tree-fork/libnut-win32@2.7.5	package_build_Release_vcruntime140_1.dll	1758085a61527b427c4380f0c976d29a8bee889f2ac480c356a3f166433bf70e	38304	
+windows	giuRieng	npm:@parcel/watcher-win32-x64@2.6.0	package_watcher.node	6c26cff1cc989bde1cdb40f49463c6a1612e528ca0cc11ac1594541a1204f4f2	530944	
+windows	giuRieng	npm:@paymoapp/electron-shutdown-handler@1.2.0	package_prebuilds_win32-arm64__paymoapp_electron-shutdown-handler.node	c35ae8c0b3e434cf877d10183c57ec1e7670bd10238fb81bd6513fa8adb77db9	125952	
+windows	giuRieng	npm:@paymoapp/electron-shutdown-handler@1.2.0	package_prebuilds_win32-x64__paymoapp_electron-shutdown-handler.node	45802914abf1d8cf55403a7d8ca49bdccd6fc3408bc28efb74b633c180e852f1	128000	
+windows	giuRieng	npm:@sentry/cli-win32-x64@3.8.4	package_bin_sentry-cli.exe	62b1b0a551cdc2d44f02f51c29811e6e00e38978b862a6e050cf3a025fddee73	13759488	
+windows	giuRieng	npm:@serialport/bindings-cpp@13.0.1	package_prebuilds_win32-arm64__serialport_bindings-cpp.armv8.node	c0f7e249267af66b107b31d898775ab78c0af1d73b226ffa24d56df81b7f4af1	237568	
+windows	giuRieng	npm:@serialport/bindings-cpp@13.0.1	package_prebuilds_win32-ia32__serialport_bindings-cpp.node	889b3f6d10843048cce3c2be1982ab8b83d1ddcef1ae1619c085d6d88efb53c0	184832	
+windows	giuRieng	npm:@serialport/bindings-cpp@13.0.1	package_prebuilds_win32-x64__serialport_bindings-cpp.node	bf21f02d220a17ae58bd240e79dbbb9b745c3bc3974f9590fde3e348d81364b4	233472	
+windows	giuRieng	npm:@typescript/native-preview-win32-x64@7.0.0-dev.20260707.2	package_lib_tsgo.exe	64512f8e78e9f33c7406a13b0fd0c0070b1119b7776d8c56796e9ded3f95cefc	24520504	
+windows	giuRieng	npm:classic-level@3.0.0	package_prebuilds_win32-ia32_classic-level.node	f18a79fd5fa7ca38047385f617949bffafce0f0a523f7381744ec9446a226f13	473600	
+windows	giuRieng	npm:classic-level@3.0.0	package_prebuilds_win32-x64_classic-level.node	3537a4724d84912b85ff873d0e4f2665580ba7bc917d4f19aa2ed164a76ea7cf	541696	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_arm64_20_edge_coreclr.node	3751437821829b68ffa0fc488391d21003fa1e42a296cb664c3178bae1234091	295424	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_arm64_22_edge_coreclr.node	2f54ffa1f38b4517fef3993ad578731d466d12245f4d44f9a825bfcce345e871	301056	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_arm64_24_edge_coreclr.node	59d25ace128c5af9c02421e66802befc2fa9c3740aebfc7d88a4972e4cb4410b	301568	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_arm64_26_edge_coreclr.node	1aa4b7ddda22ff071eb5788f038e4bd27f6035b908121f65ddd3ebcd81ca6d03	304640	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_arm64_26_edge_nativeclr.node	36d215c2da04425a1a557b1f6ab8bb7a530599b3e676b3eef0f5a8b15ae67767	112128	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_arm64_27_edge_coreclr.node	8e8f8c8d3daadc0b344a1a0e502633d84b6ff002e7eb1b689c9bd51bf6d8dbaa	331264	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_arm64_27_edge_nativeclr.node	af487c681de88e17e56f0dec7c5026b047d8de31176e48c97867612632a23bc1	113152	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_arm64_concrt140.dll	0d999350df074ddb4f5b376d86b7cd1ae278a41a1269c5c8c2c114c90c2c1c96	258128	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_arm64_msvcp140.dll	c8e7456f4ac9aa65ef3ad61a6daf30efec9737344d173b2d6d2c16e752052a55	449616	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_arm64_vccorlib140.dll	9c3c6b030104d3fc3033220bcdcb9769e232f61958e927b367e0eeaa492c730a	286312	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_ia32_20_edge_coreclr.node	dc2d94005d97ff9bdae7847a79dc758cd8c163e1cd5278b814dfa32932263ca4	269824	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_ia32_22_edge_coreclr.node	d5ed8854da0647199296a71c5c745d98be5e3129a028ba1db85e0db5c16da58a	275456	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_ia32_concrt140.dll	f3093cb216bf8ecc8d869e46d8cda3aaca28a326cb865ccbef329e1b13abc834	244032	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_ia32_msvcp140.dll	9c1dc36d319382e1501cdeaae36bad5b820ea84393ef6149e377d2fb2fc361a5	440120	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_ia32_vccorlib140.dll	f3bcc4a3ae6cd03e08ec48411b6927a0a163af6f92384279c1dd7afcb7f52293	267592	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_x64_20_edge_coreclr.node	01aad019a0bb2718bef25afe12b624b2010fbc523a56eeab2d0dc973327aa56f	304640	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_x64_22_edge_coreclr.node	9a218dee4a641953fa08cb7dfd3eabdfd92073664b612a08be2f35a278846218	309760	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_x64_24_edge_coreclr.node	f5ac03b6a957f45f3ed36c4bc9289d8a7a95d0c01a98d88c42dfc0fc32a61ffb	310272	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_x64_26_edge_coreclr.node	a11e4f91b4f80e800003cd51a78f59d7447d98154ee1f55c6cfd524a4df26645	295424	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_x64_26_edge_nativeclr.node	7fc5dd572d4765fb4b455634bb997ef72ef74e95f1350ca2d5327e40ca0f14cb	114688	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_x64_27_edge_coreclr.node	6255b87638326fbbb064d7bba5687f635635b94b9b621244d5af98fe2a05502b	296448	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_x64_27_edge_nativeclr.node	694e3776c2d07b7401ee4bd8f912d15855e20a027a02c9bcad91054adb86b37b	115200	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_x64_concrt140.dll	511aba3d00b9925e7bc64e2132d77a76c1fd9e9d200ec0ef864b7a0f00c68995	333632	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_x64_msvcp140.dll	517cd3aac2177a357cca6032f07ad7360ee8ca212a02dd6e1301bf6cfade2094	633152	
+windows	giuRieng	npm:edge-js@27.0.1	package_lib_native_win32_x64_vccorlib140.dll	8a442077df17ac412be9072a91e4b2b39a69f1aed189034d34fdd79956d3d6b6	395592	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_7z-arm64.dll	c167dbedd388718c70c921eeeac825492733f76107190dc1ba17801c79da879e	1586176	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_7z-arm64.exe	65d0dcc70753ff3efd4631ac784d35ea5c22df7bd6fe2265a04382a7043d1512	487936	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_7z-x64.dll	9ed007aa82e440ceb39a6e105bb1d602a9bc59a4946267ba8de2f220aa15bc06	1609216	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_7z-x64.exe	c7245e21a7553d9e52d434002a401c77a7ca7d0f245f2311b0ddf16f8f946c6f	446976	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_Microsoft.Deployment.Resources.dll	71d85bb2863f61ca11625e8bee171114047d3f3e95792309e2040f3e139baae3	45056	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_Microsoft.Deployment.WindowsInstaller.dll	ca420fef4909c10e2e95c8c899fa7d009892dddf0b2424870236f1d0676e9165	176128	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_Setup.exe	1e47eb606dad4c5c1568cfb8f4e970e1051ba5806aedb1ff3256284a8280d83b	223232	tai-chay,tu-chay
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_Squirrel-Mono.exe	81591699f7f156dc15f4e188fd132e01369352043511e758513dba59b19ac920	1856000	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_Squirrel.exe	76359cd4b0349a83337b941332ad042c90351c2bb0a4628307740324c97984cc	1899520	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_StubExecutable.exe	d823e6d954f7e445fbbb5c04e40a39cf248a3621f9eccbafdf3f0f1e7acb11dd	288768	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_SyncReleases.exe	c2a2c78e0912a6576517fc69ffd32793134f1a5b2b066279de3757c76c501548	1892864	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_WixNetFxExtension.dll	2edb4170c88c87547b8fb9bbce09e1ea202595331a06bedc3164326b3a84cdcb	352256	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_WriteZipToSetup.exe	9278fe28ac434fde0be3a10788dc13ad92a28940ed70a52f86d9d69435599349	112128	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_candle.exe	310584b7170f81e7c21733628e5d46f28f6a9b900f94368f1b943d6e4bbd3253	28672	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_light.exe	6b441eb98b2771d6cb51de7d3e1b2eaf8c6cd045b4ef7bb1a26f297295d96100	32768	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_nuget.exe	61704f7dbe233980992f2a00ef9baacf64a8b157d688a4a4be6b7a2eaea02828	1664000	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_rcedit.exe	e2df7b664db830f159d0dc6b3da8a95442cca175b9577f2d19952646d37ac32f	152576	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_signtool.exe	92a0afe94ccebcd877c3c7b05e80e8ad748f2c64959c431b88e7a7a1e5ce115f	237392	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_wconsole.dll	490e29aa66c82487f79412df651c9e2a34d764fdf0b00b76944b63e9e6b780e3	20480	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_winterop.dll	9dfae44e99488add680ae6f7801283d45898baf48a7486c2a1adf8c105f6941d	115712	
+windows	giuRieng	npm:electron-winstaller@5.4.4	package_vendor_wix.dll	4b3cf980a840f3e36d98fef3b4d4c302313ac7e2ea3310f5d0d71722853975c7	1748992	
+windows	giuRieng	npm:innosetup-compiler@6.3.1	package_bin_Compil32.exe	795d14bf042d0cbc8406c14ec8f0607b5b6e1c7d474417a00daac663929459cf	3711920	nghe-phim
+windows	giuRieng	npm:innosetup-compiler@6.3.1	package_bin_ISCC.exe	3b22d36fc7e7c421d8caf780008ecdb42b14b3f0371b9bafe3cad64e6648d9cf	819120	
+windows	giuRieng	npm:innosetup-compiler@6.3.1	package_bin_ISCmplr.dll	4f0873ee2aca9c2a5fdad510e33ad97865315f713477d7d798a71755219bb5a6	1626032	
+windows	giuRieng	npm:innosetup-compiler@6.3.1	package_bin_ISCrypt.dll	2f6294f9aa09f59a574b5dcd33be54e16b39377984f3d5658cda44950fa0f8fc	2560	
+windows	giuRieng	npm:innosetup-compiler@6.3.1	package_bin_ISPP.dll	e2b4721ade7ed96df7b269a7dd3cc350f24db3335e58b13fc5652087ddc5e062	966064	
+windows	giuRieng	npm:innosetup-compiler@6.3.1	package_bin_isbunzip.dll	31d04c1e4bfdfa34704c142fa98f80c0a3076e4b312d6ada57c4be9d9c7dcf26	35616	
+windows	giuRieng	npm:innosetup-compiler@6.3.1	package_bin_isbzip.dll	8072e83385afc4a84006271a87a11fc0a22b149cbd77322669ca56c470d28ced	39200	
+windows	giuRieng	npm:innosetup-compiler@6.3.1	package_bin_islzma.dll	0b2e19e473a47e10578b05a2f3b43ad96603f3ee1e397c06a280c3b7458a76e2	90400	
+windows	giuRieng	npm:innosetup-compiler@6.3.1	package_bin_islzma32.exe	a5c78614504071581052605c5967a564839cf88923da8237204bdfc26a33ddf0	88352	
+windows	giuRieng	npm:innosetup-compiler@6.3.1	package_bin_islzma64.exe	1ab1c8ff112d4710738b9cc783ddf9f98219d6e0b16a9933fa0d8137a50aaaca	116000	
+windows	giuRieng	npm:innosetup-compiler@6.3.1	package_bin_isscint.dll	7d1c2cc3f4b6a1eee8eadffc7991df534566dfd5e0dad6e44f2409ff47030a95	290592	
+windows	giuRieng	npm:innosetup-compiler@6.3.1	package_bin_isunzlib.dll	8287d0e287a66ee78537c8d1d98e426562b95c50f569b92cea9ce36a9fa57e64	29472	
+windows	giuRieng	npm:innosetup-compiler@6.3.1	package_bin_iszlib.dll	14c0d4a2a41572384f8309cdf03de5c6e7ed46bef64cce70d989b2665eff1a47	34592	
+windows	giuRieng	npm:innosetup-compiler@6.3.1	package_bin_unins000.exe	41fb80d723c455da761f55ba0b71a0fc12eb12e7938baac9954293fe36202688	3128240	nghe-phim,tai-chay,tu-chay
+windows	giuRieng	npm:innosetup@6.4.1	package_bin_Compil32.exe	d7d9e5064d0d275c3858374f710535c1b602149ca9dd9c8370b8409c440dc487	4158880	nghe-phim
+windows	giuRieng	npm:innosetup@6.4.1	package_bin_ISCC.exe	3a34c0beaf8c9c66774c1c1286a504db403e97e1b2fba691b3ba865dbce7edb2	893856	
+windows	giuRieng	npm:innosetup@6.4.1	package_bin_ISCmplr.dll	c4dedf1b3cd7126f34fa0e131c7e41c3157548df9a1e7e997e793c836ebf0afd	1517472	
+windows	giuRieng	npm:innosetup@6.4.1	package_bin_ISPP.dll	f4de9a360ea1feee9afcf3d0e1270c1607872809fc6eb537cc72aeef9d2d6a02	976800	
+windows	giuRieng	npm:innosetup@6.4.1	package_bin_isbunzip.dll	31d04c1e4bfdfa34704c142fa98f80c0a3076e4b312d6ada57c4be9d9c7dcf26	35616	
+windows	giuRieng	npm:innosetup@6.4.1	package_bin_isbzip.dll	8072e83385afc4a84006271a87a11fc0a22b149cbd77322669ca56c470d28ced	39200	
+windows	giuRieng	npm:innosetup@6.4.1	package_bin_islzma.dll	68c4f34a93e8f993b7c5430f713d369f537d8ee9d58ac47ae770e2567cbe1be0	134576	
+windows	giuRieng	npm:innosetup@6.4.1	package_bin_islzma32.exe	c287f84adf2076d805d53a0cb8653b1155882314f8a3481a7642cc468afc4d0e	198064	
+windows	giuRieng	npm:innosetup@6.4.1	package_bin_islzma64.exe	56ecc392241bd81d9845c2ac9f91958e928d045117253849921e87f318fe56e1	229296	
+windows	giuRieng	npm:innosetup@6.4.1	package_bin_isscint.dll	d8bd0a043a056b24b0e617678992fec51db561c2d7db878e4939bc56555115c0	782256	
+windows	giuRieng	npm:innosetup@6.4.1	package_bin_isunzlib.dll	8287d0e287a66ee78537c8d1d98e426562b95c50f569b92cea9ce36a9fa57e64	29472	
+windows	giuRieng	npm:innosetup@6.4.1	package_bin_iszlib.dll	14c0d4a2a41572384f8309cdf03de5c6e7ed46bef64cce70d989b2665eff1a47	34592	
+windows	giuRieng	npm:naudiodon@2.3.6	package_portaudio_bin_portaudio_x64.dll	f03ab881d08a59e3b555386c0376efc876bbaef688424e2ec949744bffd0f0b4	194048	
+windows	giuRieng	npm:node-windows@1.0.0-beta.8	package_bin_sudowin_Sudowin.Common.dll	ab3f0d95abc0041c4413a52f42447d4a49f2f09b746b78c297449880206cb844	20480	
+windows	giuRieng	npm:node-windows@1.0.0-beta.8	package_bin_sudowin_sudo.exe	922754cfe2c6cfe1dceeaedb74fc00367e9613afd0ad8c9e42ec80a81d04d49b	20480	
+windows	giuRieng	npm:node-windows@1.0.0-beta.8	package_bin_winsw_winsw.exe	5859b114d96800a2b98ef9d19eaa573a786a422dad324547ef25be181389df01	59392	
+windows	giuRieng	npm:nuget@2.0.2	package_bin_nuget.exe	c12d583dd1b5447ac905a334262e02718f641fca3877d0b6117fe44674072a27	3957976	
+windows	giuRieng	npm:rcedit@5.0.2	package_bin_rcedit-x64.exe	3e7801db1a5edbec91b49a24a094aad776cb4515488ea5a4ca2289c400eade2a	1360384	
+windows	giuRieng	npm:rcedit@5.0.2	package_bin_rcedit.exe	38fb5e935d7cb58d7a98b4ed8f876c83f5db032bcd0329b0a4de4e4a1de876b6	985088	
+windows	giuRieng	npm:robotjs@0.9.1	package_prebuilds_win32-arm64_node.napi.node	85dfbe643debf6eddec1df6d61dab1d0b15df2dcc639f3da4da07efd7bb7ff69	294400	
+windows	giuRieng	npm:robotjs@0.9.1	package_prebuilds_win32-x64_node.napi.node	9b92d199d652d40c6a0193e0edcfaaab00e4e3a0a35732d11ccd948966271327	309760	
+windows	giuRieng	npm:trash@10.1.1	package_lib_windows-trash.exe	06f2f20edd22757be8667348050f3aa92b3cd23b05d9e21815dca83f453ceb78	28672	
+windows	giuRieng	npm:turbo-windows-64@2.8.17	turbo-windows-x64_bin_turbo.exe	8e3f916deb9eefc11eeeaef516c5b08b58da6534f4e4f5aec7e73f1ceaf76cd4	39977472	
+windows	giuRieng	npm:windows-shortcuts@0.1.6	package_lib_shortcut_Shortcut.exe	74cd07ef186d995ad75a0c2a153d1dd6f7b563987f5aa0fefef0a095708c02dd	57344	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6Core.dll	3b803976495efa3f9e53b95d1dbdeec78504d6a6c9136665f119f8c6f37602a2	10501944	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6Designer.dll	cfe7031bf5f16ee92068119f6e2d9b675b8bee68b7d0085330647718e9db2ede	5210424	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6Gui.dll	b78e2fd6e66abe4965cec8fe5d70b386aa5e54fc703b248176bc153d8b6c947f	9795896	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6LabsStyleKit.dll	46f681b35f4801b6158e85213fc7a2b37e5ec1048a8f449ef5502ba6ca3e1ae6	3139896	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6OpenGL.dll	2d27ed200708de661376a1a143528500e8d2e2a3e693339dfa747badf9149c34	1987384	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6Qml.dll	d8597781b867360372aa10521c729b76cef00ff66d8a84a1bd6995562f0c898e	5369144	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6Quick.dll	f85658739078bee02de20ce515bc905741da0b0d1ca9bcd3586cb4f3c520a207	6717240	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6Quick3DParticles.dll	04ca0a43086c3f5f5b1fe984e7f6c5c9a05ec0497d070cac79e203ecadb5352f	2054456	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6Quick3DPhysics.dll	40d61f14586b56f9be0f1a623421ec9f041404b1a90212f20bd19fa7a2081e02	3878200	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6Quick3DRuntimeRender.dll	1672d1fce73f36be28c8fa8e475a39c8ff444189cbe3e0eb8222b5898eb3de06	4484408	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6QuickControls2Basic.dll	acd5d1a651829a1d3a5290c8f6995a2b8d02f374cb6deda2d7d445a59ac00cc1	2542392	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6QuickControls2FluentWinUI3.dll	52fe42fcd0121f3397939d910cf19e5431ca9fb2e52be0d3705b1732ab8f73f6	3589432	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6QuickControls2Fusion.dll	6f47e8bc638253db4f3f118c17c4f917d6a22a603758fa68cede38ad4e081122	2128184	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6QuickControls2Imagine.dll	2c83aa63bf85d8e29978b7e5ab9d8bbe2a2671b0d702b9ade2c5dcc11401f27d	3519800	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6QuickControls2Material.dll	9b0fe964781586a62aa8f1873d9a3d04618eac8427a7daddf3231624f8f07a61	2621240	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6QuickControls2Universal.dll	551b96458f53a2e6e59e3c594dbc93564e4d3577322f64a413fc71f31416ff90	2215224	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6QuickDialogs2QuickImpl.dll	13d517d9ee1845e3b1d0bc07948db0bdda99947c3aacefd94ea274ed06e2f6ea	3340088	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6QuickTemplates2.dll	534db8ad453f6e9bad2f743c7665a385ae71682f85950fcf879036bc95393069	2041656	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6ShaderTools.dll	b25444d8dfb0f2d60f102bfae55aca06f49d4f7a02f3679ec0668b14fcc6cf80	4480312	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_Qt6Widgets.dll	6bad5cb160b00467e2e41f30312509bc148dae259cbf4d7050ed62464f899aa9	6488376	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_avcodec-63.dll	143bbc00e5081494b0dc48ca03835225ca5b19eaf205ff08edf13129937d52dd	14125880	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_avformat-63.dll	2e661ac9a6c5456a078b8c108bb6dc8b707fa1768933f0236c39dc52d336b2de	2856760	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_bin_opengl32sw.dll	b04de4541863bc7d8879040a78889c4849c1b1da2784c4630f734c146c2998ce	20639888	nghe-phim
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_plugins_assetimporters_assimp.dll	964eb2a4b2154bddc71cb1b56534797462e643970ade1283937a4bf3df24ec63	2094904	
+windows	giuRieng	pypi:PyQt6-Qt6@6.12.1	PyQt6_Qt6_plugins_sqldrivers_qsqlite.dll	ca852add070e0fa9f2e84df58de34e16817b49308bf866b15bf33ba21229a6bb	2001208	
+windows	giuRieng	pypi:av@19.1.0	av.libs_avcodec-63-251c7aada62e1dd0afeb0443db3533af.dll	30d94bad23ebcdd726bf1cd62e5d92752c95a6b76b4c742d7be0cd9d44de1113	19792896	
+windows	giuRieng	pypi:av@19.1.0	av.libs_avdevice-63-e8a23dc28ecec7c13f392ee94eea143e.dll	5c01ba127a8f5159bb4aff211dce4b3955c5b60f7db51e1d77d293179a9c40c7	151552	
+windows	giuRieng	pypi:av@19.1.0	av.libs_avfilter-12-1333108996337a07e804cb9c80d8e2b2.dll	7a25442d653469c09fc277f1125c27c2c079a736cc026be201bb06486d1051d0	6342144	
+windows	giuRieng	pypi:av@19.1.0	av.libs_avformat-63-75f9cc2cce28377129c69547aedfd9e7.dll	d4e4e566890adcb54ad1f48023f1fd304447724d6d8cfcf282077922bbf38ea7	2953216	
+windows	giuRieng	pypi:av@19.1.0	av.libs_avutil-61-d8393545a3386f1ec403fd360938bbc2.dll	7718a0448231a5d63a64fc1a66717be726e6bd9cdaa6ce40199eb6f6742770c7	1169920	
+windows	giuRieng	pypi:av@19.1.0	av.libs_libSvtAv1Enc-799656d927b95334753e70f40f8de9f6.dll	799656d927b95334753e70f40f8de9f60446de940de9632989d8b87dc3d1ba7c	8161792	
+windows	giuRieng	pypi:av@19.1.0	av.libs_libdav1d-24f1241a0ee54d2000b3110fbbd7f0fa.dll	24f1241a0ee54d2000b3110fbbd7f0fa1d6360c478b47b2d6fc3380bc7a58cb1	2199552	
+windows	giuRieng	pypi:av@19.1.0	av.libs_libfreetype-89a3dcc5a78de2c8fe336149957b28d2.dll	89a3dcc5a78de2c8fe336149957b28d23d3b651b56ee9649711cacf30241edfc	961536	
+windows	giuRieng	pypi:av@19.1.0	av.libs_libfribidi-0-ea97fc562b20d7e86ef1f5da42eb4d5a.dll	ea97fc562b20d7e86ef1f5da42eb4d5ade58d4091cd663aaede24624da66810a	155648	
+windows	giuRieng	pypi:av@19.1.0	av.libs_libgcc_s_seh-1-52bbf827c72889c7a9558ca412395cee.dll	95f2e4500b5f2cee78981b192f474f35a8b6ce2f225f1f5dbd74cf798984a22f	147968	
+windows	giuRieng	pypi:av@19.1.0	av.libs_libharfbuzz-0-7ec9b2bd025f55e8d59421e83c169737.dll	99cf2fbf05d7abd05259a0990ddbe3271ffa1cc55c3b7f9dc18a14de596c0209	2180096	
+windows	giuRieng	pypi:av@19.1.0	av.libs_libiconv-2-7804f97767ef6038d70778b837971b2a.dll	7804f97767ef6038d70778b837971b2aa80c0bc043950b4bf6d9197b35774328	1139200	
+windows	giuRieng	pypi:av@19.1.0	av.libs_libopus-0-c2bd8d81f45bd5e3c5a21a9271c4ffdb.dll	c2bd8d81f45bd5e3c5a21a9271c4ffdb70e22ff08e2d9bc5028b98575392f871	479744	
+windows	giuRieng	pypi:av@19.1.0	av.libs_libstdc__-6-5c01b80734d44988f72668507b9028e0.dll	824947d3350557213234a7217654a4d35d9a1e9b6764f6b0092ed4a0240ae8b0	2652160	
+windows	giuRieng	pypi:av@19.1.0	av.libs_libunibreak-8-bebba5d07f24484fd1af3ba9061a67ea.dll	bebba5d07f24484fd1af3ba9061a67eaf83ab159644fe00f9373239d95e36848	152064	
+windows	giuRieng	pypi:av@19.1.0	av.libs_libvmaf-00fba204674ee3eb82dbe0d97207c926.dll	392d5923f02d820ba0ea4077e862150fa58672361cff9719b2faa0826b520ab9	1637376	
+windows	giuRieng	pypi:av@19.1.0	av.libs_libvpl-e594364518723c8a3e1e742d72784995.dll	d2a5a9f76181647b19e51c1c23d1c8e878146ca7cc14af42d73483c0426f91b7	442368	
+windows	giuRieng	pypi:av@19.1.0	av.libs_libvpx-1-2d59c8afe47c0100cca97440eadef2ba.dll	924f8cd1e3de965cccf9bba2cbe3e82efcee79989700ebd63a9a4b6817104cbe	2580480	
+windows	giuRieng	pypi:av@19.1.0	av.libs_libwebp-9f913b3abc40788e9028d75fc2f96f4d.dll	fd9fcca3eaae45ac66d819ed77bc2a321b63a48f09806a630ba2eebee3263b9d	754688	
+windows	giuRieng	pypi:av@19.1.0	av.libs_libx264-165-c7e23393c28c2687d94852ea95e77377.dll	c7e23393c28c2687d94852ea95e7737704eef47c104497b3e601b67b7dcdd0ef	2264064	
+windows	giuRieng	pypi:av@19.1.0	av.libs_libx265-b6ce589a9447a92f155b07deef386dbb.dll	59961e76ccead5b870fbdfbacde2baec04728e4c9531420c8fd7508086487302	22465536	
+windows	giuRieng	pypi:av@19.1.0	av.libs_libz-1-5652c521083567dd5806967f6a916539.dll	5652c521083567dd5806967f6a916539b9cc2c6a8605270b164c59fafcc9b6f2	146944	
+windows	giuRieng	pypi:av@19.1.0	av.libs_swresample-7-2149a69dcc46352b585b3ab323279d76.dll	ec5531b63a0eaf85666c8e6ffbc2f0838eac28c1b56164146c181fd0e5c17f07	182784	
+windows	giuRieng	pypi:av@19.1.0	av.libs_swscale-10-b473d540f4391023891690b1fac8d86d.dll	9b72c1780065bbcd779345ba079672e52166941c35132bd7fd533d794d2ef9ae	2191360	
+windows	giuRieng	pypi:av@19.1.0	av__bundle.pyd	5d5ba88d0bb96dafdf5f05b5700514368cb24c73939f5d1fe2380b709b9c6e2c	1794560	
+windows	giuRieng	pypi:capstone@5.0.9	capstone_lib_capstone.dll	76958e18380023a68fd1714fa2e01c594cc6db1955a07ad6937b66e66dc5d6c3	7576576	
+windows	giuRieng	pypi:cmake@4.5.2	cmake_data_bin_cmake-gui.exe	10fec3c149315847d973d1ea41e024df317dd5562a87a0e325c78f648a694aae	34675272	nghe-phim
+windows	giuRieng	pypi:cmake@4.5.2	cmake_data_bin_cmake.exe	b361b6cd4a59fbc81066214c286e22bdef04baafb29d942aa66620d3a17c11ae	14343760	
+windows	giuRieng	pypi:cmake@4.5.2	cmake_data_bin_cmcldeps.exe	67035f5bf7c23b152722452e030762805b534f6f22ca0989ba72ef4580c90f78	1918024	
+windows	giuRieng	pypi:cmake@4.5.2	cmake_data_bin_cpack.exe	fb77b94b8855855627cb458bd5742f4e0225e02215e592bef4a10c3a615cd4d2	14352976	
+windows	giuRieng	pypi:cmake@4.5.2	cmake_data_bin_ctest.exe	573b1c7272e839f01fd0cbaaac812f64206aaa9f822bb23c4895606b8b167ef0	15083088	
+windows	giuRieng	pypi:debugpy@1.8.23	debugpy__vendored_pydevd__pydevd_bundle_pydevd_cython.cp312-win_amd64.pyd	b356085f253d5791259135c694ed3a62def168056da08f435295966da0c59571	338768	
+windows	giuRieng	pypi:debugpy@1.8.23	debugpy__vendored_pydevd__pydevd_sys_monitoring__pydevd_sys_monitoring_cython.cp312-win_amd64.pyd	61dad4f93d6e2d54db4cc0e09e4ce5a68b38cb4d839da22b0495f6b4bd73b555	282480	
+windows	giuRieng	pypi:debugpy@1.8.23	debugpy__vendored_pydevd_pydevd_attach_to_process_attach_amd64.dll	39e4f369f791a5780d08665b58e9d181cb1a98ad06d394d2e33ed4c8d11f45bb	46416	
+windows	giuRieng	pypi:debugpy@1.8.23	debugpy__vendored_pydevd_pydevd_attach_to_process_attach_x86.dll	0a06ce6169dfea24e33aac1d74404a2c58c3af6b3df62ed1976cc1eee535daea	42320	
+windows	giuRieng	pypi:debugpy@1.8.23	debugpy__vendored_pydevd_pydevd_attach_to_process_inject_dll_amd64.exe	094c1f5557d9c863f24dc9b6266df623a5decf64681932d7dfb41a5deb0fa045	26448	tiem
+windows	giuRieng	pypi:debugpy@1.8.23	debugpy__vendored_pydevd_pydevd_attach_to_process_inject_dll_x86.exe	e515177fb048ee5ce6872a21d0ca04d74580ddeb3a38a8d7e4b5755af3f3eeca	24400	tiem
+windows	giuRieng	pypi:debugpy@1.8.23	debugpy__vendored_pydevd_pydevd_attach_to_process_run_code_on_dllmain_amd64.dll	c7b0788115f8d39df013cd6545d88378813f2946200beacffc92b275cee6e792	27984	
+windows	giuRieng	pypi:debugpy@1.8.23	debugpy__vendored_pydevd_pydevd_attach_to_process_run_code_on_dllmain_x86.dll	a279e17c6df55f7c1e3f0fb894ebf9ea8856bba6df163f59efdd2c5be13fac88	24400	
+windows	giuRieng	pypi:distlib@0.4.5	distlib_t32.exe	6b4195e640a85ac32eb6f9628822a622057df1e459df7c17a12f97aeabc9415b	97792	
+windows	giuRieng	pypi:distlib@0.4.5	distlib_t64-arm.exe	ebc4c06b7d95e74e315419ee7e88e1d0f71e9e9477538c00a93a9ff8c66a6cfc	182784	
+windows	giuRieng	pypi:distlib@0.4.5	distlib_t64.exe	81a618f21cb87db9076134e70388b6e9cb7c2106739011b6a51772d22cae06b7	108032	
+windows	giuRieng	pypi:distlib@0.4.5	distlib_w32.exe	47872cc77f8e18cf642f868f23340a468e537e64521d9a3a416c8b84384d064b	91648	
+windows	giuRieng	pypi:distlib@0.4.5	distlib_w64-arm.exe	c5dc9884a8f458371550e09bd396e5418bf375820a31b9899f6499bf391c7b2e	168448	
+windows	giuRieng	pypi:distlib@0.4.5	distlib_w64.exe	7a319ffaba23a017d7b1e18ba726ba6c54c53d6446db55f92af53c279894f8ad	101888	
+windows	giuRieng	pypi:dxcam@0.3.0	dxcam_processor__numpy_kernels.cp312-win_amd64.pyd	ee96fafb3624bb29d1e4fe9944e402ba7aa96058040b0ec30b9b31d6a5d7eff2	202240	
+windows	giuRieng	pypi:frida@17.32.3	frida__frida.pyd	e707fad7f4571c6be4d141ad88b2e7d381675ec3f385b8f47c6f6493e8f1933b	169923072	tiem
+windows	giuRieng	pypi:grpcio@1.86.1	grpc__cython_cygrpc.cp312-win_amd64.pyd	f2f4c219e9f201217b9ed4e4c311806d41323ed7fe92230ffe3428a22a0b5134	11844608	
+windows	giuRieng	pypi:kivy-deps.angle@0.5.0	kivy_deps_angle-0.5.0.data_data_share_angle_bin_d3dcompiler_47.dll	c8e25abd3d45dfb55966a74613258c39b4a83ea2ac77f2f80903499f4d5c03f0	4741480	
+windows	giuRieng	pypi:kivy-deps.angle@0.5.0	kivy_deps_angle-0.5.0.data_data_share_angle_bin_libEGL.dll	c882243bcea84070757b846582d11d6da060605bc5b23299614c3f6e81b1b3ea	535040	
+windows	giuRieng	pypi:kivy-deps.angle@0.5.0	kivy_deps_angle-0.5.0.data_data_share_angle_bin_libGLESv2.dll	8b955d7750dca9200a558b5a7ad842f0f2ad28fe3f64433429bd8a018f4db4fc	16364544	
+windows	giuRieng	pypi:kivy-deps.sdl2@0.8.1	kivy_deps_sdl2-0.8.1.data_data_share_sdl2_bin_SDL2.dll	2bf8b809853f9a5d44e67eba079d9ab643bb7fde0055afb91793079252126ec7	2313216	nghe-phim
+windows	giuRieng	pypi:kivy-deps.sdl2@0.8.1	kivy_deps_sdl2-0.8.1.data_data_share_sdl2_bin_SDL2_image.dll	48612d2f5a92d8eed9df396974222cd9c6a4b39e11f029a2d461cd33318b4ec2	173568	
+windows	giuRieng	pypi:kivy-deps.sdl2@0.8.1	kivy_deps_sdl2-0.8.1.data_data_share_sdl2_bin_SDL2_mixer.dll	077d3426e56715fea53c8231343aa61ed47f36d6fb6800d54b0b449e37d2c79a	306688	
+windows	giuRieng	pypi:kivy-deps.sdl2@0.8.1	kivy_deps_sdl2-0.8.1.data_data_share_sdl2_bin_SDL2_ttf.dll	fc99fd71fc6dfaa49568cd68c48fddb9075fee41ee6aaeb1d3c75daa1d537721	1799680	
+windows	giuRieng	pypi:kivy-deps.sdl2@0.8.1	kivy_deps_sdl2-0.8.1.data_data_share_sdl2_bin_libavif-16.dll	b9a8996c0f473fa7bc0743633a054b15baad9fe350ff15fec13bdd84ce6fb8ad	2259456	
+windows	giuRieng	pypi:kivy-deps.sdl2@0.8.1	kivy_deps_sdl2-0.8.1.data_data_share_sdl2_bin_libgme.dll	ff03d6268e76b8bb0a3526be86de23352696284bca6c72e07fbfb410b1c28772	612864	
+windows	giuRieng	pypi:kivy-deps.sdl2@0.8.1	kivy_deps_sdl2-0.8.1.data_data_share_sdl2_bin_libogg-0.dll	2faf08f27f1008ca602039e199fdf671df0962923836351eade6ceb6c88e49e4	35328	
+windows	giuRieng	pypi:kivy-deps.sdl2@0.8.1	kivy_deps_sdl2-0.8.1.data_data_share_sdl2_bin_libopus-0.dll	9c09ad462d201d13c9aebfb4f31d1537ef071128b1ce9bb0f8b79f52090ffe1c	370176	
+windows	giuRieng	pypi:kivy-deps.sdl2@0.8.1	kivy_deps_sdl2-0.8.1.data_data_share_sdl2_bin_libopusfile-0.dll	6760d02f10ed90708504eb08fadb4cda9ead438893996f13d0a09925d126e338	51200	
+windows	giuRieng	pypi:kivy-deps.sdl2@0.8.1	kivy_deps_sdl2-0.8.1.data_data_share_sdl2_bin_libtiff-5.dll	217d47ef36418c31b6eb25e3764542c4fae206a2caac5bd310a03f4826474b79	387584	
+windows	giuRieng	pypi:kivy-deps.sdl2@0.8.1	kivy_deps_sdl2-0.8.1.data_data_share_sdl2_bin_libwavpack-1.dll	4858ee1978ce427955b9d6d44b852b323ee7a8c4b5914231127fe57aff40057e	175616	
+windows	giuRieng	pypi:kivy-deps.sdl2@0.8.1	kivy_deps_sdl2-0.8.1.data_data_share_sdl2_bin_libwebp-7.dll	6f9a53679ef7b9b55cd479bc5ef840e196368630e7930b8669bd3a1a6c0ddc75	444416	
+windows	giuRieng	pypi:kivy-deps.sdl2@0.8.1	kivy_deps_sdl2-0.8.1.data_data_share_sdl2_bin_libwebpdemux-2.dll	53645d4daf4379e8e454d28d6eaaf2949ab0f1686b2fc3edf529b5f2560dd971	24064	
+windows	giuRieng	pypi:kivy-deps.sdl2@0.8.1	kivy_deps_sdl2-0.8.1.data_data_share_sdl2_bin_libxmp.dll	8d44f1032433e16643e370142049572bd98bdb27f795b36922c4757461e1add9	387584	
+windows	giuRieng	pypi:lxml@6.2.1	lxml__elementpath.cp312-win_amd64.pyd	838a60c8e699b3a8b2b3ea78617a117df323926893622bd2a4725da2a26f585f	154624	
+windows	giuRieng	pypi:lxml@6.2.1	lxml_builder.cp312-win_amd64.pyd	1abcf30cd5da0c69b1528e5bd940f573bb446e04ac780ec2ef21ebcb3f958110	92672	
+windows	giuRieng	pypi:lxml@6.2.1	lxml_etree.cp312-win_amd64.pyd	f56767fbe4a7325a7675d460eabe76b47bda000ff5aecfbcf4fa1ca329bc59db	4106752	
+windows	giuRieng	pypi:lxml@6.2.1	lxml_html__difflib.cp312-win_amd64.pyd	a33d53a6bacb64adc106825143bda49cda89e907a6ff8f83658ece5f4caf0f40	385536	
+windows	giuRieng	pypi:lxml@6.2.1	lxml_html_diff.cp312-win_amd64.pyd	8aef6051a1a3051835786fda63980e1400a7934afe4cff3bae77803c5005a6aa	240640	
+windows	giuRieng	pypi:lxml@6.2.1	lxml_objectify.cp312-win_amd64.pyd	ea8c352dee372ee047cd05779702d1039d188f64c22570bf81fd0f6b4c94f943	1776128	
+windows	giuRieng	pypi:lxml@6.2.1	lxml_sax.cp312-win_amd64.pyd	835f417190df266864fc9fc2264fe7f07a102a8c85a6a08f9fe90277c7dfa5ac	128512	
+windows	giuRieng	pypi:psycopg2-binary@2.9.13	psycopg2__psycopg.cp312-win_amd64.pyd	dba25f044d494e6866e23f758c2094d3e559e37e5a98a0f25d60d5768163210c	231936	
+windows	giuRieng	pypi:psycopg2-binary@2.9.13	psycopg2_binary.libs_libcrypto-3-x64-c1e69c503b8c5d65b13a1737b1a377b0.dll	c1e69c503b8c5d65b13a1737b1a377b0159fad8c5b280197d857c24c363423b8	5357568	
+windows	giuRieng	pypi:psycopg2-binary@2.9.13	psycopg2_binary.libs_libpq-57aee3db831886809f66008e8c98c08b.dll	cf7e553a9871a2a70cf0b2992dcea6632c84738056b052406c13b429e0e1708e	334848	
+windows	giuRieng	pypi:psycopg2-binary@2.9.13	psycopg2_binary.libs_libssl-3-x64-e8b9c47c1fb3f52edd82b1663f074db2.dll	cf4fc8a6370166bc05dd6e43b673147ef348d2cca8e7019e825d4d08ba934fde	877568	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_Cipher__raw_aegis.pyd	a1c4f8f58c3535bbbef03ea546cf64ff597a3758107a48b4ab469cf0a8378470	38400	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_Cipher__raw_aegis_aesni.pyd	a5c8f0a4f349995324483d9c067ccae4e615e77bc83e8759ea00bc1fa3a70093	23040	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_Cipher__raw_aes.pyd	841f5e2ec19019c0cfbc99493d51a368812dabad5b055fe5d700c02e1045e9ed	30208	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_Cipher__raw_ascon.pyd	a982703953ecb1d7bb30a45784936e2a9eb596e84e4eef77ae12a7794cb3b57c	20480	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_Cipher__raw_blowfish.pyd	0040318cfe7f39753cf2ca6abeb33e0f2c54a241ab0802bb19cae6d0865d7989	17920	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_Cipher__raw_cast.pyd	06ab3b5f805ee2a4fb18cacbb95169b98bb67c4a35c8cd8c2d83f2fad057e2fd	20992	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_Cipher__raw_eksblowfish.pyd	4eccee35bd7de5995bb4e2973b0b384e280b3690a71d526b3dd21a5643d1ce64	24576	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_Hash__SHA224.pyd	6204055dc6c597c0aa86021f6e854053f2ccc362ea86c59b827360a74d4ba9fa	24064	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_Hash__SHA256.pyd	e190b006dfe13f7c09e36da6c961be7eba0ab52bb68330dd2a6c200d410db179	24064	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_Hash__SHA384.pyd	7f0a86aa5a3e86c96346b96565a7e28d22a5728bedf36e4b1aae7c77564b8499	28160	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_Hash__SHA512.pyd	e5acd0274cda68c224edfe953bd72e266553c7f4c3d8a398f88309c4ecd3f528	29184	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_Hash__k12_avx2_bmi2.pyd	e737d023f352ae444379ff8f5ddb643dc595eaccdb621938c813039ffbad54c5	24064	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_Math__nat.pyd	f28ceb85b5c25f592315a3a9e366e302b639421713c231ef5c54edf58d7302e7	42496	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_Math__nat_bmi2_adx.pyd	9b1b36014bd6c795bbaa56cf9339f8f5f36a7e8e8e827adef749439f57bbc4e4	57856	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_PublicKey__curve25519.pyd	c9c21e90d38f1fa27d219e31883f9c32625a3e97f1dd75c37336f63d363bb12a	23040	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_PublicKey__ec_nat.pyd	63e05c97678e39ee148fb2e443f5ec97697416528bf41845676b05da06f33309	150528	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_PublicKey__ec_nat_bmi2_adx.pyd	31bb57c016a529edcd442f53f932269f0d77cf92b0ab93f2f0c32c3829520740	135680	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_PublicKey__ed25519.pyd	d85ebe7c438827e80cf7b947c5af9ae2346365747e5f2c074f06020b5555c2b0	79360	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_PublicKey__mldsa.pyd	2ada7c171ee88165fc25d8f4796421f0e552726b5459e8ba5db9059c13abe5c0	143360	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_PublicKey__mldsa_avx2_bmi2.pyd	7de49571887c8c5b5f0fa5dd7a2fee0b255ea7f0e3f8b79249bca5152f460d48	226816	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_PublicKey__mlkem.pyd	f282f63a9631816f2a09a856de7a2eb5580eb7b7f83317a0c821051e7c02359d	185344	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_PublicKey__mlkem_avx2_bmi2.pyd	09d9773122e3d66b3a2b562e9a0af9bebe652f8400fdc775994b7843f253e6c7	235520	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_PublicKey__slhdsa.pyd	a957f9ae13f1880d632d21a2c9bd557feac0b1a8885cd025ea7e8a2f1c7ea3d2	48640	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_PublicKey__slhdsa_avx2_bmi2.pyd	246fdb1fbd5c77808383363a60265282815f0c370531b5d3a017f8f945a8d8cb	61952	
+windows	giuRieng	pypi:pycryptodome@4.8.1	Crypto_PublicKey__slhdsa_shani.pyd	c2be08f93e01eb21bf25bc70e445cacd81c0a1a7cb6dc5b037216afa0676ab76	51200	
+windows	giuRieng	pypi:pydantic-core@2.50.5	pydantic_core__pydantic_core.cp312-win_amd64.pyd	4e5d4f530f6b453112b1d27186c94710c275d19cf765c1f212d9285d032ed2a4	5785600	
+windows	giuRieng	pypi:pydivert@4.0.1	pydivert_windivert_dll_WinDivert64.dll	c1e060ee19444a259b2162f8af0f3fe8c4428a1c6f694dce20de194ac8d7d9a2	47616	
+windows	giuRieng	pypi:pymssql@2.5.0	pymssql__mssql.cp312-win_amd64.pyd	09d53ca69ba5cb121dd344a5d037b3de42bb23563f83f2f5abd325371d6306eb	5917696	
+windows	giuRieng	pypi:pymssql@2.5.0	pymssql__pymssql.cp312-win_amd64.pyd	ecc78b96c8ede6b02c13d980ef3a755bfca99a182a9b8e98d1c392603dd48f1a	253952	
+windows	giuRieng	pypi:pymupdf@2.3	pymupdf__extra.pyd	c2bcbde60368836d9fc4f28237a6722bbef805f6674cb09f2076411a563d3030	190464	
+windows	giuRieng	pypi:pymupdf@2.3	pymupdf__features.pyd	57eb7f7b855c2619c68cea9f3c1148ddc0570a236eaa01b89bb5f86cb6fb156a	197632	
+windows	giuRieng	pypi:pymupdf@2.3	pymupdf__mupdf.pyd	fbf59f700bda76d224c50948c80b5552a2d2f986ec316dcd3d75c2bd4164d2b5	13081088	
+windows	giuRieng	pypi:pymupdf@2.3	pymupdf__tgif.pyd	02142dfaf2259c53470cb434d9648e83255c32ada87c12bee1422a992f8c946c	742912	
+windows	giuRieng	pypi:pymupdf@2.3	pymupdf_mupdfcpp64.dll	bfd9df715516e86d3a9858e8fee93d68bd2d0b09c7cc7db8a55eac76d3f33eb2	26403840	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x64_api-ms-win-core-file-l1-1-0.dll	d8eb8a7b668508cd6042fb86ce602b09bc58fd557d16cbe32775d851f3e2a550	22208	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x64_api-ms-win-core-localization-l1-2-0.dll	681bf503dbd6c07d59f73f2434ed688184c9f4e5bb33530a4bf709e60fdd24d8	21184	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x64_api-ms-win-core-processthreads-l1-1-0.dll	a08f75ca501fd68f5e9c29dae320e2b16f6e1595fa8397017a2a04a4183112f9	20672	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x64_api-ms-win-core-synch-l1-1-0.dll	9dfe8688d65e6c70427a0200fb98b0998a77c7e619742ee0728aada5684a9b9d	20672	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x64_api-ms-win-crt-convert-l1-1-0.dll	1ff1ad79211d73180e29ae2cdb1e79eb2d71a7f55c3cff7c28cb570b4adc86f2	22720	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x64_api-ms-win-crt-filesystem-l1-1-0.dll	6dd62fa254c707f2512ad38e86a9b76a75b822340cd210da28215b88d18b133d	20672	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x64_api-ms-win-crt-math-l1-1-0.dll	a66780cb0adf2c3448ebead80e32e303baca2b184fc96e9e5d2720211fc694ef	27840	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x64_api-ms-win-crt-multibyte-l1-1-0.dll	b31ae454e2269ce96e2ded6f4ad147c038134c3e8647df8f7cfbfebd9fb6ed03	26296	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x64_api-ms-win-crt-private-l1-1-0.dll	77e8b76ed3db09f73c7fde6d544e370a32007894a1f581f6c1c72a85b21ae1de	70848	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x64_api-ms-win-crt-runtime-l1-1-0.dll	7f995e893f523a7f57b1d8f1c22f18b5aa5b32fc6826c33fb4429c3e73726974	23232	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x64_api-ms-win-crt-stdio-l1-1-0.dll	b89c2c17ab436bd6191eba6419d9a531360f424a4461c31195ed5c6497982b1b	24768	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x64_api-ms-win-crt-string-l1-1-0.dll	554e7f8d9987ded1d69b52cc5e3d2979618722469ec96848aaeed0d853cb0180	24768	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x64_api-ms-win-crt-time-l1-1-0.dll	5ca96d8a7744b96fc4bb39e3d2cb53b5a34ea1c7d8887f25e4a22452e10482dd	21184	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x64_ucrtbase.dll	a0b9e4ca04e89c311105d24bb8b9262ea3c00fa2967539eef94ccbdee5b4664c	997056	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x86_api-ms-win-core-file-l1-1-0.dll	71c87c14bc1bd0b20d9f68d4943e93c4c6ddc1b6cf252938bb15fe562552f93e	21696	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x86_api-ms-win-core-localization-l1-2-0.dll	4f11443a2fa6c714d3e33597f0d08de4e11a6a2fdb7de2e4a01addd5977665c5	20672	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x86_api-ms-win-crt-convert-l1-1-0.dll	d16c5b0e19870e86354b5e6cdc4c81e80777749f6bbe6b675f680cec0ffae35d	22208	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x86_api-ms-win-crt-math-l1-1-0.dll	69c637c0be7ddfe0690d8c642ec6d0850085617c3c3dda9531cac818f06f66e8	28864	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x86_api-ms-win-crt-multibyte-l1-1-0.dll	414a2bd84b042e2ccf758270647bcfa02d78eb0125c0584dd53f7245481d66b9	25792	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x86_api-ms-win-crt-private-l1-1-0.dll	5710e3ed5819ccaa9cf558ab57534bc880c610c06f2a44adfafbfab5bfc38c2b	72896	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x86_api-ms-win-crt-runtime-l1-1-0.dll	882da90b6368056908e9cd21c4719a016e9a3ca597eca9183892a5806b4a8d4a	22720	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x86_api-ms-win-crt-stdio-l1-1-0.dll	44bbb2aec747e1cbc63fc7c4d2e8c5ec1ca9f9d026835ac2ccb0d60971b6107a	24256	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x86_api-ms-win-crt-string-l1-1-0.dll	034a8abf2bf027ad950fdf8fbdf488188c8d02eba8e160aa95de376ff1f32fe6	24256	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x86_api-ms-win-crt-time-l1-1-0.dll	9766c4200b3f51630097fce8d4f10b33383e663601802ada72660604876c99e9	20672	
+windows	giuRieng	pypi:pynsist@2.8	nsist_msvcrt_x86_ucrtbase.dll	f085b1b009ab89049ba95dd4ffde276d5b1f6fa0055f58dc3fc0d4b03ae8116d	917184	
+windows	giuRieng	pypi:pypdfium2@5.16.1	pypdfium2_raw_pdfium.dll	8ce04d95762c702e1ca4ad22dc32cb3fbc196db80d77dfc9b5682059cb127eaa	8082944	
+windows	giuRieng	pypi:pywin32@312	isapi_PyISAPI_loader.dll	84a805f7cf36a2bb62e3c8c48acfc95e256cbf7f9b357efc74470fb9aaafb44b	70144	
+windows	giuRieng	pypi:pywin32@312	pythonwin_dde.pyd	8b5d9bc1ae5ecc99daa8a01c35e1cd975159961dcfe24c6ecde8f5c8001f0a2d	98816	
+windows	giuRieng	pypi:pywin32@312	pythonwin_scintilla.dll	e13bf37755ada7ce4272556969fedb9f8d408891c41a31763348d53779223fb5	1501696	
+windows	giuRieng	pypi:pywin32@312	pythonwin_win32ui.pyd	1fc9f8875056b175077ed04e7d93599f58b3cff80bd2077f5f8c8aaa144ab833	1027584	nghe-phim
+windows	giuRieng	pypi:pywin32@312	pythonwin_win32uiole.pyd	91b64011fe1affbc4723b91562f6259433d9d5ac512e9ce342d8682d9d10993a	74752	
+windows	giuRieng	pypi:pywin32@312	pywin32_system32_pythoncom312.dll	18e5d69b62110f48da01842f9ddfd99d06cc561f0866371714ec6534fcb4e5ec	690688	
+windows	giuRieng	pypi:pywin32@312	pywin32_system32_pywintypes312.dll	9bd7f8c39a84d7b1ea43bfcd33c04631c60f4ff28167e82bb21987cc1c353766	136192	
+windows	giuRieng	pypi:pywin32@312	win32_win32api.pyd	8e09d7aa57dc33b663afd219fab21b6a70e9d98cc74a044df4d6cd94799d98c2	138752	nghe-phim
+windows	giuRieng	pypi:pywin32@312	win32_win32crypt.pyd	30cf71545212bbfb7362618f41a40cefcea39327306fdd7926c95374ce9294bf	125952	
+windows	giuRieng	pypi:pywin32@312	win32_win32evtlog.pyd	f6f8814147d3ca2761d351c0c86e7142b15b63605a502e5eb62d0bbd2b88e73f	76800	
+windows	giuRieng	pypi:pywin32@312	win32_win32file.pyd	359ef2dc11546f619a9ac53c01a399d621c093b7cfc843fb9d7b211d0b15e103	142848	
+windows	giuRieng	pypi:pywin32@312	win32_win32gui.pyd	f468a03be44633fdeabc08b4a9f8b135f9e31d74b935f85631c23c7fbb9367fa	223232	
+windows	giuRieng	pypi:pywin32@312	win32_win32net.pyd	1711a1fae657bddbb494566bc79781dec85d63d38cb38fc9a1121b9d341dd495	94208	
+windows	giuRieng	pypi:pywin32@312	win32_win32print.pyd	b676c96d81e2c5cd5d8e1dd3e7b3c018b2397e32b2e4b2237dd4ca7399e8d1d2	75264	
+windows	giuRieng	pypi:pywin32@312	win32_win32security.pyd	9bb816a7a8e9f71dd3c2564c632d10d6563b75c0e03c15115235523ce4d19278	133120	
+windows	giuRieng	pypi:pywin32@312	win32comext_adsi_adsi.pyd	fe6e639f81c12aff83b8b7443f5f467376d7dc815a09131c4746a0740f051fe9	102912	
+windows	giuRieng	pypi:pywin32@312	win32comext_axcontrol_axcontrol.pyd	1f75b4d6dd13dd67641295ae80c689096e7fd1ed0f76cdc975d71df5d50f3b28	148480	
+windows	giuRieng	pypi:pywin32@312	win32comext_axdebug_axdebug.pyd	ba166a6a76612e4565e34b1752c385c1ed40f29c829d722d06d46d18ee63dcad	294912	
+windows	giuRieng	pypi:pywin32@312	win32comext_axscript_axscript.pyd	e21d9ccfbb1d899ee50d1d5a5ea8636361b12c98151c19741bf32e61d7b071e3	95232	
+windows	giuRieng	pypi:pywin32@312	win32comext_directsound_directsound.pyd	61170311a54d0944787d02d9d7f158581d45ce67d9b01af1dd0804712868a51a	79360	
+windows	giuRieng	pypi:pywin32@312	win32comext_internet_internet.pyd	905a8e7dc6b24f2af5a1d6613ed7001dae3388fb4be994435ee5c355002626d6	95744	
+windows	giuRieng	pypi:pywin32@312	win32comext_mapi_exchange.pyd	20ba85185895ded9b0c1429ec7067dd843f680e0706cd0f2704dd27244bd8a10	139776	
+windows	giuRieng	pypi:pywin32@312	win32comext_mapi_mapi.pyd	1807f1d2cf1370acdc8b79ebfdfb6a969bf6c1c21ac7a837df0f50bdf5b8acdb	251904	
+windows	giuRieng	pypi:pywin32@312	win32comext_propsys_propsys.pyd	11cf37b1df12b81d275a9152ec8ef50a098618bc4c744fe514bd86d57ce7f884	143360	
+windows	giuRieng	pypi:pywin32@312	win32comext_shell_shell.pyd	5ea50b40655b10dfcc972556c87230f473fefa3e141b493ff66d346e9060f2bc	543232	
+windows	giuRieng	pypi:pywinpty@3.1.2	winpty_OpenConsole.exe	3d66b23d0a71bb8eed2b77edc8b9df9bf54ce6c8fb74c863a30e760997f80586	1089376	nghe-phim
+windows	giuRieng	pypi:pywinpty@3.1.2	winpty__winpty.cp312-win_amd64.pyd	179bc70eb8b9a45a396af36db09a924207f2ede75c53b2dac24e49dd9c505822	552448	
+windows	giuRieng	pypi:pywinpty@3.1.2	winpty_conpty.dll	feeef341d891643c62d30b6b07800bc70f0bc148f44cb8c3bee84aa557ae805a	119608	
+windows	giuRieng	pypi:pywinpty@3.1.2	winpty_winpty-agent.exe	fd439fcf0d8b5ff4fd96dae4b68eb4cb064886a26c6b9e791a2ca0a4546d4aee	2627338	duoi-la
+windows	giuRieng	pypi:pywinpty@3.1.2	winpty_winpty.dll	589cc64ecfb80840c3df9e43396d37881998e87b0d7e8e873bc0fd83284eace0	2509089	duoi-la
+windows	giuRieng	pypi:pyzmq@27.3.0	zmq_backend_cython__zmq.pyd	72d0fe66f37aa875fe090546058ce1ee376015e97d75fb398a1ec23d33c9567d	1031168	
+windows	giuRieng	pypi:regex@2026.12.31	regex__regex.cp312-win_amd64.pyd	ef0612aacff66135cb23d0af04412a75d8ef97ae2a5327100fe0624954a6df26	740352	
+windows	giuRieng	pypi:ruff@0.17.8	ruff-0.17.8.data_scripts_ruff.exe	0391f88796936e274b9bd441e96ee71339d7cf55f7528c310d432ea3a6d1d59e	27386672	
+windows	giuRieng	pypi:setuptools@84.2.1	setuptools_cli-32.exe	32acc1bc543116cbe2cff10cb867772df2f254ff2634c870aef0b46c4b696fdb	11776	
+windows	giuRieng	pypi:setuptools@84.2.1	setuptools_cli-64.exe	bbb3de5707629e6a60a0c238cd477b28f07f0066982fda953fa6fcec39073a4a	14336	
+windows	giuRieng	pypi:setuptools@84.2.1	setuptools_cli-arm64.exe	b9a7d08da880dfac8bcf548eba4b06fb59b6f09b17d33148a0f6618328926c61	13824	
+windows	giuRieng	pypi:setuptools@84.2.1	setuptools_cli.exe	32acc1bc543116cbe2cff10cb867772df2f254ff2634c870aef0b46c4b696fdb	11776	
+windows	giuRieng	pypi:setuptools@84.2.1	setuptools_gui-32.exe	85dae1e95d77845f2cb59bcac3d4afe74bbe4c91a9bcc5bf4a71cd43104dbe7c	11776	
+windows	giuRieng	pypi:setuptools@84.2.1	setuptools_gui-64.exe	3471b6140eadc6412277dbbefe3fef8c345a0f1a59776086b80a3618c3a83e3b	14336	
+windows	giuRieng	pypi:setuptools@84.2.1	setuptools_gui-arm64.exe	e694f4743405c8b5926ff457db6fe7f1a12dec7c16a9c3864784d3f4e07ae097	13824	
+windows	giuRieng	pypi:setuptools@84.2.1	setuptools_gui.exe	85dae1e95d77845f2cb59bcac3d4afe74bbe4c91a9bcc5bf4a71cd43104dbe7c	11776	
+windows	giuRieng	pypi:shellcheck-py@0.12.0.1	shellcheck_py-0.12.0.1.data_scripts_shellcheck.exe	64def1657ae4412b682656e6a8ff3853f8cf74141d861f78ba102c71a86e044c	7815168	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_Lerc-6327da11690eb9d3a15269759221b0b7.dll	ec58419b0969396ac398836e14d9fc78440b640befac9d1480afa077f6d7ba74	542720	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_archive-782c335418d810cd250b6e68f091f78c.dll	1e8da35478ae8c2f90ec0c679e0884aeabe222af4cc2367fc935caba59be0e01	797184	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_deflate-6e3ddf8a9c567e31580aa381f058987c.dll	6e3ddf8a9c567e31580aa381f058987c70848d2aead885e6d93edcf577aa68d4	177664	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_iconv-c2d775a215adb752cf5ad8784a130aa6.dll	2005b066f9281f1be2914faf44fac2d1c96ed6946cc4a42f3bcca00b23c5be06	1086464	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_icudt78-18dd8e1881c5d378de868f8f2c2309d9.dll	18dd8e1881c5d378de868f8f2c2309d95d3f6757ef40868b76657e7a1f061a51	33110528	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_icuuc78-2213e2e9892056109adf9f0c530d8036.dll	0b20f29eaeab8f736b7c954399560fc4c21696ccc33455860003dba84cb11c51	2728448	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_jpeg8-0a5c1178b599856420b9afe3d9eb53e4.dll	0a5c1178b599856420b9afe3d9eb53e43ba83031123f3b72700d925023a752d5	695808	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_leptonica-1.87.0-b3175453698a8126c7d1916fbde69ada.dll	572686152a905b887b48584fe7056f747f9ec7801392c04da412bbc11f9b241c	2715648	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_libbz2-7f3ddbb88b670d79ada028480067ccdf.dll	7f3ddbb88b670d79ada028480067ccdf240601319128e40eec8dce1daf4a9238	77824	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_libcrypto-3-x64-7ff26fb03c914b87e22f55c6abed6eda.dll	7ff26fb03c914b87e22f55c6abed6eda0bfbfc628f9c1f1fde67993ddf1f8d47	7203840	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_libcurl-e0fdbb063f598a8667e1c1cab385f36f.dll	7e8b18666e5ffe67b1434b293ffb096658e92e66526e310b6e54b2ed77323750	808448	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_liblzma-8439ed3564a8dbbf6355e29c92e88fdf.dll	8439ed3564a8dbbf6355e29c92e88fdf1f6dee096504149fc051104155c868a9	188416	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_libpng16-0bb95036074bc1e2acf41fe8590e18d3.dll	8c9e2d87978385030f310c48b81f5cd46608172263f570e06c1dca8b44e8b43c	198656	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_libssh2-8cd554a07fc36f18dfba4f0a358e9a54.dll	c7bba7a075c796ae0f91dd8be8d180e8e1746a30194c304cf3216f1e87b3163d	260608	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_libwebp-d3840055b4660e579d94d60722c712b7.dll	c8e3097cc849cc7f65139c309c783986c274fcce6b390f9ec7d00e0a3dadaf06	382976	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_libxml2-65bbbd4e4c08dcb99590375fdca3ba17.dll	5dbb17f9ecbe45523f3686df4d82c4fd4ab775ec16b04dd2387fd010eb47a776	1221632	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_lz4-fa9b72d31492ee37c803a04100c79408.dll	fa9b72d31492ee37c803a04100c7940895f3a39c5540492c003827349731b2cc	139264	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_msvcp140-7c26614e1d733892c2deac7e245ce115.dll	7c26614e1d733892c2deac7e245ce115504b1d80592dd0a01b08e3e5a55f89ca	643512	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_openjp2-5d11a0abfa2b679c22f0d91df66bd2ab.dll	5d11a0abfa2b679c22f0d91df66bd2abc83acb6988b050ad9e75ea0b0025e2b0	360448	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_psl-5-425501677e4dfd6bb21ed49337032ba8.dll	9cbcf0dedd7b37cf2ba79e1522782eb2a5697cae8307a0cc7a0c6a83c9bcd11f	77312	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_tesseract55-a353c6df28c139558755a8cce82db953.dll	a55863277f34a0e062b438b1db10b6a9148e3ee9ccabdb8ca55be2210c9a2f73	2923008	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_tiff-a5f715a8d24c753abfed1b4282447ee3.dll	e997e652bd0e714823b5d4868b5508e86191b9ece1a63fbb681b6c0eacbe4bea	504320	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_zlib-f4f26ea6300c8449daad4650915e01ac.dll	f4f26ea6300c8449daad4650915e01ac80aafc6ca8b73a50be450f1fb66cdd63	90624	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr.libs_zstd-fcc1dc71b7df5489e37a78abab9c31d7.dll	fcc1dc71b7df5489e37a78abab9c31d763570d55e93c67f388058c41c0d7b8df	657408	
+windows	giuRieng	pypi:tesserocr@2.13.0	tesserocr_tesserocr.cp312-win_amd64.pyd	5d21cd3cf583fab964534e7b8a1aa93e7c778e53ed583d7d2abbc8a8524fe1a8	430080	
+windows	giuRieng	pypi:tokenizers@1.0.1	tokenizers_tokenizers.pyd	bc59dd08e8711277ef9ac5792957f7e58647ad5a00eb49926ac28bd07e138674	4437504	
+windows	hieuChinh	maven:build.buf.protoc-gen-validate:protoc-gen-validate@1.3.4	protoc-gen-validate-1.3.4-windows-x86_64.exe	363d04d13fcc6b9262296084891af488747dc0f8fb5fae698c840844721c8779	16349696	
+windows	hieuChinh	maven:build.buf:buf@1.76.0	buf-1.76.0-windows-x86_64.exe	afa9d3ec29d0cfe48b6e93470b77391fe2416c24ed6428a39840fe55f1361a74	51742208	
+windows	hieuChinh	maven:cn.lalaki.AndResGuard:SevenZip@1.3.9-final	SevenZip-1.3.9-final-windows-x86_64.exe	b4a8799a5406e35f2465e33f24a5e5ed2d0c6d39097e8fb54c965d1095294460	1322496	
+windows	hieuChinh	maven:cn.lalaki:SevenZip@1.3.2	SevenZip-1.3.2-windows-x86_64.exe	f5d52f0ac0cf81df4d9e26fd22d77e2d2b0f29b1c28f36c6423ea6cccb63c6b4	1062912	
+windows	hieuChinh	maven:com.alipay.sofa:sofa-rpc-compiler@0.0.4	sofa-rpc-compiler-0.0.4-windows-x86_64.exe	c9199b89536d055567cbf537a1432ea7c613b1c5fcc1eb952b891e112326c8fd	2470606	
+windows	hieuChinh	maven:com.anatawa12.mod-patching:cli-tool@2.1.8	cli-tool-2.1.8-aarch64-pc-windows-msvc.exe	f2f2c91f92c8dd375282f60a446ace733d10a2635e9a63e70467298236453d5c	1270784	
+windows	hieuChinh	maven:com.chesapeaketechnology.bufmonkey:protoc-gen-bufmonkey@0.1.0	protoc-gen-bufmonkey-0.1.0-windows-x86_64.exe	81d30d048b40d12e55f1d22a426012888545c17bb9fff5075e107567774dc517	1665775	duoi-la
+windows	hieuChinh	maven:com.github.marcoferrer.krotoplus:protoc-gen-grpc-coroutines@0.6.1	protoc-gen-grpc-coroutines-0.6.1-windows-x86_64.exe	753be37b7fb42043bd06830c38b89dedef1427b813d311b3e423c9de7f649e6a	47870671	duoi-la
+windows	hieuChinh	maven:com.github.marcoferrer.krotoplus:protoc-gen-kroto-plus@0.6.1	protoc-gen-kroto-plus-0.6.1-windows-x86_64.exe	e70e9f88a2be12e525b783c7d8cf27ff878bfdb84edd54f6f751289e586d788e	48267564	duoi-la
+windows	hieuChinh	maven:com.github.xiaodongw:protoc-gen-grpc-kt@0.3.0	protoc-gen-grpc-kt-0.3.0-windows-x86_64.exe	098dc86885e9f8ca32ff657f63233d68517ed9ee5da6312e050d0034426d3d83	4684800	
+windows	hieuChinh	maven:com.github.xiaodongw:protoc-gen-grpc-rx@0.5.0	protoc-gen-grpc-rx-0.5.0-windows-x86_64.exe	99fe1b19e280819f42dc7f1e85c7d80a61c4174e5a7d45c2bf44f033ca601f97	4686336	
+windows	hieuChinh	maven:com.google.android.filament:cmgen@1.82.0	cmgen-1.82.0-windows-x86_64.exe	7eed7884507d2db9d09c7ee159d8ed4d6971517517755ced99b7abb6746df46f	942592	
+windows	hieuChinh	maven:com.google.android.filament:matc@1.82.0	matc-1.82.0-windows-x86_64.exe	2fa86554830d15be46c5ad9bf362338b3ebd1c2576193ca3aafd915cd8a06da7	7912448	
+windows	hieuChinh	maven:com.salesforce.servicelibs:canteen-bootstrap@1.1.0	canteen-bootstrap-1.1.0-windows-x86_64.exe	bd30be39a12d5657e063bdf660695a2d2d067d26948e11f71b765bf3f5353d7f	2489344	
+windows	hieuChinh	maven:com.salesforce.servicelibs:canteen-it@1.1.0	canteen-it-1.1.0-windows-x86_64.exe	048283b57bfde10f3b7db91efecb1822a79c6acb85670c4bf6ee5fd6f1388152	2493315	
+windows	hieuChinh	maven:com.xorlev.grpc-jersey:protoc-gen-jersey@0.3.2	protoc-gen-jersey-0.3.2-windows-x86_64.exe	226d23769d20ab7d172a83fde2775b7481f50646945611e2d7cdb4d36dfa9f55	9002687	duoi-la
+windows	hieuChinh	maven:io.github.danaodai951:SevenZip@1.2.22	SevenZip-1.2.22-windows-x86_64.exe	f5d52f0ac0cf81df4d9e26fd22d77e2d2b0f29b1c28f36c6423ea6cccb63c6b4	1062912	
+windows	hieuChinh	maven:io.github.leon406:SevenZip@1.2.23	SevenZip-1.2.23-windows-x86_64.exe	f5d52f0ac0cf81df4d9e26fd22d77e2d2b0f29b1c28f36c6423ea6cccb63c6b4	1062912	
+windows	hieuChinh	maven:io.github.lwlee2608:vertx-grpc-protoc-plugin@1.0.2	vertx-grpc-protoc-plugin-1.0.2-windows-x86_64.exe	be8590dd5825f56c36f63d51bc2e176f782c0faa6c7681f318207a2b3d2a36bc	7429764	duoi-la
+windows	hieuChinh	maven:io.github.ngyewch.twirp:protoc-gen-twirp-java@0.5.0	protoc-gen-twirp-java-0.5.0-windows-x86_64.exe	cfcc49e859538f7a1ba86813e56103199429ff31f5c2286b9510511b217cfe07	10651648	
+windows	hieuChinh	maven:io.github.rost5000:protolock-binary@0.0.1	protolock-binary-0.0.1-win-x86_64.exe	7a5a0c17cd3f8a033ba22cd7c598afb3c78d49eb0742cc5e536d3bb42b0f1a30	3227136	
+windows	hieuChinh	maven:io.github.wybosys:dubbo-compiler@0.0.1	dubbo-compiler-0.0.1-windows-x86_64.exe	246298d96f5c90259e4dc1c99bf977a64a6d13e299e14bbd5732a72fb172165a	8946642	duoi-la
+windows	hieuChinh	maven:io.grpc:protoc-gen-grpc-java@1.86.0	protoc-gen-grpc-java-1.86.0-windows-x86_64.exe	2c7c122fe69e75786d580325c0399827b8e15c974b3162a26b82a7e8094e7ed5	2043904	
+windows	hieuChinh	maven:io.grpc:protoc-gen-grpc-kotlin@0.1.5	protoc-gen-grpc-kotlin-0.1.5-windows-x86_64.exe	7d9023c30468c31184fe363bf975d18541a62b48e1806b7badda8957abbc3351	21020967	duoi-la
+windows	hieuChinh	maven:io.rsocket.rpc:rsocket-rpc-protobuf@0.3.0	rsocket-rpc-protobuf-0.3.0-windows-x86_64.exe	faa2c7a7977bd6a1a67ad83100523734915d99c232a8925d4a01c5f6af5ab4b5	1620992	
+windows	hieuChinh	maven:io.vertx:protoc-gen-grpc-java@1.25.0	protoc-gen-grpc-java-1.25.0-windows-x86_64.exe	7129e8a636c4180f51696207fadb60b7126385b9bdee99f73eb6de5268dcb7ec	1869312	
+windows	hieuChinh	maven:io.vertx:vertx-grpc-protoc-plugin@5.2.5	vertx-grpc-protoc-plugin-5.2.5-windows-x86_64.exe	2601c7291cbd01f8475ccacd1c928fb8cfeee8165dbadfd353351fd52af019b6	7627817	duoi-la
+windows	hieuChinh	maven:no.entur:interface-protoc-plugin@1.30.0	interface-protoc-plugin-1.30.0-windows-x86_64.exe	d4023d7bd73ca9d2d40ace15cd2997e3f2067aa447b7d07b36e55a4fe052cf41	8772648	duoi-la
+windows	hieuChinh	maven:org.eclipse.ecf:grpc-osgi-generator@1.8.1	grpc-osgi-generator-1.8.1-windows-x86_64.exe	ad61e9228821c27147159155cd7b61869ba8f8867f9a86d8e8aaa4510711da9e	10085899	duoi-la
+windows	hieuChinh	maven:org.gephi:gephi@0.11.4	gephi-0.11.4-windows-x64.exe	b9390960d137ece08bbe62ab7d85abaf7aa43d1e2a2b92f7c18987577b952162	134032096	duoi-la
+windows	hieuChinh	maven:org.openforis.calc:calc-installer@2.1-a19	calc-installer-2.1-a19-windows.exe	b5b2fbdd584c2bf3580838937343eca26f9d657d4a9f07af673db1171325bb10	102812014	nghe-phim,duoi-la
+windows	hieuChinh	maven:org.openforis.collect.earth:collect-earth-installer@1.23.15	collect-earth-installer-1.23.15-windows-updater.exe	c4b9d14d08ef52df9e465f656cd17c81019191cf71b8880815ab662898fc5dbe	113942607	nghe-phim,duoi-la
+windows	hieuChinh	maven:org.openforis.collect:collect-autoupdater@4.0.111	collect-autoupdater-4.0.111-windows.exe	ddaf99f015c813943aaf8eb4da7b3c9b1bc64c7d06d7bbd62c0795ef9e1e7e41	12895284	nghe-phim,duoi-la
+windows	hieuChinh	maven:org.openforis.collect:collect-installer@4.0.111	collect-installer-4.0.111-windows.exe	d82e0841100ec89700103692c0bc7cae63e57d8fe6d4757ac49e256dff578638	222178657	nghe-phim,duoi-la
+windows	hieuChinh	maven:us.hebi.quickbuf:protoc-gen-quickbuf@1.5	protoc-gen-quickbuf-1.5-windows-x86_64.exe	15eca69b3c74744a7ad8277330bae78c6f60a78c6d716858fd2b13dd559ff7b3	11214848	
+windows	hieuChinh	maven:us.hebi.quickbuf:protoc-gen-request@1.5	protoc-gen-request-1.5-windows-x86_64.exe	51a3948ae667d43ec25821d3f18587f74e7bfc8d4b784dae3c18b1c6217e9ca9	10584064	
+windows	hieuChinh	npm:7zip-bin@5.2.0	package_win_arm64_7za.exe	81f67048b7366870e5d49f00a8c570570c6a0dd11c05df7a09a8c52870cc83bd	1089024	
+windows	hieuChinh	npm:7zip-bin@5.2.0	package_win_ia32_7za.exe	31fd52f8996986623cf52c3b4d0f7ac74a9dec63fc16c902cef673eed550c435	792064	
+windows	hieuChinh	npm:7zip-bin@5.2.0	package_win_x64_7za.exe	b0cfdeaf429f5cc53f85123dd8f5a5feb92c19d31aa34df257edf9a26be05f95	1231360	
+windows	hieuChinh	npm:7zip@0.0.6	package_7zip-lite_7-zip.dll	8d99a3fed7dd3b124a90330d33bffdf6f3ead4902dbd5fc9730d9bcc272641bf	76800	
+windows	hieuChinh	npm:7zip@0.0.6	package_7zip-lite_7-zip32.dll	75751a7989634f494504eea374f22aaad904f3f43d256f0fa623ec26c982ab32	49152	
+windows	hieuChinh	npm:7zip@0.0.6	package_7zip-lite_7z.dll	5f654cbc268aa7b8d73d3c1d85bc605cda2512e4138418b45bd8815548d27603	1526272	
+windows	hieuChinh	npm:7zip@0.0.6	package_7zip-lite_7z.exe	6e6c7eff13a01ef23b56396630cf4205fc4552abd4425beb304ad4554903d01a	444416	
+windows	hieuChinh	npm:@ast-grep/cli-win32-x64-msvc@0.51.4	package_ast-grep.exe	1c77cb560e75d738160303c9c6fbc66332cc763d8b2e789428edecb2237fc44e	57635840	
+windows	hieuChinh	npm:@ast-grep/cli-win32-x64-msvc@0.51.4	package_sg.exe	3d958b8350df8434e61a0a70a10080a1cca4e45880559601314e223824bfcbbc	57636864	
+windows	hieuChinh	npm:@biomejs/cli-win32-x64@2.6.12	package_biome.exe	4079a3bdc2b0eac898ac626831b779bd8547236a10cbbbe2138a005b2e9f3ecd	104993792	
+windows	hieuChinh	npm:@cloudflare/workerd-windows-64@1.20261223.1	package_bin_workerd.exe	b1dd7d6ca3360af0a00dd9a87c4ae027abdeb786e0ce90c01007d534d79dd12c	113350656	
+windows	hieuChinh	npm:@esbuild/win32-x64@0.28.2	package_esbuild.exe	c7bee37877d0aa6a046e52783fa0a2cf1a9ce5579d68bb3083bda99d4bff18ef	11694592	
+windows	hieuChinh	npm:@expo/ngrok-bin-win32-x64@2.3.42	package_ngrok.exe	60da82035702204c6219c08359c8944bbd254e6bdebc58443ad22e12019f3ab6	30814208	
+windows	hieuChinh	npm:@ffmpeg-installer/win32-x64@4.1.0	package_ffmpeg.exe	c8abc49e7be62dde8e12972af373959e0076a7b8dc8040eb45978e0608f8781e	64458752	ghi-chay,nghe-phim
+windows	hieuChinh	npm:@lydell/node-pty-win32-x64@1.2.0-beta.19	package_prebuilds_win32-x64_conpty.node	b1b023ece9192952fbd4e4b7138ed28fc7f48dddd669723653f904a60ba59f9f	293376	
+windows	hieuChinh	npm:@lydell/node-pty-win32-x64@1.2.0-beta.19	package_prebuilds_win32-x64_conpty_OpenConsole.exe	7f68c840226505004215c0b82d4e502c24b5bc3f4b93c4baaaa19bd679c0def8	1062472	nghe-phim
+windows	hieuChinh	npm:@lydell/node-pty-win32-x64@1.2.0-beta.19	package_prebuilds_win32-x64_conpty_conpty.dll	3319b484b80bb53d1f4d0a9eb0ea60fd0f61da69db7280ca43b84215f19245ff	110152	
+windows	hieuChinh	npm:@lydell/node-pty-win32-x64@1.2.0-beta.19	package_prebuilds_win32-x64_conpty_console_list.node	1af922b964b022f95e6b004f7e69decce932c957db3c9704dfd9eb8922f99565	134656	
+windows	hieuChinh	npm:@napi-rs/canvas-win32-x64-msvc@1.2.1	package_skia.win32-x64-msvc.node	6a158c616aa57a0fcd3b60e9e7b883ef0e67af1265947d37040e9e170a6951ea	27715584	
+windows	hieuChinh	npm:@next/swc-win32-x64-msvc@16.5.3	package_next-swc.win32-x64-msvc.node	03306e23a6892e6233c94c8f1782e30f9def0a809fbb2049f001565284f51d1d	114947584	
+windows	hieuChinh	npm:@node-rs/bcrypt-win32-x64-msvc@2.0.0	package_bcrypt.win32-x64-msvc.node	55c03c4f55c7c3a0473f611ae3bd5b344ee596d31a503ed83e45ed52b4796318	483840	
+windows	hieuChinh	npm:@oven/bun-windows-x64@1.5.0	package_bin_bun.exe	19c7f6a954e07af88d7bd7dbdbef6fc8f77a361a2dbd0d11d96f45cb45d0734e	162563160	tu-chay
+windows	hieuChinh	npm:@pnpm/win-x64@11.29.1	package_pnpm.exe	352e39c11589e12cf04572fe005f797ff030dbefe9076357eca4c277c9adf8df	100232520	chu-ky-hong
+windows	hieuChinh	npm:@roamhq/wrtc-win32-x64@0.10.0	package_wrtc.node	ca5d94c351e2cff49df4aedb7b3a22f7e8aee19926d0b6bbe9e60689153196e7	15567872	nghe-phim
+windows	hieuChinh	npm:@rollup/rollup-win32-x64-msvc@5.2.1	package_rollup.win32-x64-msvc.node	503f5b7b3457df7b42a6e14d2d7481827bd59049d69eeff45f090bcdd64597cc	2865664	
+windows	hieuChinh	npm:@rspack/binding-win32-x64-msvc@2.3.7	package_rspack.win32-x64-msvc.node	94174a43bf9053f529809e909e1fd11fc6740a8b6d6dfe72f5b533c2b11a12ed	48360448	
+windows	hieuChinh	npm:@swc/core-win32-x64-msvc@1.16.32	package_swc.win32-x64-msvc.node	9abb5aadd8f274a4f59512ae0e62ad29be44992c43e7c3747ed964d0e7e6e297	8786432	
+windows	hieuChinh	npm:@tailwindcss/oxide-win32-x64-msvc@4.3.5	package_tailwindcss-oxide.win32-x64-msvc.node	b42b0786aaa96ead25ec97ae481005603a707511ff5dcd1de8629e1b000b8771	3245056	
+windows	hieuChinh	npm:@turbo/windows-64@2.11.17	turbo-windows-x64_bin_turbo.exe	6cb6dda2dfbcda477ecc6fdd888be7ef035d5dd58fc87c016c42e4a99f1b84a8	76662784	
+windows	hieuChinh	npm:@vscode/ripgrep-win32-x64@1.18.0	package_bin_rg.exe	f9dde63498b3193f098355dbec97af99dc4f6b8fa0df5ed04114a03012c042cb	5429760	
+windows	hieuChinh	npm:app-builder-bin@4.2.0	package_win_arm64_app-builder.exe	37e3d09234e0d9d0f57ae7d9beb425ab4a54beed4f1c84e7faaf6096f669c05d	23661056	
+windows	hieuChinh	npm:app-builder-bin@4.2.0	package_win_ia32_app-builder.exe	fdfc701667086d108bb97416b2f22b8e3b235914839e188d8e926e7c074b7ac3	23325696	
+windows	hieuChinh	npm:app-builder-bin@4.2.0	package_win_x64_app-builder.exe	1fc5a1f18c25795644d026e7a58bca2620403500a9b959596ebdda8018a7fb81	24633344	
+windows	hieuChinh	npm:better-sqlite3@13.2.0	package_prebuilds_win32-arm64.node	0f9141489eb25c9605a690e23867e1ff71f8b542caaa7ef9c1317149ca558df4	1968128	
+windows	hieuChinh	npm:better-sqlite3@13.2.0	package_prebuilds_win32-x64.node	2442992c114c9dcaa299c2495370f09a890e02706e96c642f9f8d61ce2998848	2021888	
+windows	hieuChinh	npm:bufferutil@4.3.0	package_prebuilds_win32-arm64_bufferutil.node	993990dcd740447048376a077618f69f383096f316ba97e48888f20af3f64b61	159744	
+windows	hieuChinh	npm:bufferutil@4.3.0	package_prebuilds_win32-ia32_bufferutil.node	43fd8ab1e3268ef8101c0b3e74015e239e29e497417c6cfe3a2315a6cdd6a44b	129024	
+windows	hieuChinh	npm:bufferutil@4.3.0	package_prebuilds_win32-x64_bufferutil.node	39224e0a445765693658c232facf116594e1bee30ebd928de116c48dd6a55d13	154624	
+windows	hieuChinh	npm:clipboardy@5.3.2	package_fallbacks_windows_clipboard_aarch64.exe	27b455edc06f791222e095abe4b69c3de0c0da63f948eb0332f8a78fb0499084	121856	
+windows	hieuChinh	npm:clipboardy@5.3.2	package_fallbacks_windows_clipboard_i686.exe	c3fb1b5078001f46285a499cd9c3cdc23900bee4072a80ac42212cd0f7dc5237	335872	
+windows	hieuChinh	npm:clipboardy@5.3.2	package_fallbacks_windows_clipboard_x86_64.exe	c48f752cf5234aca71f7886bd19f6e4040d2a957d81ceac73441df805e58bace	264704	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_arm64_40_edge_coreclr.node	00ccb7ba3439d8a041189de7a515596c18a032da0dacfa124de4a697c7c76c09	305152	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_arm64_41_edge_coreclr.node	21a3230cbe31478c20389755e7dccf6dccd39f1f43db4fcc0baec6c287da2b60	305152	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_arm64_42_edge_coreclr.node	f0a6f30341f88841fc5912a77ce6718bc34e75daeb7c8eb94cf335f84b173cfe	305152	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_arm64_43_edge_coreclr.node	6c69c0806aad38169e1ad1347461f57734036c750a3fe9c4ccfbdb86b45d7825	331776	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_arm64_44_edge_coreclr.node	d4b45932618f5cc7c592c1582bf8ca273622610113ea9d03bdbb9a3afda4331f	331776	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_arm64_45_edge_coreclr.node	f65e25eebc1a016fdaa8f746c6b46cfb12b00485d5af58603fd3f67df78833e5	331776	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_arm64_concrt140.dll	0d999350df074ddb4f5b376d86b7cd1ae278a41a1269c5c8c2c114c90c2c1c96	258128	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_arm64_msvcp140.dll	c8e7456f4ac9aa65ef3ad61a6daf30efec9737344d173b2d6d2c16e752052a55	449616	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_arm64_vccorlib140.dll	9c3c6b030104d3fc3033220bcdcb9769e232f61958e927b367e0eeaa492c730a	286312	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_ia32_40_edge_coreclr.node	1136cc1778d9f9fb455bbb311cba5b4d1bde142f42f61a3cb70d2de35e72e16e	263680	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_ia32_41_edge_coreclr.node	9f5ef3b2c1fbe769186101ebeb773b15614fcc739eb4532968ea7042badb43eb	263680	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_ia32_42_edge_coreclr.node	e1e2f2faa9d0d7b3d3915e98a89f67929d66e0df583e8af96dc02aec12716bb0	263680	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_ia32_43_edge_coreclr.node	28ac3093e2abbcbec9bdbf074a263ac05c7292f6aa2f4edddbfedebca52f02bc	278528	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_ia32_concrt140.dll	f3093cb216bf8ecc8d869e46d8cda3aaca28a326cb865ccbef329e1b13abc834	244032	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_ia32_msvcp140.dll	9c1dc36d319382e1501cdeaae36bad5b820ea84393ef6149e377d2fb2fc361a5	440120	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_ia32_vccorlib140.dll	f3bcc4a3ae6cd03e08ec48411b6927a0a163af6f92384279c1dd7afcb7f52293	267592	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_x64_40_edge_coreclr.node	59678435f4104fd704a6893e0efb801fcf809ec07fcbd358c7e63b366e677437	295936	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_x64_41_edge_coreclr.node	4df9ae08be864366c540b03cb6a022828c6780006e8a75a1809d72e3e70ad844	295936	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_x64_42_edge_coreclr.node	e811a313fae9c90fd8aee977d5e94f89d9bcd93b72035ce1f80158a9f56eacd8	295936	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_x64_43_edge_coreclr.node	384621261642702473204ba1a25a98e79372fd6b6437acaef9d05ad20a8c5c79	296960	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_x64_44_edge_coreclr.node	d460c0ecaa256674d5b50c3db94b9e6a71e80cd05d30b045686a4979efc934fa	296960	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_x64_45_edge_coreclr.node	1870bb42576a9345ec5f38d1231d78342b1a71be9a20c0009495c28dcbf38dba	296960	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_x64_concrt140.dll	511aba3d00b9925e7bc64e2132d77a76c1fd9e9d200ec0ef864b7a0f00c68995	333632	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_x64_msvcp140.dll	517cd3aac2177a357cca6032f07ad7360ee8ca212a02dd6e1301bf6cfade2094	633152	
+windows	hieuChinh	npm:electron-edge-js@45.0.1	package_lib_native_win32_x64_vccorlib140.dll	8a442077df17ac412be9072a91e4b2b39a69f1aed189034d34fdd79956d3d6b6	395592	
+windows	hieuChinh	npm:electron-wix-msi@5.1.3	package_vendor_StubExecutable.exe	dbeae951291ffe6d042420f6a11d0143ac8fc114e9ba527d80e9d8515b840aa3	285696	
+windows	hieuChinh	npm:electron-wix-msi@5.1.3	package_vendor_msq.exe	acde6a3df0ae98f24e4ecbde25613122391e96540d441b6e392be6f4b73f41e5	1883648	
+windows	hieuChinh	npm:electron-wix-msi@5.1.3	package_vendor_signtool.exe	92a0afe94ccebcd877c3c7b05e80e8ad748f2c64959c431b88e7a7a1e5ce115f	237392	
+windows	hieuChinh	npm:ffi-napi@4.0.3	package_prebuilds_win32-ia32_node.napi.uv1.node	e2a3918aa995527fe9d2a7428196c98c258a02cab1acbf15ff0ce4425e1d4395	479744	
+windows	hieuChinh	npm:ffi-napi@4.0.3	package_prebuilds_win32-x64_node.napi.uv1.node	b0e0c6ad80fccc92a41f644afe3ad1d7e4ebcac9caa94a9ccf4eaa0dea2247e3	602112	
+windows	hieuChinh	npm:flow-bin@0.353.0	package_flow-win64-v0.353.0_flow.exe	c9284cd28cf838e86a3b67a63f67019f7c074df68f9bc626bf9c577ee23d5de3	138273280	
+windows	hieuChinh	npm:leveldown@6.1.1	package_prebuilds_win32-ia32_node.napi.node	99d29045ae4f307ec20a1d0c481e62ecfb7232954ddd8752879af13d7f57543c	432640	
+windows	hieuChinh	npm:leveldown@6.1.1	package_prebuilds_win32-x64_node.napi.node	c19cc096eee9424ec00aaba8b2756613e9b5dc7f1559bc7141acbd18ce4cc79b	506880	
+windows	hieuChinh	npm:lightningcss-win32-x64-msvc@1.33.0	package_lightningcss.win32-x64-msvc.node	d043df0f0675e7fffed4cf8b8c33e28639ec9f21d445c21e7fe4985e4a9b5a91	9484800	
+windows	hieuChinh	npm:msnodesqlv8@6.3.1	package_prebuilds_win32-x64_msnodesqlv8.node	3f3ec9aec3bc37dee775c209e0b851c6e2ef238d91b513867827ace2618b6a09	1227264	
+windows	hieuChinh	npm:node-global-key-listener@0.3.0	package_bin_WinKeyServer.exe	e58864cc22cd8ec17ae35dd810455d604aadab7c3f145b6c53b3c261855a4bb1	2335291	nghe-phim,duoi-la
+windows	hieuChinh	npm:node-notifier@12.1.0	package_vendor_notifu_notifu.exe	0250c64249cb099c186bca770dd90d571a9fe12f4fab986f1b3124e833adb974	245760	
+windows	hieuChinh	npm:node-notifier@12.1.0	package_vendor_notifu_notifu64.exe	782844f162bdd974197f2fcba5f0ddc19b68b03452724deade3b9e8581a707a2	296448	
+windows	hieuChinh	npm:node-notifier@12.1.0	package_vendor_snoreToast_snoretoast-x64.exe	1aac350ff25c82e2261a77b2bd11a903fae8bfb87842ed539da00a50603ba788	2782720	
+windows	hieuChinh	npm:node-notifier@12.1.0	package_vendor_snoreToast_snoretoast-x86.exe	7750fab8cb0a513be8e4355f3ed1b6d8d558737504ff8d9d37a6bb941b8c2fca	2065912	
+windows	hieuChinh	npm:node-pty@1.1.0	package_prebuilds_win32-arm64_conpty.node	25a06916c5cb1a3aac7acc401424d8e6a6a9e8eea441a3604cd657a0619555cd	302592	
+windows	hieuChinh	npm:node-pty@1.1.0	package_prebuilds_win32-arm64_conpty_OpenConsole.exe	b7763ba27e80d5e84f9e60d1368ec2ddb25dfd10283336c0c9f3f252d35cb2f8	1194024	nghe-phim
+windows	hieuChinh	npm:node-pty@1.1.0	package_prebuilds_win32-arm64_conpty_conpty.dll	b6cca5f1081111f59e5255eec043d924ebd11a86d09986c0d121b680540b3380	106528	
+windows	hieuChinh	npm:node-pty@1.1.0	package_prebuilds_win32-arm64_conpty_console_list.node	fda76b16afb3bf9a4de085c943b5fb4138ecbeb08e8254c09d5555ea5426bd4e	122368	
+windows	hieuChinh	npm:node-pty@1.1.0	package_prebuilds_win32-arm64_pty.node	eae1266e3c34f4c7b67a756a6ff342b699847deaf29c944b7a6bed190ec61982	293376	
+windows	hieuChinh	npm:node-pty@1.1.0	package_prebuilds_win32-arm64_winpty-agent.exe	9a5f66fbe444728988f51e8099d0d84c515945a1873dbbbec65aec6e07eac50a	286720	
+windows	hieuChinh	npm:node-pty@1.1.0	package_prebuilds_win32-arm64_winpty.dll	0247b4d007fcb8059cc2221ec41d736fa548246ce1e10256c15c96d1ef6f2e9c	236032	
+windows	hieuChinh	npm:node-pty@1.1.0	package_prebuilds_win32-x64_conpty.node	ee8f4e6f4dad71939eecfda11de249400e34bfefe4c8b48af13f3b5476f4035b	312320	
+windows	hieuChinh	npm:node-pty@1.1.0	package_prebuilds_win32-x64_conpty_OpenConsole.exe	d1fe7faa62f9e955e2ac2371f95d7e5513df4d496255097158f979c94782c5fc	1148448	nghe-phim
+windows	hieuChinh	npm:node-pty@1.1.0	package_prebuilds_win32-x64_conpty_conpty.dll	7c7430632052ff703540b68371ec43821820aa1335d8e11dfbcd9ff00e9daaed	109600	
+windows	hieuChinh	npm:node-pty@1.1.0	package_prebuilds_win32-x64_conpty_console_list.node	879dd94cfc79f1e263a00077597ae9448a5394b7d193381aaa50d992a1f91090	134656	
+windows	hieuChinh	npm:node-pty@1.1.0	package_prebuilds_win32-x64_pty.node	ae323edd0835ee7b9e18cc96a7b2bb4b8173ff768317d178af2788406feb71ff	303104	
+windows	hieuChinh	npm:node-pty@1.1.0	package_prebuilds_win32-x64_winpty-agent.exe	0c4834a0ab2a4f8c855a2f1db9b21fa6e5fc324ae8e3c82addd53d503d999825	307712	
+windows	hieuChinh	npm:node-pty@1.1.0	package_prebuilds_win32-x64_winpty.dll	e1cb26d868c954ba26817bedf3e4a5744e4ca2030adf51a7156e5ff2fadb881b	256000	
+windows	hieuChinh	npm:node-pty@1.1.0	package_third_party_conpty_1.23.251008001_win10-arm64_OpenConsole.exe	b7763ba27e80d5e84f9e60d1368ec2ddb25dfd10283336c0c9f3f252d35cb2f8	1194024	nghe-phim
+windows	hieuChinh	npm:node-pty@1.1.0	package_third_party_conpty_1.23.251008001_win10-arm64_conpty.dll	b6cca5f1081111f59e5255eec043d924ebd11a86d09986c0d121b680540b3380	106528	
+windows	hieuChinh	npm:node-pty@1.1.0	package_third_party_conpty_1.23.251008001_win10-x64_OpenConsole.exe	d1fe7faa62f9e955e2ac2371f95d7e5513df4d496255097158f979c94782c5fc	1148448	nghe-phim
+windows	hieuChinh	npm:node-pty@1.1.0	package_third_party_conpty_1.23.251008001_win10-x64_conpty.dll	7c7430632052ff703540b68371ec43821820aa1335d8e11dfbcd9ff00e9daaed	109600	
+windows	hieuChinh	npm:node-win-x64@27.0.0-alpha.0.5.0	package_bin_node.exe	a1c31b0f12d81dfe397f490a8b0b86ef38a3a1f08d5fbab53a66185c5dcd849a	103170888	
+windows	hieuChinh	npm:nssm@0.1.1	package_examples_nssm.exe	f689ee9af94b00e9e3f0bb072b34caaf207f32dcb4f5782fc9ca351df9a06c97	331264	
+windows	hieuChinh	npm:ps-list@9.0.0	package_vendor_fastlist-0.3.0-x64.exe	d1a71f9ac1728082c1b276392725c3e010b98714888579b99152e401abedbf11	271872	
+windows	hieuChinh	npm:ps-list@9.0.0	package_vendor_fastlist-0.3.0-x86.exe	017411f3b0b5c0402cc3b2cb87c32c6fc71abd82e5b17ea6108990096c75a65d	215040	
+windows	hieuChinh	npm:ref-napi@3.0.3	package_prebuilds_win32-ia32_electron.napi.node	3656b1021b66486c3bea9ac74e7b4347ed4df7ef3e7279f64407d7cd613f915a	159744	
+windows	hieuChinh	npm:ref-napi@3.0.3	package_prebuilds_win32-ia32_node.napi.node	781e118dac71dfd859f8348589c037199b69417ad16570249faadbdb88f7abdc	470016	
+windows	hieuChinh	npm:ref-napi@3.0.3	package_prebuilds_win32-x64_electron.napi.node	4f0dfd414666f66c1d93191e0314f86c1ae9e68405486bfe89e473816ecc273c	195584	
+windows	hieuChinh	npm:ref-napi@3.0.3	package_prebuilds_win32-x64_node.napi.node	837cb201a460a44d025689218d3b0e588ae3edbcd6ab11f415b147b5331cc843	593408	
+windows	hieuChinh	npm:uiohook-napi@1.5.5	package_prebuilds_win32-arm64_uiohook-napi.node	0965d13d5e8e92c4e34aeb82e8c425ec1f11997c443614cb96dd5b2747599a42	172032	nghe-phim
+windows	hieuChinh	npm:uiohook-napi@1.5.5	package_prebuilds_win32-x64_uiohook-napi.node	ee68f046628d2e4406d8aa85c6489ad06578b64a0e19ed64822bd22e7c473b85	173056	nghe-phim
+windows	hieuChinh	npm:utf-8-validate@6.2.0	package_prebuilds_win32-arm64_utf-8-validate.node	815851793588e85f7962f061f6cf77f8ac994f8752e4063ab07f59a0d63ec5c0	174080	
+windows	hieuChinh	npm:utf-8-validate@6.2.0	package_prebuilds_win32-ia32_utf-8-validate.node	01a8c050e9d851875de80fe7f87ed1f3745d10f03bab61c78d1594af3363a92f	139776	
+windows	hieuChinh	npm:utf-8-validate@6.2.0	package_prebuilds_win32-x64_utf-8-validate.node	0759eb341bdcecd9d5862fa0f9ea5374f6cea5da3ab14fffb0cc1b39e0a4f64b	175616	
+windows	hieuChinh	npm:win-ca@3.5.1	package_lib_crypt32-ia32.node	83ade67b54c67b7aa43c70377a6b48da16e749c5ede3a294dad4b4d11635cef6	92672	
+windows	hieuChinh	npm:win-ca@3.5.1	package_lib_crypt32-x64.node	d9b9a4e7516239970927255e63834d034692feef02f51e0be48f42719f457a48	117760	
+windows	hieuChinh	npm:win-ca@3.5.1	package_lib_roots.exe	f6436dc45c8356d26174a2a8c67523217ef6024197e61af10edfa137a90a1c65	82944	
+windows	hieuChinh	npm:windows-elevate@1.0.1	package_dependencies_elevate_bin.x86-32_elevate.exe	433c4d7c9294c371eb38af4018d1fe5296f68326302541a5f2c880ced6eac251	5120	
+windows	hieuChinh	npm:windows-elevate@1.0.1	package_dependencies_elevate_bin.x86-64_elevate.exe	43f1e45ae07715619eaad705765b58e6de969ccbd5e94f23d0d616070f188142	6144	
+windows	hieuChinh	npm:winser@1.0.3	package_bin_nssm.exe	8209a46dcafd75ee941898bb82418237cfd6bc9ab954b6160313d5457e9f3348	294912	
+windows	hieuChinh	npm:winser@1.0.3	package_bin_nssm64.exe	a59705914c35c8f61b7052be375143c3b57c11060ee155d1678397051ce0d809	331264	
+windows	hieuChinh	pypi:PyAutoIt@0.6.5	autoit_lib_AutoItX3.dll	7c860b9ae4549ca2dd81c607bdb641ab2e38895aa5431a549df6c5da75b3dd89	460104	nghe-phim
+windows	hieuChinh	pypi:PyAutoIt@0.6.5	autoit_lib_AutoItX3_x64.dll	1e4c494b81714633a7c067ff2820d1303cd83d9fd66886dab8bbe369e6514830	505160	nghe-phim
+windows	hieuChinh	pypi:PyNaCl@1.6.2	nacl__sodium.pyd	57822e7aed944269943bcb855fc14560a5b6ae38869de4e3d00c380a5119ecc7	405504	
+windows	hieuChinh	pypi:PyQt5-sip@12.20.2	PyQt5_sip.cp312-win_amd64.pyd	a402e6f7a1903cf9ad66f2cbe6101a8ff1f325b4ba9e25664795f4facb5997a7	120832	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_Qt6Core.dll	2ddd0de52a60683fb8ae000e81755334a2892eb75e3b7a720a5cf721e6539835	10501944	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_Qt6Designer.dll	ad5531e78ad4c76f8327618e3cf942d3592de9871971947e4ea0c9f2c283b846	5210424	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_Qt6DesignerComponents.dll	f3269bef586245ac1235f0033c22afaab4f5a0cd21c4d6caab880e69b527a1c7	2426680	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_Qt6Gui.dll	a03a55835fc415136c6853b3606dbf2bfb54869deffefb7b9529a2c56a8ca62e	9795896	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_Qt6LabsStyleKit.dll	ddc8d46b6d68c02c8ba27cc3aeecec753e2f44b3768bf18060239f18b4daab66	3139896	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_Qt6Qml.dll	957b99622ba20133757d44bc5d290afc2b0170cac7783aa65436fd1f77844cbf	5369144	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_Qt6QmlCompiler.dll	a0bab03324f788816cf97529a323e9668ce5dd3731f47981f795c2c14c033227	2371896	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_Qt6Quick.dll	7817eefa478ee1372fabe60a59de433fb24b225f4227db7d46894a9835928e56	6717240	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_Qt6QuickControls2Basic.dll	0a73c20ac4c4992e8166271b1d7c954e773bd8217d376f0d960bb7240dae815a	2542392	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_Qt6QuickControls2FluentWinUI3.dll	bfbc78ee848fec8ccbfd52e44a3511cdeb21ff4177b79a7760edb5fd579df79e	3589432	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_Qt6QuickControls2Fusion.dll	cecf9728fffdd80e2a962f78cd8158818a6c22ec0fd8ffbbdb14330463056141	2128184	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_Qt6QuickControls2Imagine.dll	479680295858c252061308ac4b77ab0e77e32b6695e9768d621a51da4088bdc9	3519800	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_Qt6QuickControls2Material.dll	d1e91d2dd7b398c134a175d0d3653f4fe95cb8e83e845f4a274174c40f1a160d	2621240	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_Qt6QuickControls2Universal.dll	99fb1af966bea4a298a97858ee8d8487066759975c0b7eae45d0953031ebd0be	2215224	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_Qt6QuickDialogs2QuickImpl.dll	9846a497bb9928f69c860d358fec83aa939cc2fd7c21004d724b35b13f5771c8	3340088	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_Qt6QuickTemplates2.dll	f49df1d4189828dfc3c8e1cd9fe29348b4739108d001b0429d550d913d322676	2041656	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_Qt6Widgets.dll	2cc6d2221d25d95c2571baabf6afbf7f014f2831e38939f1a206883db264ac76	6488376	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_QtCore.pyd	ecc4112cb22e01739b93020a0a6ffb2e518abb8e743fa32aacc4b8ca0205e1ea	3518776	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_QtGui.pyd	e777a631975e6b0af4cab322ac8b36a9cc635c6935d158e208c1888cdadc2653	3940664	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_QtOpenGL.pyd	6e72fed4aff4a3dce2521b6152254e60d3e499cdd9787bb36d3959971f12229d	8685880	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_QtWidgets.pyd	1421084e9bd8423ba39b218ad7c5666515b517ec322580fc6dd94959dbe5581b	4910904	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_assistant.exe	0ea425762c55d63a2f76daf15bb4a546ed9c04c4720389d6292a2a6485589f67	2434360	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_opengl32sw.dll	f1bc949f81f758f4c22357cf157e30409caf104d3c6b7293c15bd27c79434b9b	20639544	nghe-phim
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_qmlformat.exe	489287ce8348814fae439f9a4a233032b1044078ac3dca1da758208d1ad70f6c	2336056	
+windows	hieuChinh	pypi:PySide6-Essentials@6.12.1	PySide6_qmlls.exe	4d4899898c462e080e49a1f1f1c501d0b50de50b165a6fc186edd55a509715ab	4128056	
+windows	hieuChinh	pypi:ahk-binary@2025.1.0	ahk_binary-2025.1.0.data_data_Scripts_AutoHotkey.exe	effdea83c6b7a1dc2ce9e9d40e91dfd59bed9fcbd580903423648b7ca97d9696	1319936	nghe-phim,tai-chay
+windows	hieuChinh	pypi:ahk-binary@2025.1.0	ahk_binary-2025.1.0.data_data_Scripts_AutoHotkeyV2.exe	70031669fef8c365a243322c52df9c3f854271489e67c5a9fc3139f56bc357e9	1278976	nghe-phim,tai-chay
+windows	hieuChinh	pypi:aiohttp@3.14.5	aiohttp__http_parser.cp312-win_amd64.pyd	9e57d4cad3b16e6d18444cde0a6d03d12ab3cf1db4b113ec1d941676555c4a86	303104	
+windows	hieuChinh	pypi:aiohttp@3.14.5	aiohttp__http_writer.cp312-win_amd64.pyd	b10cc875ff572eba927ec4dae177b479906983856ca978ce327ad93f5401a9db	44544	
+windows	hieuChinh	pypi:aiohttp@3.14.5	aiohttp__websocket_mask.cp312-win_amd64.pyd	7d9e6a8259d16dfee829d40b491646d19774d1fc3c6d72e308ef152b375691c6	34816	
+windows	hieuChinh	pypi:aiohttp@3.14.5	aiohttp__websocket_reader_c.cp312-win_amd64.pyd	f5d3ec5d3939716f1830073007e90b6fee83d4ed3659d590204bbde333feccbc	150016	
+windows	hieuChinh	pypi:aria2@0.0.1b0	aria2c_bin_aria2c.exe	4989b97c7b59b453769f66117456c0a5346d46f306707fe9b3722e0120f0d53d	6144000	
+windows	hieuChinh	pypi:bcrypt@5.1.0	bcrypt__bcrypt.pyd	c95998537cab699ca533f5d9b0f35742e1ba6118ece5d54d48194e10f45b78f1	291328	
+windows	hieuChinh	pypi:cffi@2.1.1	_cffi_backend.cp312-win_amd64.pyd	9af5e4f68a41f26b726f2e9424f9d58a4f5666189f6a48be95f406b257102aec	181248	
+windows	hieuChinh	pypi:clang-format@23.1.8	clang_format_data_bin_clang-format.exe	8f24cfd3457dcfa0dc3cf329bc03493a9eed8dd06575df10a88967ef49c2a300	3350528	
+windows	hieuChinh	pypi:clang-tidy@23.1.8	clang_tidy_data_bin_clang-apply-replacements.exe	1457658a756daeebbbac6052d41cb663ebb46cee20348c988027e9c6df93057f	3766784	
+windows	hieuChinh	pypi:clang-tidy@23.1.8	clang_tidy_data_bin_clang-tidy.exe	776a20bba4ab16e0119cf5f8eff8a242e73c812ae948a63ae671e223ad20fe3f	88068096	
+windows	hieuChinh	pypi:cryptography@51.0.1	cryptography_hazmat_bindings__rust.pyd	2ae1a27cbab160132751b03aea62b83a397ba1c050e17e786204c1061dc3468b	10275328	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_Compiler_Code.cp312-win_amd64.pyd	8c3bfcbdc534ed446c5a1bdbf2a2186c4a1395f6a1270ab3e94276671a95574c	848384	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_Compiler_FlowControl.cp312-win_amd64.pyd	28db33aebd2d019e4f0f0e8652285a48d091214a375a19858a89eca3d16963ba	368640	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_Compiler_FusedNode.cp312-win_amd64.pyd	e9cc3e8a0f9a3e259c31fa6f4126a9aa19e5abecb8ff5b4f23ba5bf490183366	242688	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_Compiler_LineTable.cp312-win_amd64.pyd	75a0c0a0896e1e552676612e49c3b3365b209ce2843ca3e8c26e3dce34a6b3cb	29184	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_Compiler_Parsing.cp312-win_amd64.pyd	62943ef34c0a763567f742b16ba8bbdeca6cfa3580a2ec80f3345321f9ba4dd8	507904	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_Compiler_Scanning.cp312-win_amd64.pyd	6265492d003f7b2df45532b7b043b2fd094d59b51f47b3b3149f53ead52ae1dd	198144	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_Compiler_StringEncoding.cp312-win_amd64.pyd	583a734edd15ad37d2ace766bd03d0e8392c35544fd62571425b823940df8b26	83968	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_Compiler_Visitor.cp312-win_amd64.pyd	2112edc9a4a3f08bb13996dbb11ca96339a08786d51159b61d1f8dff25557735	183808	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_LZSS.cp312-win_amd64.pyd	0be99104d2fa674ae1be39a55f412730d079de31484e08c4b7a1eb7038893fa8	51200	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_Plex_Actions.cp312-win_amd64.pyd	cabe2c8524bd7df165342019eeb19b7aff0e4e9a004db0a4de21c419c4681e2a	35840	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_Plex_DFA.cp312-win_amd64.pyd	99cc1d9e4f2774a9d5f3f9518244e00f06b12932e4fc3caf9784be0cbab085d0	49152	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_Plex_Machines.cp312-win_amd64.pyd	ba7f4a67d5d3528bd13f9d348364f6a08454d01a215a5bd9c093d9d51cc9e830	83968	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_Plex_Scanners.cp312-win_amd64.pyd	554c541c1d6269ffb70004591b5e5c0e47b58207f7667fb460febae1af199606	65024	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_Plex_Transitions.cp312-win_amd64.pyd	c22934f4c27b90033669af9bfbffc5e959dc2e89cd866433cd2fdefe08a130fe	65536	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_Runtime_refnanny.cp312-win_amd64.pyd	bbe8d97250112c01b2b1297ff85934f70d52964a4faccddaa1a333ab25190f74	51712	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_StringIOTree.cp312-win_amd64.pyd	06875a6e024526bfa41b5e42c0b5cf7fa47acdaa718bac76a77e8a434fc28224	40960	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_Tempita__tempita.cp312-win_amd64.pyd	fd66afa47423ba8cad7af7d634224a578d5f92cff480161a7d84f2c9f5a50318	283136	
+windows	hieuChinh	pypi:cython@3.3.2	Cython_Utils.cp312-win_amd64.pyd	dcdcc361935b0f17ad6cca71b855b70f30ac21b5c4c6eff5cbba2637c86fc231	189952	
+windows	hieuChinh	pypi:cython@3.3.2	Cython__shared.cp312-win_amd64.pyd	fd46d94fe754dec79246069262168ac85838c78528b417ba8ed2a240b9beac33	53760	
+windows	hieuChinh	pypi:duckdb@2.0.1	_duckdb.pyd	6914897aae46f23f1840ba5e42416ffb2f5458890299a0da7bf88d5ad20801d8	45141504	
+windows	hieuChinh	pypi:dulwich@1.2.22	dulwich__diff_tree.cp312-win_amd64.pyd	2296b47f9d739c4ebe8cfa3c39a1207575ed27bf9792fcac0b88c1f098327fc3	229888	
+windows	hieuChinh	pypi:dulwich@1.2.22	dulwich__objects.cp312-win_amd64.pyd	15209fa11406861501de43fc75f748a6fb87b01dee93b068b4fc15e2b8f4659a	261632	
+windows	hieuChinh	pypi:dulwich@1.2.22	dulwich__pack.cp312-win_amd64.pyd	b61c2508bf30428127e450da0dac74d04535b3292b92f0815d5fb0563c88b392	468480	
+windows	hieuChinh	pypi:gevent@26.9.0	gevent__gevent_c_abstract_linkable.cp312-win_amd64.pyd	a2ef69370ddcc71908749e224fe65bd9f22b2d25c79334cca73bb61c8e4cddbc	102400	
+windows	hieuChinh	pypi:gevent@26.9.0	gevent__gevent_c_greenlet_primitives.cp312-win_amd64.pyd	14a0ab20b726959d7ba419f2d5d144889d7aaa147408f6024b35d1f3094d9217	56832	
+windows	hieuChinh	pypi:gevent@26.9.0	gevent__gevent_c_hub_local.cp312-win_amd64.pyd	04c4d77ec6d1ce186ad81eebdf625d607e36c98e8d30f2ae35a509906542018a	49152	
+windows	hieuChinh	pypi:gevent@26.9.0	gevent__gevent_c_hub_primitives.cp312-win_amd64.pyd	248ebdf3329cfc3f09af3961de5a0ba7f4016a88d0e3535b06ea44b80ae94797	105984	
+windows	hieuChinh	pypi:gevent@26.9.0	gevent__gevent_c_ident.cp312-win_amd64.pyd	07d6334cb784b341ea35decd7d6969a8d2fadfc71ecf5a36a1391b3935015a54	49152	
+windows	hieuChinh	pypi:gevent@26.9.0	gevent__gevent_c_imap.cp312-win_amd64.pyd	b48b7085534ebb3c0cdd8c1c30fce7fe81eeafb80ab4a78b3c312070c2982375	76800	
+windows	hieuChinh	pypi:gevent@26.9.0	gevent__gevent_c_semaphore.cp312-win_amd64.pyd	7fef302a3456cd1e16e9682e98e7c5ede8633391d646b601f88a1f70cc499d55	104960	
+windows	hieuChinh	pypi:gevent@26.9.0	gevent__gevent_c_tracer.cp312-win_amd64.pyd	7c0b1b602fefa81e38615196c1695ca0a689e8244f9f4264b2e2af392730fddf	79872	
+windows	hieuChinh	pypi:gevent@26.9.0	gevent__gevent_c_waiter.cp312-win_amd64.pyd	3431191af6d60d100200ea0cbc4cf620bbe85ff8e6dfa9991d591cfa4be9db0b	72192	
+windows	hieuChinh	pypi:gevent@26.9.0	gevent__gevent_cevent.cp312-win_amd64.pyd	7098b8a2b8ede731f0e5723a0c3fa5c0c708c26dbec583ab540b34d8c1eaa6ad	91136	
+windows	hieuChinh	pypi:gevent@26.9.0	gevent__gevent_cgreenlet.cp312-win_amd64.pyd	e4c07f078fcff800c3cdf80f057df4523cc2cb6c1ef5b94f268463bfbfbc452a	197632	
+windows	hieuChinh	pypi:gevent@26.9.0	gevent__gevent_clocal.cp312-win_amd64.pyd	2285aff52bfcc3763c0ed520924947c9517c4e61abf56421e32b01f6a61a1d91	105984	
+windows	hieuChinh	pypi:gevent@26.9.0	gevent__gevent_cqueue.cp312-win_amd64.pyd	42c134691fcb0912b946302e4a91fcf3aeea58bd881ff9ce6b6f13fef9788bfb	180736	
+windows	hieuChinh	pypi:gevent@26.9.0	gevent_libev_corecext.cp312-win_amd64.pyd	7eef59bb455e097ebd88f07e1d65d21a9fd15236f2acd9b1b9f9f934756c9728	272896	
+windows	hieuChinh	pypi:gevent@26.9.0	gevent_libuv__corecffi.pyd	757d405a1f63f1a9cb6ec5fd086af3eec450553e9055b9f5029dc11fff90262c	198656	
+windows	hieuChinh	pypi:gevent@26.9.0	gevent_resolver_cares.cp312-win_amd64.pyd	577352f297e389513d4aa77c62d8a1e5f10c8fdeac76e410e8ab8ad6ceb41637	302592	
+windows	hieuChinh	pypi:greenlet@3.5.6	greenlet__greenlet.cp312-win_amd64.pyd	891643fc69106d0a91cefbea0d660819b168e56b6991b6dc64c4122a2f2493f2	221696	
+windows	hieuChinh	pypi:greenlet@3.5.6	greenlet_tests__test_extension.cp312-win_amd64.pyd	9841290a95cbf564f9aa83878a06b3c524d54758d8c996227ab93782759f109d	14336	
+windows	hieuChinh	pypi:greenlet@3.5.6	greenlet_tests__test_extension_cpp.cp312-win_amd64.pyd	ec5236b182d6247479e216c7cc1dc0e69ad9122f6ff6d3bad48800e189ac6b4f	14848	
+windows	hieuChinh	pypi:imageio-ffmpeg@0.8.2	imageio_ffmpeg_binaries_ffmpeg-win-x86_64-v9.0.2.exe	3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec	105423872	
+windows	hieuChinh	pypi:keystone-engine@0.9.2	keystone_keystone.dll	3ac03927981fca588c95b2cd1f2f1d64dc33dbd55b362fc7742163647746c3e8	5410816	
+windows	hieuChinh	pypi:lief@1.0.0	lief__lief.pyd	b2008ef9dee5bcd925a619c2f4b771051faa22c0731ecf947b2277ef950f82ae	12093440	
+windows	hieuChinh	pypi:markupsafe@3.0.4	markupsafe__speedups.cp312-win_amd64.pyd	a1bf1fb566f920b5670dca3b31acb0148636cfff8aa8108d938f91550358b231	11776	
+windows	hieuChinh	pypi:matplotlib@3.11.2	matplotlib__c_internal_utils.cp312-win_amd64.pyd	5d986da161591ef9abe5d17b3cc78dff6153b61e40a7e96a354321de7623dda5	181760	
+windows	hieuChinh	pypi:matplotlib@3.11.2	matplotlib__image.cp312-win_amd64.pyd	2259c5cc02e86b3f0efccde8b31fce7cae06ea1515ab16da148df40cc7f35705	446976	
+windows	hieuChinh	pypi:matplotlib@3.11.2	matplotlib__path.cp312-win_amd64.pyd	f165cf39ad97cac9da2072ad49a8ec6eb19d1a90939dcd45586b2d3e73ac34a7	346624	
+windows	hieuChinh	pypi:matplotlib@3.11.2	matplotlib__qhull.cp312-win_amd64.pyd	a88d15e5448fa3b82cbc09fb81b1cede0f562845b6ba9ce8dcdeea717a290bb6	617472	
+windows	hieuChinh	pypi:matplotlib@3.11.2	matplotlib__tri.cp312-win_amd64.pyd	39f7da82becd2370395d814d819f612468b67272a0280361451e77f1abc225d3	332288	
+windows	hieuChinh	pypi:matplotlib@3.11.2	matplotlib_backends__backend_agg.cp312-win_amd64.pyd	416f902ecdb31fbc7e49c5b356a04e738fd53c8a1ba3f6faa62764a0d70ea70a	489984	
+windows	hieuChinh	pypi:matplotlib@3.11.2	matplotlib_backends__tkagg.cp312-win_amd64.pyd	0a2fc79b1a69763266cb417c504a5886d1d181fcc3854579d68f28aaf3188414	201216	
+windows	hieuChinh	pypi:matplotlib@3.11.2	matplotlib_ft2font.cp312-win_amd64.pyd	e3e98e3b5bdd2d2174338cc53724893127b04c4ae5c366a6d90e11c785a3385f	2323968	
+windows	hieuChinh	pypi:msgpack@1.2.4	msgpack__cmsgpack.cp312-win_amd64.pyd	b1358491f49e39b2e589a1f177fff40d6c1d3d5bce08f33e49b3c1ffe96487ee	135680	
+windows	hieuChinh	pypi:mypy@2.5.0	c3c6d6eb3d8a84a684cb__mypyc.cp312-win_amd64.pyd	a75175166d081c3c5a5e3224c015e2e5d4ad47a7fa48d4b8c60a7384424c1f85	20654080	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_build_worker_worker.cp312-win_amd64.pyd	f86b88edb9e91d4339f226581cf2c779511e2e0146fc5ff20e70cfc821ef47fa	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_message_registry.cp312-win_amd64.pyd	d53025f7e47c55cb095b36fc3b9823a1b66f960fd111b1d701af5ff07e387ff8	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_partially_defined.cp312-win_amd64.pyd	ad1ed0b90d9c4f82146386c2ea85fe29e0b1f43345c83bf39aa594d04c19d3a2	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_plugins_common.cp312-win_amd64.pyd	ada3767ca5ee972c285b9a6043a51c16cb3c3e68e5456f58d0cbef6fe4ae06bf	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_plugins_constants.cp312-win_amd64.pyd	5f231830b6f8ea3d4b115e43e1eeedf3aa622d73eb3d9fc2180d98dace9b473b	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_plugins_ctypes.cp312-win_amd64.pyd	adc1eb7b1470378bb33aab06c01f7b70838a4f3251bcfee94941a382713b3b6a	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_plugins_dataclasses.cp312-win_amd64.pyd	4f4093fc6016a710036ae1c13996159dcd5e00cd3ee6005d6f59a10611c5031a	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_plugins_default.cp312-win_amd64.pyd	a61236ffa4fde50b37fcf79518e5538e7ad72010463b19f1887913723d51dd7a	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_plugins_functools.cp312-win_amd64.pyd	8d9ee89a9113ae6ef867fe0022a5cf8fcdb440a8a5620f64b08af109ca521b11	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_plugins_proper_plugin.cp312-win_amd64.pyd	952b1296d8424895ec77f72ed6ee009bc932c90900cd7d70cbb49886ebe8e0c7	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_plugins_singledispatch.cp312-win_amd64.pyd	945bd48bfd2b6097fa31f03cfcdbfdee412050b9c12983a8c118bab12002593f	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_semanal_classprop.cp312-win_amd64.pyd	f2d8b78e9891e1896e7c74befa49ee9a39f072a1679e1b8f61b0a71223dc68ca	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_semanal_namedtuple.cp312-win_amd64.pyd	2f113f414d73deb2a2dd94dfc54e063a6fea48951edd8fbfb8e353f157500bd2	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_semanal_typeargs.cp312-win_amd64.pyd	39ebcf1a115572f3c7c94f0176d9f4f1436a8334abda21645555c07423545d83	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_semanal_typeddict.cp312-win_amd64.pyd	1a10abf2ba107f0d1fabf876bdf3b403cff2aec0bd51b419ddf88447a40baec7	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_server_astdiff.cp312-win_amd64.pyd	3ad740812e0eb645b3726a110291147ec114b67824eaff465a250146635a56e9	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_server_astmerge.cp312-win_amd64.pyd	b0151004707dba06937cfb2734e2d6c9f445fa4bd629b0f86ed2953f85275a8f	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_server_aststrip.cp312-win_amd64.pyd	1873bffbef00418cd52412871fc2288beb4d979b89d2702ebe215b7d2389b1ed	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_server_mergecheck.cp312-win_amd64.pyd	e0aad3295cf3c7220035f5732fab7c691c774159d2ad3913f921ebb37e33efbd	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_server_objgraph.cp312-win_amd64.pyd	4cf06340c583e5b1083490d2bf49765efcfe77ec9cd749b1e9cab53eb76b43d4	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_server_subexpr.cp312-win_amd64.pyd	8a159f5e293575074e34482fb8755577fd0b962eaa610a05ed35f8648893245f	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypy_server_trigger.cp312-win_amd64.pyd	f44137895c96fc209095f53bf38ff8433ba5d88f61b0f8dba95ed3227d79fb55	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypyc_analysis_attrdefined.cp312-win_amd64.pyd	a83f7a6cd7fae0cdac6f968c73d61f205b04e553983108390662b0d2a2fa08ac	10752	
+windows	hieuChinh	pypi:mypy@2.5.0	mypyc_analysis_blockfreq.cp312-win_amd64.pyd	e66fb92469fef9681edac6bababf5fa054b805a44f0e48ceec1931aa854c57b2	10752	
+windows	hieuChinh	pypi:ninja@1.13.2	ninja-1.13.2.data_scripts_ninja.exe	a7f084e8ee37bff0872aa8bd3d17cc19632d2a37734f6c242dd3dee22d77c0b4	604160	
+windows	hieuChinh	pypi:nodejs-wheel-binaries@24.19.0	nodejs_wheel_node.exe	2ad12dec08161c0c3bc76e7cf2db9cfcab688ede73e49c5bb21b75be7a97847d	103731712	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy.libs_libscipy_openblas64_-4e39871015dc1470c682dc512497ee22.dll	4e39871015dc1470c682dc512497ee22cc0dd189fc35aac1d6767605843f2a7a	20589568	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy.libs_msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll	a4c2229bdc2a2a630acdc095b4d86008e5c3e3bc7773174354f3da4f5beb9cde	575056	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy__core__multiarray_tests.cp312-win_amd64.pyd	0493a4809f9c427ad266d3b9a2bc1208247757395329fc38baafeff6a2dc3352	66048	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy__core__multiarray_umath.cp312-win_amd64.pyd	50fee2706de28b9bc1d10f8bdbd198668f5a0ddfa8830a4074e7638db8fcccd2	3855872	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy__core__operand_flag_tests.cp312-win_amd64.pyd	2b50aa9e3e49bfac5479e92ba5db5d0b134d51eb47d33ff129d344d6af191d4b	12288	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy__core__rational_tests.cp312-win_amd64.pyd	e2cf00925ed69ce4c187b13a2cc7fdbb334ef76a8abaec662e1513d14f34f6aa	43520	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy__core__simd.cp312-win_amd64.pyd	2c99235d5fe0872f288cc56b5c544572a94d8ad47b774bfdd692b75992db70ef	831488	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy__core__struct_ufunc_tests.cp312-win_amd64.pyd	191b2ad6f8aef1cd2f9cce0710c47f0bf2197ed8e9b0d1e79e3e75a4b0f753e8	14336	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy__core__umath_tests.cp312-win_amd64.pyd	e6bb4883249f1187eaee3211a7c18b6e21d76d08b94130633d8920e960ed1dc5	34304	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy_fft__pocketfft_umath.cp312-win_amd64.pyd	940cdb765d44d03e2c6d590381cf74a9eb48fa30afb4474e09ea436d36268fae	276480	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy_linalg__umath_linalg.cp312-win_amd64.pyd	cae021d0778d9dfc900002916ed1284b252552b4139788098522a0abf4a15b82	112640	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy_linalg_lapack_lite.cp312-win_amd64.pyd	60ab60ba0eabae9ceb2a24b05b7a797cecc7627f780c3e36828f380a3b8d3000	18944	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy_random__bounded_integers.cp312-win_amd64.pyd	9dc80bbfba29388cac97134a15dac0511cc75b7c30a53ba802bd780cde3d20d6	208896	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy_random__common.cp312-win_amd64.pyd	8872db9eb8eb82368465293020d1467d1a345a4d963ecdb72262f1c3a4dea10a	177152	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy_random__generator.cp312-win_amd64.pyd	8513c2d0b08481365e4980f3dcb9cd8bbe8e8a153026d5f50eaae46476e9f35c	624640	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy_random__mt19937.cp312-win_amd64.pyd	fa73341778575309bd9634f96872ee4e266cd134ae7e241b42c82184f68739cb	93184	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy_random__pcg64.cp312-win_amd64.pyd	03c2c316438742c28d01897a186a8ecfeb939de40836c6392b58a2b16440eb08	105984	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy_random__philox.cp312-win_amd64.pyd	2c39a1ff19d02c696ac487f1d69d3aa690edaf071405d034a11d96ad2e63fe30	92672	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy_random__sfc64.cp312-win_amd64.pyd	b7ebb2f54e0b6f5aac932a047a8250d29d591bc313169c3a97afdfa726bec7d6	64000	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy_random_bit_generator.cp312-win_amd64.pyd	79cad5a9390b7d946e70f67670abf302a1e9f2183f783fa92c8c90b8ec8b43cf	173568	
+windows	hieuChinh	pypi:numpy@2.5.5	numpy_random_mtrand.cp312-win_amd64.pyd	c19336d2cd2c57fc3a046f3e3dcbf3f30b5fbed9db5d725019f16dac15397b6a	522752	
+windows	hieuChinh	pypi:onnxruntime@1.32.0	onnxruntime_capi_onnxruntime.dll	443c0065fcdba17618ddef05050308f4b471893c5c7da0337d6957c9073ad8a7	22668640	
+windows	hieuChinh	pypi:onnxruntime@1.32.0	onnxruntime_capi_onnxruntime_providers_shared.dll	b7ce00a1246473401b9b7fed2816852c1f9ecd70f2e68a136761c40d6523b712	21816	
+windows	hieuChinh	pypi:onnxruntime@1.32.0	onnxruntime_capi_onnxruntime_pybind11_state.pyd	d4d9df764064dee9216dfa9a3933beaefc480b9c421a62d3f681168cec90c23c	23516512	
+windows	hieuChinh	pypi:opencv-python-headless@5.1.0.95	cv2_cv2.pyd	cac7ab5a527250083269441b45d39e90a0dcafabb5d5b524b8c706f3c0b4ae55	90035200	
+windows	hieuChinh	pypi:opencv-python-headless@5.1.0.95	cv2_opencv_videoio_ffmpeg510_64.dll	939bb62c07dd6884fef14d31bd423aee1be8f6a08cac599593b73540b8e3c326	41171968	
+windows	hieuChinh	pypi:orjson@3.13.0	orjson_orjson.cp312-win_amd64.pyd	1d4eb3b96b92f1e1a44bcade5e3b96a4f77ae7dcec35caf2b9d0f3904dc148aa	223232	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas.libs_msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll	a4c2229bdc2a2a630acdc095b4d86008e5c3e3bc7773174354f3da4f5beb9cde	575056	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs__cyutility.cp312-win_amd64.pyd	19457c685d5ee3d39eb83a05adb7eb42645e2a0a6d1f8c0e539818bfec2d8f46	153088	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_algos.cp312-win_amd64.pyd	883a48edb29daf47c8ec303058d6a295ac1cccab5f5e2ca17dcf477476fffa2e	1541120	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_groupby.cp312-win_amd64.pyd	0b32197331f377468c20b22b8096645a2b6758d1aa0313e06a73541d66bed015	1627648	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_hashtable.cp312-win_amd64.pyd	8a13acda64361d3b0395cb0361f4040f25e53b05e0ff1fba8380df82ffc874d2	1692160	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_index.cp312-win_amd64.pyd	dd5bd6df696e46e1d42eff29805790e123aa6bad682007ba2c96903569db94dc	540160	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_internals.cp312-win_amd64.pyd	ed45e41787a2e8d563afa0b209fa8fa9de494eab65d3b339fe6ab99e92c9dea7	200192	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_interval.cp312-win_amd64.pyd	1d28b9112836a46d4abd9e5e2c9ee649f22a190dfebe9e7996cd5f2270468e5c	750080	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_join.cp312-win_amd64.pyd	c42414ec57551f2cbb72fccbe0cc898d23d8ee85fb0d0a07af7e391ddedecfbb	650240	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_lib.cp312-win_amd64.pyd	598445251adeea68efaf51d603ec08c2a87757768ce21dbd42b6e86895b81a0e	468992	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_missing.cp312-win_amd64.pyd	a848f1b2ff0de516a2ae4a5b18945dabdcc70f62867311f2440b95589e90a20d	132096	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_parsers.cp312-win_amd64.pyd	48b12cd2812ca6cace403f37ef38b633d147d4a1a974e65b0f6338d314725d10	424960	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_sparse.cp312-win_amd64.pyd	0804a7e96b06ced3b2d37abc938fa37c1199c41e81dc668f58c2981cf8338d6d	562688	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_tslib.cp312-win_amd64.pyd	9991ef3f8b01f6e52fbe1b1531e8245162c9dd93990c4951b8727a595b1d29d1	124416	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_tslibs_conversion.cp312-win_amd64.pyd	374603620115ff20913cdd39a19218dbd638e9f1e81264ef1ff46452a000e558	142848	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_tslibs_fields.cp312-win_amd64.pyd	1174f0caae92833013476bef7774484db01b5e6f12f5632cff2a031f9ef1ee03	137216	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_tslibs_nattype.cp312-win_amd64.pyd	a2248f59923cc91081f8fe47a885d8f720ac8d6bde2a7b424840872e34796ef5	147968	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_tslibs_offsets.cp312-win_amd64.pyd	787124e2ed8088870d1e7e6662eab63aa0e1fc837483312387ec3f1c961efc7b	839168	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_tslibs_parsing.cp312-win_amd64.pyd	b4c950a8bea9ee93d8bc41f400a64670fd1ae0ae8ba0346a797a73a5930605fb	185344	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_tslibs_period.cp312-win_amd64.pyd	2141625f66642c39ae3006f59562f342c8d151899aa5083cf9e2fabbad5288f7	301568	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_tslibs_strptime.cp312-win_amd64.pyd	f96e36883f06efaf2943e0289e8d259e6bc9c9b669c6b3bb497bfca541b23061	161280	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_tslibs_timedeltas.cp312-win_amd64.pyd	efb79ca9e232a96a96e6e0eb75263871ae9885d20796b0c18a120917114370d7	406528	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_tslibs_timestamps.cp312-win_amd64.pyd	9c7d0403e43d29b150e37491e3d51ee3599624529d9e414968202df6fc496167	394752	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_tslibs_tzconversion.cp312-win_amd64.pyd	3bf82ee89148bee0f3769d39fe3f119f5c47920ecc3a1af1653d91df5e7181b4	128512	
+windows	hieuChinh	pypi:pandas@3.1.2	pandas__libs_window_aggregations.cp312-win_amd64.pyd	b9f7157cbe431d715efe73e057b432303dce8a4bc448382dc1e8b17ccd54037c	231936	
+windows	hieuChinh	pypi:pillow@13.0.0	PIL__avif.cp312-win_amd64.pyd	3c31d65c8b3b4c91ac2838d5c843a6b2479d775b6904fe654d60b56d41772411	7893504	
+windows	hieuChinh	pypi:pillow@13.0.0	PIL__imaging.cp312-win_amd64.pyd	7140f56d38dd6cd51512f8122386bcb914c5df2a82eb5f719c973527d9213cee	2662400	
+windows	hieuChinh	pypi:pillow@13.0.0	PIL__imagingcms.cp312-win_amd64.pyd	2640857cace64d69735bdcaa3987e9ad70f85168abc1a8662079c77ac44b5301	275456	
+windows	hieuChinh	pypi:pillow@13.0.0	PIL__imagingft.cp312-win_amd64.pyd	985228f6086171978abb5d04f2f625c489fdc9d7f0a92f2077a621ff184a599e	2250752	
+windows	hieuChinh	pypi:pillow@13.0.0	PIL__imagingmath.cp312-win_amd64.pyd	01c6f9de6f0d6ed46d1df1d4a9cdf47e399306870453f26a5326368f7db0b3ad	21504	
+windows	hieuChinh	pypi:pillow@13.0.0	PIL__imagingmorph.cp312-win_amd64.pyd	e74547cf128ee13d81d7c4ef6d5be079f230062b5a8e9ec648afdc9ce228af39	12288	
+windows	hieuChinh	pypi:pillow@13.0.0	PIL__imagingtk.cp312-win_amd64.pyd	e1c87f73e96d2269395624d03b3808300f4b0f795f5fad1ecc3d1492e5dcc7c2	14336	
+windows	hieuChinh	pypi:pillow@13.0.0	PIL__webp.cp312-win_amd64.pyd	bb9c64d38a6e4857bd3358e14dbe6cf3a4593b1efcd1185fdba1ef8931550896	415744	
+windows	hieuChinh	pypi:pip@26.3.1	pip__vendor_distlib_t32.exe	6b4195e640a85ac32eb6f9628822a622057df1e459df7c17a12f97aeabc9415b	97792	
+windows	hieuChinh	pypi:pip@26.3.1	pip__vendor_distlib_t64-arm.exe	ebc4c06b7d95e74e315419ee7e88e1d0f71e9e9477538c00a93a9ff8c66a6cfc	182784	
+windows	hieuChinh	pypi:pip@26.3.1	pip__vendor_distlib_t64.exe	81a618f21cb87db9076134e70388b6e9cb7c2106739011b6a51772d22cae06b7	108032	
+windows	hieuChinh	pypi:pip@26.3.1	pip__vendor_distlib_w32.exe	47872cc77f8e18cf642f868f23340a468e537e64521d9a3a416c8b84384d064b	91648	
+windows	hieuChinh	pypi:pip@26.3.1	pip__vendor_distlib_w64-arm.exe	c5dc9884a8f458371550e09bd396e5418bf375820a31b9899f6499bf391c7b2e	168448	
+windows	hieuChinh	pypi:pip@26.3.1	pip__vendor_distlib_w64.exe	7a319ffaba23a017d7b1e18ba726ba6c54c53d6446db55f92af53c279894f8ad	101888	
+windows	hieuChinh	pypi:playwright@1.66.1	playwright_driver_node.exe	b1ace379282a421fdd144e7b4b6870bec23daba268f8919e3405b307d7c5500e	100523336	
+windows	hieuChinh	pypi:psutil@7.2.2	psutil__psutil_windows.pyd	0035450801bd7d938e9e146c5ec28e619cb5a5f4a18cdc53ac7e9734c7f94f78	70656	
+windows	hieuChinh	pypi:py2exe@0.14.3.0	py2exe_resources.dll	32f37b1e9ac6d38275fc21ea7a83d86a6fd07e2f80b6badd0ed9fb5df8154d63	10240	
+windows	hieuChinh	pypi:py2exe@0.14.3.0	py2exe_run-py3.12-win-amd64.exe	4c84c8185f048e6f033c57bbd85a6d66a45d75e2b3157b79595904abc348ed2c	37888	
+windows	hieuChinh	pypi:py2exe@0.14.3.0	py2exe_run_ctypes_dll-py3.12-win-amd64.dll	131538b4d0a4d9ababe8d0ae102af0c5eb0ae297abe946da891e9733139ab62e	39936	
+windows	hieuChinh	pypi:py2exe@0.14.3.0	py2exe_run_w-py3.12-win-amd64.exe	eae284e0690340f4990437f8afd0822944f5af15e1011e6598a3b5caa8d8f6f5	37888	
+windows	hieuChinh	pypi:pyaudio@0.2.14	pyaudio__portaudio.cp312-win_amd64.pyd	68a0a2aae8097aa20bf7e9b403a37829db9f00d9feb0dd5e6b7dc2e7fbcd7819	301568	
+windows	hieuChinh	pypi:pycairo@1.29.2	cairo__cairo.cp312-win_amd64.pyd	2fe971a17d610055b26c04d269f5298859adc3c48a4b3da91fd5a40be8ee1aa6	1742336	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_SDL2.dll	520d0459b91efa32fbccf9027a9ca1fc5aae657e679ce8e90f179f9cf5afd279	2499072	nghe-phim
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_SDL2_image.dll	1e364af75fee0c83506fbdfd4d5b0e386c4e9c6a33ddbddac61ddb131e360194	125440	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_SDL2_mixer.dll	2a0fc5e9f72c2eaec3240cb82b7594a58ccda609485981f256b94d0a4dd8d6f8	291840	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_SDL2_ttf.dll	fcdfabdfce868eb33f7514025ff59c1bb6c418f1bcd6ace2300a9cd4053e1d63	1552384	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame__freetype.cp312-win_amd64.pyd	353ff65c1f5efb5b805f1246805ec53b7cf6fb67ff4fa16b6f75c75ddf440f8a	78848	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame__sdl2_audio.cp312-win_amd64.pyd	bc4ace469ac663243967b33d4813b00516ed619787c00f24e41874d52b6c656b	168448	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame__sdl2_controller.cp312-win_amd64.pyd	3e360c72d8d82099de60f8d3395c0b53b6b141a2063c694777e30916f4e37fdb	105472	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame__sdl2_mixer.cp312-win_amd64.pyd	5da647678e6accecb109c1691137b3ab85ba5f8b80fb37c9d0fd9262c6dcaa41	148992	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame__sdl2_video.cp312-win_amd64.pyd	4a65b30781af842af8e91ad203f9d60b6370bae0fd4c2ec7500d9c2d556e9ada	227328	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame__sprite.cp312-win_amd64.pyd	7b3160acb9ae1c7c1aad06004e1984303792a02713d0769096ef8b42ce1085fd	326144	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_constants.cp312-win_amd64.pyd	99ef70bf473e1241a433f33dc7ec89dff64c831999de68612f2e642fd4a1d5dd	50688	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_freetype.dll	1c487392d6d06970ba3c7b52705881f1fb069f607243499276c2f0c033c7df6f	654336	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_gfxdraw.cp312-win_amd64.pyd	eca3bb896cb6bd295b9e2ded791c5ff9ed49dd9996916283b0f666c48a059cb6	58880	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_libjpeg-9.dll	3a224af540c96574800f5e9acf64b2cdfb9060e727919ec14fbd187a9b5bfe69	244224	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_libmodplug-1.dll	0c1a9032812ec4c20003a997423e67b71ecb5e59d62cdc18a5bf591176a9010e	265216	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_libopus-0.dll	771cae79410f7fcc4f993a105a18c4ed9e8cbddd6f807a42228d95f575808806	368128	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_libpng16-16.dll	e688b4a4d18f4b6ccc99c6ca4980f51218cb825610775192d9b60b2f05eff2d5	210944	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_libtiff-5.dll	ebfe97ac5ef26b94945af3db5ffd110a4b8e92dc02559bf81ccb33f0d5ebce95	432640	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_libwebp-7.dll	9a53563b6058f70f2725029b7dd2fe96f869c20e8090031cd303e994dfe07b50	447488	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_mask.cp312-win_amd64.pyd	c506e7421bcc10b9d0b45ce44152c8fec242d310fd9fd9aff94d001e3893fa90	55296	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_math.cp312-win_amd64.pyd	515e2cf7344b6daedd464f567ca99978a47da14719b7f5a092c69a252b16c5f3	76800	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_pypm.cp312-win_amd64.pyd	2628cfcc517e79cd3badc1cd75f83cfd790ee39ce361e4535f38b84ad6eca751	104960	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_surface.cp312-win_amd64.pyd	bc64469279ac571f08173b2a09da78f1c0af3276e531fdf12ec3f9e9eca8fdde	239616	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_transform.cp312-win_amd64.pyd	e746b718c52de41492139a5152c842b0bfd8faaca4b992e8df562aa3c4ca97fd	58368	
+windows	hieuChinh	pypi:pygame@2.6.1	pygame_zlib1.dll	b1f58a17f3bfd55523e7bef685acf5b32d1c2a6f25abdcd442681266fd26ab08	108544	
+windows	hieuChinh	pypi:pygit2@1.21.1	pygit2__libgit2.pyd	48e0166c5781368c87cbed4c6280db27dde567c79c6d90297b919020eb15e490	230400	
+windows	hieuChinh	pypi:pygit2@1.21.1	pygit2__pygit2.cp312-win_amd64.pyd	6804e8abae7930b9038020fc9505147736a347f1a1b056fe95cdc111e537b757	206848	
+windows	hieuChinh	pypi:pygit2@1.21.1	pygit2_git2.dll	93a11105ec2d24f078b924b63566be2d6ec802382aa04d721a8d8e31d3708b0e	2143232	
+windows	hieuChinh	pypi:pyinstaller@6.22.3	PyInstaller_bootloader_Windows-64bit-intel_run.exe	581ea23eb35cee8f9df8835c892e91416df95ca629b1a6050289aea19390e08d	311808	
+windows	hieuChinh	pypi:pyinstaller@6.22.3	PyInstaller_bootloader_Windows-64bit-intel_run_d.exe	61569642ef07b9f3c730eb6f2ab21350e74062ff409ef200bad63d038c510387	335360	
+windows	hieuChinh	pypi:pyinstaller@6.22.3	PyInstaller_bootloader_Windows-64bit-intel_runw.exe	2291f269c3a3804fde1079462239e09a8b32fffbeeaa8f628a531faf5be77d41	306688	
+windows	hieuChinh	pypi:pyinstaller@6.22.3	PyInstaller_bootloader_Windows-64bit-intel_runw_d.exe	d85a1689b986222f6950f3ba878d791068725d789c1a8e4a783a520f788c4560	329216	
+windows	hieuChinh	pypi:pyodbc@5.5.0	pyodbc-5.5.0.data_platlib_msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll	a4c2229bdc2a2a630acdc095b4d86008e5c3e3bc7773174354f3da4f5beb9cde	575056	
+windows	hieuChinh	pypi:pyodbc@5.5.0	pyodbc.cp312-win_amd64.pyd	b2ee232194eeb5f02479e2b5c2021bdd3fd30ca5fb85a985b7e0c091d948edb3	163328	
+windows	hieuChinh	pypi:pythonnet@3.2.1	pythonnet_runtime_Python.Runtime.dll	2ebd4492e28442ef1f1af587afe5b3a090c2ebfa220758ded4f1450f2a27f13a	451584	
+windows	hieuChinh	pypi:pyyaml@6.0.5	yaml__yaml.cp312-win_amd64.pyd	6d77b68020d9af2c4643e9fada99d46fa1ad8da4228805db182b19837e1d8fc7	252416	
+windows	hieuChinh	pypi:robotframework-autoitlibrary@1.2.9	RobotFramework_Extensions_AutoItLibrary_Au3Info.exe	eed863a4b0a010c19acebe6b5fc8f15ae01f7e8f1d9a35bd92f6991b16e646d2	185728	
+windows	hieuChinh	pypi:robotframework-autoitlibrary@1.2.9	RobotFramework_Extensions_AutoItLibrary_AutoItX3.dll	dbfdef0315458faa69b001e646d1c53bb16647d16ae86841598dae1bcdd7b5b1	515400	nghe-phim
+windows	hieuChinh	pypi:safetensors@0.8.0	safetensors__safetensors_rust.pyd	80a2b3f7658854ade855c5fb6192ee38fe2c7fbfd38d1c7c1f4d2c44f67125e4	734720	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_.libs_msvcp140.dll	59d325227321d52b9a523ea401ce6787a5d59f78229a0ff3a6f124e5d3445685	652136	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_.libs_vcomp140.dll	294397f642d824a97de354aa625f993a97f34d729eca1bde56d5a897ae574888	213864	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn__loss__loss.cp312-win_amd64.pyd	61a988ba73ed18c8ab7b0eb1356da0595ad442d1ef33386792ab90e7ab0e275c	1327104	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_cluster__hdbscan__reachability.cp312-win_amd64.pyd	c422462eae2c8ae3017de8bf810183641a5d90e7fd2bc8809406fb967c46f339	144384	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_cluster__hdbscan__tree.cp312-win_amd64.pyd	b74f73892d93d27ff8439146d7bdd65a5004eea5adabc0dc67f2ea6796b10347	167424	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_cluster__k_means_common.cp312-win_amd64.pyd	f66cd83d8e4552e75cfb73f315b7287a61082a4fef2eb5984ae98ed7940cc0ee	269312	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_cluster__k_means_elkan.cp312-win_amd64.pyd	985f272b7a24f6aa50294ae92b4c78509ead083aa25e038231a958096ea6c13f	224256	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_cluster__k_means_lloyd.cp312-win_amd64.pyd	6e2c14777d4bf2f6216f37ca59484c41f8ae6f28d7ea78854be09ba8480b141e	145408	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_datasets__svmlight_format_fast.cp312-win_amd64.pyd	4e1c3eba1916145847ff23ab9ea85575676c2c0624b3d841c7550b07c98a4aca	270848	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_ensemble__hist_gradient_boosting_splitting.cp312-win_amd64.pyd	e9f128247a79bdadbcfb1cb4801fa85ff35680c143d637e1d4173b13d306ac2b	151552	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_linear_model__cd_fast.cp312-win_amd64.pyd	448e71401ea6d8344be0ca7b4516161db20c2ce8f4ecb8781c9901511e81df82	607232	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_metrics__dist_metrics.cp312-win_amd64.pyd	98af9e799b87380e4a706f382a5ef166982b75d60d75f074916681466dfcb680	372736	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_metrics__pairwise_distances_reduction__datasets_pair.cp312-win_amd64.pyd	2b035bb3eee1e3eee1431b37dd49935abac3bbe14f6dc311a79b03ec213fc815	202240	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_metrics__pairwise_distances_reduction__middle_term_computer.cp312-win_amd64.pyd	7e51a6abf4a7b991f204b6181ee99fe0b7fe3bb84aaa1dbf59b29ecbcfc892ad	212480	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_metrics__pairwise_distances_reduction__radius_neighbors.cp312-win_amd64.pyd	357a6eff1573595eea749d501ac6acff454751ce03d9209e9ad2e1aff6a1ba66	158720	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_neighbors__ball_tree.cp312-win_amd64.pyd	5f5c878ad0f266753f90a7cd90a6b8b2737058730d35552ed639dc98be69ce18	378880	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_neighbors__kd_tree.cp312-win_amd64.pyd	abf3393f582f831c30b052e1834018a83878c58d023dd51f455eb985f23edfec	387584	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_preprocessing__csr_polynomial_expansion.cp312-win_amd64.pyd	2f37e342e2c69dd05119f74c1186f28cfd9e6b08fc4b0ad9cc97d99a82a4f6c7	215552	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_preprocessing__target_encoder_fast.cp312-win_amd64.pyd	9dc034b117a312050bfaa20d4bf547a695a09acdfab7e8b1c1f60fd785435102	264704	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_svm__libsvm.cp312-win_amd64.pyd	a966c785b0343e216fb9d49915c994276056151f7392279f665115a1453286f9	244736	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_svm__libsvm_sparse.cp312-win_amd64.pyd	c3ba12c27a2dde748a269110b1103c150ca08822304c4c7e8e7ac5ef5483d6a2	199680	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_tree__criterion.cp312-win_amd64.pyd	47c02fc26db979b75f5cea2dbc34df97a84fc813f65ff914d7d9f2f4313dfc1c	153600	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_tree__tree.cp312-win_amd64.pyd	045d77285ba590d4e264145971e8160b05d629149a1902d93b1da0e2421895f7	287232	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_utils__cython_blas.cp312-win_amd64.pyd	1d60ec27d86c65d5c3ed527f724748de3bcfcd580e589536534db97d76fb1a21	150016	
+windows	hieuChinh	pypi:scikit-learn@1.10.0	sklearn_utils_sparsefuncs_fast.cp312-win_amd64.pyd	20bca2ca0d669184df5f33fd68b3baa717a4cdc4dc0a9e3ea61be40c57ebe2d7	465920	
+windows	hieuChinh	pypi:semgrep@1.190.0	semgrep-1.190.0.data_purelib_semgrep_bin_iconv.dll	d46b3b3a367df4099794fa14f9cba27d84ddc9cf83efaa55678bee2d73943fef	32787	
+windows	hieuChinh	pypi:semgrep@1.190.0	semgrep-1.190.0.data_purelib_semgrep_bin_libcrypto-3.dll	90cf113e5792a93cbdbf7637c82c3c1fe87a1f876ecd986f06a390be216b165c	5118995	
+windows	hieuChinh	pypi:semgrep@1.190.0	semgrep-1.190.0.data_purelib_semgrep_bin_libcurl-4.dll	24e9011e8a1b6f182148c3452fff8ddcc9a8a5d8e503ab215b1bc9ad520d1df9	939539	
+windows	hieuChinh	pypi:semgrep@1.190.0	semgrep-1.190.0.data_purelib_semgrep_bin_libgcc_s_seh-1.dll	1bdc38d482c7cbfa803110032b0fad88e6ecd3b1679a957f703fdbc26c371d39	146944	
+windows	hieuChinh	pypi:semgrep@1.190.0	semgrep-1.190.0.data_purelib_semgrep_bin_libgmp-10.dll	c188e570157c109181e6788c2837fcead79747a7b10209cd82ebf5365787f508	654867	
+windows	hieuChinh	pypi:semgrep@1.190.0	semgrep-1.190.0.data_purelib_semgrep_bin_libidn2-0.dll	8e40310578668be861ee19a7a301af7664286ef0ea78806b8d612039a11278ae	396307	
+windows	hieuChinh	pypi:semgrep@1.190.0	semgrep-1.190.0.data_purelib_semgrep_bin_libintl-8.dll	34c469bbdc1c2187f39cd65ab0bcfe0ee55a3991bf4ba70f750e7a001450f78e	287763	
+windows	hieuChinh	pypi:semgrep@1.190.0	semgrep-1.190.0.data_purelib_semgrep_bin_libnghttp2-14.dll	c8a317f64957d039ef3e78b188963d19a17d87a2e75736ff95c484a225828e86	187411	
+windows	hieuChinh	pypi:semgrep@1.190.0	semgrep-1.190.0.data_purelib_semgrep_bin_libpcre2-8-0.dll	563cb7436d6eba69b18080557bacaa5f620789a3b7a528a6eb2f8fad485e3dea	713747	
+windows	hieuChinh	pypi:semgrep@1.190.0	semgrep-1.190.0.data_purelib_semgrep_bin_libssh2-1.dll	240b1644c8ffbc4cd7e95847dfdc7271c3e781e68c423e20a572f8a9fd036c39	246291	
+windows	hieuChinh	pypi:semgrep@1.190.0	semgrep-1.190.0.data_purelib_semgrep_bin_libssl-3.dll	519134d73da810a77aaba00192cc6510d6326acd91349b4909639906b90bcd7f	648723	
+windows	hieuChinh	pypi:semgrep@1.190.0	semgrep-1.190.0.data_purelib_semgrep_bin_libstdc__-6.dll	2907e11bf542040e53192cbf09e7b3bc4557f2ea779989c02afd0aaa170a8945	2249216	
+windows	hieuChinh	pypi:semgrep@1.190.0	semgrep-1.190.0.data_purelib_semgrep_bin_libtree-sitter.dll	45c547e209ae020bf5864e444ebf8524af8847ae878b571cf3dca15be970ce91	241664	
+windows	hieuChinh	pypi:semgrep@1.190.0	semgrep-1.190.0.data_purelib_semgrep_bin_libwinpthread-1.dll	fe0259c7c8bf875cce79dc63f7af2c350138e77e60c51cb44d35aaee4d45e3ee	57875	
+windows	hieuChinh	pypi:semgrep@1.190.0	semgrep-1.190.0.data_purelib_semgrep_bin_libzstd-1.dll	1838f5de8eeac170af6901addf319c69fa70fad341b4a7b2fc73189bbbfa317b	729117	
+windows	hieuChinh	pypi:semgrep@1.190.0	semgrep-1.190.0.data_purelib_semgrep_bin_semgrep-core.exe	9627e9167d8ac292b88c9ff7c2dced3ed825b96f2d3eea7f502e01da14c09586	258447419	duoi-la
+windows	hieuChinh	pypi:semgrep@1.190.0	semgrep-1.190.0.data_purelib_semgrep_bin_zlib1.dll	5f7027e03d9d10a947ca857adc13cbcf830736e017ddfddf5179856cf1ead3ec	121875	
+windows	hieuChinh	pypi:sentencepiece@0.2.3	sentencepiece.libs_msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll	a4c2229bdc2a2a630acdc095b4d86008e5c3e3bc7773174354f3da4f5beb9cde	575056	
+windows	hieuChinh	pypi:sentencepiece@0.2.3	sentencepiece.libs_vcomp140-f96f3a14d88d8846f31f3ab38a490304.dll	f96f3a14d88d8846f31f3ab38a490304ce7d6e4f70fae4304c63e59c7aea2d30	213072	
+windows	hieuChinh	pypi:sentencepiece@0.2.3	sentencepiece__sentencepiece.cp312-win_amd64.pyd	3faac6ace104814166177d05daa473d516b5208eb0b060a7cf0ad40d841088f7	1722880	
+windows	hieuChinh	pypi:sounddevice@0.5.6	_sounddevice_data_portaudio-binaries_libportaudio32bit-asio.dll	b96d817debe1747d8ca3a5e5b57d1021bf0207ebbd907242331357b97c65e6d7	280576	
+windows	hieuChinh	pypi:sounddevice@0.5.6	_sounddevice_data_portaudio-binaries_libportaudio32bit.dll	3d27383a00397dae64b266189791ac20f84a19820778724e05705c2f6012dfd9	260608	
+windows	hieuChinh	pypi:sounddevice@0.5.6	_sounddevice_data_portaudio-binaries_libportaudio64bit-asio.dll	e38618a0cb83a0287bee3b8bd68a710ae0d34178217ef4fa21ed56f765111943	343040	
+windows	hieuChinh	pypi:sounddevice@0.5.6	_sounddevice_data_portaudio-binaries_libportaudio64bit.dll	ec080194f01e4095c7fb43dbd7ed05af922c5b34295056a9ff56782741d65481	307712	
+windows	hieuChinh	pypi:sounddevice@0.5.6	_sounddevice_data_portaudio-binaries_libportaudioarm64-asio.dll	57b7826fd3883daabbb8951814655a4ec253acb822c0ff6ce4002da9463064f5	316416	
+windows	hieuChinh	pypi:sounddevice@0.5.6	_sounddevice_data_portaudio-binaries_libportaudioarm64.dll	e39e95e95c0cb262c70ca4e676e440cf34be5643fe5a31cdfe23e8ab6f1422cb	293888	
+windows	hieuChinh	pypi:tiktoken@0.14.0	tiktoken__tiktoken.cp312-win_amd64.pyd	4819f4517aa091644f574d607a8d2308b9700dcccd1708397951fa94abbe8697	2450944	
+windows	hieuChinh	pypi:tornado@6.6.2	tornado_speedups.pyd	fe6295b06b40433de4674a35a43a1e373547c9cd614d791999f17fbcf8988db2	10240	
+windows	hieuChinh	pypi:uiautomation@2.0.29	uiautomation_bin_UIAutomationClient_VC140_X64.dll	e07344791d60d96e164fc003008c1102275face5d203cea40178ad51cbb3d4db	132608	
+windows	hieuChinh	pypi:uiautomation@2.0.29	uiautomation_bin_UIAutomationClient_VC140_X86.dll	a07d5e2bce0da2847b254a1a258ce39fa6fb401baa7a8979757bc2897c7b30fe	108544	
+windows	hieuChinh	pypi:unicorn@2.1.4	unicorn_lib_unicorn.dll	010d85dce84b8f6ffaec3d5420f1b5f7768f859eb831be574c7da23e656ee8f1	9598976	
+windows	hieuChinh	pypi:uv@0.14.0	uv-0.14.0.data_scripts_uv.exe	6f6a56ca3972fb9cee588969bb47ae8578c8a19e484eb3cb6bea3aeaca8f4646	33031472	
+windows	hieuChinh	pypi:uv@0.14.0	uv-0.14.0.data_scripts_uvw.exe	9c7e9ef76a16f23a49f072434ca1e5774d4a966e5267ec6af20951404eed3af2	339248	
+windows	hieuChinh	pypi:uv@0.14.0	uv-0.14.0.data_scripts_uvx.exe	29eaf30d58106ec8f5512d15dc1015d2434e4e49602ce75c33dfe68e3d3c85f1	338736	
+windows	hieuChinh	pypi:vgamepad@0.2.0	vgamepad-0.2.0_vgamepad_win_vigem_client_x64_ViGEmClient.dll	2bf0cb1d809039573c922737d298a1653d4dbc61408060ff45a9bcfde82e97d2	130048	
+windows	hieuChinh	pypi:vgamepad@0.2.0	vgamepad-0.2.0_vgamepad_win_vigem_client_x86_ViGEmClient.dll	f5b4bae1f9cf4cdcd746d12101f9c6cf4787f48014d936dc27962c0d82104080	98816	
+windows	hieuChinh	pypi:winsdk@1.0.0b10	winsdk__winrt.pyd	344f13fbbcb3c76ea7149b5c679c499962ef974ac45c1cce1ac2e54974f4c7f3	38526976	
+windows	hieuChinh	pypi:wrapt@2.5.2	wrapt__wrappers.cp312-win_amd64.pyd	12bdc7ace3cb8e76940c433801e1333a413224b32784d9b9a8ae1fca9e9cf26f	64000	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx__adv.cp312-win_amd64.pyd	c86622a6c239f42602fa2af4e7e8e73cafe21dd566471b55441a31fcfd904f4c	1372672	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx__aui.cp312-win_amd64.pyd	f7adaecbba7b773f42c4fdb3ec48952782fd993e0dcb33a9cab83d5a102dca23	860160	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx__core.cp312-win_amd64.pyd	683f6dd40f3bf351a97ef8a1ffa7dcd1453e00889dd06e356f80832f18485763	8915968	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx__dataview.cp312-win_amd64.pyd	d6ccb559089dcd4a231ad09238a85f5da1f1be833f56a05a3562c6a0e8cf138c	713728	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx__grid.cp312-win_amd64.pyd	cf8c1b8777ab8338ff9d22c4deca48833f546735da968ff02544329ad7e732c0	763392	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx__html.cp312-win_amd64.pyd	bde1549066ce19a36c0ddaa9db8866a5237acc4466774831f9f9f3520392ba13	715776	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx__html2.cp312-win_amd64.pyd	1d22a203dec558bbd30073a0f2723efcf0f69c52fc6d1801fae777a294591d49	183808	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx__propgrid.cp312-win_amd64.pyd	d3bbd7f988a50daa28dcfb458151b16c112d40e1a1b65409cdf7d8fcc339cb83	1121792	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx__ribbon.cp312-win_amd64.pyd	9dc0f8d7dda79ccf96014d3ae4659d9e5e69ed477814828ba5fdda3f0c52f4c6	670208	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx__richtext.cp312-win_amd64.pyd	2c1071a6a7450cbdd188ca47b2177e5bfeeb883f5783afb2e8c97ec8365f9214	1839616	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx__stc.cp312-win_amd64.pyd	5af0f3595c8103afb7e9fc4821d4a037895dd676ff5f1069200aa023fea60818	747520	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx_libcairo-2.dll	d4945f118b4de35a179788d7f611fdb4715e527145291d8465933c0a7969208e	2577920	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx_svg__nanosvg.cp312-win_amd64.pyd	78234426570c76549de7b1a737984eb2d537e989578d28a10f3cfc3d2033bf2d	209408	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx_wxbase34u_net_vc_x64.dll	6f08f4dd8930b85ead9dd790cf789c876f4f64b844f1f52eab2c346e909f913a	322560	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx_wxbase34u_vc_x64.dll	f098607d9489bb726f0b2aa303117d010ee3716438bac65faad58fbad414e40c	2975744	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx_wxbase34u_xml_vc_x64.dll	83357ae54dfe05d28d76a1e8d556cd9e5c8815bcda5869151e25a50e032060a6	206336	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx_wxmsw34u_aui_vc_x64.dll	9c7d47e9f5fda65b6f16e6a9f90fc7e12e2ba0bf5cedb461f3793cadb92d5c4f	578560	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx_wxmsw34u_core_vc_x64.dll	21edfa87e984cf2465b8912fa2ad3201dd57ce46cc06981d1d52dc35fac1b031	9232384	nghe-phim
+windows	hieuChinh	pypi:wxPython@4.4.0	wx_wxmsw34u_html_vc_x64.dll	62f7f231a3edda6e555d23301308cd162dce51477127acf78bce5dde9330e6a7	740352	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx_wxmsw34u_propgrid_vc_x64.dll	f60621b137741bb922d355c4a2150f9f8fc87de6698582c204619f5af06a3ade	847872	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx_wxmsw34u_ribbon_vc_x64.dll	d7801a2280b7e402026c3225609d7fd9d6d46870b14809b7e4e5cb78b3291716	700416	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx_wxmsw34u_richtext_vc_x64.dll	6289a0dbabae34183ca8984e07568804faf72b715d049a14b1ce21c8d9d39b3e	1578496	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx_wxmsw34u_stc_vc_x64.dll	bb56cfaf2f9a438704707f8be5143bbda27029f9e7060b81bfbd480ca847bf7a	2212864	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx_wxmsw34u_webview_vc_x64.dll	d4cf0954624374156c0147af12cba5bfbf3ae6469e9309fc51ba341601c984ba	339968	
+windows	hieuChinh	pypi:wxPython@4.4.0	wx_wxmsw34u_xrc_vc_x64.dll	74ff75ff32c06f103d6b771eaa6d655a7d7296c77669f018a8b422088265e010	947712	
+windows	hieuChinh	pypi:yara-python@4.5.4	yara.cp312-win_amd64.pyd	fcebc2513a441cdc201dbdd9030778b7f787328e152cbe2955b2365390fa0895	4754944	
+windows	hieuChinh	pypi:ziglang@0.17.1	ziglang_zig.exe	8d6f248cdb0fc2ecd5e17c5282ef3f8a4b614beac12e6d27d12462cde59fe56b	190087680	
