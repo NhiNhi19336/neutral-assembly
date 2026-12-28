@@ -14,6 +14,7 @@ This is a simulation: no motors, no camera, simulated gripper sensors, assumed s
 | `the-gioi.js` | bàn giả lập: đồ, lực, trượt, vỡ, rơi, dùng chung cho trang và bài thử / the simulated table: force, slip, breakage, drops; shared by page and tests |
 | `khung.html`, `tao-trang.js` | sinh `tay.html` / generate `tay.html` |
 | `kiem.test.js` | bài thử / tests |
+| `that/` | nối não với servo thật cỡ nửa: mã, dây, cân chỉnh; chưa ai ráp / connecting to real half-size servos: code, wiring, calibration; not built yet |
 
 ```
 node lenh.js chay tay-robot/tay.lenh thu 0.3 0.2          # 0 = với tới / reachable
