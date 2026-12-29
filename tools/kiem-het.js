@@ -168,6 +168,7 @@ for (const f of files.filter(f => /(^|\/)go\.(mod|sum|work)$/.test(f))) {
 // Shell scripts and workflows: no downloads, no package installs, no code from the network; uses: only actions/* pinned to a tag or commit.
 const NET = /\b(curl|wget|npx|pip3?|pipx|gem|cargo\s+install|go\s+install|brew\s+install|npm\s+(?:i|install|ci|exec)|yarn|pnpm|apt(?:-get)?\s+install|snap\s+install|Invoke-WebRequest|iwr|irm)\b|\|\s*(?:ba|z)?sh\b|\beval\b/;
 const APT_OK = new Set(["clang", "lld", "llvm", "nodejs", "gcc", "iverilog", "yosys", "wabt", "qemu-user",
+  "verilator", "nextpnr-ice40", "nextpnr-ecp5", "fpga-icestorm", "fpga-trellis",
   "wasi-libc", ...["18", "20"].flatMap(v => [`clang-${v}`, `lld-${v}`, `libclang-rt-${v}-dev-wasm32`, `libc++-${v}-dev-wasm32`, `libc++abi-${v}-dev-wasm32`])]);   // được ghim "=phiên bản" / may be pinned "=version"
 // Ngoại lệ hẹp, chỉ cho workflow thử máy WebAssembly (docs/CHAY-O-DAU.md): action chính thức của Deno, Bun, Wasmtime
 // ghim theo mã commit 40 ký tự; git chỉ lấy repo này và wasm3. Không có ngoại lệ cho curl.
@@ -189,6 +190,18 @@ for (const w of [VERILOG_WF, RISCV_WF, CHIP_WF].filter(w => files.includes(w))) 
     if (!/^https:\/\/github\.com\/(?:\$REPO|WebAssembly\/testsuite)$/.test(u)) fail(3, `${w} có địa chỉ ngoài danh sách / address outside the list: ${u}`);
   if (!/TESTSUITE_COMMIT: [0-9a-f]{40}\b/.test(wf)) fail(3, `${w}: bộ thử phải ghim commit 40 ký tự / the testsuite must be pinned to a full commit`);
 }
+// Ngoại lệ hẹp cho hai workflow mạch: mach-bo.yml cài đúng một gói PyPI (pyosys, ghim sha256, không kéo gói phụ thuộc); vi-mach.yml chạy
+// đúng một ảnh Docker (LibreLane, ghim sha256) và lấy PDK của IHP ở commit ghim. Docker ở mọi tệp khác đều bị chặn.
+// Narrow exception for the two circuit workflows: mach-bo.yml installs one PyPI package (pyosys, sha256-pinned, no dependencies); vi-mach.yml
+// runs one Docker image (LibreLane, sha256-pinned) and fetches the IHP PDK at a pinned commit. Docker is blocked in every other file.
+const BO_WF = ".github/workflows/mach-bo.yml", VE_WF = ".github/workflows/vi-mach.yml";
+const PIP_OK = "/tmp/py/bin/pip install -q --no-deps --only-binary :all: --require-hashes -r /tmp/pyosys.txt";
+for (const [w, url, ghim] of [[BO_WF, /^https:\/\/github\.com\/\$REPO$/, /^ +echo "pyosys==[\d.]+ --hash=sha256:[0-9a-f]{64}" > \/tmp\/pyosys\.txt$/m],
+  [VE_WF, /^https:\/\/github\.com\/(?:\$REPO|IHP-GmbH\/IHP-Open-PDK)$/, /^ +LIBRELANE: ghcr\.io\/librelane\/librelane@sha256:[0-9a-f]{64}\n +PDK_COMMIT: [0-9a-f]{40}$/m]].filter(([w]) => files.includes(w))) {
+  const wf = fs.readFileSync(path.join(ROOT, w), "utf8");
+  for (const u of wf.match(/https?:\/\/[^\s"']+/g) || []) if (!url.test(u)) fail(3, `${w} có địa chỉ ngoài danh sách / address outside the list: ${u}`);
+  if (!ghim.test(wf) || (wf.match(/pyosys\.txt|LIBRELANE:|PDK_COMMIT:/g) || []).length !== 2) fail(3, `${w}: công cụ phải ghim sha256 hay commit, khai một lần / tools must be pinned to a sha256 or commit, declared once`);
+}
 for (const f of files.filter(f => /\.sh$/.test(f) || /^\.github\/workflows\/.+\.ya?ml$/.test(f))) {
   fs.readFileSync(path.join(ROOT, f), "utf8").split("\n").forEach((raw, i) => {
     const line = raw.replace(/(^|\s)#.*$/, "");
@@ -198,6 +211,8 @@ for (const f of files.filter(f => /\.sh$/.test(f) || /^\.github\/workflows\/.+\.
       const bad = apt[1].split(/\s+/).filter(w => w && !w.startsWith("-") && !APT_OK.has(w.replace(/=[\w.:~+-]+$/, "")));
       if (bad.length) fail(3, `${f}:${i + 1} apt cài gói ngoài danh sách / apt installs a package outside the list: ${bad.join(" ")}`);
     }
+    if (f === BO_WF && line.trim() === PIP_OK) return;
+    if (/\bdocker\b/.test(line) && !(f === VE_WF && (/^docker pull -q "\$LIBRELANE"$/.test(line.trim()) || /\bdocker run --rm [^;|&]*"\$LIBRELANE" (?:\\$|klayout )/.test(line)))) fail(3, `${f}:${i + 1} docker ngoài danh sách / docker use outside the list`);
     const m = line.replace(/\bapt(?:-get)?\s+install\b.*$/, "").match(NET);
     if (m) fail(3, `${f}:${i + 1} tải hay cài từ ngoài: "${m[0]}" / downloads or installs from outside`);
     const u = line.match(/^\s*-?\s*uses:\s*(\S+)/);
