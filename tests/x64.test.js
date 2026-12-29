@@ -1167,3 +1167,16 @@ test("kiem-x64: câu báo bẫy bảng hàm của Node 22 và Node 26 đều x�
   assert.equal(K.kindOf(new WebAssembly.RuntimeError("table index is out of bounds")), "table");
   assert.equal(K.kindOf(new WebAssembly.RuntimeError("unreachable")), "unreachable");
 });
+
+test("lenh.js chay-x64, chay-arm64: i32 âm và mô-đun có v128 ra như lệnh chay", { skip: skipRun, timeout: 120000 }, () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "chay-")), ghi = (n, s) => { fs.writeFileSync(path.join(d, n), s); return path.join(d, n); };
+  const chay = (...a) => { const r = cp.spawnSync("node", [path.join(__dirname, "../lenh.js"), ...a]); return [r.stdout.toString().trim(), r.status === 0]; };
+  const noi = ghi("a.lenh", "@0:1 f 127 : 126\n@32 0\n@173\n@11\n"), rong = ghi("b.lenh", "@0:1 f 127 127 : 127\n@0:2 123\n@32 0\n@32 1\n@107\n@11\n");
+  const nap = ghi("c.lenh", "@0:5 1\n@0:1 f 127 : 126\n@32 0\n@41 3 0\n@11\n");
+  for (const cmd of ["chay", "chay-x64", "chay-arm64"]) {
+    assert.deepEqual(chay(cmd, noi, "f", "-1"), ["4294967295", true], cmd);      // i64.extend_i32_u
+    assert.deepEqual(chay(cmd, rong, "f", "7", "-3"), ["10", true], cmd);
+    assert.deepEqual(chay(cmd, nap, "f", "-8"), ["", false], cmd);               // địa chỉ 4294967288: phải bẫy
+  }
+  fs.rmSync(d, { recursive: true });
+});

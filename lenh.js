@@ -48,6 +48,35 @@ function hostImports(info) {                     // cổng gọi ra ngoài mẫu
   return imp;
 }
 
+// Một lệnh gọi hàm f theo giao thức của tệp ELF (docs/X64.md, docs/ARM64.md): số hàm 8 byte, rồi mỗi tham số một ô 8 byte
+// (mô-đun có v128: 16 byte). Số thực viết thập phân. i32 phải để 32 bit cao bằng 0: mã máy dựa vào đó khi tính địa chỉ.
+const dv = new DataView(new ArrayBuffer(8));
+function vaoELF(r, f, nums) {
+  const S = r.wide ? 16 : 8, buf = Buffer.alloc(8 + S * f.params.length);
+  buf.writeBigUInt64LE(BigInt(f.index), 0);
+  f.params.forEach((t, i) => {
+    const s = nums[i] ?? 0; let v;
+    if (t === 125) { dv.setFloat32(0, Number(s)); v = BigInt(dv.getUint32(0)); }
+    else if (t === 124) { dv.setFloat64(0, Number(s)); v = dv.getBigUint64(0); }
+    else v = BigInt.asUintN(t === 127 ? 32 : t === 123 ? 128 : 64, BigInt(s));
+    buf.writeBigUInt64LE(v & 0xffffffffffffffffn, 8 + S * i);
+    if (t === 123) buf.writeBigUInt64LE(v >> 64n, 16 + S * i);
+  });
+  return buf;
+}
+function raELF(r, f, o) {                        // in kết quả: số nguyên có dấu như lệnh chay, v128 dạng hex
+  const S = r.wide ? 16 : 8, vals = [];
+  f.results.forEach((t, i) => {
+    if (8 + S * (i + 1) > o.length) return;
+    const v = o.readBigUInt64LE(8 + S * i);
+    if (t === 123) vals.push("0x" + (o.readBigUInt64LE(16 + S * i) << 64n | v).toString(16).padStart(32, "0"));
+    else if (t === 125) { dv.setUint32(0, Number(v & 0xffffffffn)); vals.push(String(dv.getFloat32(0))); }
+    else if (t === 124) { dv.setBigUint64(0, v); vals.push(String(dv.getFloat64(0))); }
+    else vals.push(String(t === 127 ? BigInt.asIntN(32, v) : t === 126 ? BigInt.asIntN(64, v) : v));
+  });
+  if (vals.length) console.log(vals.join(" "));
+}
+
 try {
   const cmd = argv.shift();
   if (cmd === "ghep") {
@@ -103,32 +132,9 @@ try {
     } else {
       const f = r.funcs.find(x => x.name === fn);
       if (!f) throw new Error(`không có hàm xuất "${fn}" (có: ${r.funcs.filter(x => x.name).map(x => x.name).join(", ")})`);
-      const S = r.wide ? 16 : 8;                                 // mô-đun có v128: mỗi tham số, kết quả 16 byte
-      const buf = Buffer.alloc(8 + S * f.params.length);
-      buf.writeBigUInt64LE(BigInt(f.index), 0);
-      const dv = new DataView(new ArrayBuffer(8));
-      const toBits = (s, t) => {                                // số thực: viết số thập phân; i32/i64: số nguyên
-        if (t === 125) { dv.setFloat32(0, Number(s)); return BigInt(dv.getUint32(0)); }
-        if (t === 124) { dv.setFloat64(0, Number(s)); return dv.getBigUint64(0); }
-        return BigInt.asUintN(t === 123 ? 128 : 64, BigInt(s));   // v128: một số nguyên 128 bit (vd. 0x...)
-      };
-      f.params.forEach((t, i) => {
-        const v = toBits(nums[i] ?? 0, t);
-        buf.writeBigUInt64LE(v & 0xffffffffffffffffn, 8 + S * i);
-        if (t === 123) buf.writeBigUInt64LE(v >> 64n, 16 + S * i);
-      });
-      const res = require("./tools/gia-lap-arm64.js").run(fs.readFileSync(linkElf()), { stdin: buf });
+      const res = require("./tools/gia-lap-arm64.js").run(fs.readFileSync(linkElf()), { stdin: vaoELF(r, f, nums) });
       process.stderr.write(Buffer.from(res.stderr));
-      const o = Buffer.from(res.stdout), vals = [];
-      for (let i = 0; i < f.results.length && 8 + S * (i + 1) <= o.length; i++) {
-        const v = o.readBigUInt64LE(8 + S * i);
-        const t = f.results[i];
-        if (t === 123) { vals.push("0x" + (o.readBigUInt64LE(16 + S * i) << 64n | v).toString(16).padStart(32, "0")); continue; }
-        if (t === 125) { dv.setUint32(0, Number(v & 0xffffffffn)); vals.push(String(dv.getFloat32(0))); }
-        else if (t === 124) { dv.setBigUint64(0, v); vals.push(String(dv.getFloat64(0))); }
-        else vals.push(String(t === 127 ? BigInt.asIntN(32, v) : BigInt.asIntN(64, v)));   // in có dấu như lệnh chay
-      }
-      if (vals.length) console.log(vals.join(" "));
+      raELF(r, f, Buffer.from(res.stdout));
       process.exitCode = res.code;
     }
   } else if (cmd === "x64" || cmd === "chay-x64") {
@@ -146,24 +152,9 @@ try {
       if (process.platform !== "linux" || process.arch !== "x64") throw new Error("chay-x64 cần máy Linux x86-64 (trên Windows: dùng x64 --os windows --exe rồi chạy tệp .exe)");
       const f = r.funcs.find(x => x.name === fn);
       if (!f) throw new Error(`không có hàm xuất "${fn}" (có: ${r.funcs.filter(x => x.name).map(x => x.name).join(", ")})`);
-      const dv = new DataView(new ArrayBuffer(8)), buf = Buffer.alloc(8 + 8 * f.params.length);
-      buf.writeBigUInt64LE(BigInt(f.index), 0);
-      f.params.forEach((t, i) => {                             // số thực: viết số thập phân; i32/i64: số nguyên
-        const s = nums[i] ?? 0;
-        if (t === 125) { dv.setFloat32(0, Number(s)); buf.writeBigUInt64LE(BigInt(dv.getUint32(0)), 8 + 8 * i); }
-        else if (t === 124) { dv.setFloat64(0, Number(s)); buf.writeBigUInt64LE(dv.getBigUint64(0), 8 + 8 * i); }
-        else buf.writeBigUInt64LE(BigInt.asUintN(64, BigInt(s)), 8 + 8 * i);
-      });
-      const res = require("child_process").spawnSync(X.link(r.asm, "linux", tmp()), [], { input: buf });
+      const res = require("child_process").spawnSync(X.link(r.asm, "linux", tmp()), [], { input: vaoELF(r, f, nums) });
       process.stderr.write(res.stderr);
-      const o = res.stdout, vals = [];
-      for (let i = 0; i < f.results.length && 16 + 8 * i <= o.length; i++) {
-        const v = o.readBigUInt64LE(8 + 8 * i), t = f.results[i];
-        if (t === 125) { dv.setUint32(0, Number(v & 0xffffffffn)); vals.push(String(dv.getFloat32(0))); }
-        else if (t === 124) { dv.setBigUint64(0, v); vals.push(String(dv.getFloat64(0))); }
-        else vals.push(String(t === 127 ? BigInt.asIntN(32, v) : t === 126 ? BigInt.asIntN(64, v) : v));   // in có dấu như lệnh chay
-      }
-      if (vals.length) console.log(vals.join(" "));
+      raELF(r, f, res.stdout);
       process.exitCode = res.status;
     }
   } else if (cmd === "tach") {
