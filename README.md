@@ -39,6 +39,8 @@ Hy vọng sau này nó có thể giúp người học hiểu máy chạy thế n
 > - Trang demo `atx-demo.html` chạy trên trình duyệt thật của máy GitHub: đủ 17 bài mẫu, cộng 115 556 lệnh gọi khớp Node. Xem `docs/CHAY-O-DAU.md`.
 > - macOS (máy chip Apple của GitHub): chỉ chạy tầng WebAssembly trên Node và bộ giả lập ARM64; chưa có bản dịch ra tệp chạy thẳng cho macOS.
 > - Dự án phụ, tách khỏi lõi (lõi không đổi): `chip/` (viết thẳng lệnh x86-64, ARM64 bằng số), `verilog/` (lõi mạch chạy byte WebAssembly, mới mô phỏng và đi dây cho ECP5 và iCE40-HX8K, chưa có bo thật), `luong-tu/` (mô phỏng mạch lượng tử nhỏ), `giai-ma/` (giải mã sửa lỗi lượng tử bằng phép tính bit), `hien-thi/` (chương trình tự vẽ vào khung hình trong bộ nhớ, vỏ JS 851 byte; hoặc vẽ trên terminal qua WASI, không JS), `soi-tep/` (soi tệp `.wasm` lạ mà không chạy nó: đòi quyền gì, chỗ nào đáng xem, kèm lệnh `@` và vị trí byte). Mỗi thư mục có README ghi đã kiểm gì, chưa kiểm gì.
+> - `tay-robot/` là món đồ chơi riêng của tác giả, mong mọi người thông cảm. Bản vẽ, tải trọng và sức bền đều tính nghiêm túc, nhưng chỉ là tính trên máy: chưa ai in, chưa ai ráp, chưa có chứng nhận an toàn. Bản vẽ có giấy phép riêng (CC BY-NC 4.0).
+>   `tay-robot/` is the author's personal toy, please bear with it. Its drawings, loads and strength are worked out seriously, but only computed: nobody has printed or built it, and it has no safety certification. The drawings have their own licence (CC BY-NC 4.0).
 > - Còn thiếu và chưa kiểm: xem mục "Còn mở" trong `docs/RUI-RO.md`.
 
 @_x là một cách viết khác của WebAssembly, không phải tập lệnh mới. Cùng một hàm cộng a + b:

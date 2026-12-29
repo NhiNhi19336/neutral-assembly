@@ -1,0 +1,41 @@
+{
+ "title": "Đầu ngón bị đẩy 25 N",
+ "format": "5.160",
+ "target": 2,
+ "maxDeflection": "2 mm",
+ "body": "ban_tay.dau0",
+ "inputs": ["0.17 * 147 N"],
+ "partMaterial": "PETG",
+ "madeFor": {
+  "loads": "source=d5wj7ze2166136261;axis=z;parts=1s794,1,0 2ja5f,4,0 2ycdv,1,0 3fc3j,1,1 3rb30,1,0 4h9r5,1,0 67v3d,1,0 78m3c,1,0 82k3z,1,0 9vjjf,1,0 csj3u,1,0 hi1jc,2,0 ibydj,3,0 lqq81,7,1 o98zs,1,0 oprc7,1,0 oykth,1,0 qt097,5,1 sypz4,1,0 tvq3g,4,0 wp025,1,0;3fc3j:contact=-7,7,-7,7 -6.5,6.5,-6.5,6.5 -22.999,5,3.473,5;lqq81:contact=-7,7,-7,7 -6.5,6.5,-1.689,1.694 -22.999,5,-1.693,1.692;qt097:contact=-7,7,-7,7 -6.5,6.5,-6.5,6.5 -22.999,5,-5.844,5;lqq81:material=Steel;qt097:material=PETG;0.17 * 147 N @  @ 0.17*147=24.99;#=1aiseh6",
+  "touches": "0=1;0:lqq81=1;0:qt097=1;1=0",
+  "strength": "formed=",
+  "answer": "source=d5wj7ze2166136261;axis=z;solid=799636435;strength=2324085025;up=[0,0.276,0.961];asked=3251997921;seconds=6",
+  "edges": "1n5imnr=x 0~0 -5~5 middle min:-5 max:5,y 6.5~6.5 -6.5~6.5 near max:6.5 max:6.5,z -16.5~-16.5 -23~-16.5 near max:-16.5 max:-16.5"
+ },
+ "partBox": [
+  [-7,-6.5,-23],
+  [7,6.5,5]
+ ],
+ "partUp": [0,0.276,0.961],
+ "down": [0,0,0],
+ "loadDuration": "60 s",
+ "clamps": [
+  {
+   "name": "Khớp giữa",
+   "faces": [
+    "truc hole [-1,0,0] from [-3.2,-1.6,-1.6] to [3.2,1.6,1.6] 0t7z-lpm3-314-@913b"
+   ]
+  }
+ ],
+ "forces": [
+  {
+   "name": "Vật tì",
+   "faces": [
+    "than convex [1,0,0] from [-5,-6.5,-23] to [5,6.5,-16.5] 0t7z-lpm3-157-@maz2"
+   ],
+   "spot": [0,"6.5 mm","-16.5 mm"],
+   "force": [0,"-25 N",0]
+  }
+ ]
+}

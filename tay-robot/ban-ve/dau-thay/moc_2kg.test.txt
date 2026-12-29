@@ -1,5 +1,5 @@
 {
- "title": "Treo 2 kg một bên",
+ "title": "Riêng móc, treo 2 kg",
  "format": "5.160",
  "target": 3,
  "maxDeflection": "2 mm",
@@ -9,10 +9,10 @@
  ],
  "partMaterial": "PETG",
  "madeFor": {
-  "loads": "source=ds98pgi2166136261;axis=z;parts=1s794,1,0 2ja5f,4,0 2ycdv,1,0 3fc3j,1,0 4h9r5,1,0 67v3d,1,0 78m3c,1,0 82k3z,1,0 csj3u,1,0 hi1jc,2,2 ibydj,3,0 lqq81,7,0 o98zs,1,0 oprc7,1,0 oykth,1,1 qt097,5,0 sypz4,1,0 tvq3g,5,0 wp025,1,0;hi1jc:contact=-38.3,38.3,-3.5,-3.5,3.5,3.5 -6,6,-6,-6,6,6 -115,-8.5,-28.5,-17.5,-21.5,-10.5;oykth:contact=-38.3,38.3,-36,36 -6,6,-6,6 -115,-8.5,-32,-8.5;oykth:material=PETG;hi1jc:material=Steel;2 kg * gravity @  @ ((2000*9806.65)/1000000)=19.6133;#=1eaqa6y",
+  "loads": "source=dgo0qil2166136261;axis=z;parts=1s794,1,0 2ja5f,4,0 2ycdv,1,0 3fc3j,1,0 3rb30,1,0 4h9r5,1,0 67v3d,1,0 78m3c,1,0 82k3z,1,0 csj3u,1,0 hi1jc,2,2 ibydj,3,0 lqq81,7,0 o98zs,1,0 oprc7,1,0 oykth,1,1 qt097,5,0 sypz4,1,0 tvq3g,5,0 wp025,1,0;hi1jc:contact=-38.3,38.3,-3.5,-3.5,3.5,3.5 -6,6,-6,-6,6,6 -115,-8.5,-28.5,-17.5,-21.5,-10.5;oykth:contact=-38.3,38.3,-36,36 -6,6,-6,6 -115,-8.5,-32,-8.5;oykth:material=PETG;hi1jc:material=Steel;2 kg * gravity @  @ ((2000*9806.65)/1000000)=19.6133;#=4dmcqt",
   "touches": "0=1;0:oykth=1;0:hi1jc=1;1=0",
   "strength": "formed=",
-  "answer": "source=ds98pgi2166136261;axis=z;solid=1518891331;strength=754614945;up=[0,0,1];asked=603359169;seconds=11",
+  "answer": "source=dgo0qil2166136261;axis=z;solid=1518891331;strength=754614945;up=[0,0,1];asked=603359169;seconds=11",
   "edges": "4bsbw8=x 16.6~16.6 12.61~22.81 near min:12.61 max:22.81,y 0~0 -4~4 middle min:-4 max:4,z -95.6~-95.6 -98.83~-84.65 near min:-98.83 max:-84.65"
  },
  "partBox": [

@@ -1,0 +1,48 @@
+{
+ "title": "Đầu nối, đẩy ngang 14 N",
+ "format": "5.160",
+ "target": 2,
+ "maxDeflection": "2 mm",
+ "body": "khoan.noi",
+ "inputs": [
+  "1.77 N m / 126 mm"
+ ],
+ "partMaterial": "PETG",
+ "madeFor": {
+  "loads": "source=dgo0qil2166136261;axis=z;parts=1s794,1,0 2ja5f,3,0 2ycdv,1,0 3fc3j,1,0 3rb30,1,0 4h9r5,1,0 67v3d,1,1 78m3c,1,0 82k3z,1,0 9vjjf,1,0 csj3u,1,0 hi1jc,2,0 ibydj,3,0 lqq81,7,0 o98zs,1,0 oprc7,1,0 oykth,1,0 qt097,5,0 sypz4,1,0 tvq3g,5,0 wp025,1,1;67v3d:contact=-36,36,-36,36 -36,36,-36,36 -11,0,-11,-11;wp025:contact=-36,36,-18.5,18.5 -36,36,-18.5,18.5 -11,0,-11,-11;1.77 N m / 126 mm @  @ 1770/126=14.04762;#=pbufjg",
+  "strength": "formed=",
+  "answer": "source=dgo0qil2166136261;axis=z;solid=2742123715;strength=2283411825;up=[0,0,1];asked=3458777439;seconds=10",
+  "edges": "16t0rpm=x 0~0 -23.92~23.92 middle min0:1.85 max1:-1.85,y 0~0 -26.43~23.92 middle max0:-1.85 min2:1.85,z -126~-126 -11~-4.5 near min:-11 min:-11|oc_mam hole [0,0,-1] from [1.85,-8.05,-11] to [8.05,-1.85,-5] 0t7z-6bge-304-84i8-r3bt-@nlce|oc_mam hole [0,0,-1] from [-8.05,-8.05,-11] to [-1.85,-1.85,-5] 0t7z-jq2y-304-r3bt-84i8-@e0d5|oc_mam hole [0,0,-1] from [-8.05,1.85,-11] to [-1.85,8.05,-5] 0t7z-pvfi-304-6kb4-sep3-@xqz4"
+ },
+ "partBox": [
+  [-36,-36,-11],
+  [36,36,0]
+ ],
+ "partUp": [0,0,1],
+ "down": [0,0,0],
+ "loadDuration": "60 s",
+ "clamps": [
+  {
+   "name": "4 vít mâm",
+   "faces": [
+    "oc_mam hole [0,0,-1] from [3.25,3.25,-5] to [6.65,6.65,0] 0t7z-vgla-314-sep3-84i8-@uzq8",
+    "oc_mam hole [0,0,-1] from [3.25,-6.65,-5] to [6.65,-3.25,0] 0t7z-s3sa-314-84i8-r3bt-@izg5",
+    "oc_mam hole [0,0,-1] from [-6.65,3.25,-5] to [-3.25,6.65,0] 0t7z-uky2-314-6kb4-r3bt-@trhz",
+    "oc_mam hole [0,0,-1] from [-6.65,-6.65,-5] to [-3.25,-3.25,0] 0t7z-f0ke-314-r3bt-6kb4-@iiv2"
+   ]
+  }
+ ],
+ "forces": [
+  {
+   "name": "Dụng cụ",
+   "faces": [
+    "oc_dau hole [0,0,1] from [19.92,19.92,-11] to [23.92,23.92,-4.5] 0t7z-htq9-314-gp6i-p224-@jgte",
+    "oc_dau hole [0,0,1] from [-23.92,19.92,-11] to [-19.92,23.92,-4.5] 0t7z-bkrc-314-fpvx-oofj-@0jsp",
+    "oc_dau hole [0,0,1] from [-23.92,-23.92,-11] to [-19.92,-19.92,-4.5] 0t7z-nbtd-314-p224-gp6i-@7quc",
+    "oc_dau hole [0,0,1] from [17.09,-26.43,-11] to [21.09,-22.43,-4.5] 0t7z-em1k-314-oofj-fpvx-@ifpn"
+   ],
+   "through": [0,0,"-126 mm"],
+   "force": ["14 N",0,"30 N"]
+  }
+ ]
+}

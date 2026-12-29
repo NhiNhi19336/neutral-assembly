@@ -1,0 +1,51 @@
+{
+ "title": "Lòng tay, một ngón kẹt",
+ "format": "5.160",
+ "target": 2,
+ "maxDeflection": "2 mm",
+ "body": "ban_tay.long",
+ "inputs": ["147 N"],
+ "partMaterial": "PETG",
+ "madeFor": {
+  "loads": "source=dgo0qil2166136261;axis=z;parts=1s794,1,1 2ja5f,4,1 2ycdv,1,0 3rb30,1,1 4h9r5,1,1 67v3d,1,0 78m3c,1,1 82k3z,1,0 9vjjf,1,0 csj3u,1,0 hi1jc,2,0 ibydj,3,0 lqq81,7,2 o98zs,1,0 oprc7,1,0 oykth,1,0 qt097,5,5 sypz4,1,0 tvq3g,5,1 wp025,1,0;1s794:contact=-41,41,0.4,34.4 -36,49,-17.5,17.5 -75,0,-61.8,-26.8;2ja5f:contact=-41,41,-36,36 -36,49,-36,36 -75,0,0,0;3rb30:contact=-41,41,3.4,38.4 -36,49,-2.6,2.6 -75,0,-46.9,-41.7;4h9r5:contact=-41,41,-35.7,0.4 -36,49,-12.4,12.4 -75,0,-54.4,-9.2;78m3c:contact=-41,41,-38,38 -36,49,-18,-14.5 -75,0,-64,-8;lqq81:contact=-41,41,-35,-11,11,35 -36,49,-1.5,42.5,1.5,45.5 -75,0,-71.5,-61.5,-68.5,-58.5;qt097:contact=-41,41,-34.8,-16.3,-7,2.3,20.8,-20.8,-2.3,7,16.3,34.8 -36,49,-7.1,-7.1,-7.1,-7.1,36.1,10.2,10.2,10.2,10.2,49 -75,0,-75,-75,-75,-75,-75,-64.2,-64.2,-64.2,-64.2,-52.9;tvq3g:contact=-41,41,-7,7 -36,49,44.8,49 -75,0,-75,-73.2;2ja5f:material=PETG;147 N @  @ 147=147;4h9r5:layout=1630,0,-17.6,0,-31.8,82,85,75;lqq81:layout=486,27.6,0,15.6,-82.5,82,85,75;qt097:layout=2240,24.8,0,10.9,-78.7,82,85,75;#=ecnrf4",
+  "touches": "0=0;1=1;1:lqq81=1;1:qt097=1;2=0.95;2:4h9r5=0.91",
+  "strength": "formed=",
+  "answer": "source=dgo0qil2166136261;axis=z;solid=3888613089;strength=4133388540;up=[0,0,1];asked=1169664069;seconds=15"
+ },
+ "partBox": [
+  [-41,-35.99,-75],
+  [41,49,0]
+ ],
+ "partUp": [0,0,1],
+ "down": [0,0,0],
+ "loadDuration": "60 s",
+ "clamps": [
+  {
+   "name": "4 vít bích",
+   "faces": [
+    "oc_bich hole [0,0,-1] from [20.22,20.22,-6] to [23.62,23.62,0] 0t7z-htq9-314-gp6i-p224-@ierm",
+    "oc_bich hole [0,0,-1] from [-23.62,20.22,-6] to [-20.22,23.62,0] 0t7z-bkrc-314-oofj-fpvx-@1j4p",
+    "oc_bich hole [0,0,-1] from [-23.62,-23.62,-6] to [-20.22,-20.22,0] 0t7z-nbtd-314-p224-gp6i-@tqis",
+    "oc_bich hole [0,0,-1] from [17.39,-26.13,-6] to [20.79,-22.73,0] 0t7z-em1k-314-oofj-fpvx-@c223"
+   ]
+  }
+ ],
+ "forces": [
+  {
+   "name": "Khớp ngón út",
+   "faces": [
+    "truc_khop hole [-1,0,0] from [-35,-1.6,-71.6] to [-31.15,1.6,-68.4] 0t7z-k4dz-314-0ryf-0ryf-@xty0"
+   ],
+   "force": [0,"-25 N","147 N"],
+   "supports": false
+  },
+  {
+   "name": "Servo tì xuống",
+   "faces": [
+    "hoc flat [0,0,1] from [-37.7,-14.5,-54.63] to [-2.5,14,-54.63] 0t7z-lpm3-100-@g15j"
+   ],
+   "force": [0,0,"-147 N"],
+   "supports": false
+  }
+ ]
+}

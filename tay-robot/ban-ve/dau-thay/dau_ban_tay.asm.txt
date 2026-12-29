@@ -5,6 +5,7 @@ assembly "Đầu bàn tay người" {
   use long = part("long_ban_tay.part")
   use servo = part("servo.part")
   use cuon = part("cuon_day.part")
+  use loi = part("loi_thep.part")
   use nap = part("nap_tay.part")
   use truc_dai = part("chot3.part", dai: 70 mm)
   use truc_cai = part("chot3.part", dai: 22 mm)
@@ -45,5 +46,6 @@ assembly "Đầu bàn tay người" {
   joint j_chot2 = fixed(goc2.chot_o, chot2.goc, same_way: true)
   joint j_chot3 = fixed(goc3.chot_o, chot3.goc, same_way: true)
   joint j_chot4 = fixed(goc4.chot_o, chot4.goc, same_way: true)
-  joint quay_cuon = revolute(long.cuon_o, cuon.lung, follows: nam, ratio: 2.6, at: 8 deg * 2.6)
+  joint quay_cuon = revolute(long.cuon_o, cuon.lung, follows: nam, ratio: 2.7, at: 8 deg * 2.7)
+  joint j_loi = fixed(cuon.loi_o, loi.goc, same_way: true)
 }

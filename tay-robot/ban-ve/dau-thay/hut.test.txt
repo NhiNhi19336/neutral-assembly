@@ -1,0 +1,46 @@
+{
+ "title": "Thân hút, đẩy ngang 14 N",
+ "format": "5.160",
+ "target": 2,
+ "maxDeflection": "2 mm",
+ "body": "hut.vo",
+ "inputs": [
+  "1.77 N m / 126 mm"
+ ],
+ "partMaterial": "PETG",
+ "madeFor": {
+  "loads": "source=d5wj7ze2166136261;axis=z;parts=1s794,1,0 2ja5f,4,1 2ycdv,1,0 3fc3j,1,0 3rb30,1,0 4h9r5,1,0 67v3d,1,0 78m3c,1,0 82k3z,1,1 9vjjf,1,0 csj3u,1,1 hi1jc,2,0 ibydj,3,0 lqq81,7,0 o98zs,1,0 oykth,1,0 qt097,5,0 sypz4,1,1 tvq3g,5,0 wp025,1,0;2ja5f:contact=-36,36,-36,36 -36,36,-36,36 -56,0,0,0;82k3z:contact=-36,36,-11,11 -36,36,-9.5,9.5 -56,0,-56,-28;csj3u:contact=-36,36,-15,15 -36,36,-15,15 -56,0,-56,-35;sypz4:contact=-36,36,-11,11 -36,36,-9.5,9.5 -56,0,-48,-42;2ja5f:material=PETG;1.77 N m / 126 mm @  @ 1770/126=14.04762;82k3z:layout=1100,0,0,0,-53,72,72,56;csj3u:layout=2440,0,0,0,-75.8,72,72,56;#=ih3uge",
+  "touches": "0=0;1=1;1:82k3z=1;1:csj3u=1",
+  "strength": "formed=",
+  "answer": "source=d5wj7ze2166136261;axis=z;solid=1986176086;strength=524378675;up=[0,0,1];asked=634378997;seconds=19",
+  "edges": "1p275ea=x 0~0 -7.15~7.15 middle min:-7.15 max:7.15,y 0~0 -7.15~7.15 middle min:-7.15 max:7.15,z -126~-126 -56~-48 near min:-56 min:-56"
+ },
+ "partBox": [
+  [-36,-36,-56],
+  [36,36,0]
+ ],
+ "partUp": [0,0,1],
+ "down": [0,0,0],
+ "loadDuration": "60 s",
+ "clamps": [
+  {
+   "name": "4 vít bích",
+   "faces": [
+    "oc_bich hole [0,0,-1] from [20.22,20.22,-6] to [23.62,23.62,0] 0t7z-htq9-314-gp6i-p224-@ierm",
+    "oc_bich hole [0,0,-1] from [-23.62,20.22,-6] to [-20.22,23.62,0] 0t7z-bkrc-314-oofj-fpvx-@1j4p",
+    "oc_bich hole [0,0,-1] from [-23.62,-23.62,-6] to [-20.22,-20.22,0] 0t7z-nbtd-314-p224-gp6i-@tqis",
+    "oc_bich hole [0,0,-1] from [17.39,-26.13,-6] to [20.79,-22.73,0] 0t7z-em1k-314-oofj-fpvx-@c223"
+   ]
+  }
+ ],
+ "forces": [
+  {
+   "name": "Tay hút",
+   "faces": [
+    "lo_than hole [0,0,1] from [-7.15,-7.15,-56] to [7.15,7.15,-48] 0t7z-lpm3-175-@46gi"
+   ],
+   "through": [0,0,"-126 mm"],
+   "force": ["14 N",0,"30 N"]
+  }
+ ]
+}

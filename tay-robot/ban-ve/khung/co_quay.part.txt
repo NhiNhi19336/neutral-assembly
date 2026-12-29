@@ -10,8 +10,8 @@ part "Cổ quay" {
   sketch ong_ve on xy(-42.5 mm) { ong = circle(d: truc_d) }
   ong = extrude(ong_ve, 43.5 mm)
   // The nose reaches the servo's disc through the head's floor.
-  sketch mui_ve on xy(-45 mm) { mui = circle(d: 21.5 mm) }
-  mui = extrude(mui_ve, 4 mm)
+  sketch mui_ve on xy(servo.horn_cao - 47 mm) { mui = circle(d: 21.5 mm) }
+  mui = extrude(mui_ve, 6 mm - servo.horn_cao)
   // why: only this narrow ring may touch the bearing, and only on its inner race.
   sketch vai_ve on xy { vai = circle(d: 33 mm) }
   vai = extrude(vai_ve, 1 mm)

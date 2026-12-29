@@ -9,10 +9,10 @@
  ],
  "partMaterial": "PETG",
  "madeFor": {
-  "loads": "source=d1tsfygf2166136261;axis=z;parts=2mboj,2,1 4h9r5,5,0 a62m4,1,0 ab5h1,1,0 alvid,2,0 bnppr,1,0 emxwa,4,0 f7qgw,1,0 g1r37,8,0 h430z,1,0 hglk9,2,0 i26s2,4,2 l9n7x,2,1 lu1ir,1,0 m8l0c,1,0 n92h1,1,0 nhu4s,2,0 q7p27,1,0 qid5v,1,0 rk9a0,1,0 thdpv,2,1 u2neu,2,0 wz03c,2,0 x4dba,1,0 xr5ox,1,0 ysmeh,4,0;2mboj:contact=-38.5,-6.8,-33.9,-6.8 -34.8,34.8,-33.9,33.9 0,42,0,42;i26s2:contact=-38.5,-6.8,-21,-21,-6.8,-6.8 -34.8,34.8,-21,-21,21,21 0,42,8,36,15,42;l9n7x:contact=-38.5,-6.8,-38.5,-6.8 -34.8,34.8,-34.8,34.8 0,42,0,42;thdpv:contact=-38.5,-6.8,-20.8,-6.8 -34.8,34.8,-20.8,20.8 0,42,15,36;l9n7x:material=PETG;2mboj:material=PETG;18 kgf * 1 cm / 34 mm * 2 @  @ 176.5197*10/34*2=103.8351;l9n7x:layout=12000,79.1,66.3,-31.3,28.6,31.7,69.6,42;#=1j8tow6",
+  "loads": "source=d9lyycu2166136261;axis=z;parts=2mboj,2,1 4h9r5,5,0 a62m4,1,0 ab5h1,1,0 alvid,2,0 bnppr,1,0 emxwa,4,0 f7qgw,1,0 g1r37,8,0 h430z,1,0 hglk9,2,0 i26s2,4,2 l9n7x,2,1 lu1ir,1,0 m8l0c,1,0 n92h1,1,0 nhu4s,2,0 q7p27,1,0 qid5v,1,0 rk9a0,1,0 thdpv,2,1 u2neu,2,0 wz03c,2,0 x4dba,1,0 xr5ox,1,0 ysmeh,4,0;2mboj:contact=-38.5,-6.8,-33.9,-6.8 -34.8,34.8,-33.9,33.9 0,42,0,42;i26s2:contact=-38.5,-6.8,-21,-21,-6.8,-6.8 -34.8,34.8,-21,-21,21,21 0,42,8,36,15,42;l9n7x:contact=-38.5,-6.8,-38.5,-6.8 -34.8,34.8,-34.8,34.8 0,42,0,42;thdpv:contact=-38.5,-6.8,-20.8,-6.8 -34.8,34.8,-20.8,20.8 0,42,15,36;l9n7x:material=PETG;2mboj:material=PETG;18 kgf * 1 cm / 34 mm * 2 @  @ 176.5197*10/34*2=103.8351;l9n7x:layout=12000,79.1,66.3,-31.3,28.6,31.7,69.6,42;#=9oz125",
   "touches": "0=1;0:l9n7x=1;0:2mboj=0.5;1=1;1:l9n7x=1;1:2mboj=0.32;2=1;2:l9n7x=1",
   "strength": "formed=",
-  "answer": "source=d1tsfygf2166136261;axis=z;solid=2591499367;strength=3145025164;up=[0,0,1];asked=3684268097;seconds=10",
+  "answer": "source=d9lyycu2166136261;axis=z;solid=2591499367;strength=3145025164;up=[0,0,1];asked=3684268097;seconds=10",
   "edges": "1ix1m94=x -34.25~-34.25 -37.5~-31 middle min:-37.5 max:-31,y 4.5~4.5 4.5~4.5 near min:4.5 min:4.5,z 36~36 0~42 near max:42 min0:26|vo flat [0,0,1] from [-35.72,4.33,26] to [-16.3,30.53,26] 0t7z-o4ff-30-ggml-@db0p"
  },
  "partBox": [

@@ -1,0 +1,42 @@
+{
+ "title": "Cuộn gân, servo 20%",
+ "format": "5.160",
+ "target": 2,
+ "maxDeflection": "2 mm",
+ "body": "ban_tay.cuon",
+ "inputs": ["0.588 N m"],
+ "partMaterial": "PETG",
+ "madeFor": {
+  "loads": "source=dgo0qil2166136261;axis=z;parts=2ja5f,4,0 2ycdv,1,0 3fc3j,1,1 3rb30,1,1 4h9r5,1,1 67v3d,1,0 78m3c,1,1 82k3z,1,0 9vjjf,1,0 csj3u,1,0 hi1jc,2,0 ibydj,3,0 lqq81,7,0 o98zs,1,0 oprc7,1,0 oykth,1,0 qt097,5,0 sypz4,1,0 tvq3g,5,0 wp025,1,0;3fc3j:contact=-13.483,13.5,-13.483,13.5 -13.496,13.496,-13.496,13.496 0,34,0,34;3rb30:contact=-13.483,13.5,-1.988,2 -13.496,13.496,-1.997,1.997 0,34,3,34;4h9r5:contact=-13.483,13.5,-13.483,13.5 -13.496,13.496,-13.496,13.496 0,34,0,0;78m3c:contact=-13.483,13.5,-13.483,12.96 -13.496,13.496,-13.496,-0.111 0,34,0,34;3fc3j:material=PETG;0.588 N m @  @ 588=588;3fc3j:layout=6970,0,-3.9,8.6,-0.4,27,27,34;#=q6bqw6",
+  "touches": "0=1;0:3fc3j=1;1=1;1:3fc3j=1",
+  "strength": "formed=",
+  "answer": "source=dgo0qil2166136261;axis=z;solid=1790064049;strength=4070876686;up=[-0.93,0.368,0];asked=796616886;seconds=11"
+ },
+ "partBox": [
+  [-13.5,-13.5,0],
+  [13.5,13.5,34]
+ ],
+ "partUp": [-0.93,0.368,0],
+ "down": [0,0,0],
+ "loadDuration": "60 s",
+ "clamps": [
+  {
+   "name": "4 vít",
+   "faces": [
+    "oc hole [0,0,1] from [3.25,3.25,0] to [6.65,6.65,4.4] 0t7z-lawa-314-sep3-6kb4-@kc4z",
+    "oc hole [0,0,1] from [3.25,-6.65,0] to [6.65,-3.25,4.4] 0t7z-6bge-314-84i8-r3bt-@88a2",
+    "oc hole [0,0,1] from [-6.65,3.25,0] to [-3.25,6.65,4.4] 0t7z-pvfi-314-6kb4-sep3-@dxnw",
+    "oc hole [0,0,1] from [-6.65,-6.65,0] to [-3.25,-3.25,4.4] 0t7z-jq2y-314-r3bt-84i8-@dfep"
+   ]
+  }
+ ],
+ "forces": [
+  {
+   "name": "Gân kéo",
+   "faces": [
+    "tru convex [0,0,1] from [-4,-4,8] to [4,4,34] 0t7z-lpm3-314-@n95z"
+   ],
+   "torque": [0,0,"588 N·mm"]
+  }
+ ]
+}

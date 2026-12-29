@@ -111,7 +111,7 @@
   },
   {
    "title": "Đầu bàn tay: lắp servo và cuộn dây",
-   "note": "Đặt servo số 5, xoay về giữa rồi bắt cuộn cam.\nLuồn 5 sợi gân qua 5 lỗ phía lòng, buộc vào cuộn.",
+   "note": "Đặt servo số 5, giới hạn lực 20%, xoay về giữa rồi bắt cuộn cam.\nLuồn 5 sợi gân qua 5 lỗ phía lòng, thắt nút sau đĩa cuộn.\nĐẩy lõi thép 4 mm từ hông vào giữa cuộn, nhỏ keo ở thành ngoài.",
    "moves": [
     {
      "add": [
@@ -120,6 +120,11 @@
      ],
      "on": "ban_tay.long",
      "from": "-y"
+    },
+    {
+     "add": "ban_tay.loi",
+     "on": "ban_tay.long",
+     "from": "+x"
     }
    ]
   },

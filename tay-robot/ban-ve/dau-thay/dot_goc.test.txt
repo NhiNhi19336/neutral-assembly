@@ -1,0 +1,41 @@
+{
+ "title": "Một ngón kẹt",
+ "format": "5.160",
+ "target": 2,
+ "maxDeflection": "2 mm",
+ "body": "ban_tay.goc0",
+ "inputs": ["0.17 * 147 N"],
+ "partMaterial": "PETG",
+ "madeFor": {
+  "loads": "source=d5wj7ze2166136261;axis=z;parts=1s794,1,0 2ja5f,4,0 2ycdv,1,0 3fc3j,1,1 3rb30,1,0 4h9r5,1,0 67v3d,1,0 78m3c,1,0 82k3z,1,0 9vjjf,1,0 csj3u,1,0 hi1jc,2,0 ibydj,3,0 lqq81,7,2 o98zs,1,0 oprc7,1,0 oykth,1,0 qt097,4,0 sypz4,1,0 tvq3g,5,1 wp025,1,0;3fc3j:contact=-7,7,-7,7 -6.5,6.5,-6.5,6.5 -26.988,4.988,-11.771,4.988;lqq81:contact=-7,7,-7,-7,7,7 -6.5,6.5,-1.691,-1.495,1.5,1.691 -26.988,4.988,-23.499,-1.672,-20.501,1.672;tvq3g:contact=-7,7,-7,7 -6.5,6.5,-6.5,6.5 -26.988,4.988,-26.988,-16.144;3fc3j:material=PETG;lqq81:material=Steel;0.17 * 147 N @  @ 0.17*147=24.99;lqq81:layout=486,27.6,27.7,13.7,-14.5,14,13,32;tvq3g:layout=1960,25.7,27.7,11.5,-30,14,13,32;#=1x8i76v",
+  "touches": "0=1;0:3fc3j=1;0:lqq81=1;1=1;1:lqq81=1;1:tvq3g=1",
+  "strength": "formed=",
+  "answer": "source=d5wj7ze2166136261;axis=z;solid=763464907;strength=2324085025;up=[0,0.139,0.99];asked=224715494;seconds=14",
+  "edges": "3l2utq=x 0~0 3.4~7 near min:3.4 min:3.4,y 6.5~6.5 -1.6~1.6 near max:1.6 max:1.6,z -39~-39 -23.6~-20.4 near min:-23.6 min:-23.6"
+ },
+ "partBox": [
+  [-7,-6.5,-27],
+  [7,6.5,5]
+ ],
+ "partUp": [0,0.139,0.99],
+ "down": [0,0,0],
+ "loadDuration": "60 s",
+ "clamps": [
+  {
+   "name": "Khớp gốc",
+   "faces": [
+    "truc hole [-1,0,0] from [-3.2,-1.6,-1.6] to [3.2,1.6,1.6] 0t7z-lpm3-314-@913b"
+   ]
+  }
+ ],
+ "forces": [
+  {
+   "name": "Đốt đầu tì vào",
+   "faces": [
+    "truc_duoi hole [-1,0,0] from [3.4,-1.6,-23.6] to [7,1.6,-20.4] 0t7z-s0yb-314-pa28-@xxdb"
+   ],
+   "through": [0,"6.5 mm","-39 mm"],
+   "force": [0,"-25 N",0]
+  }
+ ]
+}

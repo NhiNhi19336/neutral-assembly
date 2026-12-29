@@ -4,21 +4,21 @@ part "Cuộn kéo gân" {
   use servo = part("servo.part")
   material "PETG"
   color "#e08a3c"
-  made by print(walls: 5, infill: 80)
-  // z = 0 sits on the servo's disc. Five cords wind on the drum together.
-  sketch than_ve on xy { than = circle(d: 24 mm) }
-  than = extrude(than_ve, 15 mm)
-  sketch vanh_ve on xy { vanh = circle(d: 27 mm) }
-  vanh = extrude(vanh_ve, 2 mm)
-  sketch vanh2_ve on xy(13 mm) { vanh2 = circle(d: 27 mm) }
-  vanh2 = extrude(vanh2_ve, 2 mm)
-  sketch long_ve on than.top { long = circle(d: 20 mm) }
-  long = cut(long_ve, depth: 11 mm)
-  oc = hole(long.floor, at: ring(center: [0, 0], d: servo.vong_vit, count: 4, start: 45 deg), d: 3.4 mm)
-  oc_giua = hole(long.floor, at: [0, 0], d: 7 mm)
-  frame goc_day = place(origin: [12 mm, 0, 7.5 mm], z: [1, 0, 0])
-  buoc = hole(goc_day, at: [0, 0], d: 2 mm, depth: 3 mm)
-  cac_buoc = spin(buoc, count: 5, about: z)
-  frame print_bed = place(than.bottom, at: [0, 0])
+  made by print(walls: 6, infill: 100)
+  // z = 0 sits on the servo's disc. A thin post pulls hard with little torque; a steel core keeps it straight.
+  param tru_d = 8 mm in 7..8.5 mm "Đường kính trụ quấn"
+  sketch de_ve on xy { de = circle(d: 27 mm) }
+  de = extrude(de_ve, 8 mm)
+  sketch tru_ve on xy { tru = circle(d: tru_d) }
+  tru = extrude(tru_ve, 34 mm)
+  oc = hole(de.top.near([12 mm, 0, 8 mm]), at: ring(center: [0, 0], d: servo.vong_vit, count: 4, start: 45 deg), d: 3.4 mm, counterbore_d: 5.8 mm, counterbore_depth: 3.6 mm)
+  // Each cord goes through its own hole and is knotted behind the plate.
+  buoc = hole(de.top.near([12 mm, 0, 8 mm]), at: ring(center: [0, 0], d: 23.5 mm, count: 5), d: 1.6 mm)
+  // Room for the head of the disc's own screw.
+  sketch dau_oc_ve on de.bottom { dau_oc = circle(d: 6.4 mm) }
+  dau_oc = cut(dau_oc_ve, depth: 2.4 mm)
+  loi = hole(tru.top, at: [0, 0], d: 4.1 mm, depth: 31 mm)
+  frame print_bed = place(origin: [0, 0, 0], z: [0, 0, 1])
   frame lung = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+  frame loi_o = place(origin: [0, 0, 3 mm], z: [0, 0, 1], x: [1, 0, 0])
 }

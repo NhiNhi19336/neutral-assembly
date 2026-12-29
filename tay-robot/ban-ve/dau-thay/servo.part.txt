@@ -7,8 +7,8 @@ part "Servo ST3215" {
   param cao = 32 mm in 28..36 mm "Thân cao, không kể gờ"
   param mep = 10.11 mm in 8..14 mm "Từ trục ra đến đầu thân gần"
   param horn_d = 19.95 mm in 15..25 mm "Đường kính mâm"
-  // rough: not on any published page found; measure from the case top to the face of the disc.
-  param horn_cao = 2 mm in 0..6 mm "Mâm nhô trên mặt thân (đo lại)"
+  // rough: from the maker's drawing as quoted by others: 37.25 mm across both discs, 32 mm across the case. Measure yours.
+  param horn_cao = 2.625 mm in 0..6 mm "Mâm nhô trên mặt thân (đo lại)"
   param vong_vit = 14 mm in 10..18 mm "Vòng 4 vít M3 của mâm"
   bought
   designation "Servo ST3215 hoặc STS3215, bản 12 V, kèm mâm 25T và ốc giữa"

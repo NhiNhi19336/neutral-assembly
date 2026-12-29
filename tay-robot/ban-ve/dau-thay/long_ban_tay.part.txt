@@ -12,7 +12,7 @@ part "Lòng bàn tay" {
   // The flange that every tool shares: z = 0 meets the adapter.
   sketch bich_ve on xy(-6 mm) { bich = circle(d: noi.bich) }
   bich = extrude(bich_ve, 6 mm)
-  sketch than_ve on xy(-65 mm) { than = rect(78 mm, 32 mm, center: [0, 1.5 mm], corner: 6 mm) }
+  sketch than_ve on xy(-65 mm) { than = rect(82 mm, 32 mm, center: [0, 1.5 mm], corner: 6 mm) }
   than = extrude(than_ve, 61 mm)
   oc_bich = hole(bich.top, at: [[21.92 mm, 21.92 mm], [-21.92 mm, 21.92 mm], [-21.92 mm, -21.92 mm], [19.09 mm, -24.43 mm]], d: 3.4 mm)
   // why: the servo's pocket is taller than the spool's, and that step keeps it from sliding along its shaft.
@@ -40,10 +40,13 @@ part "Lòng bàn tay" {
   ranh_cai = cut(ranh_cai_ve, depth: 15 mm)
   truc_cai = hole(cai.end, at: [44 mm, -60 mm], d: 3.2 mm)
   // Cords leave through these holes on the palm side; a tunnel under the servo takes two of them across.
-  ham_day = hole(than.left, at: [-9 mm, -59.5 mm], d: 5 mm, depth: 42 mm)
+  ham_day = hole(than.left, at: [-9 mm, -59.5 mm], d: 5 mm, depth: 44 mm)
   day_ngon = hole(than.bottom, at: [[-27.75 mm, 9 mm], [-9.25 mm, 9 mm], [9.25 mm, 9 mm], [27.75 mm, 9 mm]], d: 2.4 mm, depth: 6 mm)
-  day_cai = hole(than.back, at: [0, -44.3 mm], d: 2.4 mm, depth: 5 mm)
-  day_servo = hole(than.left, at: [6 mm, -18 mm], d: 9 mm, depth: 5 mm)
+  // why: under the thumb's arm, so the cord pulls the thumb in and not down.
+  day_cai = hole(than.back, at: [0, -60 mm], d: 2.4 mm, depth: 5 mm)
+  // The steel core of the spool goes in from this side and rests here.
+  loi_cuon = hole(than.right, at: [0, z_truc], d: 4.1 mm, depth: 6 mm)
+  day_servo = hole(than.left, at: [6 mm, -18 mm], d: 9 mm, depth: 7 mm)
   frame print_bed = place(bich.top, at: [0, 0])
   frame mat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
   frame servo_o = place(origin: [-2.2 mm, 0, z_truc], z: [1, 0, 0], x: [0, 0, -1])

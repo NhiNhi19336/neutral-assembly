@@ -1,0 +1,49 @@
+{
+ "title": "Ngàm neo, đẩy ngang 14 N",
+ "format": "5.160",
+ "target": 2,
+ "maxDeflection": "2 mm",
+ "body": "neo.bich",
+ "inputs": [
+  "1.77 N m / 126 mm"
+ ],
+ "partMaterial": "PETG",
+ "madeFor": {
+  "loads": "source=d5wj7ze2166136261;axis=z;parts=1s794,1,0 2ja5f,4,1 2ycdv,1,0 3fc3j,1,0 3rb30,1,0 4h9r5,1,0 67v3d,1,0 78m3c,1,0 82k3z,1,0 9vjjf,1,1 csj3u,1,0 hi1jc,2,2 ibydj,3,0 lqq81,7,0 o98zs,1,0 oprc7,1,0 qt097,5,0 sypz4,1,0 tvq3g,5,0 wp025,1,0;2ja5f:contact=-36,36,-36,36 -36,36,-36,36 -32,0,0,0;9vjjf:contact=-36,36,-36,36 -36,36,-6,6 -32,0,-32,-8.5;hi1jc:contact=-36,36,-3.5,-3.5,3.5,3.5 -36,36,-21,-21,18,18 -32,0,-28.5,-17.5,-21.5,-10.5;2ja5f:material=PETG;1.77 N m / 126 mm @  @ 1770/126=14.04762;hi1jc:layout=546,5.5,0,-1.5,-19.5,72,72,32;#=1t3swc",
+  "touches": "0=0;1=1;1:hi1jc=1",
+  "strength": "formed=",
+  "answer": "source=d5wj7ze2166136261;axis=z;solid=3265957472;strength=4068193704;up=[0,0,1];asked=1303401374;seconds=8",
+  "edges": "1ppfufx=x 0~0 -2.15~2.15 middle min:-2.15 max:2.15,y 0~0 -14~14 middle min0:6.2 min1:-6.2,z -115~-115 -27.15~-11.85 near min:-27.15 min:-27.15|ranh flat [0,-1,0] from [-10.2,6.2,-32] to [10.2,6.2,-8] 0t7z-lpm3-94-@gii3|ranh flat [0,1,0] from [-10.2,-6.2,-32] to [10.2,-6.2,-8] 0t7z-lpm3-94-@tvud"
+ },
+ "partBox": [
+  [-36,-36,-32],
+  [36,36,0]
+ ],
+ "partUp": [0,0,1],
+ "down": [0,0,0],
+ "loadDuration": "60 s",
+ "clamps": [
+  {
+   "name": "4 vít bích",
+   "faces": [
+    "oc_bich hole [0,0,-1] from [20.22,20.22,-6] to [23.62,23.62,0] 0t7z-htq9-314-gp6i-p224-@ierm",
+    "oc_bich hole [0,0,-1] from [-23.62,20.22,-6] to [-20.22,23.62,0] 0t7z-bkrc-314-oofj-fpvx-@1j4p",
+    "oc_bich hole [0,0,-1] from [-23.62,-23.62,-6] to [-20.22,-20.22,0] 0t7z-nbtd-314-p224-gp6i-@tqis",
+    "oc_bich hole [0,0,-1] from [17.39,-26.13,-6] to [20.79,-22.73,0] 0t7z-em1k-314-oofj-fpvx-@c223"
+   ]
+  }
+ ],
+ "forces": [
+  {
+   "name": "Mỏ neo",
+   "faces": [
+    "oc_neo hole [0,-1,0] from [-2.15,6.2,-16.15] to [2.15,14,-11.85] 0t7z-kr0e-314-oghx-vjci-@e12q",
+    "oc_neo hole [0,-1,0] from [-2.15,6.2,-27.15] to [2.15,14,-22.85] 0t7z-bkrc-314-vjci-oghx-@f98p",
+    "oc_neo hole [0,-1,0] from [-2.15,-14,-16.15] to [2.15,-6.2,-11.85] 0t7z-c520-314-oghx-vjci-@e12q",
+    "oc_neo hole [0,-1,0] from [-2.15,-14,-27.15] to [2.15,-6.2,-22.85] 0t7z-lbb2-314-vjci-oghx-@f98p"
+   ],
+   "through": [0,0,"-115 mm"],
+   "force": ["14 N",0,"30 N"]
+  }
+ ]
+}
