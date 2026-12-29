@@ -13,7 +13,7 @@
 // A finding is a reason to look, never a verdict. Exit code: 0 the whole file was read, 1 it is broken or partly unread.
 "use strict";
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
-const { doc, TRAN } = require("./doc.js");
+const { doc, TRAN } = require("./doc.js"), { theo } = require("./theo.js");
 const WASI = require("../src/wasi.js");
 
 // Ngưỡng chọn trên kho "hiệu chỉnh", rồi mới đo trên kho giữ riêng (do.js, README).
@@ -168,7 +168,16 @@ function baoCao(b, ten, tiLe) {
     if (r.soDau[ma] > 5) p(`  và ${r.soDau[ma] - 5} chỗ nữa (--json để xem hết)`);
     p(`  Chưa chứng minh gì: ${DAU[ma].chua}${tiLe ? ` Cũng báo ở ${tiLe[ma].giuRieng.join("/")} gói lành.` : ""}`);
   }
-  if (r.dau.length) p("\nXem mã quanh một chỗ: thêm --xem <byte>");
+  const t = r.theo = theo(b, r), chac = t.dong.filter(x => x.chac), yeu = t.dong.filter(x => !x.chac);
+  p(`\nDòng dữ liệu, từ nơi lấy vào tới nơi gửi ra: ${t.chay ? t.dong.length ? "" : "không thấy." : "không xét, vì tệp không nhập đủ cả hai loại hàm đó (hoặc tên đã rút gọn)."}`);
+  for (const [k, v, n] of [["Chắc", chac, 8], ["Có thể (qua con trỏ hay vùng nhớ không rõ, hay báo dư)", yeu, 4]]) if (v.length) {
+    p(`  ${k}, ${v.length} đường:`);
+    for (const x of v.slice(0, n)) p(`    ${sach(x.tu)} (byte ${x.tuAt}, hàm ${x.tuHam}) tới ${sach(x.toi)} (${sach(x.ten, 40)}, byte ${x.toiAt}, hàm ${x.toiHam})`);
+    if (v.length > n) p(`    và ${v.length - n} đường nữa (--json để xem hết)`);
+  }
+  if (t.chay && (!t.het || t.khongTheo)) p(`  Chưa theo hết${t.het ? "" : ": tệp lớn, hết ngân sách"}${t.khongTheo ? `, ${t.khongTheo} hàm có lệnh không theo được` : ""}. Có thể sót.`);
+  if (t.dong.length) p("  Chưa chứng minh gì: chương trình in ra màn hình thứ nó vừa đọc cũng có dạng này. Đáng xem nhất là khi nơi tới là mạng hay JavaScript.");
+  if (r.dau.length || t.dong.length) p("\nXem mã quanh một chỗ: thêm --xem <byte>");
   return { chu: o.join("\n"), r };
 }
 

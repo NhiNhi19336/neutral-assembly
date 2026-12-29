@@ -1,7 +1,7 @@
 # soi-tep: soi một tệp .wasm lạ / inspect an unknown .wasm
 
-Dự án phụ, tách khỏi lõi (lõi không đổi). Đưa một tệp `.wasm` lạ vào, ra báo cáo: nó đòi quyền gì, làm gì, chỗ nào đáng xem kỹ, mỗi chỗ kèm lệnh `@` và vị trí byte. Chỉ để phòng thủ và học.
-A side project, separate from the core. Give it an unknown `.wasm`; it reports what the file asks for, what it does and where to look, each with the `@` instruction and byte offset. For defence and learning only.
+Dự án phụ, tách khỏi lõi (lõi không đổi). Đưa một tệp `.wasm` lạ vào, có ba việc: báo cáo nó đòi quyền gì, dữ liệu đi đâu, chỗ nào đáng xem kỹ; so với bản cũ xem có gì bị chen vào; đọc một hàm ra dạng gần mã người viết. Chỉ để phòng thủ và học.
+A side project, separate from the core. Give it an unknown `.wasm` and it does three things: reports what the file asks for, where data flows and where to look; compares it with an older version to see what was slipped in; turns a function into something close to source. For defence and learning only.
 
 **Chỉ đọc byte, không bao giờ chạy tệp. Mỗi dấu hiệu là lý do để xem, không phải kết luận. Không thấy gì không có nghĩa là an toàn.**
 **It only reads bytes and never runs the file. A finding is a reason to look, never a verdict. No finding does not mean safe.**
@@ -9,10 +9,35 @@ A side project, separate from the core. Give it an unknown `.wasm`; it reports w
 ```
 node soi-tep/soi.js tep.wasm              # báo cáo / report
 node soi-tep/soi.js tep.wasm --xem 173    # mã @ quanh byte 173 / @ code around byte 173
-node soi-tep/soi.js tep.wasm --json
+node soi-tep/so-ban.js cu.wasm moi.wasm             # hai bản khác nhau chỗ nào / what changed between two versions
+node soi-tep/so-ban.js cu.wasm moi.wasm --ham 12    # hàm 12 của bản mới đổi dòng @ nào / @ diff of one function
+node soi-tep/doc-nguoc.js tep.wasm 12               # hàm 12 dạng gần mã người viết / function 12, close to source
+```
 
-node lenh.js ghep soi-tep/mau/gia-vo.lenh -o gia-vo.wasm   # mẫu giả vờ, vô hại, để tập / a harmless pretend sample
-node soi-tep/soi.js gia-vo.wasm
+Tập với mẫu tự viết, vô hại / Practise on our own harmless samples:
+
+```
+node lenh.js ghep soi-tep/mau/ban-cu.lenh -o cu.wasm
+node lenh.js ghep soi-tep/mau/ban-moi.lenh -o moi.wasm     # bị chen một hàm / one function slipped in
+node soi-tep/so-ban.js cu.wasm moi.wasm
+node soi-tep/doc-nguoc.js moi.wasm 6
+```
+
+Hàm bị chen, đọc ngược ra / The slipped-in function, decompiled:
+
+```
+f6() {
+  v0 = sp - 288;
+  sp = v0;
+  environ_sizes_get(v0 + 28, v0 + 24);
+  if (i32[v0 + 28] <=u 64 && i32[v0 + 24] <=u 4000) {
+    environ_get(v0 + 32, 1040);
+    i32[v0 + 12] = 1040;
+    i32[v0 + 16] = i32[v0 + 24];
+    sock_send(4, v0 + 12, 1, 0, v0 + 20);
+  }
+  sp = v0 + 288;
+}
 ```
 
 ## Dấu hiệu, và tệp lành báo bao nhiêu / Findings, and how often harmless files fire them
@@ -36,15 +61,59 @@ Two plain facts are also printed: a start function, and known algorithms recogni
 
 "Tệp lành" ở đây là gói phổ biến trên npm, chưa ai chứng minh từng tệp sạch. / "Harmless" means popular npm packages; nobody proved each file clean.
 
+## Dòng dữ liệu / Data flow (`theo.js`)
+
+Từ nơi lấy vào (tệp, biến môi trường, tham số, mạng, cookie) tới nơi gửi ra (mạng, JavaScript, tệp, màn hình). "Chắc" là đi qua biến, tham số, ô nhớ hay mảng biết chỗ; "có thể" là qua con trỏ không rõ, hay báo dư.
+From sources (files, environment, arguments, network, cookies) to sinks (network, JavaScript, files, screen). "Chắc" (firm) goes through known variables and memory; "có thể" (possible) through unclear pointers, and over-reports.
+
+- 1 760 chương trình C ngẫu nhiên tự sinh, dịch ở nhiều mức tối ưu, chạy thật hai lần với hai bí mật khác nhau để biết có lộ hay không: 660 chương trình lộ thật, sót 0. Đổi lại báo dư nhiều: chương trình không lộ mà vẫn bị báo "chắc" là 9% ở loại không ghi đè bộ đệm, 30% ở loại có ghi đè. / 1,760 random C programs of our own, run twice with different secrets: 660 really leak, 0 missed; 9% to 30% of the clean ones still get a firm finding.
+- Trên 37 tệp npm có đủ cả nơi lấy vào lẫn nơi gửi ra: 7 tệp theo hết, 30 tệp lớn dừng giữa chừng vì hết ngân sách, và báo cáo nói rõ điều đó. Lâu nhất 10 giây. / On 37 npm files with both a source and a sink, 7 are followed to the end; 30 larger ones run out of budget, and the report says so.
+- Không thấy: lộ qua rẽ nhánh (`if` theo từng bit), hai con trỏ lạ trỏ cùng chỗ, dữ liệu do trang web đưa vào qua tham số, nơi gửi ra có tên đã rút gọn. / Not seen: leaks through branches, aliasing of unknown pointers, data handed in as arguments, sinks with minified names.
+
+## So hai bản / Comparing two versions (`so-ban.js`)
+
+Số hiệu hàm và địa chỉ trôi đi sau mỗi lần dịch lại; công cụ bỏ phần trôi, chỉ giữ chỗ đổi thật. / Function numbers and addresses drift on every rebuild; the tool removes the drift and keeps the real changes.
+
+- esbuild-wasm 0.27.0 với 0.27.1 (13 MB, 5 103 hàm): 12 hàm đổi, 1 hàm thêm, 5 090 hàm giữ nguyên, trong đó 2 737 hàm chỉ trôi số. / 12 changed, 1 added, 5,090 unchanged.
+- Sửa lén đúng một chỗ trong 74 tệp npm (đổi lời gọi, con số, độ lệch, phép tính, biến toàn cục), 1 298 lần: lần nào cũng chỉ ra đúng hàm đó và chỉ hàm đó. Lần đo đầu lọt 3 chỗ, đã vá. / One silent edit in 74 npm files, 1,298 times: always that function and only that function. The first run missed 3; fixed.
+- Ghép cặp khi giấu tên, rồi chấm bằng tên thật (web-tree-sitter): 0.27.2 với 0.27.3 đúng 702/708 hàm, sai 2; cách xa hơn (0.26.6) đúng 679/690, sai 2. / Matching with names hidden, checked against the real names.
+- Đổi hẳn trình dịch hay mức tối ưu thì không ghép được (wasm-flate 0.1 với 1.0: đúng 77/183), và báo cáo nói "không đáng tin mấy". / A new compiler or optimisation level defeats it, and the report says so.
+
+## Đọc ngược / Decompiling (`doc-nguoc.js`)
+
+Gộp biểu thức, dựng lại `if`, `else`, `while`, `do`, `switch`, ghi chữ cạnh địa chỉ. Tên biến và kiểu gốc đã mất, không ai lấy lại được. / Folds expressions, rebuilds structure, shows strings next to addresses. Original names and types are gone for good.
+
+- Kiểm nghĩa: in chính cây đó ra JavaScript rồi chạy song song với tệp gốc, chỉ trên chương trình của mình: 53 000 mô-đun ngẫu nhiên và 5 thuật toán viết bằng C (SHA-256, sắp xếp, máy tính biểu thức, số 64 bit, gọi qua bảng) ở 6 mức tối ưu, bản hiện tại không lệch chỗ nào. Bộ thử này đã tìm ra nhiều lỗi trong lúc làm, có lỗi chỉ hiện 3 lần trên 20 000 mô-đun. / The same tree is printed as JavaScript and run beside the original, on our own programs only: 53,000 random modules and 5 C algorithms, no mismatch in the current version.
+- Trên tệp npm: đọc được khoảng 98% của 54 892 hàm lấy mẫu; còn lại gần hết là hàm có lệnh bắt ngoại lệ. / About 98% of 54,892 sampled npm functions; nearly all the rest use exception handling.
+- Không so: bẫy do nạp ngoài bộ nhớ có thể xảy ra ở thứ tự khác bản gốc; SIMD in dạng tên hàm, chưa kiểm nghĩa. / Out-of-bounds traps may move; SIMD is printed as calls and not semantically checked.
+
+## So với công cụ cùng loại / Against similar tools
+
+26 tệp npm giữ riêng dưới 1,2 MB, đo 29/12/2026. Dòng và nhãn chỉ tính trên 20 tệp (13 194 hàm) mà cả ba đọc được. Ít nhãn thì dễ đọc hơn. / 26 held-out npm files under 1.2 MB; lines and labels over the 20 files all three can read.
+
+| | đọc ngược này / this | WABT `wasm-decompile` 1.0.34 | Binaryen `wasm2js` 134 |
+|---|---|---|---|
+| tệp đọc được / files read | 26 (1 tệp sót 87/359 hàm) | **26** | 20 |
+| nhảy có nhãn / labelled jumps | 22 085 | 69 883 | **21 630** |
+| số dòng / lines | 645 619 | **637 025** | 939 177 |
+| thời gian / time | 11 s | **3 s** | 77 s |
+| có dấu và không dấu / signed vs unsigned | phân biệt (`<`, `<u`) | in giống nhau | phân biệt (`>>> 0`) |
+
+- Thua WABT: chậm hơn hơn 3 lần, chưa đọc được hàm bắt ngoại lệ, không đoán cấu trúc dữ liệu (`struct`). / We lose to WABT on speed, exceptions and struct guessing.
+- Thua wasm2js: nhãn nhiều hơn chút, và mã của nó chạy lại được ngay, của mình thì không. / wasm2js has slightly fewer labels and its output runs.
+- Hơn WABT: ít nhãn hơn 3 lần; `wasm-decompile` in phép xoay bit `rotl` thành `<<` như phép dịch, đọc mã băm hay mã hóa sẽ hiểu sai. / `wasm-decompile` prints a rotate as `<<`, which misreads hash and crypto code.
+- So hai bản: chưa thấy công cụ mở nào ghép hàm `.wasm` khi mất tên để so. `twiggy diff` 0.8.0 so kích thước theo tên; với esbuild ở trên (không có tên) nó ra 8 262 dòng. / No open tool found that matches stripped wasm functions; twiggy compares sizes by name.
+- Dòng dữ liệu: Wassail và Wasmati làm việc này sâu hơn về lý thuyết; mình chưa chạy được để so. / Wassail and Wasmati do data flow with stronger theory; not run for comparison yet.
+
 ## Bỏ sót gì / What it misses
 
 - **Chưa thử trên mã độc thật** (cố ý không tải), nên không biết bắt được bao nhiêu phần trăm mã độc. / Never tested on real malware, on purpose, so the detection rate is unknown.
 - `tron-bit` yếu với mã băm viết gọn trong vòng lặp. Trong gói mật mã: 7/8 gói hiệu chỉnh bị báo, nhưng 0/4 gói giữ riêng (as-sha256, as-chacha20poly1305, secp256k1-wasm, bcrypt); 2 trong 4 gói đó vẫn được nhận ra SHA-256 qua hằng số. / Weak on compact hash loops: 7/8 crypto packages on the tuning set, 0/4 on the held-out set.
 - Người cố ý giấu thì giấu được: đổi lệnh tương đương, chẻ hàm, mã hóa chuỗi, đổi tên hàm nhập. [6] đã né được VirusTotal với 30/33 mẫu. / Anyone who tries to hide can: [6] fully evaded VirusTotal on 30 of 33 samples.
 - Tên hàm nhập bị rút gọn thì không đoán được quyền: quá nửa tên trong tệp ở 51/133 gói. Mã độc cũng có thể nằm ở phần JavaScript đi kèm, thứ này không đọc. / Minified import names hide permissions, and the JavaScript next to the module is not read.
-- Không tìm lỗ hổng, không theo dòng dữ liệu, không kiểm tệp có hợp lệ về kiểu hay không. / No vulnerability search, no data flow, no type validation.
+- Không tìm lỗ hổng, không kiểm tệp có hợp lệ về kiểu hay không. / No vulnerability search, no type validation.
 - Lệnh sau WebAssembly 2.0 (luồng, ngoại lệ, gọi đuôi, SIMD nới lỏng) chỉ được bước qua; GC thì hàm chứa nó bị ghi là không đọc được. Component chưa đọc. / Post-2.0 instructions are only stepped over; GC functions are reported unread; components are not read.
-- Firmware, `.exe`, app Android: ngoài phạm vi, có thể làm sau. / Out of scope for now.
+- App Android, `.exe`, `.dll`: xem `soi-app/`. Firmware: chưa. / Apps and Windows files: see `soi-app/`. Firmware: not yet.
 
 ## Đã thử rồi bỏ / Tried and dropped
 
@@ -53,12 +122,14 @@ Two plain facts are also printed: a start function, and known algorithms recogni
 - Từng mẩu chữ web đơn lẻ (`=>`, `document.`): 29/39 và 6/39 gói. Nay cần hai mẩu mạnh hơn. / Single web tokens.
 - Bản đầu của `tron-bit` tính cả lệnh dời biến và quên SIMD nên sót Argon2, BLAKE3. Thấy điều đó trên kho giữ riêng cũ, nên kho đó bị gộp vào hiệu chỉnh và tải kho giữ riêng mới. / The first version missed SIMD; the old held-out set was spent finding that, so a new one was downloaded.
 
-## Đã kiểm / Checks (`tests/soi-tep.test.js`)
+## Đã kiểm / Checks (`tests/soi-tep.test.js`, `tests/soi-tep-2.test.js`)
 
 - Dãy lệnh khớp `src/tach.js`, vị trí byte khớp `wasm-objdump` của WABT; chạy tay thêm trên 76 tệp npm: 6 527 759 lệnh, không lệch chỗ nào. / Same instructions as `src/tach.js`, same offsets as WABT, also on 76 npm files by hand.
 - Mẫu tự viết cho cả 8 dấu hiệu, kèm bản gần giống mà không được báo. / Hand-written samples for all 8, with near misses.
 - 5 700 tệp hỏng: cắt ở mọi byte, đổi byte, rác, số đếm 4 tỉ, lồng 1 triệu khối, mã điều khiển màn hình trong tên. Không ném lỗi, không treo. Tệp phá 250 MB viết tay: lâu nhất 11 giây, 1,1 GB bộ nhớ. / Broken and hostile files: no throw, no hang.
 - 22 lỗi cố ý trong mã đều bị bắt; lần đầu lọt 5, đã thêm ca (một lỗi thay bằng lỗi khác vì không đổi kết quả). / 22 planted faults caught; 5 slipped through at first.
+- Ba công cụ mới: 31 lỗi cố ý đều bị bắt, 1 200 tệp hỏng mỗi lần chạy, hơn 20 000 tệp hỏng chạy tay. Lần đầu tệp hỏng làm ném lỗi ở 3 chỗ, đã vá. / The new tools: 31 planted faults caught, 1,200 broken files per run, over 20,000 by hand.
+- Độ lệch địa chỉ từ 64 tới 127 (và các số có cùng dạng) từng bị `--xem` in sai; đã sửa và có bài thử. / Address offsets such as 87 used to print wrong in `--xem`; fixed and tested.
 - Bài thử chặn: không gọi `WebAssembly`, không mạng, không chạy chương trình khác, chỉ nhận tệp thường tới 256 MiB. / The test forbids running, network and subprocesses.
 
 Đo lại tỉ lệ / measure again: `npm pack tên@bản`, giải nén mỗi gói vào một thư mục, rồi `node soi-tep/do.js <hiệu chỉnh> <giữ riêng>`.

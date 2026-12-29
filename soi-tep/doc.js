@@ -39,6 +39,7 @@ function May(b) {                                     // con trỏ đọc có tr
     for (let i = 0; i < 5; i++, k *= 128) { c = m.u8(); v += (c & 127) * k; if (c < 128) return v < 4294967296 ? v : hong("số quá 32 bit"); }
     return hong("số LEB128 dài quá 5 byte");
   };
+  m.u64 = () => { let v = 0, k = 1, c; for (let i = 0; i < 10; i++, k *= 128) { c = m.u8(); v += (c & 127) * k; if (c < 128) return v; } return hong("số LEB128 dài quá 10 byte"); };   // độ lệch, chỉ cần đúng tới 2^53
   m.sleb = bits => {                                  // số có dấu; quá 49 bit thì trả BigInt / signed, BigInt past 49 bits
     const s = m.p; let c, n = 0, v = 0;
     do { c = m.u8(); if (n < 7) v += (c & 127) * 2 ** (7 * n); n++; } while (c > 127 && n < 10);
@@ -48,8 +49,8 @@ function May(b) {                                     // con trỏ đọc có tr
     return BigInt.asIntN(64, c & 64 ? w - (1n << BigInt(7 * n)) : w);
   };
   m.ten = () => { const n = m.u32(), s = m.p; m.buoc(n); return { at: s, n, s: Buffer.from(b.buffer, b.byteOffset + s, Math.min(n, 1000)).toString("utf8") }; };
-  m.kieu = () => { const t = m.u8(); if (t === 0x63 || t === 0x64) m.sleb(33); };   // kiểu có thể là tham chiếu sau 2.0
-  m.gioiHan = () => { const f = m.u8(); if (f > 7) hong(`cờ giới hạn ${f} lạ`); const lon = () => f & 4 ? Number(m.sleb(64)) : m.u32(); const min = lon(); return { min, max: f & 1 ? lon() : null, chung: !!(f & 2) }; };
+  m.kieu = () => { const t = m.u8(); if (t === 0x63 || t === 0x64) m.sleb(33); return t; };   // kiểu có thể là tham chiếu sau 2.0
+  m.gioiHan = () => { const f = m.u8(); if (f > 7) hong(`cờ giới hạn ${f} lạ`); const lon = () => f & 4 ? m.u64() : m.u32(); const min = lon(); return { min, max: f & 1 ? lon() : null, chung: !!(f & 2) }; };
   return m;
 }
 
@@ -66,8 +67,8 @@ function lenh(m) {
   switch (o.imm) {
     case null: break;
     case "bt": { const t = m.b[m.p]; if (t === 0x63 || t === 0x64) m.kieu(); else m.a = m.sleb(33); break; }
-    case "brt": { const n = m.u32(); if (n > m.het - m.p) m.hong(`bảng nhảy ${n} nhãn dài hơn thân hàm`); m.a = n; for (let i = 0; i <= n; i++) m.u32(); break; }
-    case "mem": case "ml": { const al = m.u32(); m.a = al & 63; if (al & 64) m.u32(); m.a2 = Number(m.sleb(70)); if (m.a2 < 0) m.a2 += 2 ** 32; if (o.imm === "ml") m.u8(); break; }
+    case "brt": { const n = m.u32(); if (n > m.het - m.p) m.hong(`bảng nhảy ${n} nhãn dài hơn thân hàm`); m.a = n; m.nhan = []; for (let i = 0; i <= n; i++) m.nhan.push(m.u32()); break; }
+    case "mem": case "ml": { const al = m.u32(); m.a = al & 63; if (al & 64) m.u32(); m.a2 = m.u64(); if (o.imm === "ml") m.u8(); break; }
     case "zz": case "ci": case "et": case "tt": case "dz": m.a = m.u32(); m.a2 = m.u32(); break;
     case "vt": for (let n = m.u32(); n--;) m.kieu(); break;
     case "rt": m.a = m.sleb(33); break;
@@ -85,23 +86,29 @@ function lenh(m) {
 
 // doc(byte, { ham(i, at), lenh(o, at, m, sâu), xong(i, at, m) }) -> mô-đun; ba hàm khách đều tùy chọn / visitors optional
 function doc(b, khach = {}) {
-  const m = May(b), r = { co: b.length, hong: [], soHong: 0, phan: [], nhap: [], xuat: [], boNho: [], duLieu: [], tenHam: new Map(), khoiDong: null, soHam: 0, soNhapHam: 0, than: 0, docTron: 0, soLenh: 0, sau2: 0 };
+  const m = May(b), r = { co: b.length, hong: [], soHong: 0, phan: [], kieu: [], kieuHam: [], toanCuc: [], phanTu: [], viTri: [], nhap: [], xuat: [], boNho: [], duLieu: [], tenHam: new Map(), khoiDong: null, soHam: 0, soNhapHam: 0, than: 0, docTron: 0, soLenh: 0, sau2: 0 };
   const ghi = (at, msg) => { if (r.soHong++ < TRAN.hong) r.hong.push({ at, msg }); };
   if (b.length < 8 || b.readUInt32LE(0) !== 0x6D736100) { ghi(0, "không phải tệp WebAssembly"); return r; }
   if (b.readUInt32LE(4) !== 1) { ghi(4, "không phải mô-đun phiên bản 1 (có thể là component)"); return r; }
   const thu = f => { try { f(); return true; } catch (e) { if (!(e instanceof Hong)) throw e; ghi(e.at, e.message); return false; } };
-  const bieuThuc = () => { let o, dau; do { o = lenh(m); if (dau === undefined) dau = o.key === "65" ? m.a : null; } while (o.key !== "11"); return dau; };
+  const bieuThuc = (ma = 0x41) => { let o, dau; do { o = lenh(m); if (dau === undefined) dau = o.code === ma ? m.a : null; } while (o.key !== "11"); return dau; };
   const PHAN = {
     0: ph => { const t = m.ten(); ph.ten = t.s; ph.noiDung = m.p; if (t.s === "name") thu(() => { while (m.p < ph.het) { const id = m.u8(), n = m.u32(), s = m.p; m.buoc(n); if (id !== 1) continue; const e = m.p, h = m.het; m.p = s; m.het = e; for (let k = m.dem(TRAN.muc); k--;) { const i = m.u32(); r.tenHam.set(i, m.ten().s); } m.p = e; m.het = h; } }); },
+    1: () => { for (let n = m.dem(TRAN.muc); n--;) { if (m.u8() !== 0x60) { m.p--; m.hong("kiểu không phải hàm (sau 2.0)"); } const k = () => { const v = []; for (let j = m.dem(1000); j--;) v.push(m.kieu()); return v; }; r.kieu.push({ vao: k(), ra: k() }); } },
     2: () => { for (let n = m.dem(TRAN.muc); n--;) { const at = m.p, mo = m.ten().s, ten = m.ten().s, loai = m.u8(); const x = { at, mo, ten, loai };
-      if (loai === 0) { m.u32(); x.i = r.soNhapHam++; } else if (loai === 1) { m.kieu(); m.gioiHan(); } else if (loai === 2) r.boNho.push(m.gioiHan()); else if (loai === 3) { m.kieu(); m.u8(); } else if (loai === 4) { m.u8(); m.u32(); } else m.hong(`loại nhập ${loai} lạ`);
+      if (loai === 0) { r.kieuHam.push(m.u32()); x.i = r.soNhapHam++; } else if (loai === 1) { m.kieu(); m.gioiHan(); } else if (loai === 2) r.boNho.push(m.gioiHan()); else if (loai === 3) { r.toanCuc.push({ t: m.kieu(), doi: m.u8(), dau: null }); } else if (loai === 4) { m.u8(); m.u32(); } else m.hong(`loại nhập ${loai} lạ`);
       r.nhap.push(x); } },
-    3: () => { const n = m.dem(TRAN.muc); for (let i = 0; i < n; i++) m.u32(); r.soHam = n; },
+    3: () => { const n = m.dem(TRAN.muc); for (let i = 0; i < n; i++) r.kieuHam.push(m.u32()); r.soHam = n; },
     5: () => { for (let n = m.dem(100); n--;) r.boNho.push(m.gioiHan()); },
+    6: () => { for (let n = m.dem(TRAN.muc); n--;) r.toanCuc.push({ t: m.kieu(), doi: m.u8(), dau: bieuThuc() }); },
     7: () => { for (let n = m.dem(TRAN.muc); n--;) { const ten = m.ten().s, loai = m.u8(); r.xuat.push({ ten, loai, i: m.u32() }); } },
     8: () => { const at = m.p; r.khoiDong = { at, i: m.u32() }; },
+    9: () => { for (let n = m.dem(TRAN.muc); n--;) { const f = m.u32(); if (f > 7) m.hong(`đoạn phần tử dạng ${f} lạ`); const d = { bang: 0, dau: null, ham: [] };
+      if (!(f & 1)) { if (f & 2) d.bang = m.u32(); d.dau = bieuThuc(); }
+      if (f & 3) f & 4 ? m.kieu() : m.u8();
+      for (let k = m.dem(m.het - m.p); k--;) d.ham.push(f & 4 ? bieuThuc(0xD2) : m.u32()); r.phanTu.push(d); } },
     10: () => { const n = m.dem(TRAN.muc); r.than = n; if (n !== r.soHam) ghi(m.p, `${n} thân hàm nhưng khai ${r.soHam} hàm`);
-      for (let i = 0; i < n; i++) { const co = m.u32(), s = m.p; m.buoc(co); const e = m.p, h = m.het; m.p = s; m.het = e;
+      for (let i = 0; i < n; i++) { const co = m.u32(), s = m.p; m.buoc(co); const e = m.p, h = m.het; m.p = s; m.het = e; r.viTri.push([s, e]);
         if (thu(() => than(i + r.soNhapHam, s, co))) r.docTron++;
         m.p = e; m.het = h; } },
     11: () => { for (let n = m.dem(TRAN.doan); n--;) { const at = m.p, f = m.u32(); if (f > 2) m.hong(`đoạn dữ liệu dạng ${f} lạ`); if (f === 2) m.u32(); const dau = f === 1 ? null : bieuThuc(); const co = m.u32(), s = m.p; m.buoc(co); r.duLieu.push({ at, dau, tu: s, den: m.p }); } },
