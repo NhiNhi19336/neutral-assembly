@@ -24,6 +24,12 @@ const CONG = ghep(`@0:1 cong 127 : 127\n${lap(200, "@32 0 @32 0 @106 @65 3 @108 
 
 const DICH_IT = ghep(`@0:1 it 127 : 127\n${lap(120, "@32 0 @65 3 @116 @33 0")}\n${lap(300, "@32 0 @65 3 @106 @33 0")}\n@32 0\n@11`);
 
+const DAO_GIA = MAU.find(([f]) => f.endsWith("may-dao-gia.lenh"))[1], nhay = (cat, ghi, tron) => ghep(`@0:5 33\n@0:1 f 127 : 127\n@0:2 127 127 127\n@3 64\n${lap(2, `@32 0 ${cat} @34 1 @40 2 0 @34 2 ${tron} @33 0 ${ghi}`)}\n@32 0 @13 0\n@11\n@32 0\n@11`), TR = "@65 -1640531527 @108 @32 0 @115 @65 13 @119", M1 = "@65 1048560 @113", GH = "@32 1 @32 0 @54 2 0";
+const HAO_HAO = {
+  "bảng nhỏ 32 KiB": nhay("@65 32764 @113", GH, TR), "chỉ đọc, không ghi": nhay(M1, "", TR), "cộng thêm thứ mới đọc, chưa trộn": nhay(M1 + " @32 2 @106", GH, "@26 @32 3 @65 -1640531527 @108 @65 13 @119 @32 2 @33 3"), "ghi vào một chỗ cố định": nhay(M1, "@65 64 @32 0 @54 2 0", TR),
+  "đi theo con trỏ, không trộn": nhay(M1, GH, "@65 4 @106 @32 3 @65 13 @119 @65 77 @115 @65 3 @108 @33 3"), "không dùng thứ vừa đọc": nhay(M1, GH, "@26 @32 0 @65 13 @119 @65 77 @115 @65 -1640531527 @108"),
+};
+
 // Kiểm lõi, dùng lại cho bản đúng và bản hỏng. / Core checks, reused on the real and the broken versions.
 function kiem({ doc, soi, sach, xem }) {
   for (const [f, b] of MAU) {
@@ -34,10 +40,16 @@ function kiem({ doc, soi, sach, xem }) {
   }
   const g = soi(GIA_VO), co = r => [...new Set(r.dau.map(x => x.ma))];
   assert.deepEqual(co(g), ["chay-js", "mat-na-2mb", "xor-tai-cho", "chuoi-dao", "web-giau"]);
+  for (const x of soi(DAO_GIA).dau) assert.equal(DAO_GIA[x.at], +x.lenh.slice(1));
   for (const x of g.dau) if (/^@\d+$/.test(x.lenh)) assert.equal(GIA_VO[x.at], +x.lenh.slice(1), x.ma);
   assert.equal(GIA_VO.toString("latin1", g.dau.find(x => x.ma === "chuoi-dao").at).startsWith("stratum+tcp"), true);
   assert.deepEqual(g.nhap.map(x => [x.nhom, x.chac]), [["chạy JavaScript", false], ["mở, sửa, xóa tệp trong thư mục được cấp", true]]);
   assert.equal(g.khoiDong.i, 2);
+  // Sáu cách giấu của máy đào giả đều phải ra; việc trông hao hao thì không. / All six hidden pretend miners fire; look-alikes do not.
+  const md = soi(DAO_GIA); assert.deepEqual(co(md), ["vong-nhay"]); assert.deepEqual(md.dau.map(x => [x.ham, x.them.split(",")[0]]), [[0, "vùng khoảng 1 024 KiB"], [1, "vùng khoảng 2 048 KiB"], [2, "vùng khoảng 977 KiB"], [3, "không rõ cỡ vùng"], [5, "vùng khoảng 1 024 KiB"], [6, "vùng khoảng 1 024 KiB"]]);
+  for (const [ten, b] of Object.entries(HAO_HAO)) assert.deepEqual(co(soi(b)), [], ten);
+  // Mã thật trộn thưa hơn mẫu: vùng chia ô đều thì vẫn ra, cỡ lẻ thì cần dày hơn. / Real miners mix less densely: even cells still fire, odd sizes need more.
+  const thua = c => co(soi(nhay(c, GH, `${lap(6, "@32 3 @65 1 @106 @33 3")} ${TR}`))).join(); assert.deepEqual([thua(M1), thua("@65 999999 @112")], ["vong-nhay", ""]);
   assert.deepEqual(co(soi(BAM)), ["tron-bit"]); assert.deepEqual(co(soi(CONG)), []); assert.deepEqual(co(soi(DICH_IT)), []);
   const so = []; doc(ghep("@0:1 f\n@65 -5 @26 @65 -2147483648 @26 @66 -9223372036854775808 @26 @66 300 @26\n@11"), { lenh(o, at, m) { if (m.a !== undefined) so.push(m.a); } });
   assert.deepEqual(so, [-5, -2147483648, -(2n ** 63n), 300]);
@@ -80,14 +92,16 @@ test("bản cố ý sai đều bị bắt / planted faults are all caught", () =
     ["soi.js", "`^[${a}@${m.a2}]`", "v.replace(/@.*/, \"@\" + (m.a2 - 1) + \"]\")"], ["soi.js", "F.n - v.tu <= NGUONG.vongXor", "true"], ["soi.js", "web.length >= 2", "web.length >= 3"], ["soi.js", "v.length * 2 > b.length", "true"], ["soi.js", "|| web.some(w => w.tron)", ""],
     ["soi.js", "at: d.tu + i, them", "at: i, them"], ["soi.js", "khoiMo: 65536", "khoiMo: 61440"], ["soi.js", "!PHAN_QUEN.test", "PHAN_QUEN.test"], ["soi.js", "<< 32n | ", "<< 31n | "],
     ["soi.js", "Object.hasOwn(WASI.FUNCS, x.ten)", "false"], ["soi.js", "[^\\p{L}\\p{N}\\p{P}\\p{S} ]", "[\\x00]"], ["soi.js", "mat >= NGUONG.matNa", "mat > NGUONG.matNa"],
+    ["vong-nhay.js", "r >= TRAN.nho", "r >= 1000"], ["vong-nhay.js", "oDeu(v.co)", "true"], ["vong-nhay.js", "|| oDeu(v.co)", ""], ["vong-nhay.js", "v.size >= 2", "v.size >= 3"], ["vong-nhay.js", "?? 0) >= 2", "?? 0) >= 0"], ["vong-nhay.js", "a.d > 0 && a.x && rong", "a.d > 0 && rong"], ["vong-nhay.js", "LUOT = 4", "LUOT = 1"],
+    ["vong-nhay.js", "(h ? h.c >= 0 ? v.max : giu : -1)", "(h ? v.max : 0)"], ["vong-nhay.js", 'phep === "rem_u" ? Math.min(c.max, b.c - 1)', "false ? 0"], ["vong-nhay.js", "nho.get(`${p.s}+${a2}`) ||", ""], ["vong-nhay.js", "tron += t; dai += d;", "dai += d;"], ["vong-nhay.js", "g = V(g.d, true)", "g = V(0, true)"],
   ];
   const nap = (ten, ma) => { const m = new Module(path.join(SOI, ten)); m.filename = path.join(SOI, ten); m.paths = []; m._compile(ma, m.filename); return m.exports; };
-  const goc = Object.fromEntries(["doc.js", "soi.js"].map(f => [f, fs.readFileSync(path.join(SOI, f), "utf8")])), khoa = require.resolve("../soi-tep/doc.js"), cu = require.cache[khoa];
+  const goc = Object.fromEntries(["doc.js", "vong-nhay.js", "soi.js"].map(f => [f, fs.readFileSync(path.join(SOI, f), "utf8")])), khoa = require.resolve("../soi-tep/doc.js"), cu = require.cache[khoa], khoaV = require.resolve("../soi-tep/vong-nhay.js"), cuV = require.cache[khoaV];
   const lot = []; kiem(that);                              // bản đúng phải qua trước / the real version must pass first
   for (const [f, tu, den] of LOI) {
     assert.ok(goc[f].includes(tu), `không còn đoạn để làm sai / nothing to break: ${tu}`);
     const ma = { ...goc, [f]: goc[f].replace(tu, () => den) };
-    try { const d = nap("doc.js", ma["doc.js"]); require.cache[khoa] = { ...cu, exports: d }; kiem({ ...d, ...nap("soi.js", ma["soi.js"]) }); lot.push(tu); } catch (e) { if (e instanceof SyntaxError) throw e; } finally { require.cache[khoa] = cu; }
+    try { const d = nap("doc.js", ma["doc.js"]); require.cache[khoa] = { ...cu, exports: d }; require.cache[khoaV] = { ...cuV, exports: nap("vong-nhay.js", ma["vong-nhay.js"]) }; kiem({ ...d, ...nap("soi.js", ma["soi.js"]) }); lot.push(tu); } catch (e) { if (e instanceof SyntaxError) throw e; } finally { require.cache[khoa] = cu; require.cache[khoaV] = cuV; }
   }
   assert.deepEqual(lot, [], "lỗi cố ý lọt qua / faults not caught");
 });
@@ -114,7 +128,7 @@ test("tệp hỏng, tệp phá: không ném lỗi, không treo / broken and host
 });
 
 test("không chạy tệp, không ra mạng, chỉ nhận tệp thường / never runs the file, no network, regular files only", () => {
-  for (const f of ["doc.js", "soi.js"]) assert.doesNotMatch(fs.readFileSync(path.join(SOI, f), "utf8"), /WebAssembly\.\w|\beval\s*\(\s*[^)"]|new Function|child_process|https?["']|["'](net|dns|vm|tls|dgram|worker_threads)["']|writeFile/);
+  for (const f of ["doc.js", "vong-nhay.js", "soi.js"]) assert.doesNotMatch(fs.readFileSync(path.join(SOI, f), "utf8"), /WebAssembly\.\w|\beval\s*\(\s*[^)"]|new Function|child_process|https?["']|["'](net|dns|vm|tls|dgram|worker_threads)["']|writeFile/);
   const cu = globalThis.WebAssembly; try { globalThis.WebAssembly = new Proxy({}, { get() { throw new Error("đụng tới WebAssembly"); } }); that.baoCao(GIA_VO, "x", null); } finally { globalThis.WebAssembly = cu; }
   assert.throws(() => that.nap(os.tmpdir()), /tệp thường/);
   if (fs.existsSync("/dev/zero")) assert.throws(() => that.nap("/dev/zero"), /tệp thường/);

@@ -17,6 +17,7 @@ node soi-tep/doc-nguoc.js tep.wasm 12               # hàm 12 dạng gần mã n
 Tập với mẫu tự viết, vô hại / Practise on our own harmless samples:
 
 ```
+node lenh.js ghep soi-tep/mau/may-dao-gia.lenh -o may-dao-gia.wasm   # máy đào giả, vô hại / harmless pretend miners
 node lenh.js ghep soi-tep/mau/ban-cu.lenh -o cu.wasm
 node lenh.js ghep soi-tep/mau/ban-moi.lenh -o moi.wasm     # bị chen một hàm / one function slipped in
 node soi-tep/so-ban.js cu.wasm moi.wasm
@@ -50,6 +51,7 @@ Published npm packages with at least one file that fires. Thresholds were picked
 | `chay-js` | 13/78 | 6/55 | nhập hàm mà theo tên là để chạy chuỗi JavaScript / an import named like a JS evaluator | [3] |
 | `tron-bit` | 23/78 | 14/55 | hàm có từ 100 lệnh xor, dịch, xoay, chiếm từ 30% (không tính dời biến cục bộ) / dense xor, shift, rotate | [1] |
 | `mat-na-2mb` | 3/78 | 1/55 | mặt nạ địa chỉ `0x1FFFF0` từ 2 lần trong một hàm / the CryptoNight scratchpad mask | [4] |
+| `vong-nhay` | 2/78 | 1/55 | vòng lặp nhảy trong vùng nhớ lớn: đọc, trộn, lấy kết quả làm địa chỉ kế tiếp, ghi lại / a loop whose next address is mixed from what it just read, in a large region it also writes |
 | `xor-tai-cho` | 17/78 | 7/55 | vòng lặp tới 40 lệnh nạp một byte, xor, ghi lại đúng chỗ / short in-place xor loop | [2] |
 | `chuoi-dao` | 0/78 | 0/55 | chữ của giao thức stratum hay phần mềm đào / mining protocol or software names | [1] |
 | `web-giau` | 9/78 | 3/55 | từ hai mẩu HTML/JavaScript kiểu chèn trang trong dữ liệu, hoặc một mẩu mà hơn nửa tệp là nó / two or more page-injection snippets, or one that fills over half the file | [2] |
@@ -75,6 +77,9 @@ Measured on WasmMal-15K [7]: 7,512 malicious and 7,512 benign files, labelled by
 
 - **Đừng đọc 99,2% là "bắt được mọi mã độc".** Bộ này gần như toàn máy đào CryptoNight, và 7 512 tệp xấu chỉ có 144 hàm lớn nhất khác nhau; 10 nhóm đầu chiếm 6 256 tệp. Loại mã độc khác thì chưa biết. / Do not read 99.2% as "catches all malware": the set is nearly all CryptoNight miners, with only 144 distinct largest functions. Other kinds are unknown.
 - 60 tệp sót đều là một kiểu: tệp nhỏ chỉ chở một đoạn trang quảng cáo. Đã thêm điều kiện "hơn nửa tệp là nó" cho `web-giau`; đo lại bắt đủ 7 512, tệp lành vẫn 547. Con số sau này không còn là đo mù. / All 60 misses carry the same ad popup; a rule was added, and the re-run finds all 7,512 with benign unchanged. That second number is no longer blind.
+- Chỗ yếu của lần đo đó: đổi cỡ vùng nhớ thì `mat-na-2mb` hụt, và phần mềm mã hóa lành cũng ra `tron-bit`. Vì vậy có thêm `vong-nhay`, tìm chính cái vòng mà máy đào kiểu này không bỏ được. / `vong-nhay` was added for miners that change the region size.
+- **`vong-nhay` đo lần đầu thì hỏng: chỉ ra 140 trong 7 512 tệp xấu**, dù bắt đủ sáu máy đào giả trong `mau/may-dao-gia.lenh`. Mẫu tự viết dễ hơn mã thật. Xem 9 nhóm lớn nhất thì thấy ngưỡng mật độ trộn đặt quá cao; hạ xuống cho vùng chia ô đều, đo lại ra 6 787 tệp xấu (90,3%) và 13 tệp lành (0,2%). / Its first, blind run found only 140 of 7,512; our own samples were easier than real code. After lowering one threshold it finds 6,787 (90.3%) and 13 benign files.
+- Con số sau đã chỉnh theo mẫu, nên không còn là đo mù. Trong 70 nhóm chưa nhìn tới lúc chỉnh, bắt 64. Có 135 tệp dùng vùng 1 MB mà `mat-na-2mb` không thấy. / That second figure is tuned; of the 70 groups not looked at while tuning, 64 are found. 135 files use a 1 MB region that `mat-na-2mb` misses.
 - Theo dấu dữ liệu không giúp gì ở đây: máy đào không lấy cắp dữ liệu, và trong 144 tệp thử (mỗi nhóm một tệp) không tệp nào có cả nơi lấy vào lẫn nơi gửi ra. / Data flow does not help with miners.
 - Đọc ngược 144 tệp, mỗi nhóm một tệp: đủ 5 568 hàm, không ném lỗi, lâu nhất 0,4 giây một tệp. / The decompiler read all 5,568 functions of 144 samples, one per group.
 - Ít nhất ba tệp bị gắn nhãn lành lại xuất hàm mang tên `cryptonight_hash`, nên nhãn của bộ mẫu không đúng tuyệt đối. / At least three files labelled benign export functions named `cryptonight_hash`.
@@ -126,6 +131,7 @@ Gộp biểu thức, dựng lại `if`, `else`, `while`, `do`, `switch`, ghi ch�
 ## Bỏ sót gì / What it misses
 
 - **Mới thử trên một bộ mã độc, gần như toàn máy đào CryptoNight** (mục trên). Mã độc kiểu khác thì chưa biết bắt được bao nhiêu. / Tested on one malware set, nearly all CryptoNight miners; other kinds are unknown.
+- `vong-nhay` chỉ xét vòng nằm trong một hàm, nhiều nhất tám chỗ rẽ nhánh. Cắt vòng ra nhiều hàm, rắc thêm rẽ nhánh hay lệnh thừa thì qua mặt được. RandomX và thuật toán không nhảy kiểu này thì không thấy. / `vong-nhay` looks inside one function with few branches; padding or splitting evades it.
 - `tron-bit` yếu với mã băm viết gọn trong vòng lặp. Trong gói mật mã: 7/8 gói hiệu chỉnh bị báo, nhưng 0/4 gói giữ riêng (as-sha256, as-chacha20poly1305, secp256k1-wasm, bcrypt); 2 trong 4 gói đó vẫn được nhận ra SHA-256 qua hằng số. / Weak on compact hash loops: 7/8 crypto packages on the tuning set, 0/4 on the held-out set.
 - Người cố ý giấu thì giấu được: đổi lệnh tương đương, chẻ hàm, mã hóa chuỗi, đổi tên hàm nhập. [6] đã né được VirusTotal với 30/33 mẫu. / Anyone who tries to hide can: [6] fully evaded VirusTotal on 30 of 33 samples.
 - Tên hàm nhập bị rút gọn thì không đoán được quyền: quá nửa tên trong tệp ở 51/133 gói. Mã độc cũng có thể nằm ở phần JavaScript đi kèm, thứ này không đọc. / Minified import names hide permissions, and the JavaScript next to the module is not read.
@@ -135,6 +141,7 @@ Gộp biểu thức, dựng lại `if`, `else`, `while`, `do`, `switch`, ghi ch�
 
 ## Đã thử rồi bỏ / Tried and dropped
 
+- Bản đầu của `vong-nhay` báo tới 96 trong 133 gói lành. Siết theo cỡ vùng, số lần đọc ghi, số rẽ nhánh và mật độ trộn thì còn 3. Lần siết này nhìn cả hai kho, nên với `vong-nhay` cột giữ riêng không còn là đo mù. / The first `vong-nhay` fired on 96 of 133 harmless packages, now 3; both sets were used, so its held-out column is not blind.
 - Gọi gián tiếp với chỉ số nạp thẳng từ bộ nhớ (chỗ dễ bị chiếm theo [3]): 35/39 gói lành có, báo thế là vô ích. / Indirect calls indexed straight from memory: 35 of 39 harmless packages.
 - Vòng lặp có nạp byte, xor, ghi byte mà không xét cùng chỗ: 26/39 gói. Siết lại thành `xor-tai-cho`. / The loose version of the xor loop.
 - Từng mẩu chữ web đơn lẻ (`=>`, `document.`): 29/39 và 6/39 gói. Nay cần hai mẩu mạnh hơn. / Single web tokens.
@@ -145,7 +152,7 @@ Gộp biểu thức, dựng lại `if`, `else`, `while`, `do`, `switch`, ghi ch�
 - Dãy lệnh khớp `src/tach.js`, vị trí byte khớp `wasm-objdump` của WABT; chạy tay thêm trên 76 tệp npm: 6 527 759 lệnh, không lệch chỗ nào. / Same instructions as `src/tach.js`, same offsets as WABT, also on 76 npm files by hand.
 - Mẫu tự viết cho cả 8 dấu hiệu, kèm bản gần giống mà không được báo. / Hand-written samples for all 8, with near misses.
 - 5 700 tệp hỏng: cắt ở mọi byte, đổi byte, rác, số đếm 4 tỉ, lồng 1 triệu khối, mã điều khiển màn hình trong tên. Không ném lỗi, không treo. Tệp phá 250 MB viết tay: lâu nhất 11 giây, 1,1 GB bộ nhớ. / Broken and hostile files: no throw, no hang.
-- 24 lỗi cố ý trong mã đều bị bắt; lần đầu lọt 5, đã thêm ca (một lỗi thay bằng lỗi khác vì không đổi kết quả). / 24 planted faults caught; 5 slipped through at first.
+- 36 lỗi cố ý trong mã đều bị bắt; lần đầu lọt 7, đã thêm ca (một lỗi thay bằng lỗi khác vì không đổi kết quả). / 36 planted faults caught; 7 slipped through at first.
 - Ba công cụ mới: 31 lỗi cố ý đều bị bắt, 1 200 tệp hỏng mỗi lần chạy, hơn 20 000 tệp hỏng chạy tay. Lần đầu tệp hỏng làm ném lỗi ở 3 chỗ, đã vá. / The new tools: 31 planted faults caught, 1,200 broken files per run, over 20,000 by hand.
 - Độ lệch địa chỉ từ 64 tới 127 (và các số có cùng dạng) từng bị `--xem` in sai; đã sửa và có bài thử. / Address offsets such as 87 used to print wrong in `--xem`; fixed and tested.
 - Bài thử chặn: không gọi `WebAssembly`, không mạng, không chạy chương trình khác, chỉ nhận tệp thường tới 256 MiB. / The test forbids running, network and subprocesses.

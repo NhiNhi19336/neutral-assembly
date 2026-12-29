@@ -14,6 +14,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const { doc, TRAN } = require("./doc.js"), { theo } = require("./theo.js");
+const { vongNhay } = require("./vong-nhay.js");
 const WASI = require("../src/wasi.js");
 
 // Ngưỡng chọn trên kho "hiệu chỉnh", rồi mới đo trên kho giữ riêng (do.js, README).
@@ -25,6 +26,7 @@ const DAU = {
   "chay-js": { thay: "nhập hàm mà theo tên là để chạy chuỗi JavaScript", chua: "Tên nhập do tệp tự ghi. Rust và Emscripten hay sinh sẵn hàm này dù không dùng tới.", nguon: 3 },
   "tron-bit": { thay: "hàm dày đặc xor, dịch, xoay bit, kiểu hàm băm hay mã hóa", chua: "Đào tiền ảo có dạng này, nhưng SHA, AES, mạng TLS, nén tệp cũng vậy.", nguon: 1 },
   "mat-na-2mb": { thay: "hàm cắt địa chỉ bằng mặt nạ 0x1FFFF0 nhiều lần, như vùng nháp 2 MB của CryptoNight", chua: "Bộ đệm 2 MB nào căn 16 byte cũng có thể dùng mặt nạ này.", nguon: 4 },
+  "vong-nhay": { thay: "vòng lặp nhảy trong vùng nhớ lớn: đọc, trộn, lấy kết quả làm địa chỉ kế tiếp, rồi ghi lại", chua: "Máy đào kiểu CryptoNight sống nhờ vòng này, nhưng bảng băm hay bộ mô phỏng cũng có khi giống vậy.", nguon: 4 },
   "xor-tai-cho": { thay: "vòng lặp ngắn nạp một byte, xor, ghi lại đúng chỗ đó: kiểu tự giải mã dữ liệu", chua: "Mã hóa, HMAC, xử lý ảnh cũng làm vậy. Không biết dữ liệu ra là gì nếu không chạy.", nguon: 2 },
   "chuoi-dao": { thay: "dữ liệu có chữ của giao thức hay phần mềm đào tiền ảo", chua: "Ví tiền, trang tin, bộ chặn đào cũng chứa chữ này.", nguon: 1 },
   "web-giau": { thay: "dữ liệu có hai mẩu HTML/JavaScript kiểu chèn trang, hoặc một mẩu mà hơn nửa tệp là nó", chua: "Từ điển nén Brotli, trình dịch và trình soạn web chứa sẵn các mẩu này.", nguon: 2 },
@@ -120,6 +122,9 @@ function soi(b) {
     },
   });
 
+  const vn = vongNhay(b, r); r.vongHet = vn.het;
+  for (const x of vn.vong) them("vong-nhay", { ham: x.ham, at: x.at, lenh: `@${b[x.at]}`, ref: "đọc", them: `${x.co < 0 ? "không rõ cỡ vùng" : `vùng khoảng ${so(Math.round((x.co + 1) / 1024))} KiB`}, đọc ${x.doc} chỗ, ghi ${x.ghi} chỗ` });
+
   const nhap = r.nhap.filter(x => x.loai === 0).map(x => ({ ...x, ...quyen(x), goi: goi.get(x.i) || null }));
   for (const x of nhap) if (x.nhom === "chạy JavaScript") them("chay-js", { at: x.goi ? x.goi.at : x.at, lenh: x.goi ? "@16" : "@0:3", ref: x.goi ? "call" : "nhập", them: `${x.mo}.${x.ten}, ${x.goi ? `gọi thẳng ${x.goi.n} chỗ` : "không chỗ nào gọi thẳng"}` });
 
@@ -169,6 +174,8 @@ function baoCao(b, ten, tiLe) {
     if (r.soDau[ma] > 5) p(`  và ${r.soDau[ma] - 5} chỗ nữa (--json để xem hết)`);
     p(`  Chưa chứng minh gì: ${DAU[ma].chua}${tiLe ? ` Cũng báo ở ${tiLe[ma].giuRieng.join("/")} gói lành.` : ""}`);
   }
+  if (r.soDau["tron-bit"] && !["vong-nhay", "mat-na-2mb", "chuoi-dao"].some(k => r.soDau[k])) p("\nHàm trộn bit thì có, nhưng không thấy vòng nhảy trong vùng nhớ lớn hay chữ của phần mềm đào: giống mã hóa, băm, nén thường hơn là máy đào. Chưa phải bằng chứng.");
+  if (!r.vongHet) p("\nCó vòng lặp quá lớn, chưa tìm hết vòng nhảy.");
   const t = r.theo = theo(b, r), chac = t.dong.filter(x => x.chac), yeu = t.dong.filter(x => !x.chac);
   p(`\nDòng dữ liệu, từ nơi lấy vào tới nơi gửi ra: ${t.chay ? t.dong.length ? "" : "không thấy." : "không xét, vì tệp không nhập đủ cả hai loại hàm đó (hoặc tên đã rút gọn)."}`);
   for (const [k, v, n] of [["Chắc", chac, 8], ["Có thể (qua con trỏ hay vùng nhớ không rõ, hay báo dư)", yeu, 4]]) if (v.length) {
