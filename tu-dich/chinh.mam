@@ -1,0 +1,28 @@
+// ================ chương trình / the program ================
+import args_sizes_get(i32, i32) -> i32;
+import args_get(i32, i32) -> i32;
+
+// đối số -s: ghi hợp ngữ; đối số khác do chip định (option) / -s writes the assembly text; the chip knows its own options
+var text_only;
+fn options() {
+  if args_sizes_get(32, 36) { err("không đọc được đối số / cannot read the arguments"); }
+  let n = u32[32]; let p = arena(4 * n); let s = arena(u32[36] + 8); let i = 1;
+  if args_get(p, s) { err("không đọc được đối số / cannot read the arguments"); }
+  while i < n {
+    s = u32[p + 4 * i];
+    if u8[s] == '-' && u8[s + 1] == 's' && !u8[s + 2] { text_only = 1; }
+    else if u8[s] != '-' || u8[s + 2] || !option(u8[s + 1]) { fail("đối số lạ / unknown option", s, 2); }
+    i += 1;
+  }
+}
+
+export fn _start() {
+  top = HEAP;
+  options();
+  read_module(read_all());
+  translate();
+  if text_only { write_all(1, u32[TXT + 4], size(TXT)); return; }
+  assemble(u32[TXT + 4], u32[TXT]);
+  relax();
+  program();
+}

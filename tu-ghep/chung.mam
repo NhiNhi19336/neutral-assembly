@@ -1,0 +1,145 @@
+// @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+// SPDX-License-Identifier: Apache-2.0
+
+import fd_read(i32, i32, i32, i32) -> i32;
+import fd_write(i32, i32, i32, i32) -> i32;
+import proc_exit(i32);
+
+// ---------------- báo lỗi, vào ra / errors, input and output ----------------
+var line, top;
+
+// ghi hết n byte ra fd / write all n bytes to fd
+fn write_all(fd, p, n) {
+  while n {
+    u32[16] = p; u32[20] = n;
+    if fd_write(fd, 16, 1, 24) { proc_exit(74); }
+    p += u32[24]; n -= u32[24];
+    if !u32[24] { proc_exit(74); }
+  }
+}
+
+// số thập phân ra luồng lỗi / a decimal number to standard error
+fn write_dec(x) {
+  let p = 48;
+  while 1 {
+    p -= 1; u8[p] = '0' + x % 10; x = x / 10;
+    if !x { break; }
+  }
+  write_all(2, p, 48 - p);
+}
+
+// "Dòng N: lời báo "chữ"" rồi thoát mã 1, không ghi gì ra đầu ra / message, quoted text, exit 1 with no output
+fn fail(m, n, p, l) {
+  if line { write_all(2, "Dòng "); write_dec(line); write_all(2, ": "); }
+  write_all(2, m, n);
+  if p { write_all(2, " \""); write_all(2, p, l); write_all(2, "\""); }
+  write_all(2, "\n");
+  proc_exit(1);
+}
+
+fn err(m, n) { fail(m, n, 0, 0); }
+
+// xin n byte ở cuối vùng đang dùng, toàn số 0 / n zeroed bytes after everything in use
+fn arena(n) -> i32 {
+  let p = top;
+  let want: i64 = (p as i64) + (n as i64);
+  let have: i64 = (memory.size() as i64) << 16;
+  if want > have { if want > 0x10000000 || memory.grow((want - have + 65535 >> 16) as i32) == 0 - 1 { err("hết bộ nhớ (trần 256 MiB) / out of memory (256 MiB limit)"); } }
+  top = want as i32;
+  return p;
+}
+
+// đọc trọn đầu vào chuẩn vào cuối vùng nhớ, trả địa chỉ đầu; top = địa chỉ cuối / read all of standard input
+fn read_all() -> i32 {
+  let src = top;
+  while 1 {
+    let p = arena(65536);
+    u32[16] = p; u32[20] = 65536;
+    if fd_read(0, 16, 1, 24) { err("đọc đầu vào hỏng / cannot read the input"); }
+    top = p + u32[24];
+    if !u32[24] { break; }
+  }
+  return src;
+}
+
+// ---------------- vùng ghi byte: +0 đang ở đâu, +4 đầu, +8 cuối, +12 số mục / byte buffers: position, start, end, item count ----------------
+fn buffer(b, n) { u32[b + 4] = arena(n); u32[b] = u32[b + 4]; u32[b + 8] = top; }
+
+fn reset(b) { u32[b] = u32[b + 4]; u32[b + 12] = 0; }
+
+fn size(b) -> i32 { return u32[b] - u32[b + 4]; }
+
+fn full() { err("vùng ghi đầy / a buffer is full"); }
+
+fn put(b, x) {
+  let p = u32[b];
+  if p >= u32[b + 8] { full(); }
+  u8[p] = x; u32[b] = p + 1;
+}
+
+fn puts(b, p, n) {
+  let q = u32[b];
+  if n > u32[b + 8] - q { full(); }
+  memory.copy(q, p, n); u32[b] = q + n;
+}
+
+// LEB128 không dấu / unsigned
+fn uleb(b, x) {
+  while x >= 128 { put(b, x | 128); x = x >> 7; }
+  put(b, x);
+}
+
+// LEB128 có dấu / signed
+fn sleb(b, x: i64) {
+  while x + 64 >= 128 { put(b, x as i32 | 128); x = i64.shr_s(x, 7); }
+  put(b, x as i32 & 127);
+}
+
+// 64 bit, byte thấp trước / 64 bits, low byte first
+fn put64(b, x: i64) { put32(b, x as i32); put32(b, (x >> 32) as i32); }
+
+fn put32(b, x) { put(b, x); put(b, x >> 8); put(b, x >> 16); put(b, x >> 24); }
+
+// đọc LEB128 không dấu ở con trỏ rd / read an unsigned LEB128 at rd
+var rd;
+fn next() -> i32 {
+  let v = 0; let s = 0;
+  while 1 {
+    let c = u8[rd]; rd += 1; v |= (c & 127) << s; s += 7;
+    if c < 128 { break; }
+  }
+  return v;
+}
+
+// ---------------- chữ / text ----------------
+fn same(a, an, b, bn) -> i32 {
+  if an != bn { return 0; }
+  while an { an -= 1; if u8[a + an] != u8[b + an] { return 0; } }
+  return 1;
+}
+
+// mã kí tự ở p, độ dài ở cl; sai UTF-8 thì báo lỗi / code point at p, its length in cl; invalid UTF-8 is an error
+var cl;
+fn decode(p) -> i32 {
+  let c = u8[p];
+  cl = 1;
+  if c < 128 { return c; }
+  let n = 1 + (c >= 0xE0) + (c >= 0xF0);
+  let v = c & 63 >> n;
+  let ok = c >= 0xC2 && c < 0xF5;
+  while cl <= n { let d = u8[p + cl]; ok = ok & (d >> 6 == 2); v = v << 6 | d & 63; cl += 1; }
+  if n == 2 { ok = ok && v >= 0x800 && v - 0xD800 >= 0x800; }
+  if n == 3 { ok = ok && v >= 0x10000 && v < 0x110000; }
+  if !ok { err("không phải UTF-8 / not UTF-8"); }
+  return v;
+}
+
+fn encode(b, c) {
+  if c < 0x80 { put(b, c); return; }
+  if c < 0x800 { put(b, 0xC0 | c >> 6); }
+  else {
+    if c < 0x10000 { put(b, 0xE0 | c >> 12); } else { put(b, 0xF0 | c >> 18); put(b, 0x80 | c >> 12 & 63); }
+    put(b, 0x80 | c >> 6 & 63);
+  }
+  put(b, 0x80 | c & 63);
+}

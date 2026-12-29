@@ -1,0 +1,240 @@
+// ================ trình hợp ngữ x86-64: từ câu lệnh ra byte / x86-64 instruction encoding ================
+// Cú pháp Intel, đúng tập lệnh src/x64.js sinh ra; cùng câu thì chọn cùng cách mã hoá với LLVM. Lạ thì báo lỗi.
+// Intel syntax, exactly the instructions src/x64.js emits, with LLVM's choice of encoding. Anything else is an error.
+const F_ABS64 = 0; const F_REL32 = 1;
+
+// toán hạng, 40 byte / an operand, 40 bytes
+const A = 256; const BB = 296; const D = 336;
+const O_KIND = 0;                                                // 1 thanh ghi 2 ô nhớ 3 số 4 nhãn / register, memory, number, label
+const O_SIZE = 4; const O_REG = 8; const O_BASE = 12; const O_INDEX = 16; const O_SCALE = 20; const O_SYM = 24; const O_VAL = 32;
+const REG = 1; const MEM = 2; const IMM = 3; const LABEL = 4;
+var n_op;
+
+fn operand(o) {
+  let c = u8[q]; let m = 0;
+  memory.fill(o, 0, 40);
+  if c == '-' || c - '0' < 10 { u32[o] = IMM; u64[o + O_VAL] = number(); return; }
+  if c != '[' {
+    word();
+    m = meaning(1, wp, wn);
+    if m == ANY { u32[o] = LABEL; u32[o + O_SYM] = symbol(wp, wn); return; }
+    u32[o + O_SIZE] = m >> 8;
+    if (m & 255) < 32 { u32[o] = REG; u32[o + O_REG] = m & 255; return; }
+    if (m & 255) != 32 { unknown(); }                            // 32: chữ chỉ cỡ (byte … xmmword) / a size word
+    skip_space(); word();
+    if !same(wp, wn, "ptr") { unknown(); }
+    skip_space();
+  }
+  must('[');
+  u32[o] = MEM; u32[o + O_BASE] = ANY; u32[o + O_INDEX] = ANY;
+  let minus = 0;
+  while 1 {
+    c = u8[q];
+    if c - '0' < 10 { let v = number(); if minus { v = 0 - v; } u64[o + O_VAL] = u64[o + O_VAL] + v; }
+    else {
+      word(); m = meaning(1, wp, wn);
+      if minus { unknown(); }
+      if m == ANY { u32[o + O_SYM] = symbol(wp, wn); }
+      else if (m & 255) == 33 { u32[o + O_BASE] = 33; }          // rip
+      else {
+        if m >> 8 != 64 { unknown(); }
+        if u8[q] == '*' {
+          q += 1; let k = number() as i32;
+          if k != 1 && k != 2 && k != 4 && k != 8 || u32[o + O_INDEX] != ANY { unknown(); }
+          u32[o + O_INDEX] = m & 255; u32[o + O_SCALE] = i32.ctz(k);
+        }
+        else if u32[o + O_BASE] == ANY { u32[o + O_BASE] = m & 255; }
+        else if u32[o + O_INDEX] == ANY { u32[o + O_INDEX] = m & 255; }
+        else { unknown(); }
+      }
+    }
+    if eat(']') { break; }
+    minus = 0;
+    if !eat('+') { must('-'); minus = 1; }
+  }
+  if (u32[o + O_SYM] != 0) != (u32[o + O_BASE] == 33) || u32[o + O_INDEX] == 4 { unknown(); }
+  let d = u64[o + O_VAL];
+  if d + 0x80000000 >> 32 != 0 { unknown(); }
+}
+
+// ---- mã hoá / encoding ----
+fn code(x) { put(CODE, x); }
+fn small(v: i64) -> i32 { return v + 128 < 256; }                // vừa 1 byte có dấu / fits a signed byte
+fn imm_bytes(v: i64, n) { while n { code(v as i32 & 255); v = v >> 8; n -= 1; } }
+
+// tiền tố + REX + mã + ModRM. pm = tiền tố * 4 + bảng (0 không, 1 0F, 2 0F38, 3 0F3A); r: thanh ghi hay /số; tail: số byte số nguyên theo sau
+// prefix + REX + opcode + ModRM. pm = prefix * 4 + map; r: register or /digit; tail: immediate bytes that follow
+fn enc(pm, w, op, r, o, tail, low) {
+  let k = pm >> 2; let b = u32[o + O_REG]; let x = 0; let rex = w << 3 | r >> 3 << 2;
+  if k == 1 { code(0x66); } else if k == 2 { code(0xF3); } else if k == 3 { code(0xF2); }
+  if u32[o] == MEM {
+    b = u32[o + O_BASE]; x = u32[o + O_INDEX]; if x == ANY { x = 0; }
+    if b == ANY || b == 33 { b = 0; }
+  }
+  rex |= x >> 3 << 1 | b >> 3;
+  if rex || low { code(0x40 | rex); }
+  k = pm & 3;
+  if k { code(0x0F); if k == 2 { code(0x38); } if k == 3 { code(0x3A); } }
+  code(op);
+  r = (r & 7) << 3;
+  if u32[o] == REG { code(0xC0 | r | b & 7); return; }
+  if u32[o] != MEM { unknown(); }
+  let d = u32[o + O_VAL];
+  if u32[o + O_BASE] == 33 { code(r | 5); fix(F_REL32, size(CODE), u32[o + O_SYM], d - 4 - tail); imm_bytes(0, 4); return; }
+  let i = u32[o + O_INDEX]; let mod = 0x80;
+  if u32[o + O_BASE] == ANY { code(r | 4); code(u32[o + O_SCALE] << 6 | (i & 7) << 3 | 5); imm_bytes(d as i64, 4); return; }
+  if !d && (b & 7) != 5 { mod = 0; } else if d + 128 < 256 { mod = 0x40; }
+  if i != ANY { code(mod | r | 4); code(u32[o + O_SCALE] << 6 | (i & 7) << 3 | b & 7); }
+  else { code(mod | r | b & 7); if (b & 7) == 4 { code(0x24); } }
+  if mod == 0x40 { code(d & 255); }
+  if mod == 0x80 { imm_bytes(d as i64, 4); }
+}
+fn is_low(o) -> i32 { return u32[o] == REG && u32[o + O_SIZE] == 8 && u32[o + O_REG] - 4 < 4; }  // spl bpl sil dil cần REX / need REX
+
+// lệnh số nguyên: op cho 8 bit, op + 1 cho 16, 32, 64 bit / integer form: op for bytes, op + 1 otherwise
+fn gp(op, r, o, z, tail, low) { enc((z == 16) * 4, z == 64, op + (z != 8), r, o, tail, low || is_low(o)); }
+fn width(z) -> i32 { if z == 8 { return 1; } if z == 16 { return 2; } return 4; }
+// số trong lệnh cỡ z: đưa về dạng có dấu, sai cỡ thì báo / the immediate as a signed value of size z
+fn signed(z) -> i64 {
+  let v = u64[BB + O_VAL];
+  if z == 64 { if v + 0x80000000 >> 32 != 0 { unknown(); } return v; }
+  let k: i64 = (64 - z) as i64; let s: i64 = i64.shr_s(v << k, k);
+  if v != s && v != s << k >> k { unknown(); }
+  return s;
+}
+
+fn need_ops(n) { if n_op != n { unknown(); } }
+fn need_reg(o) { if u32[o] != REG { unknown(); } }
+fn jump(cc) {                                                    // 2 byte trước, nới sau nếu xa / two bytes now, widened later if far
+  add_jump(cc, u32[A + O_SYM]); code(cc); code(0);
+}
+
+fn instruction() {
+  let m = meaning(3, wp, wn);
+  if m == ANY { unknown(); }
+  let form = m & 255; let x = m >> 8 & 255; let op = m >> 16 & 255; let y = m >> 24;
+  skip_space();
+  if form == I_FIXED {                                           // byte cố định, có thể sau rep / fixed bytes, possibly after rep
+    if x { code(x); } code(op); if y { code(y); } return;
+  }
+  if form == I_REP { code(0xF3); word(); instruction(); return; }
+  n_op = 0;
+  if q < qe { operand(A); n_op = 1; if eat(',') { operand(BB); n_op = 2; if eat(',') { operand(D); n_op = 3; } } }
+  let z = u32[A + O_SIZE]; let r = u32[A + O_REG]; let a = u32[A]; let b = u32[BB]; let s = u32[BB + O_REG];
+  if u32[A + O_SIZE] == 0 { z = u32[BB + O_SIZE]; }
+
+  if form == I_JUMP { need_ops(1); if a != LABEL { unknown(); } jump(op); return; }
+  if form == I_CALL {
+    need_ops(1);
+    if a == LABEL { code(0xE8); fix(F_REL32, size(CODE), u32[A + O_SYM], 0 - 4); imm_bytes(0, 4); } else { enc(0, 0, 0xFF, 2, A, 0, 0); }
+    return;
+  }
+  if form == I_PUSH { need_ops(1); need_reg(A); if z != 64 { unknown(); } if r > 7 { code(0x41); } code(op | r & 7); return; }
+  if form == I_UNARY { need_ops(1); gp(op, x, A, z, 0, 0); return; }
+  if form == I_SET { need_ops(1); if z != 8 { unknown(); } enc(1, 0, op, 0, A, 0, is_low(A)); return; }
+  if form == I_IMUL {
+    need_reg(A);
+    if n_op == 2 { enc(1, z == 64, 0xAF, r, BB, 0, 0); return; }
+    need_ops(3); if u32[D] != IMM { unknown(); }
+    let v = u64[D + O_VAL];
+    if v + 0x80000000 >> 32 != 0 { unknown(); }
+    if small(v) { enc(0, z == 64, 0x6B, r, BB, 1, 0); imm_bytes(v, 1); } else { enc(0, z == 64, 0x69, r, BB, 4, 0); imm_bytes(v, 4); }
+    return;
+  }
+  if form == I_SSE || form == I_CMPPS {                          // thanh ghi, thanh ghi hay ô nhớ [, số] / register, register or memory [, number]
+    need_reg(A);
+    if form == I_CMPPS { need_ops(2); enc(x, 0, op, r, BB, 1, 0); code(y); return; }
+    if n_op == 3 { if u32[D] != IMM { unknown(); } enc(x, 0, op, r, BB, 1, 0); code(u32[D + O_VAL] & 255); return; }
+    need_ops(2); enc(x, 0, op, r, BB, 0, 0); return;
+  }
+  need_ops(2);
+
+  if form == I_ALU {
+    if b == IMM {
+      let v = signed(z);
+      if z != 8 && small(v) { gp(0x82, x, A, z, 1, 0); imm_bytes(v, 1); return; }
+      if a == REG && !r { if z == 64 { code(0x48); } if z == 16 { code(0x66); } code(op + 4 + (z != 8)); }
+      else { gp(0x80, x, A, z, width(z), 0); }
+      imm_bytes(v, width(z)); return;
+    }
+    if b == REG { gp(op, s, A, z, 0, is_low(BB)); return; }
+    need_reg(A); gp(op + 2, r, BB, z, 0, is_low(A)); return;
+  }
+  if form == I_MOV {
+    if b == IMM {
+      let v = u64[BB + O_VAL];
+      if a == REG && z == 64 && v + 0x80000000 >> 32 != 0 { movabs(r, v); return; }
+      v = signed(z);
+      if a == MEM || z == 64 { gp(0xC6, 0, A, z, width(z), 0); }
+      else {
+        if z == 16 { code(0x66); }
+        if r > 7 || is_low(A) { code(0x40 | r >> 3); }
+        code(0xB0 + 8 * (z != 8) | r & 7);
+      }
+      imm_bytes(v, width(z)); return;
+    }
+    if b == REG { gp(0x88, s, A, z, 0, is_low(BB)); return; }
+    need_reg(A); gp(0x8A, r, BB, z, 0, is_low(A)); return;
+  }
+  if form == I_MOVABS { need_reg(A); if b != IMM { unknown(); } movabs(r, u64[BB + O_VAL]); return; }
+  if form == I_LEA { need_reg(A); if b != MEM { unknown(); } enc(0, z == 64, 0x8D, r, BB, 0, 0); return; }
+  if form == I_TEST {
+    if b == REG { gp(0x84, s, A, z, 0, is_low(BB)); return; }
+    let v = signed(z);
+    if a == REG && !r { if z == 64 { code(0x48); } if z == 16 { code(0x66); } code(0xA8 + (z != 8)); }
+    else { gp(0xF6, 0, A, z, width(z), 0); }
+    imm_bytes(v, width(z)); return;
+  }
+  if form == I_SHIFT {
+    if b == REG { if s != 1 || u32[BB + O_SIZE] != 8 { unknown(); } gp(0xD2, x, A, z, 0, 0); return; }
+    if u64[BB + O_VAL] == 1 { gp(0xD0, x, A, z, 0, 0); return; }
+    gp(0xC0, x, A, z, 1, 0); code(u32[BB + O_VAL] & 255); return;
+  }
+  if form == I_BT { enc(1, z == 64, 0xBA, x, A, 1, 0); if b != IMM { unknown(); } code(u32[BB + O_VAL] & 255); return; }
+  if form == I_GPRM { need_reg(A); enc(x, z == 64, op, r, BB, 0, 0); return; }            // bsf bsr popcnt cmovcc movsxd
+  if form == I_MOVX {                                            // movzx movsx: nguồn 8 hay 16 bit / 8- or 16-bit source
+    need_reg(A); let k = u32[BB + O_SIZE];
+    if k != 8 && k != 16 { unknown(); }
+    enc(1 + (z == 16) * 4, z == 64, op + (k == 16), r, BB, 0, is_low(BB)); return;
+  }
+  if form == I_SSESHIFT {                                        // số bước ở xmm hay trong lệnh / count in a register or an immediate
+    need_reg(A);
+    if b == IMM { let i = A + O_REG; enc(5, 0, y, x, A, 1, 0); code(u32[BB + O_VAL] & 255); return; }
+    if !op { unknown(); }
+    enc(5, 0, op, r, BB, 0, 0); return;
+  }
+  if form == I_MOVPS { if a == REG { enc(x, 0, op, r, BB, 0, 0); } else { need_reg(BB); enc(x, 0, op + 1, s, A, 0, 0); } return; }
+  if form == I_MOVD {                                            // x = 1: movq
+    if a == REG && z == 128 {
+      if x && (b == MEM || u32[BB + O_SIZE] == 128) { enc(9, 0, 0x7E, r, BB, 0, 0); return; }
+      enc(5, x, 0x6E, r, BB, 0, 0); return;
+    }
+    need_reg(BB);
+    if x && a == MEM { enc(5, 0, 0xD6, s, A, 0, 0); return; }
+    enc(5, x, 0x7E, s, A, 0, 0); return;
+  }
+  if form == I_CVTIN { need_reg(A); enc(x, u32[BB + O_SIZE] == 64, 0x2A, r, BB, 0, 0); return; }
+  if form == I_CVTOUT { need_reg(A); enc(x, z == 64, 0x2C, r, BB, 0, 0); return; }
+  unknown();
+}
+fn movabs(r, v: i64) { code(0x48 | r >> 3); code(0xB8 | r & 7); imm_bytes(v, 8); }
+
+// ---- điền địa chỉ / filling addresses ----
+// lệnh nhảy: kind = mã dạng ngắn, 0xEB là jmp / jumps: the short opcode, 0xEB is jmp
+const JUMP = 2;
+fn jump_grow(kind, d) -> i32 { if d - 2 + 128 > 255 { return 3 + (kind != 0xEB); } return 0; }
+fn write_jump(p, kind, d, more) {
+  d = d - 2 - more;
+  if !more { u8[p] = kind; u8[p + 1] = d; }
+  else if kind == 0xEB { u8[p] = 0xE9; u32[p + 1] = d; }
+  else { u8[p] = 0x0F; u8[p + 1] = kind + 16; u32[p + 2] = d; }
+}
+fn fill(text, data) {
+  let i = 0;
+  while i < n_fix {
+    let f = FIX + 24 * i; let v = address(u32[f + 8]) + u32[f + 12]; let at = u32[f + 4];
+    if u32[f + 16] == F_ABS64 { u64[data + at] = v as i64; }
+    else { at = text_at(at, u32[f + 20]); u32[text + at] = v - base_text - at; }
+    i += 1;
+  }
+}

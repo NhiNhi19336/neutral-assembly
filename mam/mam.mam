@@ -1,0 +1,478 @@
+// @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+// SPDX-License-Identifier: Apache-2.0
+//
+// Bộ sinh mã @ viết bằng chính ngôn ngữ nó dịch: đọc .dat + .mam ở đầu vào chuẩn, ghi .lenh ra đầu ra chuẩn.
+// The @ code generator written in its own language: .dat + .mam on standard input, .lenh on standard output.
+// Đi sau chung.mam / comes after chung.mam.
+
+// ---------------- vùng ghi / buffers ----------------
+const HEAD = 64;  const IMPS = 80;  const GLOS = 96;  const OUT = 112;
+const BODY = 128; const STRS = 144; const TAIL = 160; const LOCS = 176;
+
+// ---------------- báo lỗi ở từ đang đọc / errors at the current token, the source line first ----------------
+// từ, 16 byte: đầu, cuối, loại (hay dấu, 4 kí tự), tên (hay số thứ tự phép tính) / token: start, end, kind (or the operator's 4 characters), symbol (or operator index)
+const NUM = 1; const ID = 2; const STR = 3; const CHR = 4; const QUOTE = 39;
+var T, TOK, src;
+
+fn bad(m, n) {
+  let p = src; let q = p; line = 1;
+  while p < u32[T] { if u8[p] == '\n' { line += 1; q = p + 1; } p += 1; }
+  while u8[p] && u8[p] != '\n' { p += 1; }
+  write_all(2, q, p - q); write_all(2, "\n");
+  fail(m, n, u32[T], u32[T + 4] - u32[T]);
+}
+
+// ---------------- bảng tên / symbols ----------------
+// 56 byte: chữ, độ dài, kế tiếp, là hằng?, giá trị 64 bit, kiểu biến toàn cục, hàm, _, _, thuộc hàm nào, số thứ tự, kiểu
+// text, length, next, constant?, 64-bit value, global type, function, _, _, owning function, local index, local type
+var HASH, SYMS;
+fn intern(p, n) -> i32 {
+  let h = 0; let i = 0;
+  while i < n { h = h * 31 + u8[p + i]; i += 1; }
+  h = HASH + 4 * (h % 4096);
+  let s = u32[h];
+  while s { if same(u32[s], u32[s + 4], p, n) { return s; } s = u32[s + 8]; }
+  s = arena(56);
+  u32[s] = p; u32[s + 4] = n; u32[s + 8] = u32[h]; u32[h] = s;
+  return s;
+}
+
+// ---------------- tách từ / tokens ----------------
+fn at(p, n, i) -> i32 { return u8[p + i]; }
+
+fn digit(c) -> i32 { return c - '0' < 10; }
+fn letter(c) -> i32 { return (c | 32) - 'a' < 26 || c == '_'; }
+fn blank(c) -> i32 { return c == ' ' || c - 9 < 5; }
+fn hex(c) -> i32 { return digit(c) || (c | 32) - 'a' < 6; }
+
+// phép tính thứ mấy, 22 là không phải / operator index, 22 if none
+fn operator(p, n, x) -> i32 {
+  let i = 0;
+  while i < 22 { if u32[p + 4 * i] == x { break; } i += 1; }
+  return i;
+}
+
+fn lex(p, n) {
+  let stop = p + n;
+  while p < stop {
+    let c = u8[p]; let d = u8[p + 1]; let q = p + 1; let kind = 0; let s = 0;
+    if (c == '#' || c == '@') && (p == src || u8[p - 1] == '\n') {   // dòng chép nguyên / a line copied as is
+      while q < stop && u8[q] != '\n' { q += 1; }
+      let b = HEAD; if T != TOK { b = TAIL; if c == '#' { put(b, '\n'); } }
+      puts(b, p, q - p); put(b, '\n'); p = q; continue;
+    }
+    if blank(c) { p = q; continue; }
+    if c == '/' && d == '/' { while p < stop && u8[p] != '\n' { p += 1; } continue; }
+    if c == '"' {
+      while q < stop && u8[q] != '"' { q += 1 + (u8[q] == '\\'); }
+      kind = STR; q += 1;
+    } else if c == QUOTE {
+      if d == '\\' { q = p + 3; } else { let x = decode(q); q += cl; }
+      kind = CHR; q += 1;
+    } else if digit(c) {
+      kind = NUM;
+      if c == '0' && d == 'x' { q = p + 2; while hex(u8[q]) { q += 1; } if q == p + 2 { q = stop + 1; } } else { while digit(u8[q]) { q += 1; } }
+    } else if letter(c) {
+      kind = ID;
+      while letter(u8[q]) || digit(u8[q]) || u8[q] == '.' { q += 1; }
+    } else {
+      let e = p + 1 + (d == '=');
+      if c == '<' || c == '>' {
+        if u8[e] == 's' && !letter(u8[e + 1]) && !digit(u8[e + 1]) { q = e + 1; } else { q += d == '=' || d == c; }
+      } else if d == '=' { q += c == '=' || c == '!' || c == '+' || c == '-' || c == '|'; }
+      else { q += d == c && (c == '&' || c == '|') || c == '-' && d == '>'; }
+      kind = 0x20202020 << 8 * (q - p) | u32[p] & (1 << 8 * (q - p)) - 1;
+      s = operator("||  &&  |   ^   &   ==  !=  <   >   <=  >=  <s  >s  <=s >=s <<  >>  +   -   *   /   %   ", kind);
+    }
+    u32[T] = p; u32[T + 4] = q; u32[T + 8] = kind;
+    if q > stop || kind == CHR && u8[q - 1] != QUOTE { bad("thiếu dấu đóng / unterminated"); }
+    if kind == ID || kind == STR { s = intern(p, q - p); }
+    u32[T + 12] = s; T += 16; p = q;
+  }
+  u32[T] = stop; u32[T + 4] = stop; u32[T + 8] = 0; u32[T + 12] = 0;
+}
+
+// ---------------- xem và lấy từ / looking at tokens ----------------
+const ARROW = 0x20203E2D; const ADD_TO = 0x20203D2B; const SUB_FROM = 0x20203D2D; const OR_INTO = 0x20203D7C;
+const LET = 0; const IF = 56; const ELSE = 112; const WHILE = 168; const BREAK = 224; const CONTINUE = 280; const RETURN = 336;
+const FN = 392; const EXPORT = 448; const CONST = 504; const VAR = 560; const IMPORT = 616; const AS = 672; const I32 = 728; const I64 = 784; const U8 = 840;
+
+fn is(c) -> i32 { return u32[T + 8] == c + 0x20202000; }
+fn take(c) -> i32 { if is(c) { T += 16; return 1; } return 0; }
+fn word(k) -> i32 { if u32[T + 12] == SYMS + k { T += 16; return 1; } return 0; }
+fn need(c) { if !take(c) { if c == ';' { bad("cần ; trước / need ; before"); } bad("sai cú pháp / syntax error"); } }
+
+fn name() -> i32 {
+  if u32[T + 8] != ID { bad("cần tên / need a name"); }
+  T += 16; return u32[T - 4];
+}
+
+fn type() -> i32 {
+  if word(I32) { return 127; }
+  if !word(I64) { bad("kiểu lạ / unknown type"); }
+  return 126;
+}
+
+fn number(t) -> i64 {
+  let p = u32[t]; let v = 0 as i64; let base = 10 as i64;
+  if u32[t + 4] - p > 1 && u8[p + 1] == 'x' { base = 16; p += 2; }
+  while p < u32[t + 4] { let c = u8[p]; if !digit(c) { c += 9; } v = v * base + (c & 15) as i64; p += 1; }
+  return v;
+}
+
+// kí tự sau dấu \ / the character after a backslash
+fn escape(c) -> i32 {
+  if c == 'n' { return 10; } if c == 't' { return 9; } if c == 'r' { return 13; }
+  if c != '\\' && c != '"' && c != '/' { T -= 16; bad("dấu \\ lạ / unknown escape"); }
+  return c;
+}
+
+// ---------------- cây biểu thức / expression trees ----------------
+// nút, 32 byte: loại, kiểu (0 = theo chỗ dùng), a, b, số 64 bit hay phép tính, nút kế / kind, type (0 = from context), a, b, 64-bit value or operator, next
+const N_NUM = 1; const N_STR = 2; const N_NAME = 3; const N_LOAD = 4; const N_NOT = 5; const N_CAST = 6; const N_CALL = 7; const N_BIN = 8;
+var fun, depth, pool;
+
+fn node(k, t, a, b) -> i32 {
+  let e = arena(32);
+  u32[e] = k; u32[e + 4] = t; u32[e + 8] = a; u32[e + 12] = b;
+  return e;
+}
+
+fn num(v: i64) -> i32 { let e = node(N_NUM, 0, 0, 0); u64[e + 16] = v; return e; }
+
+fn local(s) -> i32 { return u32[s + 40] == fun; }
+
+fn var_type(s) -> i32 {
+  if local(s) { return u32[s + 48]; }
+  if !u32[s + 24] { T -= 16; bad("chưa khai / undeclared"); }
+  return u32[s + 24];
+}
+
+// phép op >= 5 và < 15 là so sánh / operators 5 to 14 are comparisons
+fn binary(op, a, b) -> i32 {
+  if u32[a] == N_NUM && u32[b] == N_NUM {
+    let x = u64[a + 16]; let y = u64[b + 16];
+    if op == 2 { return num(x | y); } if op == 17 { return num(x + y); } if op == 18 { return num(x - y); } if op == 19 { return num(x * y); }
+  }
+  let t = u32[a + 4]; if !t { t = u32[b + 4]; } if !t { t = 127; }
+  let e = node(N_BIN, t, a, b); u32[e + 16] = op; u32[e + 20] = t;
+  if op < 2 || op - 5 < 10 { u32[e + 4] = 127; }
+  return e;
+}
+
+fn level(l) -> i32 {
+  if l == 10 { return unary(); }
+  let a = level(l + 1);
+  while 1 {
+    let op = u32[T + 12];
+    if op >= 22 || u32[T + 8] < 5 || at("0123455666666667788999", op) - '0' != l { break; }
+    T += 16; a = binary(op, a, level(l + 1));
+  }
+  return a;
+}
+
+fn expression() -> i32 { return level(0); }
+
+fn string(s) -> i32 {
+  if !u32[s + 12] {
+    let p = u32[s] + 1; let e = u32[s] + u32[s + 4] - 1; let n = 0;
+    puts(STRS, "@0:11 "); udec(STRS, pool as i64); put(STRS, ' '); puts(STRS, u32[s], u32[s + 4]); put(STRS, '\n');
+    while p < e { if u8[p] == '\\' { p += 1; let c = escape(u8[p]); } p += 1; n += 1; }
+    u32[s + 12] = 1; u32[s + 16] = pool; u32[s + 20] = n; pool += n;
+  }
+  return node(N_STR, 0, u32[s + 16], u32[s + 20]);
+}
+
+// u8 u32 u64 là 0 1 2, tên khác thì lớn hơn / u8 u32 u64 are 0 1 2, any other name is larger
+fn width(s) -> i32 { return (s - SYMS - U8) / 56; }
+
+fn call(s) -> i32 {
+  let f = u32[s + 28]; let e = node(N_CALL, 0, f, s); let last = 0; let n = 0;
+  if !f { T -= 32; bad("chưa khai / undeclared"); }
+  u32[e + 4] = u32[f + 4];
+  while !take(')') {
+    let a = expression(); n += 1 + (u32[a] == N_STR);
+    if last { u32[last + 24] = a; } else { u32[e + 16] = a; }
+    last = a;
+    if !is(')') { need(','); }
+  }
+  if n != u32[f] { bad("sai số đối số, trước / wrong number of arguments, before"); }
+  return e;
+}
+
+fn unary() -> i32 {
+  let e = 0; let k = u32[T + 8]; let s = u32[T + 12]; let t = T;
+  if take('!') { return node(N_NOT, 127, unary(), 0); }
+  if take('(') { e = expression(); need(')'); }
+  else {
+    T += 16;
+    if k == NUM { e = num(number(t)); }
+    else if k == CHR { let c = decode(u32[t] + 1); if c == '\\' { c = escape(u8[u32[t] + 2]); } e = num(c as i64); }
+    else if k == STR { e = string(s); }
+    else if k != ID { T = t; bad("cần biểu thức / need an expression"); }
+    else if width(s) < 3 { need('['); e = expression(); need(']'); e = node(N_LOAD, 127 - width(s) / 2, e, width(s)); }
+    else if take('(') { e = call(s); }
+    else if u32[s + 12] { e = num(u64[s + 16]); }
+    else { e = node(N_NAME, var_type(s), s, 0); }
+  }
+  while word(AS) { t = type(); e = node(N_CAST, t, e, 0); }
+  return e;
+}
+
+// ---------------- ghi mã @ / writing @ codes ----------------
+fn udec(b, x: i64) { if x >= 10 { udec(b, x / 10); } put(b, '0' + (x % 10) as i32); }
+
+fn sym(b, s) { puts(b, u32[s], u32[s + 4]); }
+
+fn code(n) {
+  if u8[u32[BODY] - 1] != ' ' { put(BODY, ' '); }
+  put(BODY, '@');
+  if n >= 10000 { udec(BODY, (n / 10000) as i64); put(BODY, ':'); n = n % 10000; }
+  udec(BODY, n as i64);
+}
+
+fn arg(x: i64) { put(BODY, ' '); if x <s 0 { put(BODY, '-'); x = 0 - x; } udec(BODY, x); }
+
+fn code1(n, x) { code(n); arg(x as i64); }
+
+// lấy (0) hay cất (1) biến / get (0) or set (1) a variable
+fn variable(s, set) {
+  if local(s) { code1(32 + set, u32[s + 44]); } else { code(35 + set); put(BODY, ' '); sym(BODY, s); }
+}
+
+// địa chỉ + số cố định thì số vào độ lệch của lệnh / a constant offset goes into the instruction
+fn offset(a) -> i32 { let b = u32[a + 12]; if u32[a] == N_BIN && u32[a + 16] == 17 && u32[b] == N_NUM { return b; } return 0; }
+fn address(a) { if offset(a) { a = u32[a + 8]; } emit(a, 127); }
+fn memory(op, w, a) { code(op); a = offset(a); if a { put(BODY, ' '); put(BODY, at("023", w)); arg(u64[a + 16]); } }
+
+fn emit(e, want) {
+  let k = u32[e]; let t = u32[e + 4]; let a = u32[e + 8]; let b = u32[e + 12]; let op = u32[e + 16];
+  if want && (k == N_CALL && !t || t && t != want) { bad("sai kiểu, trước / wrong type, before"); }
+  if !t { t = want; } if !t { t = 127; }
+  if k == N_NUM { let v = u64[e + 16]; if t == 127 { v = i64.extend_i32_s(v as i32); } code(192 - t); arg(v); }
+  else if k == N_STR { code1(65, a); code1(65, b); }
+  else if k == N_NAME { variable(a, 0); }
+  else if k == N_LOAD { address(a); memory(at("-()", b), b, a); }
+  else if k == N_NOT { emit(a, 0); code(69 + 11 * (u32[a + 4] == 126)); }
+  else if k == N_CAST { b = u32[a + 4]; if !b { b = t; } emit(a, b); if b != t { code(167 + 6 * (t == 126)); } }
+  else if k == N_CALL {
+    let p = a + 12;
+    while op { emit(op, u8[p]); p += 1 + (u32[op] == N_STR); op = u32[op + 24]; }
+    if u32[a + 8] { code(u32[a + 8] - 1); } else { code(16); put(BODY, ' '); sym(BODY, b); }
+  }
+  else if op < 2 { emit(a, 127); code1(4, 127); if !op { code1(65, 1); } else { emit(b, 127); } code(5); if op { code1(65, 0); } else { emit(b, 127); } code(11); }
+  else {
+    t = u32[e + 20]; emit(a, t); emit(b, t); k = at("  rsqFGIKMOHJLNtvjklnp", op);
+    if t == 126 { k += 11; if op - 5 >= 10 { k += 7; } }
+    code(k);
+  }
+}
+
+// ---------------- câu lệnh, mỗi câu một dòng / statements, one per line ----------------
+var mark;
+fn begin(d) { mark = u32[BODY]; while d { put(BODY, ' '); put(BODY, ' '); d -= 1; } }
+
+// hết dòng, câu gốc ở chú thích / end of line, the source as the comment
+fn finish(p, q) {
+  let gap = 1;
+  if q {
+    while u32[BODY] - mark < 46 { put(BODY, ' '); }
+    puts(BODY, "  #");
+    while p < q {
+      let c = u8[p]; p += 1;
+      if c == '/' && u8[p] == '/' { gap = 0; while p < q && u8[p] != '\n' { p += 1; } }
+      else if blank(c) { gap = 1; }
+      else { if gap { put(BODY, ' '); gap = 0; } put(BODY, c); }
+    }
+  }
+  put(BODY, '\n');
+}
+
+fn finish_statement(i) { need(';'); finish(i, u32[T - 12]); }
+
+fn declare(s, t) { u32[s + 40] = fun; u32[s + 44] = size(LOCS) / 4; u32[s + 48] = t; put32(LOCS, s); }
+
+fn assign(s, op, e) {
+  let t = var_type(s);
+  if op { e = binary(op, node(N_NAME, t, s, 0), e); }
+  emit(e, t); variable(s, 1);
+}
+
+fn condition(i, d) { emit(expression(), 127); code1(4, 64); finish(i, u32[T]); depth += 1; block(d + 1); }
+
+fn block(d) { need('{'); while !take('}') { statement(d); } }
+
+fn statement(d) {
+  let i = u32[T]; let n = 1; let s = 0; let e = 0; let t = 0;
+  if word(LET) {
+    s = name(); if take(':') { t = type(); }
+    need('='); e = expression();
+    if !t { t = u32[e + 4]; } if !t { t = 127; }
+    if !local(s) { declare(s, t); } else if u32[s + 48] != t { bad("đổi kiểu biến, trước / a variable changes type, before"); }
+    begin(d); assign(s, 0, e); finish_statement(i); return;
+  }
+  begin(d);
+  if word(IF) {
+    condition(i, d);
+    while word(ELSE) {
+      i = u32[T - 16]; begin(d); code(5);
+      if !word(IF) { finish(i, u32[T]); block(d + 1); break; }
+      condition(i, d); n += 1;
+    }
+    depth -= n; begin(d); while n { code(11); n -= 1; } finish(0, 0); return;
+  }
+  if word(WHILE) {
+    e = expression(); s = depth; code1(2, 64); code1(3, 64);
+    if u32[e] != N_NUM || u64[e + 16] != 1 { emit(e, 127); code(69); code1(13, 1); }
+    finish(i, u32[T]); depth = 0; block(d + 1); depth = s;
+    begin(d); code1(12, 0); code(11); code(11); finish(0, 0); return;
+  }
+  if word(BREAK) { code1(12, depth + 1); finish_statement(i); return; }
+  if word(CONTINUE) { code1(12, depth); finish_statement(i); return; }
+  if word(RETURN) {
+    if !is(';') { emit(expression(), result); put(BODY, ' '); }
+    if d > 1 || u32[T + 24] != '}' + 0x20202000 { code(15); }
+    finish_statement(i); return;
+  }
+  s = name(); n = width(s);
+  if n < 3 {
+    need('['); t = expression(); need(']'); need('='); e = expression();
+    address(t); emit(e, 127 - n / 2); memory(at(":67", n), n, t); finish_statement(i); return;
+  }
+  if is('(') {
+    T -= 16; e = unary(); s = u32[e + 8];
+    if u32[e] != N_CALL || !u32[s + 8] && u32[s + 4] { bad("bỏ quên kết quả, trước / a result is ignored, before"); }
+    emit(e, 0); finish_statement(i); return;
+  }
+  t = u32[T + 8]; T += 16;
+  if t == ADD_TO { n = 17; } else if t == SUB_FROM { n = 18; } else if t == OR_INTO { n = 2; }
+  else { n = 0; if t != '=' + 0x20202000 { T -= 16; bad("cần phép gán / need an assignment"); } }
+  assign(s, n, expression()); finish_statement(i);
+}
+
+// ---------------- khai báo / declarations ----------------
+// hàm: số đối số, kiểu trả (0 = không), mã lệnh máy + 1 (0 = hàm thường), kiểu từng đối số / function: parameter count, result (0 = none), opcode + 1 (0 = ordinary), parameter types
+var result;
+fn header(own) -> i32 {
+  let s = name(); let f = arena(64); let n = 0;
+  need('(');
+  while !take(')') {
+    let t = 127;
+    if u32[T + 12] == SYMS + I32 || u32[T + 12] == SYMS + I64 { t = type(); }
+    else { let p = name(); if take(':') { t = type(); } if own { if local(p) { bad("trùng tên / duplicate name"); } declare(p, t); } }
+    if n == 48 { bad("quá 48 đối số / more than 48 parameters"); }
+    u8[f + 12 + n] = t; n += 1;
+    if !is(')') { need(','); }
+  }
+  u32[f] = n; result = 0;
+  if u32[T + 8] == ARROW { T += 16; result = type(); }
+  u32[f + 4] = result; u32[s + 28] = f;
+  return s;
+}
+
+fn signature(b, s) {
+  let f = u32[s + 28]; let i = 0;
+  while i < u32[f] { udec(b, u8[f + 12 + i] as i64); put(b, ' '); i += 1; }
+  put(b, ':'); if u32[f + 4] { put(b, ' '); udec(b, u32[f + 4] as i64); }
+}
+
+fn ordinary(s) -> i32 { let f = u32[s + 28]; return f && !u32[f + 8]; }
+
+fn declaration() -> i32 {
+  let s = 0; let t = 127;
+  if word(CONST) {
+    s = name(); need('='); t = expression();
+    if u32[t] != N_NUM { bad("cần hằng số, trước / need a constant, before"); }
+    u32[s + 12] = 1; u64[s + 16] = u64[t + 16];
+  } else if word(VAR) {
+    while 1 {
+      s = name(); t = 127; if take(':') { t = type(); }
+      if !u32[s + 24] { puts(GLOS, "@0:6 "); udec(GLOS, t as i64); puts(GLOS, " 1 0 "); sym(GLOS, s); put(GLOS, '\n'); }
+      u32[s + 24] = t;
+      if !take(',') { break; }
+    }
+  } else if word(IMPORT) {
+    t = ordinary(u32[T + 12]); s = header(0);
+    if !t { puts(IMPS, "@0:3 "); sym(IMPS, s); puts(IMPS, " wasi_snapshot_preview1 "); sym(IMPS, s); put(IMPS, ' '); signature(IMPS, s); put(IMPS, '\n'); }
+  } else { return 0; }
+  need(';');
+  return 1;
+}
+
+// chú thích trước hàm / comments before a function
+fn comments(p, stop) {
+  while p < stop {
+    while p < stop && blank(u8[p]) { p += 1; }
+    let q = p; while q < stop && u8[q] != '\n' { q += 1; }
+    if p < stop && u8[p] == '/' && u8[p + 1] == '/' {
+      let e = q; while blank(u8[e - 1]) { e -= 1; }
+      put(OUT, '#'); puts(OUT, p + 2, e - p - 2); put(OUT, '\n');
+    }
+    p = q;
+  }
+}
+
+// tên các biến thứ i trở đi / names of locals from i on
+fn names(i) { let p = u32[LOCS + 4] + 4 * i; puts(OUT, "   # "); while p < u32[LOCS] { sym(OUT, u32[p]); p += 4; if p < u32[LOCS] { puts(OUT, ", "); } } }
+
+fn function() {
+  let p = src; if T > TOK { p = u32[T - 12]; }
+  put(OUT, '\n'); comments(p, u32[T]);
+  puts(OUT, "@0:1 "); if !word(EXPORT) { put(OUT, '-'); }
+  if !word(FN) { bad("cần fn / need fn"); }
+  fun += 1; depth = 0; reset(LOCS); reset(BODY);
+  let s = header(1); let n = size(LOCS) / 4;
+  sym(OUT, s); put(OUT, ' '); signature(OUT, s); if n { names(0); } put(OUT, '\n');
+  block(1);
+  p = u32[LOCS + 4] + 4 * n;
+  if p < u32[LOCS] {
+    puts(OUT, "@0:2"); while p < u32[LOCS] { put(OUT, ' '); udec(OUT, u32[u32[p] + 48] as i64); p += 4; }
+    names(n); put(OUT, '\n');
+  }
+  puts(OUT, u32[BODY + 4], size(BODY)); puts(OUT, "@11\n");
+}
+
+// bảng lệnh máy: tên, mã, kiểu viết bằng chữ số (trả rồi tới đối số; 1 = i32, 2 = i64, 3 = không)
+// the raw op table: name, code, types as digits (result, then operands; 1 = i32, 2 = i64, 3 = none)
+fn raw_ops() {
+  lex(OPS, N_OPS);
+  let t = TOK;
+  while t < T {
+    let f = arena(16); let v = number(t + 32) as i32; let d = 1; let n = 0;
+    while v / d >= 10 { d = d * 10; }
+    if v / d < 3 { u32[f + 4] = 128 - v / d; }
+    while d > 1 { d = d / 10; u8[f + 12 + n] = 128 - v / d % 10; n += 1; }
+    u32[f] = n; u32[f + 8] = number(t + 16) as i32 + 1; u32[u32[t + 12] + 28] = f;
+    t += 48;
+  }
+  T = TOK;
+}
+
+fn constant(p, n) -> i32 {
+  let s = intern(p, n);
+  if !u32[s + 12] { fail("thiếu const / missing const", p, n); }
+  return u32[s + 16];
+}
+
+fn write(b) { write_all(1, u32[b + 4], size(b)); }
+
+export fn _start() {
+  top = HEAP;
+  src = read_all(); let n = top - src; top = top + 15 & 0 - 8;          // ít nhất 8 byte 0 sau bài / at least 8 zero bytes after the source
+  let b = HEAD;
+  while b <= TAIL { buffer(b, n + 8192); b += 16; }
+  buffer(OUT, 24 * n + 65536); buffer(BODY, 24 * n + 65536); buffer(LOCS, 4 * n + 64);
+  HASH = arena(16384); TOK = arena(16 * n + 65536); T = TOK; SYMS = top; fun = 1;
+  let p = src; src = 0;
+  lex("let if else while break continue return fn export const var import as i32 i64 u8 u32 u64 "); T = TOK;
+  raw_ops();
+  src = p; lex(src, n); b = T; T = TOK;
+  while T < b { if word(FN) { if ordinary(u32[T + 12]) { bad("trùng tên / duplicate name"); } p = header(0); } else if !declaration() { T += 16; } }
+  T = b; line = 0;
+  n = constant("HEAP"); pool = constant("STRINGS");
+  T = TOK; while T < b { if !declaration() { function(); } }
+  if pool > n - 1024 { line = 0; err("vùng chuỗi tràn / the string area is full"); }
+  write(HEAD); write_all(1, "\n"); write(IMPS);
+  reset(BODY); puts(BODY, "@0:5"); arg((n + 65535 >> 16) as i64); puts(BODY, " 4096\n@0:7 2 0 memory\n"); write(BODY);
+  write(GLOS); write(OUT); write_all(1, "\n# Chuỗi / strings\n"); write(STRS); write(TAIL);
+}

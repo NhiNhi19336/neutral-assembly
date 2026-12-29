@@ -1,0 +1,265 @@
+// ================ đọc .wasm / the .wasm reader ================
+// Đọc trọn mô-đun và kiểm mọi thứ ngoài thân hàm; thân hàm kiểm ở kiem.mam. Sai chỗ nào thì dừng, không ghi gì ra.
+// Reads the whole module and checks everything outside function bodies; kiem.mam checks the bodies. Any fault stops the run with no output.
+
+const ANY = 0xFFFFFFFF;
+const PAGE = 65536;
+const TABLE_CAP = 65536;
+const I32 = 0x7F; const I64 = 0x7E; const F32 = 0x7D; const F64 = 0x7C; const V128 = 0x7B; const FUNCREF = 0x70; const EXTERNREF = 0x6F;
+
+var end;                                                         // hết phần đang đọc / end of the section being read
+var TYP, n_typ;                                                  // 16 byte: số tham số, chỗ tham số, số kết quả, chỗ kết quả / params, results
+var FUN, n_fun, n_imp, IMP;                                      // FUN: kiểu; IMP 12 byte: tên, độ dài, số thứ tự WASI / type index; import name, WASI index
+var TAB, n_tab;                                                  // 12 byte: kiểu, ít nhất, sức chứa / type, minimum, capacity
+var has_mem, mem_min, mem_max;                                   // mem_max = ANY: không khai / not declared
+var GLB, n_glb;                                                  // 24 byte: kiểu, đổi được, giá trị 128 bit / type, mutable, value
+var ELM, n_elm;                                                  // 24 byte: 0 chủ động 1 thụ động 2 khai báo, bảng, độ lệch, kiểu, số ô, chỗ ô / mode, table, offset, type, count, items
+var DAT, n_dat, data_count;                                      // 16 byte: thụ động, độ lệch, độ dài, chỗ byte / passive, offset, length, bytes
+var COD, n_cod;                                                  // 8 byte: đầu, cuối / start, end
+var EXP, n_exp, start, entry;                                    // start: phần 8; entry: hàm xuất _start () -> () / the start section; the exported _start
+var DECL, wide;                                                  // hàm được ref.func; mô-đun có v128 / functions ref.func may name; the module uses v128
+
+fn cut() { err("tệp .wasm bị cụt / truncated .wasm file"); }
+fn bad() { err("mô-đun không hợp lệ / invalid module"); }
+fn need(n) { if n > end - rd { cut(); } }
+fn byte() -> i32 { need(1); rd += 1; return u8[rd - 1]; }
+
+// LEB128 đúng chuẩn: không quá dài, không thừa bit / strict LEB128: no extra bytes, no stray bits
+fn leb(bits, sg) -> i64 {
+  let v: i64 = 0; let s = 0; let c = 0;
+  while 1 {
+    c = byte();
+    v |= ((c & 127) as i64) << (s as i64);
+    s += 7;
+    if c < 128 { break; }
+    if s >= bits { bad(); }
+  }
+  if s > 63 { if c != 0 && (!sg || c != 127) { bad(); } return v; }
+  if sg { let k: i64 = (64 - s) as i64; v = i64.shr_s(v << k, k); }
+  if s > bits {
+    if sg { if (v + ((1 as i64) << ((bits - 1) as i64))) >> (bits as i64) != 0 { bad(); } }
+    else { if v >> (bits as i64) != 0 { bad(); } }
+  }
+  return v;
+}
+fn num() -> i32 { return leb(32, 0) as i32; }
+
+fn val_type(t) -> i32 { if t - V128 >= 5 && t != FUNCREF && t != EXTERNREF { bad(); } if t == V128 { wide = 1; } return t; }
+fn ref_type(t) -> i32 { if t != FUNCREF && t != EXTERNREF { wrong("kiểu tham chiếu chưa hỗ trợ / unsupported reference type"); } return t; }
+
+// chỗ cho n mục; mỗi mục dài ít nhất một byte trong tệp / room for n entries, each at least one byte in the file
+fn list(n, size) -> i32 { need(n); return arena(n * size + 8); }
+
+// giới hạn của bảng, bộ nhớ: lo, hi / limits of a table or memory
+var lo, hi;
+fn limits(cap_all) {
+  let f = byte();
+  if f > 1 { err("bộ nhớ hay bảng dùng chung, 64 bit: chưa hỗ trợ / shared or 64-bit limits are not supported"); }
+  lo = num(); hi = ANY;
+  if lo > cap_all { bad(); }
+  if f { hi = num(); if hi < lo || hi > cap_all { bad(); } }
+}
+
+// tên UTF-8: np, nl / a UTF-8 name
+var np, nl;
+fn name() {
+  nl = num(); need(nl); np = rd;
+  while rd < np + nl { let c = decode(rd); rd += cl; if rd > np + nl { bad(); } }
+}
+
+// biểu thức hằng kiểu t, giá trị ở ô 32 và 40; trả mã lệnh / a constant expression of type t, value at 32 and 40; returns the opcode
+fn const_expr(t) -> i32 {
+  let op = byte(); let got = 0;
+  u64[32] = 0; u64[40] = 0;
+  if op == 0x41 { got = I32; u64[32] = leb(32, 1) & 0xFFFFFFFF; }
+  else if op == 0x42 { got = I64; u64[32] = leb(64, 1); }
+  else if op == 0x43 { got = F32; need(4); u64[32] = u32[rd] as i64; rd += 4; }
+  else if op == 0x44 { got = F64; need(8); u64[32] = u64[rd]; rd += 8; }
+  else if op == 0xD0 { got = ref_type(byte()); }
+  else if op == 0xD2 { got = FUNCREF; let f = num(); if f >= n_fun { bad(); } u8[DECL + f] = 1; u64[32] = (f + 1) as i64; }
+  else if op == 0xFD { if num() != 12 { bad(); } got = V128; need(16); u64[32] = u64[rd]; u64[40] = u64[rd + 8]; rd += 16; }
+  else { err("biểu thức hằng này chưa hỗ trợ (chỉ nhận hằng số, ref.null, ref.func) / unsupported constant expression"); }
+  if got != t || byte() != 11 { bad(); }
+  return op;
+}
+
+fn same_type(a, b) -> i32 {
+  return same(u32[a + 4], u32[a], u32[b + 4], u32[b]) && same(u32[a + 12], u32[a + 8], u32[b + 12], u32[b + 8]);
+}
+fn type_of(f) -> i32 { return TYP + 16 * u32[FUN + 4 * f]; }
+
+// tìm hàm WASI theo tên: trả chỗ trong bảng SIGS (0 = không có), wi = số thứ tự / find a WASI function by name; wi is its index
+var wi;
+fn wasi_entry(p, n) -> i32 {
+  let q = SIGS;
+  wi = 0;
+  while u8[q] { if same(q + 2, u8[q], p, n) { return q; } q += 2 + u8[q] + u8[q + 1]; wi += 1; }
+  return 0;
+}
+
+fn read_types() {
+  n_typ = num(); TYP = list(n_typ, 16);
+  let i = 0;
+  while i < n_typ {
+    if byte() != 0x60 { bad(); }
+    let q = TYP + 16 * i; let k = 0;
+    while k < 16 {
+      let n = num(); u32[q + k] = n; u32[q + k + 4] = rd; need(n);
+      while n { let v = val_type(byte()); n -= 1; }
+      k += 8;
+    }
+    i += 1;
+  }
+}
+fn read_imports() {
+  n_imp = num(); IMP = list(n_imp, 12); FUN = list(n_imp, 4);
+  let i = 0;
+  while i < n_imp {
+    name(); let m = np; let ml = nl;
+    name(); u32[IMP + 12 * i] = np; u32[IMP + 12 * i + 4] = nl;
+    let p = np; let l = nl;
+    if byte() { fail("chỉ nhập được hàm / only functions can be imported", p, l); }
+    let t = num(); if t >= n_typ { bad(); }
+    u32[FUN + 4 * i] = t;
+    let e = wasi_entry(p, l);
+    if !same(m, ml, "wasi_snapshot_preview1") || !e { fail("hàm nhập chưa hỗ trợ (chỉ WASI preview1) / unsupported import (WASI preview1 only)", p, l); }
+    // chữ ký trong bảng ở dạng [60, số tham số, tham số, số kết quả, kết quả] / the table keeps signatures in type-section form
+    u32[IMP + 12 * i + 8] = wi;
+    t = TYP + 16 * t; e += 2 + u8[e];
+    if !same(e + 2, u8[e + 1], u32[t + 4], u32[t]) || !same(e + 3 + u8[e + 1], u8[e + 2 + u8[e + 1]], u32[t + 12], u32[t + 8]) { fail("hàm nhập sai chữ ký WASI / import has the wrong WASI signature", p, l); }
+    i += 1;
+  }
+  n_fun = n_imp;
+}
+fn read_funcs() {
+  let n = num(); need(n);
+  let old = FUN; FUN = arena(4 * (n + n_imp) + 8); memory.copy(FUN, old, 4 * n_imp);
+  n_fun = n_imp + n;
+  let i = n_imp;
+  while i < n_fun { let t = num(); if t >= n_typ { bad(); } u32[FUN + 4 * i] = t; i += 1; }
+}
+fn read_tables() {
+  n_tab = num(); TAB = list(n_tab, 12);
+  let i = 0;
+  while i < n_tab {
+    let q = TAB + 12 * i;
+    u32[q] = ref_type(byte()); limits(ANY);
+    if hi > TABLE_CAP { hi = TABLE_CAP; }
+    if lo > hi { err("bảng vượt trần 65536 ô / a table exceeds the 65536-entry cap"); }
+    u32[q + 4] = lo; u32[q + 8] = hi; i += 1;
+  }
+}
+fn read_memory() {
+  let n = num(); if n > 1 { bad(); }
+  if n { limits(65536); has_mem = 1; mem_min = lo; mem_max = hi; }
+}
+fn read_globals() {
+  n_glb = num(); GLB = list(n_glb, 24);
+  let i = 0;
+  while i < n_glb {
+    let q = GLB + 24 * i;
+    u32[q] = val_type(byte()); u32[q + 4] = byte(); if u32[q + 4] > 1 { bad(); }
+    let op = const_expr(u32[q]);
+    u64[q + 8] = u64[32]; u64[q + 16] = u64[40]; i += 1;
+  }
+}
+fn read_exports() {
+  n_exp = num(); EXP = list(n_exp, 8);
+  let i = 0;
+  while i < n_exp {
+    name(); u32[EXP + 8 * i] = np; u32[EXP + 8 * i + 4] = nl;
+    let j = 0;
+    while j < i { if same(np, nl, u32[EXP + 8 * j], u32[EXP + 8 * j + 4]) { bad(); } j += 1; }
+    let k = byte(); let x = num();
+    if k == 0 {
+      if x >= n_fun { bad(); }
+      u8[DECL + x] = 1;
+      if same(np, nl, "_start") { let t = type_of(x); if !u32[t] && !u32[t + 8] { entry = x; } }
+    }
+    else if k == 1 { if x >= n_tab { bad(); } }
+    else if k == 2 { if x >= has_mem { bad(); } }
+    else if k != 3 || x >= n_glb { bad(); }
+    i += 1;
+  }
+}
+fn active_offset() -> i32 {
+  if const_expr(I32) != 0x41 { bad(); }
+  return u32[32];
+}
+fn read_elems() {
+  n_elm = num(); ELM = list(n_elm, 24);
+  let i = 0;
+  while i < n_elm {
+    let q = ELM + 24 * i; let f = num(); if f > 7 { bad(); }
+    let t = FUNCREF; let tab = 0;
+    if f & 1 { u32[q] = 1 + (f >> 1 & 1); }
+    else { if f & 2 { tab = num(); } if tab >= n_tab { bad(); } u32[q + 4] = tab; u32[q + 8] = active_offset(); }
+    if f & 3 { let k = byte(); if f & 4 { t = ref_type(k); } else if k { bad(); } }
+    u32[q + 12] = t;
+    let n = num(); need(n); let p = arena(4 * n); u32[q + 16] = n; u32[q + 20] = p;
+    let k = 0;
+    while k < n {
+      if f & 4 { let op = const_expr(t); u32[p + 4 * k] = u32[32]; }
+      else { let x = num(); if x >= n_fun { bad(); } u8[DECL + x] = 1; u32[p + 4 * k] = x + 1; }
+      k += 1;
+    }
+    if !(f & 1) {
+      let e = TAB + 12 * tab;
+      if u32[e] != t { bad(); }
+      if (u32[q + 8] as i64) + (n as i64) > (u32[e + 4] as i64) { err("đoạn phần tử vượt bảng ban đầu / an element segment exceeds the initial table"); }
+    }
+    i += 1;
+  }
+}
+fn read_codes() {
+  n_cod = num(); COD = list(n_cod, 8);
+  let i = 0;
+  while i < n_cod { let n = num(); need(n); u32[COD + 8 * i] = rd; rd += n; u32[COD + 8 * i + 4] = rd; i += 1; }
+}
+fn read_datas() {
+  n_dat = num(); DAT = list(n_dat, 16);
+  let i = 0;
+  while i < n_dat {
+    let q = DAT + 16 * i; let f = num(); if f > 2 { bad(); }
+    if f == 2 { if num() { bad(); } }
+    if f == 1 { u32[q] = 1; } else { if !has_mem { bad(); } u32[q + 4] = active_offset(); }
+    let n = num(); need(n); u32[q + 8] = n; u32[q + 12] = rd; rd += n;
+    if f != 1 { if (u32[q + 4] as i64) + (n as i64) > (mem_min as i64) << 16 { err("đoạn dữ liệu vượt bộ nhớ ban đầu / a data segment exceeds the initial memory"); } }
+    i += 1;
+  }
+}
+
+fn read_module(p) {
+  let last = top; let seen = 0;
+  rd = p; end = last; start = ANY; entry = ANY; data_count = ANY; mem_max = ANY;
+  if last - p < 8 { err("không phải tệp .wasm / not a .wasm file"); }
+  if u64[p] != 0x16D736100 { err("không phải tệp .wasm bản 1 / not a version 1 .wasm file"); }
+  rd += 8;
+  FUN = arena(8); DECL = arena(8);
+  while rd < last {
+    end = last;
+    let id = byte(); let n = num(); need(n);
+    end = rd + n;
+    if id {
+      // thứ tự phần: 1..9, 12, 10, 11 / section order
+      let k = id * 2; if id == 12 { k = 19; }
+      if id > 12 || k <= seen { bad(); }
+      seen = k;
+      if id == 1 { read_types(); }
+      else if id == 2 { read_imports(); }
+      else if id == 3 { read_funcs(); DECL = arena(n_fun + 8); }
+      else if id == 4 { read_tables(); }
+      else if id == 5 { read_memory(); }
+      else if id == 6 { read_globals(); }
+      else if id == 7 { read_exports(); }
+      else if id == 8 { start = num(); if start >= n_fun { bad(); } let t = type_of(start); if u32[t] || u32[t + 8] { bad(); } }
+      else if id == 9 { read_elems(); }
+      else if id == 10 { read_codes(); }
+      else if id == 11 { read_datas(); }
+      else { data_count = num(); }
+      if rd != end { bad(); }
+    }
+    else { name(); rd = end; }
+  }
+  if n_cod != n_fun - n_imp || data_count != ANY && data_count != n_dat { bad(); }
+}

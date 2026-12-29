@@ -1,0 +1,250 @@
+// ================ trình hợp ngữ, phần chung / the assembler, shared part ================
+// Đọc chữ hợp ngữ vừa sinh (hay từ đầu vào), ghi byte từng phần, giữ các chỗ cần địa chỉ lại, nới lệnh nhảy, rồi điền.
+// Reads the assembly text, writes section bytes, remembers places that need addresses, widens jumps, then fills them in.
+const CODE = 144; const DATA = 160;                              // vùng byte .text và .data / the byte buffers
+var bss: i64, sec;                                                // cỡ .bss; phần đang ghi: 0 .text 1 .data 2 .bss / size of .bss; current section
+var q, qe, line_no;                                              // con trỏ đọc, hết dòng / read pointer, end of line
+var SYM, n_sym, HSH, hmask;                                      // 24 byte: tên, độ dài, phần (ANY = chưa có), giá trị, số lệnh nhảy đứng trước / symbols
+var JMP, n_jmp;                                                  // 16 byte: chỗ, nhãn, mã điều kiện, số byte nới thêm / jumps
+var FIX, n_fix;                                                  // 24 byte: phần, chỗ, nhãn, số cộng, loại, số lệnh nhảy đứng trước / places to fill
+var base_text, base_data, base_bss;                              // địa chỉ khi chạy / run-time addresses
+
+fn wrong_line(p, n) {                                            // lỗi kèm nguyên dòng / an error with the line itself
+  let s = q;
+  while u8[s - 1] != '\n' { s -= 1; }
+  line = line_no; fail(p, n, s, qe - s);
+}
+fn unknown() { wrong_line("hợp ngữ ngoài tập được hỗ trợ / unsupported assembly"); }
+
+// ---- bảng từ: khoá 64 bit = 31 * khoá + kí tự / the word table ----
+const WSLOT = 2048;
+var WORDS, key: i64;
+fn word_key(p, n) { let k: i64 = 7; let e = p + n; while p < e { k = k * 31 + (u8[p] as i64); p += 1; } key = k; }
+fn word_slot(space) -> i32 {
+  let k: i64 = key * 31 + (space as i64);
+  let i = (k * 0x9E3779B97F4A7C15 >> 53) as i32;
+  while 1 {
+    let s = WORDS + 16 * i;
+    if u64[s] == k || u64[s] == 0 { u64[s] = k; return s; }
+    i = i + 1 & WSLOT - 1;
+  }
+  return 0;
+}
+// danh sách: [không gian tên, độ dài, 4 byte nghĩa, chữ]… 0 / the list: name space, length, 4 bytes of meaning, text
+fn words_open(p) {
+  WORDS = arena(16 * WSLOT);
+  while u8[p] {
+    word_key(p + 6, u8[p + 1]);
+    let s = word_slot(u8[p]);
+    if u32[s + 8] { err("lỗi trong: trùng từ / internal: duplicate word"); }
+    u32[s + 8] = 1; u32[s + 12] = u32[p + 2]; p += 6 + u8[p + 1];
+  }
+}
+// nghĩa của từ, ANY nếu không có / the meaning of a word, ANY if none
+fn meaning(space, p, n) -> i32 {
+  word_key(p, n);
+  let s = word_slot(space);
+  if u32[s + 8] { return u32[s + 12]; }
+  u64[s] = 0;
+  return ANY;
+}
+
+// ---- nhãn / symbols ----
+fn symbol(p, n) -> i32 {
+  let k = 2166136261; let i = 0;
+  while i < n { k = (k ^ u8[p + i]) * 16777619; i += 1; }
+  i = k ^ k >> 15;
+  while 1 {
+    i = i & hmask;
+    let s = u32[HSH + 4 * i];
+    if !s {
+      if n_sym > hmask >> 1 { wrong_line("có nhãn không được đặt / undefined label"); }
+      u32[HSH + 4 * i] = n_sym + 1;
+      s = SYM + 24 * n_sym; u32[s] = p; u32[s + 4] = n; u32[s + 8] = ANY; n_sym += 1;
+      return s;
+    }
+    s = SYM + 24 * (s - 1);
+    if same(u32[s], u32[s + 4], p, n) { return s; }
+    i += 1;
+  }
+  return 0;
+}
+fn here() -> i32 { if !sec { return size(CODE); } if sec == 1 { return size(DATA); } return bss as i32; }
+// nhãn số N: đặt lại được; "Nb" là chỗ đặt gần nhất phía trước, "Nf" là chỗ đặt kế tiếp / numeric labels: Nb looks back, Nf forward
+var LOC;                                                         // 8 byte mỗi số: nhãn đang trước, nhãn đang chờ / per number: last defined, awaited
+fn unnamed() -> i32 {
+  let s = SYM + 24 * n_sym;
+  if n_sym > hmask >> 1 { wrong_line("có nhãn không được đặt / undefined label"); }
+  u32[s] = q; u32[s + 4] = 1; u32[s + 8] = ANY; n_sym += 1;
+  return s;
+}
+fn numeric_label() -> i32 {                                      // đọc "Nb" hay "Nf" / reads one
+  let n = number() as i32; let c = u8[q]; q += 1;
+  if n > 999 || c != 'b' && c != 'f' { unknown(); }
+  let p = LOC + 8 * n;
+  if c == 'f' { if !u32[p + 4] { u32[p + 4] = unnamed(); } return u32[p + 4]; }
+  if !u32[p] { unknown(); }
+  return u32[p];
+}
+fn define(p, n) {
+  let s = 0; let c = u8[p] - '0';
+  if c < 10 {
+    q = p; c = number() as i32;
+    if c > 999 || q != p + n { unknown(); }
+    let k = LOC + 8 * c;
+    s = u32[k + 4]; if !s { s = unnamed(); }
+    u32[k] = s; u32[k + 4] = 0;
+  }
+  else { s = symbol(p, n); }
+  if u32[s + 8] != ANY { wrong_line("nhãn đặt hai lần / label defined twice"); }
+  u32[s + 8] = sec; u32[s + 12] = here(); u32[s + 16] = n_jmp;
+}
+// chỗ vừa ghi ở at (tính từ đầu phần) cần địa chỉ của nhãn s cộng add / the place at needs the address of s plus add
+fn fix(kind, at, s, add) {
+  let f = FIX + 24 * n_fix;
+  u32[f] = sec; u32[f + 4] = at; u32[f + 8] = s; u32[f + 12] = add; u32[f + 16] = kind; u32[f + 20] = n_jmp; n_fix += 1;
+}
+
+// ---- đọc chữ / reading the text ----
+fn letter(c) -> i32 { return (c | 32) - 'a' < 26 || c - '0' < 10 || c == '_' || c == '.'; }
+fn skip_space() { while u8[q] == ' ' { q += 1; } }
+var wp, wn;                                                      // từ vừa đọc / the word just read
+fn word() { wp = q; while letter(u8[q]) { q += 1; } wn = q - wp; if !wn { unknown(); } }
+fn eat(c) -> i32 { skip_space(); if u8[q] == c { q += 1; skip_space(); return 1; } return 0; }
+fn must(c) { if !eat(c) { unknown(); } }
+fn number() -> i64 {
+  let v: i64 = 0; let minus = eat('-'); let c = u8[q];
+  if c - '0' > 9 { unknown(); }
+  if c == '0' && u8[q + 1] == 'x' {
+    q += 2;
+    while 1 {
+      c = u8[q]; if c - '0' < 10 { c -= '0'; } else { c = (c | 32) - 'a'; if c > 5 { break; } c += 10; }
+      v = v << 4 | c as i64; q += 1;
+    }
+  }
+  else if c == '0' { while u8[q] - '0' < 8 { v = v << 3 | (u8[q] - '0') as i64; q += 1; } if u8[q] - '0' < 10 { unknown(); } }   // hệ tám / octal
+  else { while u8[q] - '0' < 10 { v = v * 10 + ((u8[q] - '0') as i64); q += 1; } }
+  if minus { v = 0 - v; }
+  return v;
+}
+
+// ---- chỉ thị / directives ----
+fn align(k) {
+  let a = 1 << k; if !k { a = 1; }
+  if sec == 2 { bss = bss + ((a - 1) as i64) & 0 - (a as i64); return; }
+  if !sec { if size(CODE) & a - 1 { unknown(); } return; }
+  while size(DATA) & a - 1 { put(DATA, 0); }
+}
+fn directive() {
+  word();
+  let d = meaning(2, wp, wn);
+  skip_space();
+  if d == ANY { unknown(); }
+  if d == 0 { q = qe; return; }                                  // .globl, .intel_syntax …: không sinh byte / no bytes
+  if d - 1 < 3 { sec = d - 1; return; }
+  if d == 4 { align(number() as i32); return; }
+  if d == 5 {
+    let v = number(); let n = v as i32;
+    if sec == 2 { if bss >> 32 != 0 || v >> 33 != 0 { unknown(); } bss += v; return; }
+    if sec != 1 { unknown(); }
+    while n { put(DATA, 0); n -= 1; }
+    return;
+  }
+  if sec != 1 { unknown(); }
+  if d == 6 {                                                    // .ascii
+    must('"');
+    while u8[q] != '"' {
+      let c = u8[q]; q += 1;
+      if c == '\\' { c = u8[q]; q += 1; if c == 'n' { c = '\n'; } else if c != '"' && c != '\\' { unknown(); } }
+      put(DATA, c);
+    }
+    q += 1; return;
+  }
+  while 1 {                                                      // .byte .short .long .quad: d = 11 12 14 18
+    let n = d - 10;
+    if u8[q] - '0' < 10 || u8[q] == '-' { let v = number(); while n { put(DATA, v as i32 & 255); v = v >> 8; n -= 1; } }
+    else {
+      word(); if n != 8 { unknown(); }
+      fix(F_ABS64, size(DATA), symbol(wp, wn), 0); put64(DATA, 0);
+    }
+    if !eat(',') { return; }
+  }
+}
+
+// ---- cả tệp / the whole text ----
+fn assemble(p, e) {
+  let n = 0; let labels = 0; let lines = 0;
+  n = p;
+  while n < e { if u8[n] == '\n' { lines += 1; if u8[n - 1] == ':' { labels += 1; } } n += 1; }
+  if e == p || u8[e - 1] != '\n' { err("hợp ngữ rỗng hay thiếu dòng mới cuối / empty text or no final newline"); }
+  hmask = 1024;
+  while hmask < 4 * labels { hmask = hmask << 1; }
+  SYM = arena(24 * (hmask / 2 + 4)); HSH = arena(4 * hmask); hmask -= 1;
+  LOC = arena(8000); JMP = arena(16 * lines); FIX = arena(24 * lines);
+  words_open(WORDLIST);
+  buffer(CODE, e - p); buffer(DATA, e - p + 65536);
+  q = p;
+  while q < e {
+    line_no += 1; qe = q;
+    while u8[qe] != '\n' { qe += 1; }
+    skip_space();
+    let c = u8[q];
+    if c == '#' || c == '/' && u8[q + 1] == '/' { q = qe; }
+    if q < qe {
+      if u8[qe - 1] == ':' { define(q, qe - q - 1); q = qe; }
+      else if c == '.' { directive(); }
+      else { if sec { unknown(); } word(); instruction(); }
+      skip_space();
+      if q != qe { unknown(); }
+    }
+    q = qe + 1;
+  }
+}
+
+// ---- nới lệnh nhảy tới khi mọi khoảng cách vừa: chỉ nới, không co, nên dừng ở nghiệm nhỏ nhất, như LLVM ----
+// ---- widen jumps until every distance fits: only ever widening, so it ends at the least solution, as LLVM does ----
+// Chip cho biết: JUMP cỡ dạng ngắn; jump_grow(loại, khoảng cách) số byte phải nới; write_jump ghi ra / the chip supplies these three
+var GRW;                                                         // tổng số byte nới trước lệnh nhảy thứ i / bytes added before jump i
+fn text_at(v, j) -> i32 { return v + u32[GRW + 4 * j]; }
+fn jump_distance(i) -> i32 {
+  let j = JMP + 16 * i; let s = u32[j + 4];
+  if u32[s + 8] { line = 0; fail("nhảy tới nhãn không có / jump to a missing label", u32[s], u32[s + 4]); }
+  return text_at(u32[s + 12], u32[s + 16]) - text_at(u32[j], i);
+}
+fn relax() {
+  let again = 1;
+  GRW = arena(4 * n_jmp + 4);
+  while again {
+    let i = 0; let g = 0;
+    again = 0;
+    while i < n_jmp { u32[GRW + 4 * i] = g; g += u32[JMP + 16 * i + 12]; i += 1; }
+    u32[GRW + 4 * i] = g;
+    i = 0;
+    while i < n_jmp {
+      let j = JMP + 16 * i;
+      if !u32[j + 12] { let n = jump_grow(u32[j + 8], jump_distance(i)); if n { u32[j + 12] = n; again = 1; } }
+      i += 1;
+    }
+  }
+}
+fn add_jump(kind, s) { let j = JMP + 16 * n_jmp; u32[j] = size(CODE); u32[j + 4] = s; u32[j + 8] = kind; n_jmp += 1; }
+// chép .text ra chỗ out, chèn dạng dài của các lệnh nhảy / copy .text to out with long jumps expanded
+fn place_text(out) {
+  let i = 0; let from = 0; let src = u32[CODE + 4];
+  while i <= n_jmp {
+    let j = JMP + 16 * i; let to = size(CODE);
+    if i < n_jmp { to = u32[j]; }
+    memory.copy(out + text_at(from, i), src + from, to - from);
+    if i < n_jmp { write_jump(out + text_at(to, i), u32[j + 8], jump_distance(i), u32[j + 12]); from = to + JUMP; }
+    i += 1;
+  }
+}
+fn address(s) -> i32 {
+  let k = u32[s + 8]; let v = u32[s + 12];
+  if k == 0 { return base_text + text_at(v, u32[s + 16]); }
+  if k == 1 { return base_data + v; }
+  if k == 2 { return base_bss + v; }
+  if k == 3 { return v; }                                        // hàm nhập của Windows / a Windows import
+  fail("nhãn chưa được đặt / undefined label", u32[s], u32[s + 4]);
+  return 0;
+}

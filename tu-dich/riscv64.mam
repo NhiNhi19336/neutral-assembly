@@ -1,0 +1,184 @@
+// ================ RISC-V 64 bit: từng lệnh / RISC-V 64: instruction by instruction ================
+// Theo đúng src/riscv64.js: cách đặt giá trị, thanh ghi, thứ tự nhãn. Lệnh không có số riêng nằm ở khuôn dò (mau-riscv64.js).
+// Follows src/riscv64.js exactly: value layout, registers, label order. Opcodes without operands of their own come from probed templates.
+fn option(c) -> i32 { return 0; }
+fn program() { ATTR = ATTRS; n_attr = N_ATTRS; write_elf(243, 4, 0x10000, 4096, 65536, 0x190); }
+fn konst_reset() { }
+fn konst(i) { err("lỗi trong: RISC-V không có hằng 16 byte / internal: no vector constants on RISC-V"); }
+fn a_v128(p, k) { no_simd(); }
+fn a_shuffle(p, k) { no_simd(); }
+fn no_simd() { err("SIMD (v128) chưa dịch ra RISC-V / SIMD is not translated to RISC-V"); }
+
+fn load_imm(plus, v: i64) { dec(v + plus as i64); }              // mã 5 trong khuôn: tham số + hằng / escape 5: parameter plus a constant
+fn number_text(v: i64) { if v >> 63 != 0 { put(TXT, '-'); v = 0 - v; } dec(v); }
+fn li(p, n, v: i64) { ins("li "); puts(TXT, p, n); puts(TXT, ", "); number_text(v); put(TXT, '\n'); }
+fn add_offset() {                                                // độ lệch của lệnh bộ nhớ / the memory offset
+  let v = u64[PR];
+  if v == 0 { return; }
+  if v < 2048 { w("    addi t1, t1, $0\n"); } else { w("    li t2, $0\n    add t1, t1, t2\n"); }
+}
+// câu nạp ghi ô ở sp + off; ô xa hơn 2 047 byte tính địa chỉ qua t6. pair: xoá luôn 4 byte cao / a slot access; far slots go through t6
+fn access(p, n, off, pair) {
+  let far = off + 4 * pair > 2047;
+  if far { ins("li t6, "); dec(off as i64); puts(TXT, "\n    add t6, sp, t6\n"); off = 0; }   // không dùng w1: nó đè tham số của khuôn / w1 would overwrite the template's parameters
+  ins(p, n); place(off, far);
+  if pair { ins("sw zero, "); place(off + 4, far); }
+}
+fn place(off, far) { dec(off as i64); if far { puts(TXT, "(t6)\n"); } else { puts(TXT, "(sp)\n"); } }
+fn slot_line(p, k) -> i32 {
+  let n = 0;
+  while u8[p + n] != '\n' { n += 1; }
+  access(p, n, slot(at - (k & 63)), k > 63);
+  return p + n + 1;
+}
+// câu nạp ghi ở b + off / the same through another base register
+fn through(p, n, b, bn_, off, t, tn) {
+  if off > 2047 { li(t, tn, off as i64); ins("add "); puts(TXT, t, tn); puts(TXT, ", "); puts(TXT, b, bn_); puts(TXT, ", "); puts(TXT, t, tn); put(TXT, '\n'); off = 0; b = t; bn_ = tn; }
+  ins(p, n); dec(off as i64); put(TXT, '('); puts(TXT, b, bn_); puts(TXT, ")\n");
+}
+
+// ---- lệnh có số riêng / opcodes with operands of their own ----
+fn load_t0(k) { access("ld t0, ", slot(k), 0); }
+fn store_t0(k) { access("sd t0, ", slot(k), 0); }
+fn a_move(a, b) { load_t0(a); store_t0(b); }
+fn a_unreachable() { puts(TXT, "    tail __trap_unreachable\n"); }
+fn a_label(l) { w1(".L$0:\n", l); }
+fn a_jump(l) { w1("    j .L$0\n", l); }
+fn a_if(k, l) {
+  let then = new();
+  access("lw t0, ", slot(k), 0); w1("    bnez t0, .L$0\n", then); a_jump(l); a_label(then);
+}
+fn a_br_if(f, k) { let l = new(); access("lw t0, ", slot(k), 0); w1("    beqz t0, .L$0\n", l); branch(f, k); a_label(l); }
+fn a_switch(k) { access("lwu t5, ", slot(k), 0); }
+fn a_case(i, f, k) { let l = new(); w2("    li t4, $0\n    bne t5, t4, .L$1\n", i, l); branch(f, k); a_label(l); }
+fn arguments(k) {                                                // a0 = địa chỉ ô k / the address of slot k
+  let v = slot(k);
+  if v < 2048 { w1("    addi a0, sp, $0\n", v); } else { w1("    li a0, $0\n    add a0, sp, a0\n", v); }
+}
+fn a_call(f, base) { arguments(base); w1("    call f$0\n", f); }
+// nhảy qua bẫy khi điều kiện đúng / skip the trap when the condition holds
+fn unless(p, n, q_, m) { let l = new(); ins(p, n); w1(", .L$0\n    tail __trap_", l); puts(TXT, q_, m); put(TXT, '\n'); a_label(l); }
+fn a_call_indirect(i, j, k) {
+  access("lwu t0, ", slot(k), 0);
+  w1("    la t3, __tsz$0\n    ld t4, 0(t3)\n", j); unless("bltu t0, t4", "table");
+  w1("    la t3, __tab$0\n    slli t4, t0, 3\n    add t3, t3, t4\n    ld t0, 0(t3)\n", j); unless("bnez t0", "null");
+  w1("    addi t0, t0, -1\n    li t4, $0\n", n_fun); unless("bltu t0, t4", "sig");
+  w1("    la t3, __fsig\n    slli t4, t0, 2\n    add t3, t3, t4\n    lw t3, 0(t3)\n    li t4, $0\n", canon(i)); unless("beq t3, t4", "sig");
+  puts(TXT, "    la t3, __ftab\n    slli t0, t0, 4\n    add t3, t3, t0\n    ld t5, 0(t3)\n");
+  arguments(k - u32[TYP + 16 * i]); puts(TXT, "    jalr t5\n");
+}
+fn a_select(k) {
+  let l = new();
+  access("lw t0, ", slot(k - 1), 0); w1("    bnez t0, .L$0\n", l);
+  access("ld t1, ", slot(k - 2), 0); access("sd t1, ", slot(k - 3), 0); a_label(l);
+}
+fn a_get(i, k) { a_move(i - n_loc, k); }
+fn a_set(i, k) { a_move(k, i - n_loc); }
+fn a_global_get(i, k) { through("ld t0, ", "s9", 8 * i, "t1"); store_t0(k); }
+fn a_global_set(i, k) {                                          // bản JS tính địa chỉ trước, nạp ô sau / the address comes before the slot load
+  if 8 * i > 2047 { li("t1", (8 * i) as i64); puts(TXT, "    add t1, s9, t1\n"); load_t0(k); puts(TXT, "    sd t0, 0(t1)\n"); }
+  else { load_t0(k); w1("    sd t0, $0(s9)\n", 8 * i); }
+}
+fn a_const(ty, v: i64, k) {
+  if ty == I32 || ty == F32 { li("t0", i64.extend_i32_s(v as i32)); access("sw t0, ", slot(k), 1); }
+  else { li("t0", v); store_t0(k); }
+}
+fn a_null(k) { access("sd zero, ", slot(k), 0); }
+fn a_func(f, k) { li("t0", (f + 1) as i64); store_t0(k); }
+
+fn frame_size() -> i32 { return S * (n_loc + maxh + 2) + 15 & 0 - 16; }
+fn a_return(n, p) {                                              // ghi kết quả đè lên ô tham số của bên gọi / results over the caller's argument slots
+  let i = 0; let frame = frame_size();
+  access("ld t1, ", slot(maxh), 0);
+  while i < n {
+    room(256); load_t0(i);
+    if 8 * i < 2048 { w1("    sd t0, $0(t1)\n", 8 * i); } else { w1("    li t2, $0\n    add t2, t1, t2\n    sd t0, 0(t2)\n", 8 * i); }
+    i += 1;
+  }
+  access("ld ra, ", slot(maxh + 1), 0);
+  if frame < 2048 { w1("    addi sp, sp, $0\n", frame); } else { w1("    li t0, $0\n    add sp, sp, t0\n", frame); }
+  puts(TXT, "    ret\n");
+}
+fn a_prologue(y) {
+  let n = u32[y]; let i = 0; let frame = frame_size();
+  w1("f$0:\n", fun);
+  if frame <= 2048 { w1("    addi sp, sp, -$0\n", frame); } else { w1("    li t0, $0\n    sub sp, sp, t0\n", frame); }
+  w1("    bgeu sp, s8, .Lok$0\n    tail __trap_stack\n.Lok$0:\n", fun);
+  access("sd ra, ", slot(maxh + 1), 0); access("sd a0, ", slot(maxh), 0);
+  while i < n { through("ld t0, ", "a0", 8 * i, "t0"); store_t0(i - n_loc); i += 1; }
+  while i < n_loc { a_null(i - n_loc); i += 1; }
+}
+
+// ================ RISC-V: phần chạy / the runtime ================
+fn elem_init(j) {
+  let e = ELM + 24 * j;
+  if u32[e] { return; }
+  w2("    li a0, $0\n    li a1, 0\n    li a2, $1\n", u32[e + 8], u32[e + 16]);
+  w2("    la a3, __elem$0\n    la a4, __elen$0\n    ld a4, 0(a4)\n    la a5, __tab$1\n    la a6, __tsz$1\n    ld a6, 0(a6)\n    call __tinit\n    la t0, __elen$0\n    sd zero, 0(t0)\n", j, u32[e + 4]);
+}
+fn data_init(j) {
+  let d = DAT + 16 * j;
+  if u32[d] { return; }
+  w2("    li a0, $0\n    li a1, 0\n    li a2, $1\n", u32[d + 4], u32[d + 8]);
+  w1("    la a3, __data$0\n    la a4, __dlen$0\n    ld a4, 0(a4)\n    call __minit\n    la t0, __dlen$0\n    sd zero, 0(t0)\n", j);
+}
+fn run(f) { w1("    la a0, __args\n    call f$0\n", f); }
+fn lines_so_far() -> i32 { let p = u32[TXT + 4]; let e = u32[TXT]; let n = 0; while p < e { n += u8[p] == '\n'; p += 1; } return n; }
+fn runtime() {
+  let i = 0;
+  room(65536);
+  if wasi { t(T_VAO_WASI); } else { t(T_VAO); }
+  li("s10", page_bytes(mem_min)); t(T_SAU);
+  if n_imp { puts(TXT, "    call __winit\n"); }
+  while i < n_elm { room(4096); elem_init(i); i += 1; }
+  i = 0;
+  while i < n_dat { room(4096); data_init(i); i += 1; }
+  room(65536);
+  if start != ANY { run(start); }
+  if wasi { run(entry); puts(TXT, "    li a0, 0\n    li a7, 94\n    ecall\n"); }
+  set(0, n_fun as i64); t(T_VONG);
+  set(1, lines_so_far() as i64); t(T_KHOI);
+  i = 0;
+  while i < n_imp { room(65536); set(0, i as i64); tpl(NHAP, u32[IMP + 12 * i + 8]); i += 1; }
+  room(65536);
+  if n_imp { t(T_CHUNG); }
+  t(T_BAY);
+}
+fn data_part() {
+  let i = 0;
+  while i < n_fun { let y = type_of(i); room(1024); w3("    .quad f$0\n    .word $1, $2\n", i, u32[y], u32[y + 8]); i += 1; }
+  puts(TXT, "__fsig:\n");
+  i = 0;
+  while i < n_fun { room(1024); w1("    .word $0\n", canon(u32[FUN + 4 * i])); i += 1; }
+  room(65536);
+  puts(TXT, "    .word 0\n"); t(T_TLEN);
+  globals_part(); if n_glb { puts(TXT, "    .quad 0\n"); }
+  sizes_part();
+  room(65536);
+  if n_imp { t(T_DL_WASI); }
+  bytes_part();
+}
+fn bss_part() {
+  let i = 0;
+  room(65536);
+  set(0, args_size()); t(T_BSS);
+  while i < n_tab {
+    let n = u32[TAB + 12 * i + 8]; if !n { n = 1; }
+    room(1024); w2("__tab$0:\n    .zero $1\n", i, 8 * n); i += 1;
+  }
+  room(65536);
+  if n_imp { t(T_BSS_WASI); }
+  set(0, page_bytes(cap)); if !cap { set(0, 16); }
+  w("    .p2align 16\n__mem:\n    .zero $0\n");
+}
+
+// mô-đun đã đọc -> trọn tệp hợp ngữ / the module read -> the whole assembly file
+fn translate() {
+  open_text();
+  if wide { no_simd(); }
+  set(7, cap as i64);
+  t(T_DAU);
+  functions();
+  if wide { no_simd(); }
+  runtime(); data_part(); bss_part();
+}

@@ -1,0 +1,97 @@
+// ================ RISC-V: câu gồm nhiều lệnh, và nhãn trong mã / multi-instruction pseudos, and labels in instruction words ================
+// auipc + addi/jalr của la, call, tail / the auipc pair of la, call and tail
+const F_PAIR = 100;
+const ADDI = 0x13; const ADDIW = 0x1B; const SLLI = 0x1013; const SRLI = 0x5013; const XORI = 0x4013;
+const BEST = 288; const TRY1 = 320; const TRY2 = 352;           // ba dãy lệnh, mỗi dãy tối đa 8 / three sequences of up to 8 instructions
+var rd_;                                                         // thanh ghi đích của li / the register li loads
+
+fn register() -> i32 {
+  let m = 0;
+  skip_space(); word(); m = meaning(1, wp, wn);
+  if m == ANY || (m & 255) != 'x' { unknown(); }
+  return m >> 8;
+}
+fn label() -> i32 { skip_space(); word(); return symbol(wp, wn); }
+fn pair(first, second, s) { fix(F_PAIR, size(CODE), s, 0); put32(CODE, first); put32(CODE, second); }
+fn pseudo() -> i32 {
+  if same(wp, wn, "li") { rd_ = register(); must(','); load_number(number()); return 1; }
+  if same(wp, wn, "la") { let r = register() << 7; must(','); pair(0x17 | r, 0x13 | r | r << 8, label()); return 1; }
+  if same(wp, wn, "call") { pair(0x97, 0x80E7, label()); return 1; }
+  if same(wp, wn, "tail") { pair(0x317, 0x30067, label()); return 1; }
+  return 0;
+}
+
+// ---- li: cùng cách chọn dãy lệnh với LLVM 18 (RISCVMatInt), phần cho RV64G / the same choice of sequence as LLVM 18, RV64G part ----
+fn fits(v: i64, n: i64) -> i32 { let k = 64 - n; return i64.shr_s(v << k, k) == v; }
+fn op(b, n, base, imm: i64) -> i32 {                             // thêm một lệnh rd <- rd, imm / append one instruction
+  let rs = 0; if n { rs = rd_; }
+  u32[b + 4 * n] = base | rd_ << 7 | rs << 15 | (imm as i32) << 20;
+  return n + 1;
+}
+fn sequence(v: i64, b) -> i32 {
+  let n = 0; let lo = i64.shr_s(v << 52, 52); let s: i64 = 0;
+  if fits(v, 32) {
+    let hi = (v + 0x800 >> 12) as i32 & 0xFFFFF;
+    if hi { u32[b] = hi << 12 | rd_ << 7 | 0x37; n = 1; }
+    if lo != 0 || !hi { if hi { n = op(b, n, ADDIW, lo); } else { n = op(b, n, ADDI, lo); } }
+    return n;
+  }
+  v = v - lo;
+  if !fits(v, 32) {
+    s = i64.ctz(v); v = i64.shr_s(v, s);
+    if s > 12 && !fits(v, 12) && fits(v << 12, 32) { s = s - 12; v = v << 12; }
+  }
+  n = sequence(v, b);
+  if s != 0 { n = op(b, n, SLLI, s); }
+  if lo != 0 { n = op(b, n, ADDI, lo); }
+  return n;
+}
+// v > 0: dịch hết số 0 ở đầu ra rồi srli trả lại, giữ nếu ngắn hơn n / shift out leading zeros, restore with srli, keep when shorter
+fn without_zeros(v: i64, n, out) -> i32 {
+  let z = i64.clz(v); let i = 0;
+  while i < 2 {
+    let u = v << z; if !i { u = u | (1 as i64 << z) - 1; }
+    let m = sequence(u, TRY2);
+    if m + 1 < n || !n && m < 8 { n = op(TRY2, m, SRLI, z); memory.copy(out, TRY2, 32); }
+    i += 1;
+  }
+  return n;
+}
+fn load_number(v: i64) {
+  let n = sequence(v, BEST); let i = 0; let m = 0; let low = v as i32 & 0xFFF;
+  if low && !(low & 1) && n > 1 {
+    let z = i64.ctz(v); let u = i64.shr_s(v, z);
+    m = sequence(u, TRY1);
+    if m + 1 < n || fits(u, 6) { n = op(TRY1, m, SLLI, z); memory.copy(BEST, TRY1, 32); }
+  }
+  if n > 2 {
+    if low && (v as i32 & 0x1800) == 0x1000 {
+      let k = low as i64 - 0x800;
+      m = sequence(v - k, TRY1);
+      if m + 1 < n { n = op(TRY1, m, ADDI, k); memory.copy(BEST, TRY1, 32); }
+    }
+    if v >> 63 == 0 { n = without_zeros(v, n, BEST); }
+    else if n > 3 {
+      m = without_zeros(v ^ 0xFFFFFFFFFFFFFFFF, 0, TRY1);
+      if m && m + 1 < n { n = op(TRY1, m, XORI, 0xFFF); memory.copy(BEST, TRY1, 32); }
+    }
+  }
+  while i < n { put32(CODE, u32[BEST + 4 * i]); i += 1; }
+}
+
+// ---- nhãn trong mã / labels in instruction words ----
+fn place_label(kind, x) { if kind == F_B { add_jump(x, target); } else { fix(kind, size(CODE), target, 0); } }
+fn branch_bits(d) -> i32 { return (d >> 12 & 1) << 31 | (d >> 5 & 63) << 25 | (d >> 1 & 15) << 8 | (d >> 11 & 1) << 7; }
+fn jump_bits(d) -> i32 { d = distance(d, 21) << 2; return (d >> 20 & 1) << 31 | (d >> 1 & 1023) << 21 | (d >> 11 & 1) << 20 | (d >> 12 & 255) << 12; }
+// lệnh nhảy có điều kiện tới được 4 KB; xa hơn thì như clang: đảo điều kiện, nhảy qua một lệnh j / beyond 4 KB, invert and hop over a j, as clang does
+const JUMP = 4;
+fn jump_grow(kind, d) -> i32 { if d + 4096 > 8190 { return 4; } return 0; }
+fn write_jump(p, kind, d, more) {
+  if !more { u32[p] = kind | branch_bits(d); return; }
+  u32[p] = kind ^ 0x1000 | branch_bits(8); u32[p + 4] = 0x6F | jump_bits(d - 4);
+}
+fn patch(k, p, v, d, f) -> i32 {
+  if k == F_PAIR { let hi = d + 0x800 & 0xFFFFF000; u32[p] = u32[p] | hi; u32[p + 4] = u32[p + 4] | d - hi << 20; }
+  else { u32[p] = u32[p] | jump_bits(d); }
+  return 0;
+}

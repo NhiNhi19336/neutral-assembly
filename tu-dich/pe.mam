@@ -1,0 +1,95 @@
+// ================ tệp PE cho Windows / PE files for Windows ================
+// Bố cục của lld-link /timestamp:0: .text, .rdata (bảng nhập), .data (kèm .bss), .reloc. / lld-link's layout with /timestamp:0.
+const IMAGE = 0x140000000;
+var o_file, o_mem, hdr;                                          // chỗ kế tiếp trong tệp, trong bộ nhớ; dòng bảng phần / next file offset, next address, next section header
+
+fn up(v, a) -> i32 { return v + a - 1 & 0 - a; }
+fn is_import(s) -> i32 { return u32[s + 8] == ANY && u32[s + 4] > 6 && same(u32[s], 6, "__imp_"); }
+fn dll_of(s) -> i32 { return same(u32[s] + 6, 6, "BCrypt"); }  // 0 kernel32, 1 bcrypt
+fn before(a, b) -> i32 {                                         // theo thư viện, rồi theo tên / by library, then by name
+  if dll_of(a) != dll_of(b) { return dll_of(a) < dll_of(b); }
+  let p = u32[a]; let r = u32[b]; let n = u32[a + 4]; let m = u32[b + 4]; let i = 0;
+  while i < n && i < m { if u8[p + i] != u8[r + i] { return u8[p + i] < u8[r + i]; } i += 1; }
+  return n < m;
+}
+// một dòng bảng phần, trả chỗ trong tệp / one section header; returns the file offset
+fn section(name: i64, flags, raw, mem) -> i32 {
+  let at = o_file;
+  u64[hdr] = name; u32[hdr + 8] = mem; u32[hdr + 12] = o_mem; u32[hdr + 16] = up(raw, 512); u32[hdr + 20] = at; u32[hdr + 36] = flags;
+  hdr += 40; o_file += up(raw, 512); o_mem = up(o_mem + mem, 4096);
+  return at;
+}
+fn write_pe() {
+  let n_text = size(CODE) + u32[GRW + 4 * n_jmp]; let n_data = size(DATA);
+  // hàm nhập của Windows: gom, xếp theo tên / collect and sort the Windows imports
+  let L = arena(4 * n_sym + 4); let n = 0; let nb = 0; let i = 0; let names = 0;
+  while i < n_sym {
+    let s = SYM + 24 * i; i += 1;
+    if is_import(s) {
+      let j = n;
+      while j && before(s, u32[L + 4 * j - 4]) { u32[L + 4 * j] = u32[L + 4 * j - 4]; j -= 1; }
+      u32[L + 4 * j] = s; n += 1; nb += dll_of(s); names += up(u32[s + 4] - 6 + 3, 2);
+    }
+  }
+  let k = 1 + (nb != 0);                                         // số thư viện / number of libraries
+  let ilt = up(20 * (k + 1), 8); let iat = ilt + 8 * (n + k); let hints = iat + 8 * (n + k); let dlls = hints + names;
+  let n_rdata = dlls + 13 + (nb != 0) * 11;
+  // .reloc: mỗi trang một khối / one block per page
+  let R = arena(12 * n_fix + 16); let r = R; let page = ANY; let block = 0;
+  base_text = 0x1000;
+  let rdata = up(base_text + n_text, 4096);
+  base_data = up(rdata + n_rdata, 4096);
+  base_bss = base_data + up(n_data, 4096);
+  if bss >> 31 != 0 { err("vùng trống quá lớn cho tệp PE / .bss is too large for a PE file"); }
+  let m_data = base_bss - base_data + (bss as i32);
+  i = 0;
+  while i < n_fix {
+    let f = FIX + 24 * i; i += 1;
+    if u32[f + 16] == F_ABS64 {
+      let v = base_data + u32[f + 4];
+      if (v & 0 - 4096) != page { r = R + up(r - R, 4); page = v & 0 - 4096; block = r; u32[r] = page; u32[r + 4] = 8; r += 8; }
+      let e = 0xA000 | v & 4095; u8[r] = e; u8[r + 1] = e >> 8; r += 2; u32[block + 4] = up(r - block, 4);
+    }
+  }
+  let n_reloc = up(r - R, 4);
+  // địa chỉ ô của từng hàm Windows / the address-table slot of each import
+  i = 0;
+  while i < n { let s = u32[L + 4 * i]; u32[s + 8] = 3; u32[s + 12] = rdata + iat + 8 * (i + dll_of(s)); i += 1; }
+
+  let F = arena(1024 + up(n_text, 512) + up(n_rdata, 512) + up(n_data, 512) + up(n_reloc, 512) + 8);
+  memory.copy(F, DOS, 120);
+  u64[F + 120] = 0x866400004550 | ((3 + (n_reloc != 0)) as i64) << 48;
+  u32[F + 140] = 0x2200F0; u32[F + 144] = 0xE020B;
+  hdr = F + 384; o_file = 1024; o_mem = 0x1000;
+  let f_text = F + section(0x747865742E, 0x60000020, n_text, n_text);
+  let f_rdata = F + section(0x61746164722E, 0x40000040, n_rdata, n_rdata);
+  let f_data = F + section(0x617461642E, 0xC0000040, n_data, m_data);
+  u32[F + 296] = 0; let a_reloc = o_mem;
+  if n_reloc { memory.copy(F + section(0x636F6C65722E, 0x42000040, n_reloc, n_reloc), R, n_reloc); u32[F + 296] = a_reloc; u32[F + 300] = n_reloc; }
+  let O = F + 144;                                               // phần đầu tuỳ chọn / the optional header
+  u32[O + 4] = up(n_text, 512); u32[O + 8] = o_file - 1024 - up(n_text, 512); u32[O + 16] = address(symbol("_start")); u32[O + 20] = 0x1000;
+  u64[O + 24] = IMAGE; u32[O + 32] = 4096; u32[O + 36] = 512; u32[O + 40] = 6; u32[O + 48] = 6; u32[O + 56] = o_mem; u32[O + 60] = 1024;
+  u32[O + 68] = 0x81600003; u64[O + 72] = 0x800000; u64[O + 80] = 0x800000; u64[O + 88] = 0x100000; u64[O + 96] = 4096; u32[O + 108] = 16;
+  u32[O + 120] = rdata; u32[O + 124] = 20 * (k + 1); u32[O + 208] = rdata + iat; u32[O + 212] = 8 * (n + k);
+  // .rdata: thư mục nhập, hai bảng địa chỉ, tên / import directory, two address tables, names
+  i = 0;
+  while i < k {
+    let q = f_rdata + 20 * i; let skip = i * 8 * (n - nb + 1);
+    u32[q] = rdata + ilt + skip; u32[q + 12] = rdata + dlls + 13 * i; u32[q + 16] = rdata + iat + skip; i += 1;
+  }
+  memory.copy(f_rdata + dlls, "kernel32.dll"); if nb { memory.copy(f_rdata + dlls + 13, "bcrypt.dll"); }
+  i = 0; names = hints;
+  while i < n {
+    let s = u32[L + 4 * i]; let j = 8 * (i + dll_of(s)); let l = u32[s + 4] - 6;
+    u32[f_rdata + ilt + j] = rdata + names; u32[f_rdata + iat + j] = rdata + names;
+    memory.copy(f_rdata + names + 2, u32[s] + 6, l); names += up(l + 3, 2); i += 1;
+  }
+  place_text(f_text);
+  memory.fill(f_text + n_text, 0xCC, up(n_text, 512) - n_text);
+  memory.copy(f_data, u32[DATA + 4], n_data);
+  fill(f_text, f_data);
+  // .quad giữ địa chỉ đầy đủ / .quad holds full addresses
+  i = 0;
+  while i < n_fix { let f = FIX + 24 * i; if u32[f + 16] == F_ABS64 { let p = f_data + u32[f + 4]; u64[p] = u64[p] + IMAGE; } i += 1; }
+  write_all(1, F, o_file);
+}

@@ -1,0 +1,97 @@
+// ================ trình hợp ngữ cho chip lệnh 4 byte / the encoder for chips with 4-byte instructions ================
+// Không viết tay cách mã hoá: mỗi câu được gọt thành "dạng" (số thanh ghi -> 0, số -> #, nhãn -> @), tra trong bảng do do-ma.js rút từ clang.
+// No hand-written encodings: each line is reduced to a shape, looked up in the table do-ma.js derives from clang.
+const F_ABS64 = 0;
+const OPN = 256;                                                 // tám số của câu, 4 byte mỗi cái / the numbers of the line
+var n_op, target;                                                // target: nhãn của câu / the label in the line
+
+fn mix(c) { key = key * 31 + (c as i64); }
+fn mix_word(p, n) { let e = p + n; while p < e { mix(u8[p]); p += 1; } }
+fn operand(v: i64) {
+  if n_op > 7 || v >> 31 != 0 { unknown(); }
+  u32[OPN + 4 * n_op] = v as i32; n_op += 1;
+}
+fn is_label() -> i32 {
+  let c = u8[q]; let d = u8[q + 1];
+  if c == '_' { return 1; }
+  if c == '.' { return d == 'L'; }
+  return c == 'f' && (d - '0' < 10 || d == 'w' && u8[q + 2] - '0' < 10);
+}
+// từ đang đọc -> dạng; trả lại nghĩa trong bảng literal / the current word into the shape
+fn plain_word() -> i32 {
+  let k = key; let m = 0;
+  wp = q;
+  while letter(u8[q]) && u8[q] != '.' { q += 1; }
+  wn = q - wp;
+  m = meaning(1, wp, wn);
+  if m != ANY { key = k; mix(m & 255); mix('0'); operand((m >> 8) as i64); return 0; }
+  m = meaning(4, wp, wn); key = k; mix_word(wp, wn);
+  return m != ANY && (m & 2) != 0;
+}
+fn instruction() {
+  if pseudo() { return; }
+  let kind = meaning(4, wp, wn);                                 // xem "tu" trong do-ma.js / see "tu" in do-ma.js
+  if kind == ANY { kind = 0; }
+  let literal = kind & 1;
+  n_op = 0; target = 0;
+  word_key(wp, wn); mix(' ');
+  while q < qe {
+    let c = u8[q];
+    if c == ' ' { q += 1; }
+    else if c == '{' { while c != '}' { c = u8[q]; if q >= qe { unknown(); } if c != ' ' { mix(c); } q += 1; } }
+    else if c == '#' {
+      q += 1; mix(c);
+      if literal { wp = q; while letter(u8[q]) { q += 1; } mix_word(wp, q - wp); }
+      else {
+        if u8[q] == '-' { mix('-'); q += 1; }
+        let v = number();
+        if kind & 4 && v > 4095 { if (v & 4095) != 0 { unknown(); } mix('K'); v = v >> 12; }
+        operand(v);
+      }
+    }
+    else if c - '0' < 10 {
+      let s = q; let v = number();
+      if u8[q] == 'b' || u8[q] == 'f' { q = s; target = numeric_label(); mix('@'); }
+      else { operand(v); mix('0'); }
+    }
+    else if is_label() { let k = key; word(); target = symbol(wp, wn); key = k; mix('@'); }
+    else if c == '.' { wp = q; while letter(u8[q]) { q += 1; } mix_word(wp, q - wp); }
+    else if letter(c) { if plain_word() { literal = 1; } }
+    else { mix(c); q += 1; }
+  }
+  encode_line();
+}
+// bản ghi: mã gốc, loại nhãn, số ô, chỉ số các ô / a record: base word, label kind, number of fields, field indexes
+// ô, 16 byte: toán hạng, chỗ, rộng, bậc, dấu, bội, cộng(2), ít nhất(4), nhiều nhất(4) / a field, see do-ma.js
+fn encode_line() {
+  let r = word_slot(3); let i = 0;
+  if !u32[r + 8] { unknown(); }
+  r = u32[r + 12];
+  let x = u32[r];
+  while i < u8[r + 5] {
+    let f = FIELDS + 16 * u8[r + 6 + i]; let v = u32[OPN + 4 * u8[f]]; let lo = u32[f + 8];
+    if v - lo > u32[f + 12] - lo || v & (1 << u8[f + 5]) - 1 { wrong_line("số ngoài tầm của lệnh / number out of range"); }
+    v = v >> u8[f + 3];
+    if u8[f + 4] { v = 0 - v; }
+    x = x | (v + (u32[f + 4] >> 16) & (1 << u8[f + 2]) - 1) << u8[f + 1];
+    i += 1;
+  }
+  if u8[r + 4] { place_label(u8[r + 4], x); }
+  put32(CODE, x);
+}
+
+// ---- điền địa chỉ / filling addresses ----
+// d: khoảng cách phải vừa số có dấu n bit, chia hết cho 4 / a distance that must fit n signed bits
+fn distance(d, n) -> i32 {
+  if d + (1 << n - 1) >> n || d & 3 { err("nhảy quá xa / jump out of range"); }
+  return (d & (1 << n) - 1) >> 2;
+}
+fn fill(text, data) {
+  let i = 0;
+  while i < n_fix {
+    let f = FIX + 24 * i; let s = u32[f + 8]; let v = address(s) + u32[f + 12]; let at = u32[f + 4]; let k = u32[f + 16]; let p = 0;
+    if k == F_ABS64 { u64[data + at] = v as i64; }
+    else { at = text_at(at, u32[f + 20]); p = text + at; i += patch(k, p, v, v - base_text - at, f); }
+    i += 1;
+  }
+}
