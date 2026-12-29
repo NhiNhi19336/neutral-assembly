@@ -1,0 +1,857 @@
+kho	nua	goi	ban	cap	dau
+npm	giuRieng	npm:@0no-co/graphql.web	1.3.1,1.3.2,1.3.3,1.3.4	3	
+npm	giuRieng	npm:@adobe/css-tools	4.4.3,4.4.4,4.5.0,5.0.0	3	tep-la;tep-la;phinh,may-chu-la,phu-thuoc
+npm	giuRieng	npm:@ai-sdk/gateway	4.0.179,4.0.180,4.0.181,4.0.182	3	
+npm	giuRieng	npm:@ai-sdk/mcp	2.0.119,2.0.120,2.0.121,2.0.122	3	
+npm	giuRieng	npm:@ai-sdk/openai	4.0.142,4.0.143,4.0.144,4.0.145	3	
+npm	giuRieng	npm:@ai-sdk/provider-utils	5.0.96,5.0.97,5.0.98,5.0.99	3	
+npm	giuRieng	npm:@alloc/quick-lru	5.2.0,5.3.0	1	
+npm	giuRieng	npm:@angular-devkit/architect	0.2202.8,0.2203.0,0.2203.1,0.2203.2	3	
+npm	giuRieng	npm:@angular-devkit/core	22.2.8,22.3.0,22.3.1,22.3.2	3	
+npm	giuRieng	npm:@angular-devkit/schematics	22.2.8,22.3.0,22.3.1,22.3.2	3	
+npm	giuRieng	npm:@angular-devkit/schematics-cli	22.2.8,22.3.0,22.3.1,22.3.2	3	
+npm	giuRieng	npm:@angular/compiler-cli	22.3.0,22.3.2,22.3.3,22.3.4	3	
+npm	giuRieng	npm:@anthropic-ai/claude-agent-sdk	0.3.355,0.3.356,0.3.357,0.3.358	3	
+npm	giuRieng	npm:@anthropic-ai/sdk	1.22.0,1.23.0,1.24.0,1.25.0	3	tep-la,do-khoa,chay-lenh;tep-la;tep-la
+npm	giuRieng	npm:@apidevtools/swagger-parser	12.1.0,13.0.0,13.1.0,13.1.1	3	phu-thuoc
+npm	giuRieng	npm:@ardatan/relay-compiler	13.0.3,13.0.4,13.0.5,13.0.6	3	
+npm	giuRieng	npm:@assistant-ui/react	0.15.44,0.15.45,0.15.46,0.16.0	3	may-chu-la
+npm	giuRieng	npm:@babel/helper-compilation-targets	8.0.5,8.0.6,8.0.7,8.1.5	3	phu-thuoc
+npm	giuRieng	npm:@babel/helper-create-class-features-plugin	8.1.4,8.1.5,8.1.6,8.1.8	3	
+npm	giuRieng	npm:@babel/helper-create-regexp-features-plugin	8.0.7,8.1.2,8.1.5,8.1.9	3	
+npm	giuRieng	npm:@babel/helper-globals	8.0.0,8.0.6,8.1.5,8.1.7	3	
+npm	giuRieng	npm:@babel/plugin-transform-typescript	8.1.5,8.1.6,8.1.7,8.1.8	3	
+npm	giuRieng	npm:@babel/preset-modules	0.1.4,0.1.5,0.1.6,0.2.0	3	phu-thuoc
+npm	giuRieng	npm:@better-auth/drizzle-adapter	1.7.29,1.7.30,1.7.31,1.7.32	3	
+npm	giuRieng	npm:@better-auth/kysely-adapter	1.7.29,1.7.30,1.7.31,1.7.32	3	
+npm	giuRieng	npm:@better-auth/mongo-adapter	1.7.29,1.7.30,1.7.31,1.7.32	3	
+npm	giuRieng	npm:@biomejs/biome	2.6.9,2.6.10,2.6.11,2.6.12	3	
+npm	giuRieng	npm:@blazediff/core	2.0.0,2.0.1,2.0.2,2.0.3	3	phu-thuoc
+npm	giuRieng	npm:@coinbase/wallet-sdk	4.3.5,4.3.6,4.3.7,4.4.0	3	tep-la,phinh,may-chu-la,phu-thuoc
+npm	giuRieng	npm:@colors/colors	1.4.0,1.5.0,1.6.0,1.6.1	3	
+npm	giuRieng	npm:@conventional-changelog/git-client	3.1.1,3.1.2,3.2.0,3.2.1	3	phu-thuoc
+npm	giuRieng	npm:@conventional-changelog/template	1.3.0,1.4.0,1.4.1,1.4.2	3	
+npm	giuRieng	npm:@copilotkit/mcp-apps-renderer	1.92.1,1.93.0,1.93.1,1.93.2	3	
+npm	giuRieng	npm:@csstools/css-color-parser	4.2.5,4.2.6,4.2.7,4.2.8	3	
+npm	giuRieng	npm:@csstools/css-tokenizer	4.0.0,4.0.1,4.0.2,4.0.3	3	
+npm	giuRieng	npm:@ctrl/tinycolor	4.3.0,4.3.1,4.3.2,4.3.3	3	
+npm	giuRieng	npm:@earendil-works/pi-agent-core	1.9.1,1.10.0,1.11.0,1.12.0	3	
+npm	giuRieng	npm:@earendil-works/pi-ai	1.9.1,1.10.0,1.11.0,1.12.0	3	tep-la
+npm	giuRieng	npm:@earendil-works/pi-mcp	1.9.1,1.10.0,1.11.0,1.12.0	3	
+npm	giuRieng	npm:@electric-sql/pglite-socket	0.3.2,0.3.3,0.3.4,0.3.5	3	chay-lenh
+npm	giuRieng	npm:@electric-sql/pglite-tools	0.5.1,0.5.2,0.5.3,0.5.4	3	
+npm	giuRieng	npm:@electron/get	4.0.3,5.0.0,5.1.0,5.1.1	3	phu-thuoc
+npm	giuRieng	npm:@electron/packager	20.2.0,20.2.1,20.3.0,20.3.1	3	chay-lenh
+npm	giuRieng	npm:@envelop/core	5.6.1,6.0.0,6.0.1,6.0.2	3	
+npm	giuRieng	npm:@eslint-community/eslint-utils	4.9.0,4.9.1,4.10.0,4.10.1	3	
+npm	giuRieng	npm:@eslint/core	1.1.0,1.1.1,1.2.0,1.2.1	3	
+npm	giuRieng	npm:@eslint/js	9.39.4,9.39.5,10.0.0,10.0.1	3	
+npm	giuRieng	npm:@eslint/plugin-kit	0.7.0,0.7.1,0.7.2,0.7.3	3	
+npm	giuRieng	npm:@ethereumjs/rlp	10.1.1,10.1.2,10.1.3,10.2.0	3	
+npm	giuRieng	npm:@ethereumjs/util	10.1.1,10.1.2,10.1.3,10.2.0	3	tep-la
+npm	giuRieng	npm:@flmngr/flmngr-react	2.0.10,2.0.11,2.0.12,2.0.13	3	
+npm	giuRieng	npm:@google-cloud/precise-date	6.1.0,6.2.0,6.2.1,6.3.0	3	
+npm	giuRieng	npm:@graphql-codegen/cli	7.4.4,7.4.5,7.4.6,8.0.0	3	
+npm	giuRieng	npm:@graphql-codegen/core	6.2.0,6.2.1,6.2.2,7.0.0	3	
+npm	giuRieng	npm:@graphql-tools/executor	4.1.9,4.1.10,4.2.0,4.2.1	3	
+npm	giuRieng	npm:@hapi/formula	2.0.0,3.0.0,3.0.2,4.0.0	3	tep-la
+npm	giuRieng	npm:@hookform/resolvers	7.0.35,7.0.36,7.0.37,7.0.38	3	
+npm	giuRieng	npm:@inquirer/figures	2.1.0,2.1.1,3.0.0,3.0.1	3	
+npm	giuRieng	npm:@js-sdsl/ordered-map	4.3.0,4.4.0,4.4.1,4.4.2	3	
+npm	giuRieng	npm:@lukeed/csprng	1.0.0,1.0.1,1.1.0	2	
+npm	giuRieng	npm:@mapbox/node-pre-gyp	1.0.11,2.0.0,2.0.2,2.0.3	3	tep-la,phu-thuoc;tep-la,do-khoa
+npm	giuRieng	npm:@microsoft/rush	5.182.0,5.182.1,5.182.2,5.183.0	3	
+npm	giuRieng	npm:@mikro-orm/core	7.2.13,7.2.14,7.2.15,7.2.16	3	
+npm	giuRieng	npm:@modelcontextprotocol/core	2.3.1,2.4.0,2.5.0,2.6.0	3	tep-la;tep-la
+npm	giuRieng	npm:@modelcontextprotocol/express	2.0.0,2.0.1,2.0.2,2.0.3	3	
+npm	giuRieng	npm:@mswjs/interceptors	0.45.13,0.45.14,0.45.15,0.45.16	3	
+npm	giuRieng	npm:@napi-rs/canvas	1.1.0,1.1.1,1.2.0,1.2.1	3	
+npm	giuRieng	npm:@napi-rs/canvas-darwin-arm64	1.1.0,1.1.1,1.2.0,1.2.1	3	
+npm	giuRieng	npm:@napi-rs/canvas-linux-x64-gnu	1.1.0,1.1.1,1.2.0,1.2.1	3	
+npm	giuRieng	npm:@napi-rs/canvas-linux-x64-musl	1.1.0,1.1.1,1.2.0,1.2.1	3	
+npm	giuRieng	npm:@nestjs/websockets	12.7.3,12.7.4,12.7.5,12.7.6	3	
+npm	giuRieng	npm:@nx/devkit	24.1.0,24.1.1,24.2.0,24.2.1	3	phu-thuoc
+npm	giuRieng	npm:@octokit/graphql	9.0.3,9.0.4,9.0.5,9.0.6	3	
+npm	giuRieng	npm:@open-draft/logger	0.2.0,0.2.1,0.2.2,0.3.0	3	tep-la
+npm	giuRieng	npm:@opentelemetry/api	1.8.0,1.9.0,1.9.1,1.10.0	3	tep-la
+npm	giuRieng	npm:@opentelemetry/api-logs	0.223.0,0.223.1,0.223.2,0.223.3	3	
+npm	giuRieng	npm:@opentelemetry/instrumentation-aws-sdk	0.79.0,0.80.0,0.81.1,0.82.0	3	
+npm	giuRieng	npm:@opentelemetry/instrumentation-mongoose	0.70.0,0.71.0,0.72.1,0.73.0	3	
+npm	giuRieng	npm:@opentelemetry/instrumentation-pg	0.77.0,0.78.0,0.79.1,0.80.0	3	phu-thuoc
+npm	giuRieng	npm:@oxc-parser/binding-linux-x64-gnu	0.163.0,0.164.0,0.165.0,0.165.1	3	
+npm	giuRieng	npm:@pdf-lib/standard-fonts	0.0.2,0.0.3,0.0.4,1.0.0	3	
+npm	giuRieng	npm:@prisma/dev	0.25.2,0.26.0,0.27.0,0.27.1	3	lam-roi,ma-dong,phinh,may-chu-la,phu-thuoc
+npm	giuRieng	npm:@reown/appkit-common	1.8.22,1.8.23,1.8.24,2.0.0	3	
+npm	giuRieng	npm:@reown/appkit-ui	1.8.22,1.8.23,1.8.24,2.0.0	3	
+npm	giuRieng	npm:@rolldown/binding-linux-arm64-gnu	1.4.0,1.5.0,1.5.1,1.6.0	3	may-chu-la
+npm	giuRieng	npm:@rolldown/binding-linux-arm64-musl	1.4.0,1.5.0,1.5.1,1.6.0	3	may-chu-la
+npm	giuRieng	npm:@rolldown/binding-linux-x64-gnu	1.4.0,1.5.0,1.5.1,1.6.0	3	may-chu-la
+npm	giuRieng	npm:@rolldown/binding-linux-x64-musl	1.4.0,1.5.0,1.5.1,1.6.0	3	may-chu-la
+npm	giuRieng	npm:@rolldown/binding-win32-x64-msvc	1.4.0,1.5.0,1.5.1,1.6.0	3	may-chu-la
+npm	giuRieng	npm:@rolldown/pluginutils	1.0.1,1.1.0,1.1.1,1.1.2	3	
+npm	giuRieng	npm:@schematics/angular	22.2.8,22.3.0,22.3.1,22.3.2	3	tep-la
+npm	giuRieng	npm:@sentry/vite-plugin	11.26.0,11.27.0,11.28.0,11.29.0	3	
+npm	giuRieng	npm:@sentry/webpack-plugin	11.26.0,11.27.0,11.28.0,11.29.0	3	
+npm	giuRieng	npm:@sideway/formula	3.0.0,3.0.1	1	
+npm	giuRieng	npm:@simple-git/args-pathspec	1.0.1,1.0.2,1.0.3,1.0.4	3	
+npm	giuRieng	npm:@sindresorhus/is	7.1.1,7.2.0,8.0.0,8.1.0	3	
+npm	giuRieng	npm:@slack/socket-mode	3.1.0,3.1.1,3.2.0,3.2.1	3	
+npm	giuRieng	npm:@smithy/credential-provider-imds	4.5.0,4.5.1,4.5.2,4.6.0	3	
+npm	giuRieng	npm:@standard-schema/spec	1.0.0,1.1.0	1	
+npm	giuRieng	npm:@storybook/addon-a11y	11.0.8,11.1.0,11.1.1,11.1.2	3	
+npm	giuRieng	npm:@supabase/storage-js	2.119.2,2.120.0,2.120.1,2.121.0	3	
+npm	giuRieng	npm:@sveltejs/kit	3.5.2,3.5.3,3.6.0,3.7.0	3	
+npm	giuRieng	npm:@swc/core	1.16.22,1.16.30,1.16.31,1.16.32	3	cai-doi
+npm	giuRieng	npm:@testcontainers/postgresql	12.2.1,12.2.2,12.2.3,12.2.4	3	
+npm	giuRieng	npm:@testing-library/user-event	14.6.12,14.6.13,14.6.14,14.6.15	3	
+npm	giuRieng	npm:@typescript-eslint/eslint-plugin	8.76.0,8.77.0,8.78.0,8.79.0	3	tep-la
+npm	giuRieng	npm:@typescript-eslint/parser	8.76.0,8.77.0,8.78.0,8.79.0	3	
+npm	giuRieng	npm:@typescript-eslint/visitor-keys	8.76.0,8.77.0,8.78.0,8.79.0	3	
+npm	giuRieng	npm:@vitejs/plugin-react	6.2.1,6.3.0,6.3.1,6.4.0	3	
+npm	giuRieng	npm:@vue/compiler-dom	3.5.45,3.5.46,3.5.47,3.5.48	3	
+npm	giuRieng	npm:@vue/shared	3.5.45,3.5.46,3.5.47,3.5.48	3	
+npm	giuRieng	npm:@walletconnect/core	2.25.0,2.26.0,2.26.1,2.26.2	3	
+npm	giuRieng	npm:@walletconnect/ethereum-provider	2.25.0,2.26.0,2.26.1,2.26.2	3	
+npm	giuRieng	npm:@xhmikosr/downloader	16.1.3,16.2.0,16.3.0,16.3.1	3	
+npm	giuRieng	npm:@xmldom/xmldom	0.9.9,0.9.10,0.9.11,0.9.12	3	
+npm	giuRieng	npm:@xtuc/long	4.1.0,4.2.0,4.2.1,4.2.2	3	
+npm	giuRieng	npm:abitype	1.2.2,1.2.3,1.2.4,1.3.0	3	
+npm	giuRieng	npm:abstract-logging	1.0.0,2.0.0,2.0.1	2	
+npm	giuRieng	npm:agent-base	7.1.4,8.0.0,9.0.0,9.0.1	3	
+npm	giuRieng	npm:agent-install	0.0.5,0.0.6,0.0.7,0.0.8	3	
+npm	giuRieng	npm:ajv	8.17.1,8.18.0,8.20.0,8.21.0	3	
+npm	giuRieng	npm:ansi-styles	6.2.0,6.2.1,6.2.3,7.0.0	3	
+npm	giuRieng	npm:argparse	3.0.2,3.0.3,3.0.4,3.0.5	3	
+npm	giuRieng	npm:assistant-stream	0.3.62,0.3.63,0.3.64,0.3.65	3	
+npm	giuRieng	npm:async-function	0.1.0,1.0.0	1	tep-la,ma-dong
+npm	giuRieng	npm:asynckit	0.2.0,0.3.0,0.4.0,0.5.0	3	tep-la
+npm	giuRieng	npm:aws-ssl-profiles	1.0.0,1.1.0,1.1.1,1.1.2	3	
+npm	giuRieng	npm:axios	1.21.0,1.21.1,1.22.0,1.23.0	3	do-khoa
+npm	giuRieng	npm:balanced-match	4.0.4,5.0.0,5.0.1,5.0.2	3	
+npm	giuRieng	npm:bcrypt	5.0.1,5.1.0,5.1.1,6.0.0	3	tep-chay;tep-chay,tep-la,do-khoa,chay-cai,phu-thuoc
+npm	giuRieng	npm:bcryptjs	3.0.0,3.0.1,3.0.2,3.0.3	3	
+npm	giuRieng	npm:better-sqlite3	13.0.2,13.0.3,13.1.1,13.2.0	3	
+npm	giuRieng	npm:bl	7.0.18,7.0.19,7.0.20,7.0.21	3	
+npm	giuRieng	npm:brorand	1.0.7,1.0.8,1.0.9,1.1.0	3	
+npm	giuRieng	npm:buffer	6.0.0,6.0.1,6.0.2,6.0.3	3	
+npm	giuRieng	npm:buffer-equal-constant-time	1.0.0,1.0.1	1	
+npm	giuRieng	npm:buffer-xor	1.0.3,2.0.0,2.0.1,2.0.2	3	phu-thuoc
+npm	giuRieng	npm:bun	1.4.3,1.4.4,1.4.5,1.5.0	3	cai-doi;cai-doi;cai-doi
+npm	giuRieng	npm:cacache	20.0.4,21.0.0,21.0.1,21.0.2	3	may-chu-la
+npm	giuRieng	npm:chai	6.2.0,6.2.1,6.2.2,6.3.0	3	
+npm	giuRieng	npm:chalk-template	1.0.0,1.1.0,1.1.2,1.1.3	3	
+npm	giuRieng	npm:ci-info	4.3.0,4.3.1,4.4.0,4.5.0	3	
+npm	giuRieng	npm:clean-stack	5.2.0,5.3.0,6.0.0,7.0.0	3	phu-thuoc
+npm	giuRieng	npm:cli-cursor	3.0.0,3.1.0,4.0.0,5.0.0	3	
+npm	giuRieng	npm:clone-deep	3.0.0,3.0.1,4.0.0,4.0.1	3	phu-thuoc
+npm	giuRieng	npm:coa	1.0.4,2.0.0,2.0.1,2.0.2	3	phu-thuoc
+npm	giuRieng	npm:color	4.2.3,5.0.0,5.0.2,5.0.3	3	
+npm	giuRieng	npm:color-name	2.0.0,2.0.2,2.1.0,2.1.1	3	
+npm	giuRieng	npm:commander	14.0.2,14.0.3,15.0.0,15.1.0	3	
+npm	giuRieng	npm:content-disposition	2.0.0,2.0.1,3.0.0,3.1.0	3	
+npm	giuRieng	npm:content-type	2.1.0,3.0.0,3.1.0,3.1.1	3	
+npm	giuRieng	npm:conventional-changelog-angular	9.4.0,9.4.1,9.4.2,9.4.3	3	
+npm	giuRieng	npm:crypto-random-string	3.3.1,4.0.0,5.0.0,6.0.0	3	phu-thuoc
+npm	giuRieng	npm:css.escape	1.3.0,1.4.0,1.5.0,1.5.1	3	
+npm	giuRieng	npm:cssesc	1.0.0,1.0.1,2.0.0,3.0.0	3	
+npm	giuRieng	npm:cypress	16.5.0,16.5.1,16.6.0,16.7.0	3	cai-doi;cai-doi
+npm	giuRieng	npm:d3-interpolate	2.0.1,3.0.0,3.0.1,3.0.2	3	
+npm	giuRieng	npm:data-urls	7.0.0,8.0.0,9.0.0,9.0.1	3	
+npm	giuRieng	npm:decompress-response	8.0.0,8.1.0,9.0.0,10.0.0	3	
+npm	giuRieng	npm:define-lazy-prop	1.0.0,2.0.0,3.0.0	2	
+npm	giuRieng	npm:denque	1.5.1,2.0.0,2.0.1,2.1.0	3	
+npm	giuRieng	npm:detect-installed	2.0.1,2.0.2,2.0.3,2.0.4	3	phu-thuoc
+npm	giuRieng	npm:diff	8.0.4,9.0.0,10.0.1	2	
+npm	giuRieng	npm:discord.js	14.27.0,14.28.0,14.28.1,14.29.0	3	
+npm	giuRieng	npm:dom-serializer	3.1.0,3.1.1,3.1.2,3.2.0	3	
+npm	giuRieng	npm:dotenv	18.0.7,18.0.8,18.0.9,18.0.10	3	do-khoa
+npm	giuRieng	npm:download	6.2.5,7.0.0,7.1.0,8.0.0	3	phu-thuoc
+npm	giuRieng	npm:drizzle-kit	0.31.8,0.31.9,0.31.10,0.31.11	3	ma-dong,may-chu-la,phu-thuoc
+npm	giuRieng	npm:drizzle-orm	0.45.1,0.45.2,0.45.3,0.45.4	3	tep-la
+npm	giuRieng	npm:eciesjs	0.4.18,0.5.0,0.5.1,0.5.2	3	
+npm	giuRieng	npm:ejs	5.0.2,6.0.1,7.0.1,7.0.2	3	chay-lenh;chay-lenh;chay-lenh
+npm	giuRieng	npm:electron-store	11.0.0,11.0.1,11.0.2,12.0.0	3	
+npm	giuRieng	npm:electron-to-chromium	1.5.512,1.5.513,1.5.514,1.5.515	3	
+npm	giuRieng	npm:electron-vite	4.0.0,4.0.1,5.0.0,6.0.0	3	phu-thuoc
+npm	giuRieng	npm:elm	1.5.0,1.5.1,1.5.2,2.0.0	3	cai-doi
+npm	giuRieng	npm:embla-carousel-autoplay	8.5.0,8.5.1,8.5.2,8.6.0	3	
+npm	giuRieng	npm:embla-carousel-react	8.5.0,8.5.1,8.5.2,8.6.0	3	
+npm	giuRieng	npm:embla-carousel-reactive-utils	8.5.0,8.5.1,8.5.2,8.6.0	3	
+npm	giuRieng	npm:esbuild	0.27.7,0.28.0,0.28.1,0.28.2	3	cai-doi;cai-doi
+npm	giuRieng	npm:escape-goat	2.1.1,3.0.0,4.0.0,5.0.0	3	
+npm	giuRieng	npm:eslint-plugin-testing-library	7.16.0,7.16.1,7.16.2,7.16.3	3	
+npm	giuRieng	npm:eslint-scope	9.1.0,9.1.1,9.1.2,9.1.3	3	
+npm	giuRieng	npm:espree	11.0.0,11.1.0,11.1.1,11.2.0	3	
+npm	giuRieng	npm:estree-util-build-jsx	2.2.0,2.2.2,3.0.0,3.0.1	3	phu-thuoc
+npm	giuRieng	npm:event-stream	3.3.4,3.3.5,4.0.0,4.0.1	3	
+npm	giuRieng	npm:expand-template	2.0.0,2.0.1,2.0.2,2.0.3	3	
+npm	giuRieng	npm:express	5.1.0,5.2.0,5.2.1,5.3.0	3	phu-thuoc
+npm	giuRieng	npm:express-rate-limit	8.7.3,8.7.4,8.7.5,8.7.6	3	
+npm	giuRieng	npm:fake-indexeddb	6.2.6,6.2.7,6.2.8,6.2.9	3	
+npm	giuRieng	npm:fastq	1.20.2,1.20.3,1.20.4,1.20.5	3	
+npm	giuRieng	npm:faye-websocket	0.11.1,0.11.3,0.11.4,0.12.0	3	
+npm	giuRieng	npm:fflate	0.8.1,0.8.2,0.8.3,0.8.4	3	
+npm	giuRieng	npm:file-entry-cache	11.1.2,11.1.3,11.1.5,11.1.7	3	
+npm	giuRieng	npm:flat-cache	6.1.21,6.1.22,6.1.23,6.1.25	3	
+npm	giuRieng	npm:fresh	0.5.2,1.0.0,2.0.0,3.0.0	3	tep-la
+npm	giuRieng	npm:fsevents	2.3.0,2.3.1,2.3.2,2.3.3	3	
+npm	giuRieng	npm:get-installed-path	4.0.5,4.0.6,4.0.7,4.0.8	3	
+npm	giuRieng	npm:get-nonce	1.0.0,1.0.1	1	
+npm	giuRieng	npm:get-stream	8.0.0,8.0.1,9.0.0,9.0.1	3	phu-thuoc
+npm	giuRieng	npm:globby	16.2.2,16.2.3,16.2.4,17.0.0	3	phu-thuoc;do-khoa,phinh
+npm	giuRieng	npm:got	16.2.0,16.3.0,16.3.1,16.3.2	3	
+npm	giuRieng	npm:graphql	17.0.1,17.0.2,17.1.0,17.2.0	3	
+npm	giuRieng	npm:graphql-config	5.1.6,5.1.7,5.1.8,6.0.0	3	
+npm	giuRieng	npm:grpc	1.24.8,1.24.9,1.24.10,1.24.11	3	
+npm	giuRieng	npm:gtoken	7.0.0,7.0.1,7.1.0,8.0.0	3	tep-la,may-chu-la
+npm	giuRieng	npm:gulp	4.0.1,4.0.2,5.0.0,5.0.1	3	
+npm	giuRieng	npm:handlebars	4.7.7,4.7.8,4.7.9,4.7.10	3	goi-an
+npm	giuRieng	npm:has-symbols	1.0.1,1.0.2,1.0.3,1.1.0	3	
+npm	giuRieng	npm:heap-js	3.0.1,4.0.0,4.0.1,4.0.2	3	
+npm	giuRieng	npm:http-proxy-middleware	4.1.1,4.2.0,4.2.1,4.2.2	3	
+npm	giuRieng	npm:human-signals	6.0.0,7.0.0,8.0.0,8.0.1	3	
+npm	giuRieng	npm:husky	9.1.4,9.1.5,9.1.6,9.1.7	3	
+npm	giuRieng	npm:install	0.12.0,0.12.1,0.12.2,0.13.0	3	
+npm	giuRieng	npm:is-arrayish	0.3.0,0.3.1,0.3.2,0.3.4	3	
+npm	giuRieng	npm:is-electron	2.1.0,2.2.0,2.2.1,2.2.2	3	
+npm	giuRieng	npm:is-extendable	0.1.0,0.1.1,1.0.0,1.0.1	3	phu-thuoc
+npm	giuRieng	npm:is-glob	4.0.0,4.0.1,4.0.2,4.0.3	3	
+npm	giuRieng	npm:is-in-ci	0.1.0,1.0.0,2.0.0	2	
+npm	giuRieng	npm:is-installed-globally	0.3.2,0.4.0,1.0.0,1.0.1	3	phu-thuoc
+npm	giuRieng	npm:is-number	4.0.0,5.0.0,6.0.0,7.0.0	3	
+npm	giuRieng	npm:is-plain-obj	2.1.0,3.0.0,4.0.0,4.1.0	3	
+npm	giuRieng	npm:is-retry-allowed	2.0.0,2.1.0,2.2.0,3.0.0	3	
+npm	giuRieng	npm:is-unsafe	2.0.0,2.0.2,2.0.3,2.0.4	3	tep-la
+npm	giuRieng	npm:isows	1.0.4,1.0.6,1.0.7,1.0.8	3	
+npm	giuRieng	npm:jpeg-js	0.4.1,0.4.2,0.4.3,0.4.4	3	
+npm	giuRieng	npm:jquery	3.7.1,3.8.0,4.0.0,4.1.0	3	tep-la,phinh
+npm	giuRieng	npm:js-yaml	5.5.1,5.6.0,5.6.1,5.6.2	3	
+npm	giuRieng	npm:jspdf	4.0.0,4.1.0,4.2.0,4.2.1	3	
+npm	giuRieng	npm:jspdf-autotable	5.0.2,5.0.7,5.0.8,5.0.9	3	
+npm	giuRieng	npm:jsx-ast-utils	3.3.2,3.3.3,3.3.4,3.3.5	3	phu-thuoc
+npm	giuRieng	npm:keytar	7.6.0,7.7.0,7.8.0,7.9.0	3	
+npm	giuRieng	npm:keyv	5.5.5,5.6.0,6.1.0,6.2.0	3	phinh,phu-thuoc
+npm	giuRieng	npm:kind-of	6.0.0,6.0.1,6.0.2,6.0.3	3	
+npm	giuRieng	npm:knex	3.2.8,3.2.9,3.2.10,3.3.0	3	tep-la
+npm	giuRieng	npm:kysely	0.29.7,0.29.8,0.29.9,0.29.10	3	
+npm	giuRieng	npm:lint-staged	17.6.2,17.6.3,17.7.0,17.7.1	3	
+npm	giuRieng	npm:listenercount	1.0.0,1.0.1	1	
+npm	giuRieng	npm:long	5.2.5,5.3.0,5.3.1,5.3.2	3	
+npm	giuRieng	npm:make-fetch-happen	15.0.6,16.0.0,16.0.1,16.0.2	3	
+npm	giuRieng	npm:markdown-table	3.0.2,3.0.3,3.0.4,3.1.0	3	
+npm	giuRieng	npm:markdownlint	0.41.1,0.42.0,0.42.1,0.42.2	3	phu-thuoc
+npm	giuRieng	npm:marked	18.4.2,18.4.3,18.4.4,18.4.5	3	
+npm	giuRieng	npm:mdast-util-frontmatter	1.0.0,1.0.1,2.0.0,2.0.1	3	tep-la,phu-thuoc;phu-thuoc;phu-thuoc
+npm	giuRieng	npm:mdast-util-gfm-strikethrough	1.0.2,1.0.3,2.0.0,2.0.1	3	tep-la;phu-thuoc
+npm	giuRieng	npm:mdast-util-to-hast	13.1.0,13.2.0,13.2.1,13.2.2	3	
+npm	giuRieng	npm:mdn-data	2.37.2,2.38.0,2.38.1,2.39.0	3	
+npm	giuRieng	npm:merge2	1.2.4,1.3.0,1.4.0,1.4.1	3	
+npm	giuRieng	npm:meros	1.2.1,1.3.0,1.3.1,1.3.2	3	
+npm	giuRieng	npm:micromark	4.0.0,4.0.1,4.0.2,4.0.3	3	phu-thuoc
+npm	giuRieng	npm:micromark-extension-gfm-autolink-literal	1.0.4,1.0.5,2.0.0,2.1.0	3	
+npm	giuRieng	npm:micromark-extension-math	2.1.1,2.1.2,3.0.0,3.1.0	3	phu-thuoc
+npm	giuRieng	npm:micromark-util-symbol	1.0.1,1.1.0,2.0.0,2.0.1	3	tep-la
+npm	giuRieng	npm:mime-db	1.51.0,1.52.0,1.53.0,1.54.0	3	
+npm	giuRieng	npm:minimalistic-crypto-utils	1.0.0,1.0.1	1	
+npm	giuRieng	npm:minimist	1.2.5,1.2.6,1.2.7,1.2.8	3	
+npm	giuRieng	npm:minipass-fetch	5.0.1,5.0.2,6.0.0,6.0.1	3	phu-thuoc
+npm	giuRieng	npm:mkdirp	2.1.5,2.1.6,3.0.0,3.0.1	3	
+npm	giuRieng	npm:mnemonist	0.40.5,0.40.6,0.40.7,0.40.8	3	
+npm	giuRieng	npm:moment	2.29.4,2.30.0,2.30.1,2.31.0	3	
+npm	giuRieng	npm:moment-timezone	0.6.3,0.6.4,0.6.5,0.6.6	3	
+npm	giuRieng	npm:mongodb	7.9.1,7.10.0,7.10.1,8.0.0	3	
+npm	giuRieng	npm:mongodb-memory-server-core	11.5.0,11.6.0,12.0.0,12.1.0	3	
+npm	giuRieng	npm:morgan	1.10.1,1.11.0,1.12.0,1.12.1	3	
+npm	giuRieng	npm:mpath	0.8.2,0.8.3,0.8.4,0.9.0	3	
+npm	giuRieng	npm:mustache	4.0.0,4.0.1,4.1.0,4.2.0	3	
+npm	giuRieng	npm:natural-orderby	3.0.1,3.0.2,4.0.0,5.0.0	3	
+npm	giuRieng	npm:negotiator	0.6.4,0.6.5,1.0.0,1.1.0	3	phu-thuoc
+npm	giuRieng	npm:nestjs-pino	5.2.1,5.3.0,5.3.1,5.3.2	3	
+npm	giuRieng	npm:ngrok	4.3.0,4.3.1,4.3.2,4.3.3	3	phu-thuoc
+npm	giuRieng	npm:node-abi	4.42.0,4.43.0,4.44.0,4.45.0	3	
+npm	giuRieng	npm:node-addon-api	8.8.0,8.9.0,8.9.1,8.9.2	3	
+npm	giuRieng	npm:node-int64	0.3.1,0.3.2,0.3.3,0.4.0	3	
+npm	giuRieng	npm:nth-check	2.1.0,2.1.1,3.0.0,3.0.1	3	tep-la;tep-la
+npm	giuRieng	npm:oas-linter	3.1.3,3.2.0,3.2.1,3.2.2	3	phu-thuoc
+npm	giuRieng	npm:oauth4webapi	3.8.6,3.8.7,3.8.8,3.8.9	3	
+npm	giuRieng	npm:open	11.0.1,11.0.2,11.0.3,11.0.4	3	
+npm	giuRieng	npm:openai	7.80.0,7.81.0,7.82.0,7.82.1	3	
+npm	giuRieng	npm:openapi-fetch	0.15.0,0.15.2,0.16.0,0.17.0	3	
+npm	giuRieng	npm:openid-client	6.8.8,6.8.9,6.9.0,6.9.1	3	
+npm	giuRieng	npm:ora	9.3.0,9.4.0,9.4.1,10.0.0	3	
+npm	giuRieng	npm:orval	8.54.0,8.55.0,8.56.0,8.57.0	3	tep-la,phu-thuoc
+npm	giuRieng	npm:ox	1.10.3,1.10.4,1.10.5,1.10.7	3	
+npm	giuRieng	npm:oxlint	1.97.0,1.98.0,1.99.0,1.100.0	3	
+npm	giuRieng	npm:p-locate	4.1.0,5.0.0,6.0.0,7.0.0	3	
+npm	giuRieng	npm:package-changed	1.8.0,1.9.0,2.0.0,3.0.0	3	
+npm	giuRieng	npm:parse-path	7.0.3,7.1.0,7.1.1,7.1.2	3	
+npm	giuRieng	npm:parse-url	11.1.1,11.2.0,11.2.1,11.2.2	3	
+npm	giuRieng	npm:pdf-lib	1.15.0,1.16.0,1.17.0,1.17.1	3	
+npm	giuRieng	npm:pdf-parse	2.4.0,2.4.3,2.4.4,2.4.5	3	tep-la,chay-lenh
+npm	giuRieng	npm:pdfkit	0.20.0,0.20.1,0.20.2,0.21.0	3	
+npm	giuRieng	npm:pdfmake	0.3.13,0.3.14,0.3.15,0.3.16	3	phu-thuoc;ma-dong
+npm	giuRieng	npm:picocolors	1.0.0,1.0.1,1.1.0,1.1.1	3	do-khoa
+npm	giuRieng	npm:plist	5.2.2,6.0.0,6.0.1,6.0.2	3	
+npm	giuRieng	npm:pm2	7.1.1,7.1.2,7.1.3,7.1.4	3	do-khoa;tep-la,chay-lenh
+npm	giuRieng	npm:postgres	4.1.1,4.2.0,4.3.0,4.4.0	3	tep-la,may-chu-la
+npm	giuRieng	npm:postgres-array	3.0.3,3.0.4,4.0.0,4.0.1	3	
+npm	giuRieng	npm:postgres-date	2.0.1,2.1.0,2.1.1,2.1.2	3	
+npm	giuRieng	npm:powershell-utils	0.1.0,0.2.0,0.2.1	2	chay-lenh
+npm	giuRieng	npm:prettier	3.10.0,3.10.1,3.10.2,3.10.3	3	
+npm	giuRieng	npm:prisma	7.9.1,7.10.0,7.10.1,8.0.1	3	tep-la,do-khoa,chay-lenh,goi-an,may-chu-la,phu-thuoc
+npm	giuRieng	npm:process-warning	5.0.0,5.1.0,5.1.1,6.0.0	3	
+npm	giuRieng	npm:prompts	2.3.2,2.4.0,2.4.1,2.4.2	3	
+npm	giuRieng	npm:prop-types	15.7.1,15.7.2,15.8.0,15.8.1	3	phu-thuoc
+npm	giuRieng	npm:pupa	3.2.0,3.2.1,3.3.0,3.3.1	3	
+npm	giuRieng	npm:qified	0.13.1,0.13.2,0.13.3,0.13.4	3	
+npm	giuRieng	npm:quick-lru	7.1.0,7.2.0,7.3.0,8.0.0	3	
+npm	giuRieng	npm:randombytes	2.0.4,2.0.5,2.0.6,2.1.0	3	
+npm	giuRieng	npm:react	19.2.8,19.2.9,19.3.0,19.3.1	3	
+npm	giuRieng	npm:react-dom	19.2.8,19.2.9,19.3.0,19.3.1	3	may-chu-la
+npm	giuRieng	npm:react-hook-form	7.91.0,7.92.0,7.93.0,7.94.0	3	
+npm	giuRieng	npm:react-native-compressor	2.0.3,2.0.4,2.0.5,2.0.6	3	
+npm	giuRieng	npm:react-native-worklets	0.14.1,0.14.2,0.14.3,0.15.0	3	chay-lenh,goi-an
+npm	giuRieng	npm:react-pdf	10.4.1,10.5.0,11.0.0,11.1.0	3	phu-thuoc
+npm	giuRieng	npm:read-cache	1.0.0,1.0.1,1.0.2	2	
+npm	giuRieng	npm:read-yaml-file	2.0.0,2.0.1,2.1.0,3.0.0	3	
+npm	giuRieng	npm:readdirp	4.1.1,4.1.2,5.0.0,5.1.1	3	
+npm	giuRieng	npm:rehype-raw	6.0.0,6.1.0,6.1.1,7.0.0	3	tep-la,phu-thuoc
+npm	giuRieng	npm:relateurl	0.2.4,0.2.5,0.2.6,0.2.7	3	
+npm	giuRieng	npm:release-it	21.1.2,21.1.3,21.2.0,21.3.0	3	
+npm	giuRieng	npm:remark-frontmatter	3.0.0,4.0.0,4.0.1,5.0.0	3	phu-thuoc;tep-la
+npm	giuRieng	npm:remark-gfm	3.0.0,3.0.1,4.0.0,4.0.1	3	tep-la,phu-thuoc
+npm	giuRieng	npm:remark-parse	10.0.0,10.0.1,10.0.2,11.0.0	3	phu-thuoc
+npm	giuRieng	npm:remark-rehype	11.0.0,11.1.0,11.1.1,11.1.2	3	
+npm	giuRieng	npm:remark-stringify	10.0.1,10.0.2,10.0.3,11.0.0	3	
+npm	giuRieng	npm:requires-port	0.0.0,0.0.1,1.0.0	2	
+npm	giuRieng	npm:reselect	5.1.1,5.2.0,5.3.0,5.4.0	3	
+npm	giuRieng	npm:restore-cursor	3.1.0,4.0.0,5.0.0,5.1.0	3	
+npm	giuRieng	npm:rolldown	1.4.0,1.5.0,1.5.1,1.6.0	3	
+npm	giuRieng	npm:rpc-websockets	10.0.6,10.1.0,10.2.0,10.2.3	3	
+npm	giuRieng	npm:runed	0.36.0,0.37.0,0.37.1,0.38.0	3	
+npm	giuRieng	npm:safe-regex-test	1.0.1,1.0.2,1.0.3,1.1.0	3	phu-thuoc;phu-thuoc
+npm	giuRieng	npm:sass	2.0.1,2.1.0,2.2.0,2.3.0	3	
+npm	giuRieng	npm:schema-utils	4.8.5,4.8.6,4.8.7,4.8.8	3	may-chu-la
+npm	giuRieng	npm:send	1.0.0,1.1.0,1.2.0,1.2.1	3	
+npm	giuRieng	npm:signale	1.2.0,1.2.1,1.3.0,1.4.0	3	
+npm	giuRieng	npm:simple-git	4.2.0,4.2.1,4.2.2,4.3.0	3	
+npm	giuRieng	npm:sisteransi	1.0.4,1.0.5,2.0.0,2.0.1	3	tep-la
+npm	giuRieng	npm:socket.io	4.8.1,4.8.2,4.8.3,4.8.4	3	tep-la
+npm	giuRieng	npm:sortablejs	1.15.4,1.15.5,1.15.6,1.15.7	3	
+npm	giuRieng	npm:split-ca	1.0.0,1.0.1	1	
+npm	giuRieng	npm:statuses	2.0.0,2.0.1,2.0.2,3.0.0	3	tep-la
+npm	giuRieng	npm:string_decoder	1.1.1,1.2.0,1.3.0,1.4.0	3	
+npm	giuRieng	npm:strip-ansi	7.1.0,7.1.2,7.2.0,8.0.0	3	
+npm	giuRieng	npm:stripe	23.1.0,23.2.0,23.3.0,23.4.0	3	tep-la;tep-la
+npm	giuRieng	npm:styled-jsx	5.1.4,5.1.5,5.1.6,5.1.7	3	phu-thuoc
+npm	giuRieng	npm:stylelint	18.0.0,18.1.0,18.2.0,18.3.0	3	
+npm	giuRieng	npm:stylelint-scss	7.4.0,7.5.0,7.6.0,7.6.1	3	tep-la
+npm	giuRieng	npm:sucrase	3.33.0,3.34.0,3.35.0,3.35.1	3	phu-thuoc
+npm	giuRieng	npm:svelte-check	4.7.9,4.8.0,4.8.1,4.8.2	3	chay-lenh
+npm	giuRieng	npm:symbol-tree	3.2.1,3.2.2,3.2.3,3.2.4	3	
+npm	giuRieng	npm:tailwind-merge	3.7.0,3.7.1,3.7.2,3.7.3	3	
+npm	giuRieng	npm:to-regex-range	4.0.2,4.0.3,5.0.0,5.0.1	3	
+npm	giuRieng	npm:toad-cache	3.6.0,3.7.0,3.7.1,3.7.4	3	
+npm	giuRieng	npm:type-fest	6.0.0,6.0.1,6.0.2,6.0.3	3	
+npm	giuRieng	npm:typescript	6.0.2,6.0.3,7.0.2,7.1.2	3	tep-la,chay-lenh,phu-thuoc;tep-la,do-khoa,phinh,phu-thuoc
+npm	giuRieng	npm:ua-parser-js	2.0.8,2.0.9,2.0.10,2.0.11	3	
+npm	giuRieng	npm:ultrahtml	1.5.2,1.5.3,1.6.0,1.7.0	3	
+npm	giuRieng	npm:unist-builder	2.0.3,3.0.0,3.0.1,4.0.0	3	phu-thuoc;tep-la
+npm	giuRieng	npm:unist-util-stringify-position	3.0.1,3.0.2,3.0.3,4.0.0	3	tep-la
+npm	giuRieng	npm:unist-util-visit	4.1.2,5.0.0,5.1.0,5.2.0	3	
+npm	giuRieng	npm:unist-util-visit-parents	6.0.0,6.0.1,6.0.2,6.1.0	3	
+npm	giuRieng	npm:unrs-resolver	1.12.0,1.12.1,1.12.2,1.13.0	3	phu-thuoc
+npm	giuRieng	npm:uri-template-matcher	1.0.1,1.1.0,1.1.1,1.1.2	3	
+npm	giuRieng	npm:util-deprecate	1.0.0,1.0.1,1.0.2	2	
+npm	giuRieng	npm:validate-npm-package-name	7.0.0,7.0.1,7.0.2,8.0.0	3	
+npm	giuRieng	npm:validator	13.15.22,13.15.23,13.15.26,13.15.35	3	
+npm	giuRieng	npm:vite	8.4.3,8.4.4,8.4.5,8.4.6	3	
+npm	giuRieng	npm:vite-plugin-pwa	1.1.0,1.2.0,1.3.0,2.0.0	3	
+npm	giuRieng	npm:vue	3.5.45,3.5.46,3.5.47,3.5.48	3	
+npm	giuRieng	npm:w3c-xmlserializer	3.0.0,4.0.0,5.0.0,6.0.0	3	
+npm	giuRieng	npm:web3	4.13.0,4.14.0,4.15.0,4.16.0	3	
+npm	giuRieng	npm:webpack-cli	7.3.2,7.3.3,7.3.4,8.0.0	3	
+npm	giuRieng	npm:webpack-dev-middleware	8.7.4,8.8.0,8.9.0,8.9.1	3	
+npm	giuRieng	npm:webpack-sources	3.7.0,3.7.1,3.8.0,3.8.1	3	
+npm	giuRieng	npm:webpack-virtual-modules	0.5.0,0.6.0,0.6.1,0.6.2	3	
+npm	giuRieng	npm:websocket-driver	0.8.0,0.8.1,0.8.2,0.8.3	3	
+npm	giuRieng	npm:websocket-extensions	0.1.3,0.1.4,0.2.0,0.3.0	3	
+npm	giuRieng	npm:whatwg-mimetype	5.0.0,6.0.0,7.0.0,7.0.1	3	
+npm	giuRieng	npm:wrap-ansi	10.0.0,10.0.1,10.0.2,11.0.0	3	
+npm	giuRieng	npm:xml-naming	0.1.0,0.2.0,0.3.0,0.3.1	3	
+npm	giuRieng	npm:xml2js	0.5.0,0.6.0,0.6.1,0.6.2	3	chay-lenh,ma-dong,phinh,ra-mang
+npm	giuRieng	npm:xmlchars	2.0.0,2.0.1,2.1.1,2.2.0	3	
+npm	giuRieng	npm:yaml	2.8.3,2.8.4,2.9.0,2.9.1	3	
+npm	giuRieng	npm:yaml-ast-parser	0.0.40,0.0.41,0.0.42,0.0.43	3	
+npm	giuRieng	npm:yargs-parser	21.1.0,21.1.1,22.0.0,22.0.1	3	
+npm	giuRieng	npm:yarn	1.22.20,1.22.21,1.22.22,2.4.3	3	do-khoa,chay-lenh,ma-dong,may-chu-la
+npm	giuRieng	npm:zod	4.6.4,4.6.5,4.6.6,4.6.7	3	
+npm	giuRieng	npm:zod-validation-error	4.0.1,4.0.2,5.0.0,5.0.1	3	
+npm	hieuChinh	npm:@ai-sdk/anthropic	4.0.126,4.0.127,4.0.128,4.0.129	3	
+npm	hieuChinh	npm:@ai-sdk/provider	4.0.40,4.0.41,4.0.42,4.0.43	3	tep-la
+npm	hieuChinh	npm:@ai-sdk/react	4.0.215,4.0.216,4.0.217,4.0.218	3	
+npm	hieuChinh	npm:@ai-sdk/ui-utils	1.2.8,1.2.9,1.2.10,1.2.11	3	
+npm	hieuChinh	npm:@angular/build	22.2.8,22.3.0,22.3.1,22.3.2	3	tep-la,do-khoa,phu-thuoc
+npm	hieuChinh	npm:@angular/cli	22.2.8,22.3.0,22.3.1,22.3.2	3	chay-lenh
+npm	hieuChinh	npm:@angular/router	22.3.0,22.3.2,22.3.3,22.3.4	3	
+npm	hieuChinh	npm:@apollo/client	4.3.9,4.3.10,4.3.11,4.3.12	3	
+npm	hieuChinh	npm:@assistant-ui/core	0.3.44,0.3.45,0.3.46,0.3.47	3	tep-la,may-chu-la
+npm	hieuChinh	npm:@aws-sdk/credential-provider-env	3.972.89,3.972.90,3.972.91,3.972.92	3	
+npm	hieuChinh	npm:@aws-sdk/credential-provider-http	3.973.0,3.973.1,3.973.2,3.973.3	3	
+npm	hieuChinh	npm:@aws-sdk/credential-provider-ini	3.974.0,3.974.1,3.974.2,3.974.3	3	
+npm	hieuChinh	npm:@aws-sdk/credential-provider-login	3.973.0,3.973.1,3.973.2,3.973.3	3	
+npm	hieuChinh	npm:@aws-sdk/credential-provider-node	3.973.0,3.973.1,3.973.2,3.973.3	3	
+npm	hieuChinh	npm:@aws-sdk/credential-provider-process	3.972.89,3.972.90,3.972.91,3.972.92	3	
+npm	hieuChinh	npm:@aws-sdk/credential-provider-sso	3.974.0,3.974.1,3.974.2,3.974.3	3	
+npm	hieuChinh	npm:@aws-sdk/credential-provider-web-identity	3.973.0,3.973.1,3.973.2,3.973.3	3	
+npm	hieuChinh	npm:@aws-sdk/credential-providers	3.1195.0,3.1196.0,3.1197.0,3.1198.0	3	
+npm	hieuChinh	npm:@aws-sdk/token-providers	3.1195.0,3.1196.0,3.1197.0,3.1198.0	3	
+npm	hieuChinh	npm:@azure/logger	1.1.4,1.2.0,1.3.0,1.4.0	3	phu-thuoc
+npm	hieuChinh	npm:@babel/compat-data	8.0.5,8.1.2,8.1.5,8.1.7	3	
+npm	hieuChinh	npm:@babel/core	8.1.5,8.1.7,8.1.8,8.1.9	3	
+npm	hieuChinh	npm:@babel/parser	8.1.6,8.1.7,8.1.8,8.1.9	3	
+npm	hieuChinh	npm:@babel/plugin-proposal-decorators	8.0.1,8.0.2,8.1.5,8.1.7	3	
+npm	hieuChinh	npm:@better-auth/core	1.7.29,1.7.30,1.7.31,1.7.32	3	
+npm	hieuChinh	npm:@better-auth/memory-adapter	1.7.29,1.7.30,1.7.31,1.7.32	3	
+npm	hieuChinh	npm:@better-auth/utils	0.5.0,0.5.1,0.5.2,0.5.3	3	
+npm	hieuChinh	npm:@browserbasehq/stagehand	4.2.1,4.3.0,4.4.0,4.5.0	3	may-chu-la;quyen-them;ma-dong
+npm	hieuChinh	npm:@cantoo/pdf-lib	2.9.1,2.9.2,2.11.0,2.11.1	3	tep-la,phu-thuoc
+npm	hieuChinh	npm:@commitlint/config-conventional	21.2.2,21.2.3,21.2.4,21.3.0	3	
+npm	hieuChinh	npm:@csstools/color-helpers	6.1.0,6.1.1,6.1.2,6.1.3	3	
+npm	hieuChinh	npm:@csstools/css-calc	3.4.1,3.4.2,3.4.3,3.4.4	3	
+npm	hieuChinh	npm:@csstools/css-parser-algorithms	4.0.0,4.0.1,4.0.2,4.0.3	3	
+npm	hieuChinh	npm:@date-fns/tz	1.3.1,1.4.0,1.4.1,1.5.0	3	
+npm	hieuChinh	npm:@electric-sql/pglite	0.6.1,0.6.2,0.6.3,0.6.4	3	
+npm	hieuChinh	npm:@electron/fuses	2.1.0,2.1.1,2.1.2,2.1.3	3	
+npm	hieuChinh	npm:@electron/rebuild	4.0.6,4.1.0,4.2.0,4.2.1	3	
+npm	hieuChinh	npm:@electron/universal	3.0.3,3.0.4,3.0.5,3.0.6	3	chay-lenh;tep-la
+npm	hieuChinh	npm:@eslint-community/regexpp	4.12.1,4.12.2,4.12.3,4.12.4	3	
+npm	hieuChinh	npm:@eslint/object-schema	3.0.2,3.0.3,3.0.4,3.0.5	3	
+npm	hieuChinh	npm:@graphql-tools/relay-operation-optimizer	8.0.9,8.0.10,8.0.11,8.0.12	3	
+npm	hieuChinh	npm:@grpc/grpc-js	1.14.4,1.14.5,1.14.6,1.14.7	3	
+npm	hieuChinh	npm:@hey-api/openapi-ts	0.98.0,0.98.1,0.98.2,0.99.0	3	
+npm	hieuChinh	npm:@img/colour	1.0.0,1.1.0	1	
+npm	hieuChinh	npm:@inngest/ai	0.1.5,0.1.6,0.1.7,0.1.8	3	
+npm	hieuChinh	npm:@inquirer/checkbox	7.0.0,7.0.1,7.0.2,7.1.0	3	
+npm	hieuChinh	npm:@inquirer/external-editor	4.0.0,4.0.1,5.0.0,5.0.1	3	
+npm	hieuChinh	npm:@inquirer/password	7.0.0,7.0.1,7.0.2,7.0.3	3	
+npm	hieuChinh	npm:@inquirer/type	4.3.2,5.0.0,5.1.0,5.1.1	3	
+npm	hieuChinh	npm:@jest/core	30.4.2,30.5.0,30.5.1,30.5.2	3	
+npm	hieuChinh	npm:@keyv/bigmap	1.3.0,1.3.1,6.1.0,6.2.0	3	
+npm	hieuChinh	npm:@libsql/isomorphic-ws	0.1.0,0.1.2,0.1.3,0.1.5	3	
+npm	hieuChinh	npm:@mapbox/jsonlint-lines-primitives	2.0.0,2.0.1,2.0.2,2.0.3	3	
+npm	hieuChinh	npm:@metamask/rpc-errors	7.0.0,7.0.1,7.0.2,7.0.3	3	
+npm	hieuChinh	npm:@modelcontextprotocol/client	2.3.1,2.4.0,2.5.0,2.6.0	3	tep-la;phu-thuoc;tep-la
+npm	hieuChinh	npm:@modelcontextprotocol/node	2.1.0,2.1.1,2.1.2,2.1.3	3	phu-thuoc
+npm	hieuChinh	npm:@modelcontextprotocol/sdk	1.32.0,1.32.1,1.32.2,1.32.3	3	
+npm	hieuChinh	npm:@modelcontextprotocol/server	2.3.1,2.4.0,2.5.0,2.6.0	3	tep-la;phu-thuoc;tep-la
+npm	hieuChinh	npm:@napi-rs/canvas-linux-arm64-gnu	1.1.0,1.1.1,1.2.0,1.2.1	3	
+npm	hieuChinh	npm:@napi-rs/canvas-linux-arm64-musl	1.1.0,1.1.1,1.2.0,1.2.1	3	
+npm	hieuChinh	npm:@neoconfetti/react	0.1.0,0.1.1,0.2.0,1.0.0	3	
+npm	hieuChinh	npm:@nestjs/common	12.7.3,12.7.4,12.7.5,12.7.6	3	
+npm	hieuChinh	npm:@noble/ciphers	2.2.0,2.3.0,2.4.0,2.5.0	3	
+npm	hieuChinh	npm:@nodable/entities	2.1.1,2.2.0,3.0.0,3.1.0	3	
+npm	hieuChinh	npm:@nx/js	24.1.0,24.1.1,24.2.0,24.2.1	3	chay-lenh
+npm	hieuChinh	npm:@openai/agents	0.23.1,0.23.2,0.24.0,0.25.0	3	
+npm	hieuChinh	npm:@opentelemetry/core	3.1.0,3.1.1,3.1.2,3.2.0	3	
+npm	hieuChinh	npm:@opentelemetry/instrumentation	0.301.1,0.301.2,0.302.0,0.303.0	3	phu-thuoc
+npm	hieuChinh	npm:@opentelemetry/instrumentation-graphql	0.72.0,0.73.0,0.74.1,0.75.0	3	
+npm	hieuChinh	npm:@opentelemetry/instrumentation-mongodb	0.77.0,0.78.0,0.79.1,0.80.0	3	
+npm	hieuChinh	npm:@opentelemetry/instrumentation-undici	0.35.0,0.35.1,0.36.1,0.37.0	3	phu-thuoc
+npm	hieuChinh	npm:@panva/hkdf	1.1.0,1.1.1,1.2.0,1.2.1	3	
+npm	hieuChinh	npm:@pdf-lib/upng	1.0.0,1.0.1	1	
+npm	hieuChinh	npm:@reown/appkit	1.8.22,1.8.23,1.8.24,2.0.0	3	tep-la,may-chu-la
+npm	hieuChinh	npm:@reown/appkit-controllers	1.8.22,1.8.23,1.8.24,2.0.0	3	
+npm	hieuChinh	npm:@reown/appkit-pay	1.8.22,1.8.23,1.8.24,2.0.0	3	
+npm	hieuChinh	npm:@reown/appkit-polyfills	1.8.22,1.8.23,1.8.24,2.0.0	3	
+npm	hieuChinh	npm:@reown/appkit-scaffold-ui	1.8.22,1.8.23,1.8.24,2.0.0	3	may-chu-la
+npm	hieuChinh	npm:@reown/appkit-utils	1.8.22,1.8.23,1.8.24,2.0.0	3	tep-la;phu-thuoc
+npm	hieuChinh	npm:@reown/appkit-wallet	1.8.22,1.8.23,1.8.24,2.0.0	3	
+npm	hieuChinh	npm:@rolldown/binding-darwin-arm64	1.4.0,1.5.0,1.5.1,1.6.0	3	may-chu-la
+npm	hieuChinh	npm:@rolldown/binding-wasm32-wasi	1.4.0,1.5.0,1.5.1,1.6.0	3	
+npm	hieuChinh	npm:@rollup/plugin-commonjs	29.0.3,29.1.0,29.1.1,29.1.2	3	
+npm	hieuChinh	npm:@rollup/pluginutils	5.5.0,5.5.1,5.6.0,5.6.1	3	
+npm	hieuChinh	npm:@selderee/plugin-htmlparser2	0.9.0,0.10.0,0.11.0,0.12.0	3	phu-thuoc
+npm	hieuChinh	npm:@sentry/babel-plugin-component-annotate	5.1.1,5.2.0,5.2.1,5.3.0	3	
+npm	hieuChinh	npm:@simple-git/argv-parser	3.1.0,3.1.1,3.1.2,3.1.3	3	
+npm	hieuChinh	npm:@smithy/util-middleware	4.4.16,4.5.0,4.5.1,4.5.2	3	
+npm	hieuChinh	npm:@smithy/util-retry	4.5.16,4.6.0,4.6.1,4.6.2	3	
+npm	hieuChinh	npm:@stoplight/yaml	4.2.1,4.2.2,4.2.3,4.3.0	3	
+npm	hieuChinh	npm:@storybook/addon-docs	11.0.8,11.1.0,11.1.1,11.1.2	3	
+npm	hieuChinh	npm:@storybook/addon-mcp	11.0.8,11.1.0,11.1.1,11.1.2	3	
+npm	hieuChinh	npm:@storybook/addon-themes	11.0.8,11.1.0,11.1.1,11.1.2	3	
+npm	hieuChinh	npm:@storybook/addon-vitest	11.0.8,11.1.0,11.1.1,11.1.2	3	
+npm	hieuChinh	npm:@storybook/builder-vite	11.0.8,11.1.0,11.1.1,11.1.2	3	
+npm	hieuChinh	npm:@storybook/builder-webpack5	11.0.8,11.1.0,11.1.1,11.1.2	3	phu-thuoc
+npm	hieuChinh	npm:@storybook/mcp	11.0.8,11.1.0,11.1.1,11.1.2	3	
+npm	hieuChinh	npm:@supabase/auth-js	2.119.2,2.120.0,2.120.1,2.121.0	3	
+npm	hieuChinh	npm:@sveltejs/vite-plugin-svelte	7.3.1,7.3.2,7.3.3,7.4.0	3	may-chu-la
+npm	hieuChinh	npm:@swc/core-linux-x64-gnu	1.16.22,1.16.30,1.16.31,1.16.32	3	
+npm	hieuChinh	npm:@swc/counter	0.1.0,0.1.1,0.1.2,0.1.3	3	
+npm	hieuChinh	npm:@tanstack/react-virtual	3.15.2,3.15.3,3.15.4,3.15.5	3	
+npm	hieuChinh	npm:@tanstack/start-fn-stubs	1.161.5,1.161.6,1.162.0,1.162.1	3	
+npm	hieuChinh	npm:@tanstack/table-core	9.3.5,9.3.6,9.3.7,9.3.8	3	
+npm	hieuChinh	npm:@tanstack/virtual-core	3.22.0,3.22.1,3.22.2,3.22.3	3	
+npm	hieuChinh	npm:@tanstack/vue-virtual	3.14.2,3.14.3,3.14.4,3.14.5	3	
+npm	hieuChinh	npm:@testing-library/react	16.3.0,16.3.1,16.3.2,16.3.3	3	
+npm	hieuChinh	npm:@typescript-eslint/project-service	8.76.0,8.77.0,8.78.0,8.79.0	3	
+npm	hieuChinh	npm:@typescript-eslint/scope-manager	8.76.0,8.77.0,8.78.0,8.79.0	3	
+npm	hieuChinh	npm:@typescript-eslint/tsconfig-utils	8.76.0,8.77.0,8.78.0,8.79.0	3	
+npm	hieuChinh	npm:@typescript-eslint/types	8.76.0,8.77.0,8.78.0,8.79.0	3	
+npm	hieuChinh	npm:@typescript-eslint/typescript-estree	8.76.0,8.77.0,8.78.0,8.79.0	3	ra-mang
+npm	hieuChinh	npm:@typescript-eslint/utils	8.76.0,8.77.0,8.78.0,8.79.0	3	
+npm	hieuChinh	npm:@vitest/expect	5.0.5,5.1.0,5.1.1,5.1.2	3	
+npm	hieuChinh	npm:@vitest/spy	5.0.5,5.1.0,5.1.1,5.1.2	3	
+npm	hieuChinh	npm:@vue/compiler-sfc	3.5.45,3.5.46,3.5.47,3.5.48	3	
+npm	hieuChinh	npm:@vue/compiler-ssr	3.5.45,3.5.46,3.5.47,3.5.48	3	
+npm	hieuChinh	npm:@vue/runtime-core	3.5.45,3.5.46,3.5.47,3.5.48	3	
+npm	hieuChinh	npm:@wagmi/connectors	8.2.2,8.2.3,8.2.4,8.2.5	3	
+npm	hieuChinh	npm:@wagmi/core	3.6.7,3.6.8,3.6.9,3.6.10	3	
+npm	hieuChinh	npm:@walletconnect/sign-client	2.25.0,2.26.0,2.26.1,2.26.2	3	
+npm	hieuChinh	npm:@walletconnect/types	2.25.0,2.26.0,2.26.1,2.26.2	3	
+npm	hieuChinh	npm:@walletconnect/universal-provider	2.25.0,2.26.0,2.26.1,2.26.2	3	
+npm	hieuChinh	npm:@walletconnect/utils	2.25.0,2.26.0,2.26.1,2.26.2	3	
+npm	hieuChinh	npm:@zkochan/js-yaml	0.0.8,0.0.9,0.0.10,0.0.11	3	
+npm	hieuChinh	npm:add-mcp	2.4.1,2.6.0,2.6.1,2.8.0	3	phu-thuoc;may-chu-la,phu-thuoc
+npm	hieuChinh	npm:ai	7.1.19,7.1.20,7.1.21,7.1.22	3	
+npm	hieuChinh	npm:ajv-formats	2.1.0,2.1.1,3.0.0,3.0.1	3	tep-la
+npm	hieuChinh	npm:ansi-colors	4.1.0,4.1.1,4.1.2,4.1.3	3	
+npm	hieuChinh	npm:ansi-escapes	7.1.0,7.1.1,7.2.0,7.3.0	3	
+npm	hieuChinh	npm:ansi-regex	6.3.0,6.4.0,6.5.0,6.6.0	3	
+npm	hieuChinh	npm:anynum	1.0.0,1.0.1	1	
+npm	hieuChinh	npm:app-builder-lib	26.16.1,26.17.0,26.18.0,26.18.1	3	
+npm	hieuChinh	npm:asap	2.0.3,2.0.4,2.0.5,2.0.6	3	
+npm	hieuChinh	npm:assertion-error	1.0.2,1.1.0,2.0.0,2.0.1	3	tep-la;tep-la
+npm	hieuChinh	npm:async-listen	2.1.0,3.0.0,3.0.1,3.1.0	3	zip-la
+npm	hieuChinh	npm:babel-loader	9.2.1,10.0.0,10.1.0,10.1.1	3	phu-thuoc
+npm	hieuChinh	npm:babel-plugin-istanbul	7.0.1,8.0.0,8.0.1,8.0.2	3	
+npm	hieuChinh	npm:basic-auth	2.0.0,2.0.1,3.0.0,3.1.0	3	tep-la
+npm	hieuChinh	npm:better-auth	1.7.29,1.7.30,1.7.31,1.7.32	3	
+npm	hieuChinh	npm:big-integer	1.6.49,1.6.50,1.6.51,1.6.52	3	
+npm	hieuChinh	npm:bignumber.js	11.1.2,11.1.3,11.1.4,11.1.5	3	
+npm	hieuChinh	npm:bindings	1.3.0,1.3.1,1.4.0,1.5.0	3	phu-thuoc
+npm	hieuChinh	npm:bs-logger	0.2.3,0.2.4,0.2.5,0.2.6	3	
+npm	hieuChinh	npm:bson	7.3.3,7.3.4,7.4.0,8.0.0	3	
+npm	hieuChinh	npm:bson-objectid	2.0.1,2.0.2,2.0.3,2.0.4	3	
+npm	hieuChinh	npm:buffer-image-size	0.6.2,0.6.3,0.6.4	2	phu-thuoc
+npm	hieuChinh	npm:buildcheck	0.0.4,0.0.5,0.0.6,0.0.7	3	tep-la
+npm	hieuChinh	npm:bytes	3.0.0,3.1.0,3.1.1,3.1.2	3	
+npm	hieuChinh	npm:cacheable-request	13.0.17,13.0.18,13.0.19,14.0.0	3	
+npm	hieuChinh	npm:canvas	3.2.2,3.2.3,3.2.4,3.2.5	3	
+npm	hieuChinh	npm:chalk	5.6.0,5.6.2,6.0.0,6.0.1	3	goi-an
+npm	hieuChinh	npm:chromedriver	159.0.1,159.0.2,159.0.3,159.0.4	3	cai-doi;cai-doi
+npm	hieuChinh	npm:cli-spinners	3.2.0,3.2.1,3.3.0,3.4.0	3	
+npm	hieuChinh	npm:color-convert	3.0.1,3.1.0,3.1.2,3.1.3	3	
+npm	hieuChinh	npm:color-string	2.1.0,2.1.2,2.1.3,2.1.4	3	
+npm	hieuChinh	npm:colorette	2.0.17,2.0.18,2.0.19,2.0.20	3	
+npm	hieuChinh	npm:common-tags	1.7.2,1.8.0,1.8.1,1.8.2	3	tep-la;tep-la;tep-la
+npm	hieuChinh	npm:confbox	0.2.4,0.3.0,0.3.1,0.3.2	3	
+npm	hieuChinh	npm:consola	3.3.3,3.4.0,3.4.1,3.4.2	3	
+npm	hieuChinh	npm:convert-source-map	1.7.0,1.8.0,1.9.0,2.0.0	3	
+npm	hieuChinh	npm:core-js	3.49.0,3.50.0,3.51.0,3.52.0	3	may-chu-la,cai-doi
+npm	hieuChinh	npm:core-util-is	1.0.0,1.0.1,1.0.2,1.0.3	3	
+npm	hieuChinh	npm:create-hash	1.1.1,1.1.2,1.1.3,1.2.0	3	phu-thuoc;phu-thuoc
+npm	hieuChinh	npm:cross-fetch	3.1.8,3.2.0,4.0.0,4.1.0	3	
+npm	hieuChinh	npm:css-loader	7.1.2,7.1.3,7.1.4,7.1.5	3	
+npm	hieuChinh	npm:css-select	5.2.1,5.2.2,6.0.0,7.0.0	3	tep-la;tep-la;tep-la
+npm	hieuChinh	npm:css-tree	3.0.1,3.1.0,3.2.0,3.2.1	3	
+npm	hieuChinh	npm:csstype	3.2.1,3.2.2,3.2.3,3.2.4	3	
+npm	hieuChinh	npm:d3-color	3.0.0,3.0.1,3.1.0,3.1.1	3	
+npm	hieuChinh	npm:d3-fetch	2.0.0,3.0.0,3.0.1,3.0.2	3	
+npm	hieuChinh	npm:d3-scale-chromatic	2.0.0,3.0.0,3.1.0,3.1.1	3	phu-thuoc
+npm	hieuChinh	npm:date-fns-tz	3.1.1,3.1.2,3.1.3,3.2.0	3	
+npm	hieuChinh	npm:dayjs	1.11.20,1.11.21,1.11.22,1.11.23	3	
+npm	hieuChinh	npm:debug	4.3.7,4.4.0,4.4.1,4.4.3	3	
+npm	hieuChinh	npm:destroy	1.0.4,1.1.0,1.1.1,1.2.0	3	
+npm	hieuChinh	npm:downloadjs	1.4.3,1.4.4,1.4.6,1.4.7	3	
+npm	hieuChinh	npm:electron	45.7.0,45.8.0,45.8.1,45.8.2	3	
+npm	hieuChinh	npm:electron-builder	26.16.1,26.17.0,26.18.0,26.18.1	3	
+npm	hieuChinh	npm:electron-dl	3.5.1,3.5.2,4.0.0,5.0.0	3	ra-mang,phu-thuoc
+npm	hieuChinh	npm:embla-carousel	8.5.0,8.5.1,8.5.2,8.6.0	3	
+npm	hieuChinh	npm:end-of-stream	1.4.2,1.4.3,1.4.4,1.4.5	3	
+npm	hieuChinh	npm:env-paths	2.2.0,2.2.1,3.0.0,4.0.0	3	phu-thuoc
+npm	hieuChinh	npm:environment	0.0.1,0.0.2,1.0.0,1.1.0	3	
+npm	hieuChinh	npm:error-ex	1.3.0,1.3.1,1.3.2,1.3.4	3	
+npm	hieuChinh	npm:eslint	10.14.0,10.15.0,10.16.0,10.17.0	3	
+npm	hieuChinh	npm:eslint-import-resolver-typescript	4.4.3,4.4.4,4.4.5,4.4.6	3	
+npm	hieuChinh	npm:eslint-plugin-react-hooks	7.0.0,7.0.1,7.1.0,7.1.1	3	
+npm	hieuChinh	npm:eslint-plugin-unicorn	80.0.0,81.0.0,81.0.1,81.0.2	3	phu-thuoc
+npm	hieuChinh	npm:eslint-visitor-keys	4.2.0,4.2.1,5.0.0,5.0.1	3	
+npm	hieuChinh	npm:etag	1.7.0,1.8.0,1.8.1,2.0.0	3	tep-la
+npm	hieuChinh	npm:ethereum-cryptography	2.2.1,3.0.0,3.1.0,3.2.0	3	phu-thuoc
+npm	hieuChinh	npm:ethers	6.15.0,6.16.0,6.17.0,6.18.0	3	
+npm	hieuChinh	npm:expect-type	1.2.1,1.2.2,1.3.0,1.4.0	3	
+npm	hieuChinh	npm:expo-build-properties	58.0.12,59.0.0,59.0.1,59.0.2	3	
+npm	hieuChinh	npm:fast-png	6.4.0,7.0.0,7.0.1,8.0.0	3	phu-thuoc
+npm	hieuChinh	npm:fast-sha256	1.1.0,1.1.1,1.2.0,1.3.0	3	
+npm	hieuChinh	npm:fast-string-width	2.0.0,3.0.0,3.0.1,3.0.2	3	
+npm	hieuChinh	npm:fast-xml-builder	1.3.1,1.3.2,1.3.3,1.3.4	3	
+npm	hieuChinh	npm:fast-xml-parser	5.11.2,5.12.0,5.12.1,5.12.2	3	
+npm	hieuChinh	npm:fastify-plugin	5.0.1,5.1.0,6.0.0,6.0.1	3	
+npm	hieuChinh	npm:fdir	6.4.4,6.4.5,6.4.6,6.5.0	3	
+npm	hieuChinh	npm:fecha	4.2.0,4.2.1,4.2.2,4.2.3	3	tep-la
+npm	hieuChinh	npm:file-type	22.1.1,22.2.0,22.3.0,22.4.0	3	
+npm	hieuChinh	npm:filing-cabinet	5.4.2,5.5.0,5.5.1,6.0.0	3	
+npm	hieuChinh	npm:firebase	13.3.0,13.4.0,13.5.0,13.5.1	3	goi-an,may-chu-la
+npm	hieuChinh	npm:flatted	3.5.0,3.5.1,3.6.0,3.6.1	3	
+npm	hieuChinh	npm:fork-ts-checker-webpack-plugin	9.2.1,9.2.2,9.2.3,9.2.4	3	
+npm	hieuChinh	npm:formdata-polyfill	4.0.7,4.0.8,4.0.9,4.0.10	3	
+npm	hieuChinh	npm:frac	1.0.6,1.1.0,1.1.1,1.1.2	3	
+npm	hieuChinh	npm:fraction.js	5.3.1,5.3.2,5.3.3,5.3.4	3	
+npm	hieuChinh	npm:geckodriver	6.1.0,6.1.1,7.0.0,8.0.0	3	cai-doi;cai-doi;tep-la,chay-lenh,chay-cai,phu-thuoc
+npm	hieuChinh	npm:generator-function	1.0.0,2.0.0,2.0.1	2	tep-la,ma-dong
+npm	hieuChinh	npm:git-url-parse	16.1.0,16.1.1,17.0.0,17.0.1	3	
+npm	hieuChinh	npm:globals	17.13.0,17.14.0,17.15.0,17.15.1	3	
+npm	hieuChinh	npm:graceful-fs	4.2.9,4.2.10,4.2.11,4.2.12	3	
+npm	hieuChinh	npm:graphql-request	7.3.3,7.3.4,7.3.5,7.4.0	3	
+npm	hieuChinh	npm:graphql-ws	6.4.1,6.4.2,6.4.3,6.5.0	3	
+npm	hieuChinh	npm:gray-matter	4.0.0,4.0.1,4.0.2,4.0.3	3	
+npm	hieuChinh	npm:gulp-cli	2.2.1,2.3.0,3.0.0,3.1.0	3	ma-dong;tep-la,phu-thuoc
+npm	hieuChinh	npm:hast-util-to-jsx-runtime	2.3.4,2.3.5,2.3.6,2.3.7	3	phu-thuoc;phu-thuoc
+npm	hieuChinh	npm:hosted-git-info	9.0.3,10.0.0,10.1.0,10.1.1	3	
+npm	hieuChinh	npm:html-encoding-sniffer	4.0.0,5.0.0,6.0.0,7.0.0	3	phu-thuoc
+npm	hieuChinh	npm:htmlparser2	10.0.0,10.1.0,11.0.0,12.0.0	3	tep-la
+npm	hieuChinh	npm:http-errors	1.8.0,1.8.1,2.0.0,2.0.1	3	
+npm	hieuChinh	npm:http-proxy-agent	8.0.0,9.0.0,9.1.0,9.1.1	3	phu-thuoc
+npm	hieuChinh	npm:image-size	2.1.0,2.2.0,2.3.0,2.4.0	3	
+npm	hieuChinh	npm:import-fresh	3.3.0,3.3.1,4.0.0,4.0.1	3	goi-an
+npm	hieuChinh	npm:inherits	2.0.0,2.0.1,2.0.3,2.0.4	3	
+npm	hieuChinh	npm:interpret	2.2.0,3.0.0,3.1.0,3.1.1	3	
+npm	hieuChinh	npm:ip-address	10.7.5,10.7.6,10.7.7,10.7.8	3	
+npm	hieuChinh	npm:ipull	4.0.1,4.0.2,4.0.3,4.0.4	3	
+npm	hieuChinh	npm:is-extglob	1.0.0,2.0.0,2.1.0,2.1.1	3	
+npm	hieuChinh	npm:is-network-error	1.2.0,1.3.0,1.3.1,1.3.2	3	
+npm	hieuChinh	npm:is-stream	2.0.1,3.0.0,4.0.0,4.0.1	3	
+npm	hieuChinh	npm:is-unicode-supported	1.2.0,1.3.0,2.0.0,2.1.0	3	
+npm	hieuChinh	npm:is-wsl	2.2.0,3.0.0,3.1.0,3.1.1	3	phu-thuoc
+npm	hieuChinh	npm:isarray	2.0.2,2.0.3,2.0.4,2.0.5	3	
+npm	hieuChinh	npm:isobject	3.0.0,3.0.1,4.0.0,4.1.1	3	
+npm	hieuChinh	npm:isomorphic-ws	3.2.0,4.0.0,4.0.1,5.0.0	3	
+npm	hieuChinh	npm:jake	12.9.7,12.10.1,13.0.1,13.0.3	3	do-khoa,chay-lenh
+npm	hieuChinh	npm:jest	30.4.2,30.5.0,30.5.1,30.5.2	3	
+npm	hieuChinh	npm:jest-cli	30.4.2,30.5.0,30.5.1,30.5.2	3	
+npm	hieuChinh	npm:joi	18.2.9,18.3.0,18.3.1,18.3.2	3	
+npm	hieuChinh	npm:jose	6.2.18,6.2.19,6.3.0,6.3.1	3	
+npm	hieuChinh	npm:js-file-download	0.4.9,0.4.10,0.4.11,0.4.12	3	
+npm	hieuChinh	npm:json-parse-even-better-errors	3.0.2,4.0.0,5.0.0,6.0.0	3	
+npm	hieuChinh	npm:json-to-pretty-yaml	1.1.0,1.2.0,1.2.1,1.2.2	3	phu-thuoc
+npm	hieuChinh	npm:kleur	4.1.2,4.1.3,4.1.4,4.1.5	3	
+npm	hieuChinh	npm:knip	6.56.2,6.57.0,6.58.0,6.59.0	3	tep-la;tep-la
+npm	hieuChinh	npm:lefthook	2.2.4,2.3.1,2.3.2,2.3.3	3	
+npm	hieuChinh	npm:light-my-request	7.0.0,7.0.1,7.0.2,7.0.3	3	
+npm	hieuChinh	npm:lightningcss	1.31.0,1.31.1,1.32.0,1.33.0	3	
+npm	hieuChinh	npm:loader-runner	4.2.0,4.3.0,4.3.1,4.3.2	3	
+npm	hieuChinh	npm:lodash	4.17.21,4.17.23,4.18.0,4.18.1	3	
+npm	hieuChinh	npm:log-symbols	5.1.0,6.0.0,7.0.0,7.0.1	3	phu-thuoc
+npm	hieuChinh	npm:log-update	7.0.2,7.1.0,7.2.0,8.0.0	3	phu-thuoc
+npm	hieuChinh	npm:loglevel	1.8.1,1.9.0,1.9.1,1.9.2	3	tep-la,ma-dong,goi-an,phinh,may-chu-la,ra-mang
+npm	hieuChinh	npm:lowdb	8.0.0,8.0.1,8.0.2,8.0.3	3	
+npm	hieuChinh	npm:lru-cache	11.6.4,11.6.6,11.6.7,11.6.8	3	
+npm	hieuChinh	npm:luxon	3.6.1,3.7.0,3.7.1,3.7.2	3	
+npm	hieuChinh	npm:mastra	1.42.0,1.43.0,1.44.0,1.44.1	3	lam-roi,do-khoa,chay-lenh,phu-thuoc
+npm	hieuChinh	npm:md5.js	1.3.2,1.3.3,1.3.4,1.3.5	3	phu-thuoc
+npm	hieuChinh	npm:mdast-util-find-and-replace	3.0.2,3.0.3,3.0.4,3.0.5	3	
+npm	hieuChinh	npm:mdast-util-from-markdown	2.0.1,2.0.2,2.0.3,2.1.0	3	
+npm	hieuChinh	npm:mdast-util-math	2.0.0,2.0.1,2.0.2,3.0.0	3	tep-la;phu-thuoc
+npm	hieuChinh	npm:mdast-util-phrasing	3.0.0,3.0.1,4.0.0,4.1.0	3	tep-la
+npm	hieuChinh	npm:mdast-util-to-markdown	2.2.3,2.2.4,2.2.5,2.2.6	3	
+npm	hieuChinh	npm:mdast-util-to-string	3.1.0,3.1.1,3.2.0,4.0.0	3	tep-la,phu-thuoc
+npm	hieuChinh	npm:memoize-one	5.2.0,5.2.1,6.0.0,7.0.0	3	
+npm	hieuChinh	npm:micromark-extension-frontmatter	1.0.1,1.1.0,1.1.1,2.0.0	3	
+npm	hieuChinh	npm:micromark-extension-gfm-footnote	1.1.1,1.1.2,2.0.0,2.1.0	3	phu-thuoc
+npm	hieuChinh	npm:micromark-extension-gfm-table	2.0.0,2.1.0,2.1.1,2.1.2	3	
+npm	hieuChinh	npm:micromark-extension-gfm-task-list-item	1.0.5,2.0.0,2.0.1,2.1.0	3	phu-thuoc
+npm	hieuChinh	npm:mime	4.0.7,4.1.0,4.1.1,4.1.2	3	
+npm	hieuChinh	npm:mimic-response	2.1.0,3.0.0,3.1.0,4.0.0	3	
+npm	hieuChinh	npm:minimizer-webpack-plugin	5.16.0,5.16.1,5.16.2,5.16.3	3	
+npm	hieuChinh	npm:minipass	7.1.0,7.1.1,7.1.2,7.1.3	3	
+npm	hieuChinh	npm:mipd	0.0.3,0.0.4,0.0.5,0.0.7	3	
+npm	hieuChinh	npm:mongodb-memory-server	11.5.0,11.6.0,12.0.0,12.1.0	3	
+npm	hieuChinh	npm:mongoose	9.13.4,9.13.5,9.13.6,9.13.7	3	
+npm	hieuChinh	npm:mquery	5.0.0,5.0.1,6.0.0,6.0.1	3	
+npm	hieuChinh	npm:msw	3.0.10,3.0.11,3.0.12,3.0.13	3	
+npm	hieuChinh	npm:msw-storybook-addon	3.0.1,3.0.2,3.0.3,3.0.4	3	
+npm	hieuChinh	npm:mute-stream	1.0.0,2.0.0,3.0.0,4.0.0	3	
+npm	hieuChinh	npm:mysql2	3.26.5,3.26.6,3.26.7,3.27.0	3	
+npm	hieuChinh	npm:named-placeholders	1.1.2,1.1.3,1.1.4,1.1.6	3	phu-thuoc
+npm	hieuChinh	npm:nanostores	1.5.2,1.5.3,1.5.4,1.5.5	3	
+npm	hieuChinh	npm:node-downloader-helper	2.1.8,2.1.9,2.1.10,2.1.11	3	tep-la,may-chu-la
+npm	hieuChinh	npm:node-fetch	3.2.10,3.3.0,3.3.1,3.3.2	3	
+npm	hieuChinh	npm:node-forge	1.4.5,1.4.6,1.5.0,1.6.0	3	
+npm	hieuChinh	npm:node-gyp	13.0.1,13.0.2,13.1.0,13.2.0	3	tep-chay
+npm	hieuChinh	npm:node-idevice	0.1.2,0.1.4,0.1.5,0.1.6	3	
+npm	hieuChinh	npm:node-ipc	11.0.0,11.1.0,12.0.0,14.0.0	3	
+npm	hieuChinh	npm:node-sass	7.0.2,7.0.3,8.0.0,9.0.0	3	tep-chay,tep-la,cai-doi,phu-thuoc;tep-chay,tep-la,ra-mang,cai-doi,phu-thuoc
+npm	hieuChinh	npm:nodemon	3.1.12,3.1.13,3.1.14,3.1.15	3	
+npm	hieuChinh	npm:npm	12.2.0,12.2.1,12.2.2,12.2.3	3	
+npm	hieuChinh	npm:npm-install-checks	7.1.1,7.1.2,8.0.0,9.0.0	3	
+npm	hieuChinh	npm:npm-registry-fetch	19.1.1,20.0.0,20.0.1,20.0.2	3	
+npm	hieuChinh	npm:nunjucks	3.2.2,3.2.3,3.2.4,3.2.5	3	ma-dong
+npm	hieuChinh	npm:nx	24.1.0,24.1.1,24.2.0,24.2.1	3	do-khoa;tep-la,wasm-moi,chay-lenh,do-khoa,goi-an,may-chu-la
+npm	hieuChinh	npm:object-assign	4.0.0,4.0.1,4.1.0,4.1.1	3	
+npm	hieuChinh	npm:outdent	0.6.0,0.7.0,0.7.1,0.8.0	3	
+npm	hieuChinh	npm:p-limit	7.3.0,7.3.1,7.3.2,7.3.3	3	
+npm	hieuChinh	npm:p-queue	9.3.3,9.3.4,9.3.5,10.0.0	3	
+npm	hieuChinh	npm:pacote	21.5.3,22.0.0,22.0.1,22.0.2	3	
+npm	hieuChinh	npm:parse5	8.0.0,8.0.1,8.1.0,8.1.1	3	
+npm	hieuChinh	npm:path-expression-matcher	1.5.0,1.6.0,1.6.1,1.6.2	3	
+npm	hieuChinh	npm:path-parse	1.0.4,1.0.5,1.0.6,1.0.7	3	
+npm	hieuChinh	npm:pdfjs-dist	6.2.108,6.3.289,6.4.299,6.5.438	3	goi-an
+npm	hieuChinh	npm:pg	8.21.0,8.22.0,8.23.0,8.23.1	3	
+npm	hieuChinh	npm:pg-pool	3.11.0,3.12.0,3.13.0,3.14.0	3	
+npm	hieuChinh	npm:pg-types	4.0.1,4.0.2,4.1.0,4.1.1	3	
+npm	hieuChinh	npm:pgpass	1.0.3,1.0.4,1.0.5,1.0.6	3	
+npm	hieuChinh	npm:pino	10.2.1,10.3.0,10.3.1,10.4.0	3	chay-lenh
+npm	hieuChinh	npm:pkg-install	0.1.0,0.1.1,0.2.0,1.0.0	3	tep-la,do-khoa
+npm	hieuChinh	npm:playwright	1.65.1,1.65.2,1.66.0,1.66.1	3	
+npm	hieuChinh	npm:plop	4.0.2,4.0.3,4.0.4,4.0.5	3	phu-thuoc
+npm	hieuChinh	npm:pnpm	12.29.0,12.30.0,12.30.1,12.31.0	3	
+npm	hieuChinh	npm:postcss	8.5.32,8.5.33,8.5.34,8.5.35	3	
+npm	hieuChinh	npm:postcss-modules-extract-imports	1.2.1,2.0.0,3.0.0,3.1.0	3	tep-la
+npm	hieuChinh	npm:postgres-bytea	1.0.1,2.0.0,3.0.0,3.0.1	3	phu-thuoc
+npm	hieuChinh	npm:postgres-interval	4.0.2,4.1.0,4.1.1,4.2.0	3	
+npm	hieuChinh	npm:posthog-node	6.13.2,6.13.3,6.13.4,6.13.5	3	
+npm	hieuChinh	npm:progress-stream	1.1.1,1.1.2,1.2.0,2.0.0	3	
+npm	hieuChinh	npm:protobufjs	8.7.1,8.7.2,8.8.0,8.8.1	3	
+npm	hieuChinh	npm:pug	3.0.1,3.0.2,3.0.3,3.0.4	3	
+npm	hieuChinh	npm:puppeteer	26.0.0,26.1.0,26.2.0,26.3.0	3	
+npm	hieuChinh	npm:queue	6.0.0,6.0.1,6.0.2,7.0.0	3	
+npm	hieuChinh	npm:rate-limiter-flexible	11.7.1,11.8.0,11.9.0,11.10.0	3	
+npm	hieuChinh	npm:rc	1.2.5,1.2.6,1.2.7,1.2.8	3	
+npm	hieuChinh	npm:react-csv	2.1.8,2.1.9,2.2.1,2.2.2	3	
+npm	hieuChinh	npm:react-is	19.2.8,19.2.9,19.3.0,19.3.1	3	
+npm	hieuChinh	npm:react-native-blob-util	1.0.0,1.1.0,1.1.1,1.2.0	3	tep-la
+npm	hieuChinh	npm:react-native-fs	2.17.0,2.18.0,2.19.0,2.20.0	3	
+npm	hieuChinh	npm:react-native-reanimated	4.7.2,4.8.0,4.8.1,4.9.0	3	tep-la
+npm	hieuChinh	npm:react-refresh	0.16.0,0.17.0,0.18.0,0.19.0	3	
+npm	hieuChinh	npm:react-style-singleton	2.2.0,2.2.1,2.2.2,2.2.3	3	
+npm	hieuChinh	npm:readable-stream	4.5.2,4.6.0,4.7.0,4.8.0	3	tep-la;tep-la
+npm	hieuChinh	npm:redis	6.2.1,6.3.0,6.3.1,6.4.0	3	
+npm	hieuChinh	npm:redis-parser	2.4.0,2.5.0,2.6.0,3.0.0	3	phu-thuoc
+npm	hieuChinh	npm:registry-auth-token	5.0.2,5.0.3,5.1.0,5.1.1	3	
+npm	hieuChinh	npm:rehype-katex	6.0.2,6.0.3,7.0.0,7.0.1	3	phu-thuoc;tep-la,phu-thuoc
+npm	hieuChinh	npm:remark-math	5.0.0,5.1.0,5.1.1,6.0.0	3	tep-la
+npm	hieuChinh	npm:request	2.86.0,2.87.0,2.88.0,2.88.2	3	
+npm	hieuChinh	npm:resolve-package	0.2.1,0.2.2,1.0.0,1.0.1	3	
+npm	hieuChinh	npm:roarr	7.21.4,7.21.5,7.21.6,7.21.7	3	
+npm	hieuChinh	npm:rollup	5.0.4,5.1.0,5.2.0,5.2.1	3	
+npm	hieuChinh	npm:scheduler	0.25.0,0.26.0,0.27.0,0.28.0	3	
+npm	hieuChinh	npm:selenium-webdriver	4.52.0,4.53.0,4.54.0,4.55.0	3	
+npm	hieuChinh	npm:semver	7.8.3,7.8.4,7.8.5,7.8.6	3	
+npm	hieuChinh	npm:sharp	0.35.3,0.35.4,0.35.5,0.35.6	3	
+npm	hieuChinh	npm:shebang-regex	1.0.0,2.0.0,3.0.0,4.0.0	3	
+npm	hieuChinh	npm:simple-swizzle	0.2.0,0.2.1,0.2.2,0.2.4	3	phu-thuoc
+npm	hieuChinh	npm:slice-ansi	9.0.0,9.0.1,10.0.0,10.0.1	3	phu-thuoc
+npm	hieuChinh	npm:socket.io-client	4.8.1,4.8.2,4.8.3,4.8.4	3	
+npm	hieuChinh	npm:sockjs	0.3.21,0.3.22,0.3.23,0.3.24	3	tep-chay,phinh
+npm	hieuChinh	npm:sonic-boom	4.2.1,5.0.0,5.0.1,5.0.2	3	chay-lenh
+npm	hieuChinh	npm:storybook	11.0.8,11.1.0,11.1.1,11.1.2	3	
+npm	hieuChinh	npm:string-width	8.2.1,8.2.2,8.3.0,9.0.0	3	
+npm	hieuChinh	npm:strip-json-comments	5.0.1,5.0.2,5.0.3,5.1.0	3	
+npm	hieuChinh	npm:style-loader	3.3.2,3.3.3,3.3.4,4.0.0	3	
+npm	hieuChinh	npm:supports-color	10.1.0,10.2.0,10.2.2,11.0.0	3	
+npm	hieuChinh	npm:svelte	5.61.0,5.61.1,5.62.0,5.63.0	3	
+npm	hieuChinh	npm:swagger2openapi	7.0.5,7.0.6,7.0.7,7.0.8	3	
+npm	hieuChinh	npm:swiper	14.2.0,14.3.0,14.4.0,14.5.0	3	
+npm	hieuChinh	npm:swr	2.4.1,2.4.2,2.5.0,2.5.1	3	tep-la
+npm	hieuChinh	npm:tailwindcss	4.3.2,4.3.3,4.3.4,4.3.5	3	
+npm	hieuChinh	npm:teeny-request	11.0.1,11.1.0,11.1.1,11.2.0	3	
+npm	hieuChinh	npm:telegraf	4.16.0,4.16.1,4.16.2,4.16.3	3	
+npm	hieuChinh	npm:terser-webpack-plugin	5.4.0,5.5.0,5.6.0,5.6.1	3	ma-dong
+npm	hieuChinh	npm:tinycolor2	1.5.0,1.5.1,1.5.2,1.6.0	3	tep-la,phinh;tep-la
+npm	hieuChinh	npm:tinyqueue	2.0.1,2.0.2,2.0.3,3.0.0	3	
+npm	hieuChinh	npm:tldts	7.6.7,7.6.8,7.6.9,7.6.10	3	
+npm	hieuChinh	npm:ts-log	3.0.0,3.0.1,3.0.2,3.0.3	3	
+npm	hieuChinh	npm:tweetnacl	1.0.0,1.0.1,1.0.2,1.0.3	3	
+npm	hieuChinh	npm:underscore	1.13.6,1.13.7,1.13.8,1.13.9	3	
+npm	hieuChinh	npm:undici	8.13.0,8.13.1,8.14.0,8.14.1	3	
+npm	hieuChinh	npm:universalify	0.2.0,1.0.0,2.0.0,2.0.1	3	
+npm	hieuChinh	npm:unpdf	2.2.2,2.2.3,3.0.0,3.1.0	3	
+npm	hieuChinh	npm:valibot	1.4.1,1.4.2,1.5.0,1.6.0	3	
+npm	hieuChinh	npm:validate-npm-package-license	3.0.2,3.0.3,3.0.4,4.0.0	3	
+npm	hieuChinh	npm:vary	1.1.0,1.1.1,1.1.2,2.0.0	3	tep-la
+npm	hieuChinh	npm:viem	2.58.12,2.58.13,2.58.14,2.58.15	3	tep-la,may-chu-la;may-chu-la
+npm	hieuChinh	npm:vitest	5.0.5,5.1.0,5.1.1,5.1.2	3	chay-lenh
+npm	hieuChinh	npm:wagmi	3.7.9,3.7.10,3.7.11,3.7.12	3	
+npm	hieuChinh	npm:watskeburt	5.0.1,5.0.2,5.0.3,6.0.0	3	
+npm	hieuChinh	npm:webcrypto-core	1.9.0,1.9.1,1.9.2,2.0.0	3	tep-la
+npm	hieuChinh	npm:webpack-merge	5.9.0,5.10.0,6.0.0,6.0.1	3	phu-thuoc;phu-thuoc
+npm	hieuChinh	npm:winston	3.18.1,3.18.2,3.18.3,3.19.0	3	
+npm	hieuChinh	npm:wmf	0.5.0,1.0.0,1.0.1,1.0.2	3	tep-la,ma-dong
+npm	hieuChinh	npm:wrangler	4.176.0,4.176.1,4.176.2,4.177.0	3	chay-lenh
+npm	hieuChinh	npm:ws	8.23.1,8.23.2,8.23.3,8.23.4	3	
+npm	hieuChinh	npm:xdg-basedir	4.0.0,5.0.0,5.0.1,5.1.0	3	
+npm	hieuChinh	npm:xml-name-validator	2.0.1,3.0.0,4.0.0,5.0.0	3	
+npm	hieuChinh	npm:xmlbuilder	14.0.0,15.0.0,15.1.0,15.1.1	3	
+npm	hieuChinh	npm:xmlcreate	2.0.1,2.0.2,2.0.3,2.0.4	3	
+npm	hieuChinh	npm:yargs	18.0.0,18.1.0,18.2.0,18.2.1	3	
+npm	hieuChinh	npm:yarn-install	0.4.2,0.5.0,0.5.1,1.0.0	3	
+npm	hieuChinh	npm:yocto-queue	1.1.1,1.2.0,1.2.1,1.2.2	3	
+npm	hieuChinh	npm:yoctocolors	2.1.0,2.1.1,2.1.2,2.2.0	3	
+npm	hieuChinh	npm:yoctocolors-cjs	2.1.0,2.1.1,2.1.2,2.1.3	3	
+npm	hieuChinh	npm:zustand	5.0.15,5.0.16,5.1.0,5.1.1	3	
+tienIch	giuRieng	npm:@eclipse-glsp/vscode-integration	2.6.0,2.7.0,2.8.0,2.9.0	3	phu-thuoc
+tienIch	giuRieng	npm:@extension.dev/mcp	12.4.2,12.4.3,12.4.4,12.5.0	2	
+tienIch	giuRieng	npm:@imsovikde/source-grab	1.0.1,1.0.2	1	
+tienIch	giuRieng	npm:@infosuweb/prompt-rewriter	0.14.5,0.16.0,1.0.0,1.0.1	6	tep-la,tep-chay,do-khoa,do-phien,phinh,may-chu-la
+tienIch	giuRieng	npm:@jianghujs/jianghu-init	3.2.33,3.2.34,3.2.35,3.2.36	1	tep-la,goi-an
+tienIch	giuRieng	npm:@kkdev92/vscode-ext-kit	7.7.0,7.8.0,7.9.0,7.10.0	3	
+tienIch	giuRieng	npm:@mcp-b/webmcp-extension	7.0.0,7.1.0,7.1.1,7.1.2	0	
+tienIch	giuRieng	npm:@nxxxsooo/open-annotate	0.31.5,0.31.6,0.32.0,0.32.1	3	
+tienIch	giuRieng	npm:@omega.js/extension	0.54.1,0.55.0,0.56.0,0.57.0	0	
+tienIch	giuRieng	npm:@opentabs-dev/browser-extension	0.0.113,0.0.114,0.0.115,0.0.116	3	
+tienIch	giuRieng	npm:@pictx/gemini-veo-watermark-remover	0.2.3,0.2.4,0.3.0,0.4.1	2	may-chu-la,quyen-them
+tienIch	giuRieng	npm:@tomjs/electron-devtools-files	2.0.45,2.0.46,2.0.47,2.0.48	4	quyen-them
+tienIch	giuRieng	npm:@ubermanu/roller	1.1.0,1.2.0,2.0.0,2.0.1	3	may-chu-la
+tienIch	giuRieng	npm:ai-helper-agent	2.12.2,2.12.3,2.12.4,2.12.5	3	
+tienIch	giuRieng	npm:bidi-lens	0.5.2,0.5.3,0.5.4,0.5.5	3	
+tienIch	giuRieng	npm:cra-template-complex-browserext-typescript	1.0.0,1.0.10,1.1.0	0	
+tienIch	giuRieng	npm:create-chrome-ext	0.9.1,0.9.2,0.9.3,0.9.4	0	
+tienIch	giuRieng	npm:create-foxkit	0.1.6,0.1.7,0.1.8,0.1.9	0	
+tienIch	giuRieng	npm:create-vextro	0.1.0,0.1.1,0.1.2,0.1.3	0	
+tienIch	giuRieng	npm:crx-hotreload	1.0.3,1.0.4,1.0.5,1.0.6	3	
+tienIch	giuRieng	npm:crx-parser	0.1.1,0.1.2	0	
+tienIch	giuRieng	npm:edge-browser-bridge	0.2.0,0.5.0,0.5.1,0.5.2	3	do-phien,goi-an,phinh,may-chu-la,quyen-them
+tienIch	giuRieng	npm:extension-develop	4.5.0,4.5.1,4.5.2,4.6.0	8	
+tienIch	giuRieng	npm:extshield	1.0.0,1.0.1,1.0.2	0	
+tienIch	giuRieng	npm:generator-chrome-extension-kickstart	4.3.0,4.4.0,4.4.1,4.4.2	0	
+tienIch	giuRieng	npm:generator-ramp-webextension-kickstart	1.0.0,1.0.1,1.0.3	0	
+tienIch	giuRieng	npm:generator-web-extension	0.0.2,0.0.3,0.0.4,0.0.5	0	
+tienIch	giuRieng	npm:icon-maker-extension	1.0.4,1.0.5,1.1.0,2.0.0	3	
+tienIch	giuRieng	npm:littlefox-mcp	1.1.0,1.2.0	1	ma-dong,quyen-them
+tienIch	giuRieng	npm:mcp-teams	0.3.125,0.3.126,0.3.127,0.4.0	0	
+tienIch	giuRieng	npm:mini-browser-mcp	0.5.3,0.5.4,0.9.0,0.9.1	3	tep-la,do-phien,ma-dong,phinh,quyen-them
+tienIch	giuRieng	npm:power-claude	3.0.114,3.0.115,3.0.116,3.0.138	3	do-khoa,chay-lenh,goi-an,lam-roi,may-chu-la;tep-la,tep-chay,do-khoa,chay-lenh,goi-an,lam-roi,may-chu-la;do-khoa,chay-lenh,goi-an,lam-roi
+tienIch	giuRieng	npm:srvprice-client	0.2.23,0.2.24,0.2.25,0.2.26	3	
+tienIch	giuRieng	npm:stdout-mcp	0.1.0,0.1.1	1	
+tienIch	giuRieng	npm:stikfix	1.10.3,1.11.0,1.12.0,1.12.1	3	
+tienIch	giuRieng	npm:vscode-textmate-languageservice	4.0.0,5.0.0,5.1.0,5.2.0	3	phu-thuoc;phinh
+tienIch	hieuChinh	npm:@agent360/browser-mcp	1.31.0,1.33.0,1.35.0,1.35.1	3	lam-roi
+tienIch	hieuChinh	npm:@awalsh128/winston-vscode	1.0.0,1.1.0,2.0.0,2.1.0	3	phu-thuoc
+tienIch	hieuChinh	npm:@esanchma/bluetab	0.1.1,0.1.2	1	
+tienIch	hieuChinh	npm:@ewjdev/anyclick-extension	1.0.0,2.1.0,3.0.0,5.1.0	3	may-chu-la,quyen-them;phinh,may-chu-la
+tienIch	hieuChinh	npm:@iblai/chrome-panel	1.2.5,1.3.0,1.4.0,1.5.0	3	quyen-them
+tienIch	hieuChinh	npm:@natgurlain/dsh-browser-agent	0.4.4,0.4.5,0.4.6,0.4.7	3	
+tienIch	hieuChinh	npm:@sap/vscode-cds	10.0.2,10.1.0,10.1.1,10.2.0	6	tep-la;chay-lenh;tep-la
+tienIch	hieuChinh	npm:@vscode-use/utils	0.1.59,0.1.60,0.1.61,0.1.62	3	goi-an
+tienIch	hieuChinh	npm:agent-edge-bridge	2.2.2,2.2.3,2.3.0,2.3.1	3	quyen-them
+tienIch	hieuChinh	npm:agentshield-contract	0.7.1,0.8.0,0.8.1,0.9.0	3	do-khoa
+tienIch	hieuChinh	npm:browser-extension-builder	0.0.3,0.0.4,0.1.0,0.1.1	0	
+tienIch	hieuChinh	npm:browser-extension-manager	1.7.1,1.7.2,1.7.3,1.7.4	0	
+tienIch	hieuChinh	npm:chatgpt-5-browser	1.0.1,1.0.2,1.0.3,1.0.4	3	
+tienIch	hieuChinh	npm:cra-template-complex-browserext	1.0.0,1.0.10,1.1.0	0	
+tienIch	hieuChinh	npm:create-extenkit	1.0.4,1.0.5,1.0.6,1.0.7	0	
+tienIch	hieuChinh	npm:create-extension-use	0.1.0,0.2.0	0	
+tienIch	hieuChinh	npm:create-react-ext	1.0.16,1.0.17,1.0.18,1.0.19	3	
+tienIch	hieuChinh	npm:dsh-browser-pilot	2.5.0,2.5.1,2.5.2	2	
+tienIch	hieuChinh	npm:dsh-doyourweb	0.2.9,0.3.0,0.3.1,0.3.2	3	
+tienIch	hieuChinh	npm:extpay	3.1.0,3.1.1,3.1.2,3.1.3	2	
+tienIch	hieuChinh	npm:maxedcode	1.3.0,1.3.1,1.4.0,1.4.1	0	
+tienIch	hieuChinh	npm:npm-plus-plus-woodfish-theme	8.7.0,8.7.1	0	
+tienIch	hieuChinh	npm:open-browser-control	0.1.0,0.1.1,0.1.2,0.2.0	2	quyen-them
+tienIch	hieuChinh	npm:pi-chrome	0.15.55,0.15.56,0.15.57,0.15.58	3	
+tienIch	hieuChinh	npm:pi-control-chrome	0.7.0,0.7.1,0.7.2,0.8.0	3	quyen-them
+tienIch	hieuChinh	npm:unzip-crx	0.0.2,0.0.3,0.1.0,0.2.0	0	
+tienIch	hieuChinh	npm:vscode-install-vsix	1.0.0,1.0.1	1	
+tienIch	hieuChinh	npm:vulpine-mcp	0.1.46,0.1.47,0.1.48,0.1.49	3	
+tienIch	hieuChinh	npm:whatsbuddy	0.1.0,0.2.1,0.2.2,0.2.3	3	tep-la,may-chu-la

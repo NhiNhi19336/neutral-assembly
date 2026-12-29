@@ -1,0 +1,38 @@
+{
+ "npm": {
+  "(cap)": {"hieuChinh":[1201,403],"giuRieng":[1137,388]},
+  "(nang)": {"hieuChinh":[41,37],"giuRieng":[41,37]},
+  "chay-cai": {"hieuChinh":[1,1],"giuRieng":[1,1]},
+  "cai-doi": {"hieuChinh":[7,4],"giuRieng":[9,5]},
+  "quyen-them": {"hieuChinh":[1,1],"giuRieng":[0,0]},
+  "do-khoa": {"hieuChinh":[6,5],"giuRieng":[11,11]},
+  "lam-roi": {"hieuChinh":[1,1],"giuRieng":[1,1]},
+  "tep-chay": {"hieuChinh":[4,3],"giuRieng":[2,1]},
+  "wasm-moi": {"hieuChinh":[1,1],"giuRieng":[0,0]},
+  "zip-la": {"hieuChinh":[1,1],"giuRieng":[0,0]},
+  "tep-la": {"hieuChinh":[53,42],"giuRieng":[49,41]},
+  "may-chu-la": {"hieuChinh":[14,13],"giuRieng":[17,17]},
+  "phu-thuoc": {"hieuChinh":[52,46],"giuRieng":[58,54]},
+  "chay-lenh": {"hieuChinh":[11,11],"giuRieng":[15,13]},
+  "ma-dong": {"hieuChinh":[7,7],"giuRieng":[6,6]},
+  "goi-an": {"hieuChinh":[6,6],"giuRieng":[3,3]},
+  "ra-mang": {"hieuChinh":[4,4],"giuRieng":[1,1]},
+  "phinh": {"hieuChinh":[3,3],"giuRieng":[8,8]}
+ },
+ "tienIch": {
+  "(cap)": {"hieuChinh":[59,21],"giuRieng":[71,24]},
+  "(nang)": {"hieuChinh":[11,10],"giuRieng":[11,9]},
+  "quyen-them": {"hieuChinh":[5,5],"giuRieng":[5,5]},
+  "do-khoa": {"hieuChinh":[1,1],"giuRieng":[4,2]},
+  "do-phien": {"hieuChinh":[0,0],"giuRieng":[3,3]},
+  "lam-roi": {"hieuChinh":[1,1],"giuRieng":[3,1]},
+  "tep-chay": {"hieuChinh":[0,0],"giuRieng":[2,2]},
+  "tep-la": {"hieuChinh":[3,2],"giuRieng":[4,4]},
+  "may-chu-la": {"hieuChinh":[3,2],"giuRieng":[6,5]},
+  "phu-thuoc": {"hieuChinh":[1,1],"giuRieng":[2,2]},
+  "chay-lenh": {"hieuChinh":[1,1],"giuRieng":[3,1]},
+  "ma-dong": {"hieuChinh":[0,0],"giuRieng":[2,2]},
+  "goi-an": {"hieuChinh":[1,1],"giuRieng":[5,3]},
+  "phinh": {"hieuChinh":[1,1],"giuRieng":[4,4]}
+ }
+}
