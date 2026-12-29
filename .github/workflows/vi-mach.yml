@@ -1,0 +1,76 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Từ Verilog tới bản vẽ vi mạch (GDSII): LibreLane 3.1.1 xếp và đi dây lõi @_x cỡ nhỏ theo bộ luật nhà máy IHP SG13G2 130 nm (PDK mở),
+# soát luật vẽ bằng KLayout và Magic, so bản vẽ với sơ đồ mạch (LVS), rồi chạy mạch cổng sau khi đi dây, so với Verilog gốc và Node.
+# Đây là bản vẽ và mô phỏng, chưa đúc chip nào. Ảnh công cụ ghim sha256, PDK ghim commit, đúng bản LibreLane 3.1.1 chỉ định.
+# From Verilog to a chip layout (GDSII): LibreLane 3.1.1 places and routes a small @_x core with the open IHP SG13G2 130 nm PDK, checks the
+# design rules (KLayout, Magic) and layout versus netlist, then simulates the routed netlist against the RTL and Node. A layout and a
+# simulation: no chip has been made.
+name: Chip layout (not fabricated)
+on:
+  push:
+    branches: [main]
+    paths: ["verilog/*.v", "verilog/nap.js", "verilog/bai/**", "verilog/vi-mach/**", "!verilog/**/*.md", ".github/workflows/vi-mach.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vi-mach-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  vi-mach:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      LIBRELANE: ghcr.io/librelane/librelane@sha256:5c3f10b5da163532034194523ad24263588fd37173ccf68666c8632379369b29
+      PDK_COMMIT: e73adb4045731ddec21634146d536380057f6a26
+    steps:
+      - name: Lấy mã (git thường, không qua action ngoài)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$REPO" "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Lấy bộ luật nhà máy IHP SG13G2 ở commit ghim
+        run: |
+          git init -q /tmp/pdk && cd /tmp/pdk
+          git remote add origin https://github.com/IHP-GmbH/IHP-Open-PDK
+          git sparse-checkout set ihp-common ihp-sg13g2/libs.ref/sg13g2_{stdcell,sram,io,pr} ihp-sg13g2/libs.tech/{librelane,klayout,magic,netgen,openroad,parasitics}
+          git fetch -q --depth 1 --filter=blob:none origin "$PDK_COMMIT"
+          git checkout -q FETCH_HEAD
+      - name: Cài Icarus Verilog (gói Ubuntu, ghim phiên bản), tải LibreLane (ghim sha256)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends iverilog=12.0-2build2
+          docker pull -q "$LIBRELANE"
+      - name: Vẽ vi mạch (tổng hợp, xếp ô, đi dây, soát luật, so với sơ đồ)
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/na" -v /tmp/pdk:/pdk -w /na "$LIBRELANE" \
+            librelane --manual-pdk --pdk-root /pdk --pdk ihp-sg13g2 --run-tag kiem verilog/vi-mach/loi.json > "$RUNNER_TEMP/ll.log" 2>&1 \
+            || { tail -60 "$RUNNER_TEMP/ll.log"; exit 1; }
+      - name: Kiểm số đo, mạch cổng so với Verilog gốc và Node, lỗi cài phải bị bắt
+        run: node verilog/vi-mach/kiem.js verilog/vi-mach/runs/kiem /tmp/pdk
+      - name: Lỗi cài phải bị bắt, hai miếng kim loại cách 0,1 µm (luật M1.b) / planted design-rule error
+        run: |
+          mkdir /tmp/loi
+          cat > /tmp/loi/ve.py <<'PY'
+          import pya
+          l = pya.Layout(); c = l.create_cell("atx_core"); m = l.layer(8, 0)
+          for x in (0, 1100): c.shapes(m).insert(pya.Box(x, 0, x + 1000, 1000))
+          l.write("/loi/ve.gds")
+          PY
+          k() { docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v /tmp/loi:/loi -v /tmp/pdk:/pdk:ro "$LIBRELANE" klayout -b "$@"; }
+          k -r /loi/ve.py
+          k -zz -r /pdk/ihp-sg13g2/libs.tech/klayout/tech/drc/ihp-sg13g2.drc -rd input=/loi/ve.gds -rd topcell=atx_core -rd report=/loi/ve.lyrdb -rd no_recommended=true -rd run_mode=deep > /dev/null
+          grep "<category>'M1.b'</category>" /tmp/loi/ve.lyrdb
+      - name: Cất bản vẽ GDS và số đo (tải ở trang lượt chạy, không vào repo)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: atx-core-ihp-sg13g2
+          path: |
+            verilog/vi-mach/runs/kiem/final/gds/atx_core.gds
+            verilog/vi-mach/runs/kiem/final/metrics.json
