@@ -11,7 +11,7 @@ name: macOS (tầng WebAssembly)
 on:
   push:
     branches: [main]
-    paths-ignore: ["README.md"]
+    paths: ["src/**", "vi-du/**", "goi/**", "luong-tu/**", "giai-ma/**", "chip/**", "tests/**", "demo/du-lieu.js", "docs/BANG-MA.md", "giai-thich/vi.json", "tools/gia-lap-arm64.js", "tools/tao-bang-ma.js", "!**/README.md", ".github/workflows/macos.yml"]
   pull_request:
   workflow_dispatch:
 permissions:
