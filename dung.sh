@@ -17,6 +17,7 @@ sinh() { ten=$1; shift; cat "$ten.dat" tu-ghep/chung.mam "$@" | ra/mam > "ra/${t
 ghep mam/mam.lenh mam
 sinh mam/mam mam/mam.mam
 sinh tu-ghep/atx tu-ghep/atx.mam
+sinh soi/soi soi/soi.mam
 for chip in "x64: x64 hop-ngu x64-ma elf pe" "arm64: arm64 hop-ngu ma4 elf" "riscv64: riscv64 hop-ngu ma4 riscv64-ma elf"; do
   set --
   for t in doc kiem cau di du-lieu ${chip#*: } chinh; do set -- "$@" "tu-dich/$t.mam"; done
@@ -24,7 +25,7 @@ for chip in "x64: x64 hop-ngu x64-ma elf pe" "arm64: arm64 hop-ngu ma4 elf" "ris
 done
 
 cp ra/mam ra/mam.cu
-for t in mam atx x64; do ghep "ra/$t.lenh" "$t"; done
+for t in mam atx x64 soi; do ghep "ra/$t.lenh" "$t"; done
 so ra/mam ra/mam.cu; so ra/atx moi/atx; so ra/x64 moi/x64
 rm ra/mam.cu
 [ $sai = 0 ] && echo "XONG: tất cả trùng từng byte / everything identical"

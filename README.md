@@ -18,6 +18,7 @@ Chạy trên Linux x86-64, chưa tới một giây, kết quả nằm trong `ra/
 | `mam/` | bộ sinh mã: đọc `.dat` + `.mam`, ghi `.lenh`. Viết bằng chính `.mam` / the code generator, written in its own language |
 | `tu-ghep/` | trình ghép `atx`: `.lenh` ra `.wasm` / the assembler |
 | `tu-dich/` | bộ dịch `.wasm` ra chương trình x86-64, ARM64, RISC-V / the chip translators |
+| `soi/` | bộ soi tệp `.wasm` lạ, xem dưới / the inspector for unknown `.wasm` files, see below |
 | `moi/atx`, `moi/x64` | hai chương trình mồi, ELF x86-64 / the two seeds |
 
 - `.mam`: nguồn viết tay, có tên biến, hàm, `if`, `while`; dịch thẳng ra mã @. Cú pháp nằm ở đầu `tu-ghep/mam.js` của nhánh `main`. / hand-written source; its syntax is described at the top of `tu-ghep/mam.js` on `main`.
@@ -34,6 +35,25 @@ ra/x64 < bai.wasm > bai && chmod +x bai && ./bai
 ```
 
 Sửa `.mam` rồi chạy `dung.sh`: tệp nào đổi thì báo `KHÁC`. Chép `ra/*.lenh`, `ra/atx`, `ra/x64` đè lên bản cũ và chạy lại tới khi trùng hết. / After editing a `.mam`, `dung.sh` reports what changed; copy the new files over the old ones and run it again until everything is identical.
+
+## Soi tệp .wasm lạ / inspecting an unknown .wasm
+
+```
+ra/soi < tep.wasm        # báo cáo / report
+ra/soi -m < tep.wasm     # mỗi dòng một điều, để máy so / one fact per line
+```
+
+Bộ soi thứ hai, viết bằng @_x, đứng cạnh `soi-tep/` (JavaScript) của `main` để so chéo. Nó báo cùng 8 dấu hiệu, quyền đòi qua hàm nhập, hàm tự chạy và thuật toán quen. Chỉ đọc byte, không bao giờ chạy tệp. Mỗi dấu hiệu là lý do để xem, không phải kết luận; không thấy gì không có nghĩa là an toàn. Ý nghĩa, nguồn và tỉ lệ báo ở tệp lành: `soi-tep/README.md` trên `main`.
+A second inspector written in @_x, next to the JavaScript `soi-tep/` on `main`, as a cross-check: the same 8 findings, permissions, start function and known algorithms. It reads bytes only and never runs the file. A finding is a reason to look, never a verdict; no finding does not mean safe. Meanings, sources and false-alarm rates are in `soi-tep/README.md` on `main`.
+
+So với `soi-tep/soi.js` tại `8b9fa03`, 29/12/2026, so từng con số và vị trí / compared number by number:
+
+- 285 tệp npm trong `kho-lanh.tsv` (1,4 GB) và 48 tệp ghép từ `main`: dấu hiệu khớp hết. Một chỗ khác nhau: hằng số BLAKE xuất hiện hai lần trong một tệp, mỗi bên chỉ một chỗ, cả hai đều có thật. / All findings agree; one file contains the BLAKE constants twice and each tool names a different, real place.
+- 20 000 tệp cắt cụt, sửa hỏng hay toàn rác: không lệch, không sập. / 20,000 truncated, damaged or junk files: no difference, no crash.
+- Tệp sinh ngẫu nhiên và tệp phá viết tay lòi ra ba chỗ `soi.js` yếu: nhầm biến cục bộ 1 với 12 nên sót `xor-tai-cho`; mẩu web nằm thêm ở một đoạn nhỏ phía trước thì sót `web-giau`; chuỗi 400 000 lệnh nạp liên tiếp làm nó chạy quá 50 giây (ở đây 0,03 giây). Vá riêng chỗ đầu trong bản chép của `soi.js` thì 7 500 tệp sinh ngẫu nhiên không lệch. / Random and hand-made hostile files exposed three weak spots in `soi.js`: it confuses local 1 with local 12, it misses a page snippet that also sits in an earlier small segment, and a chain of 400,000 loads keeps it busy for over 50 seconds (0.03 here). With the first one patched in a copy, 7,500 random files agree.
+- Lỗi cài cố ý: 200 chỗ, 160 bị bắt; 40 chỗ còn lại đã xem từng cái, chỗ nào đổi được kết quả thì đã thêm ca thử và cài lại thì bị bắt. / 200 planted faults, 160 caught; the other 40 were read one by one, and cases were added for those that could change a result.
+
+Chưa có / not here: dòng dữ liệu, so hai bản, đọc ngược, `--xem`, sha256 của tệp. Trần: tệp khoảng 250 MB. Chưa chạy trên mẫu mã độc nào. / data flow, comparing versions, decompiling, `--xem`, the file's sha256. Limit: files of about 250 MB. Not run on any malware sample.
 
 ## Còn dính gì bên ngoài / what it still depends on
 
@@ -54,7 +74,7 @@ Sửa `.mam` rồi chạy `dung.sh`: tệp nào đổi thì báo `KHÁC`. Chép 
 
 29/12/2026, Linux x86-64:
 
-- `dung.sh` với `PATH` chỉ có `sh` và các lệnh nhỏ kể trên: 8/8 tệp trùng. / 8 of 8 files identical with nothing else on `PATH`.
+- `dung.sh` với `PATH` chỉ có `sh` và các lệnh nhỏ kể trên: 9/9 tệp trùng. / 9 of 9 files identical with nothing else on `PATH`.
 - Bộ sinh này so với `mam.js`: 14 500 nguồn ngẫu nhiên hoặc bị sửa hỏng, 6 716 cùng ra một tệp, 7 784 cùng từ chối, 0 lệch. / against `mam.js`: 14,500 sources, no difference.
 - So với bộ sinh thứ hai viết bằng Rust: 5 tệp thật trùng; 11 200 nguồn ngẫu nhiên hoặc bị sửa hỏng, 0 lệch. / against a second generator in Rust: 11,200 sources, no difference.
 - Cố ý làm hỏng 80 chỗ trong `mam.mam`: 66 chỗ bị bắt; 14 chỗ còn lại xem từng cái, đều không đổi mã sinh ra (cỡ vùng nhớ, số thứ tự nội bộ, lời báo lỗi). / 80 planted faults: 66 caught, the other 14 do not change the generated code.

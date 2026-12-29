@@ -1,0 +1,646 @@
+// @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+// SPDX-License-Identifier: Apache-2.0
+//
+// Bộ soi .wasm viết bằng @_x. Dấu hiệu và ngưỡng theo soi-tep/soi.js của nhánh main, viết lại từ đầu để so chéo.
+// The .wasm inspector written in @_x. Findings and thresholds follow soi-tep/soi.js on main; written anew as a cross-check.
+// Coi mọi byte là do kẻ xấu viết: mọi số đều có trần, mọi vòng lặp ăn ít nhất một byte, không đệ quy theo tệp, không bao giờ chạy tệp.
+// Every byte is assumed hostile: numbers are bounded, every loop consumes a byte, no recursion driven by the file, which is never run.
+// Đi sau chung.mam / comes after chung.mam.
+
+import args_sizes_get(i32, i32) -> i32;
+import args_get(i32, i32) -> i32;
+
+const W = 64; const OUT = 80;                                    // chữ đang ghép; báo cáo / scratch text; the report
+const KEEP = 1000;                                               // giữ tối đa bấy nhiêu chỗ mỗi loại / places kept per kind
+
+// ================ đọc có trần / bounded reading ================
+var file, len, end, E;                                           // E: phần đang đọc đã hỏng, mọi lần đọc sau trả 0 / this part is broken, later reads return 0
+var HONG, n_hong;                                                // 12 byte: chỗ, lời báo / offset, message
+
+fn note(at, m, n) {
+  if n_hong < KEEP { let q = HONG + 12 * n_hong; u32[q] = at - file; u32[q + 4] = m; u32[q + 8] = n; }
+  n_hong += 1;
+}
+fn trip(m, n) { if !E { note(rd, m, n); E = 1; } }
+
+fn byte() -> i32 {
+  if E { return 0; }
+  if rd >= end { trip("hết dữ liệu"); return 0; }
+  rd += 1; return u8[rd - 1];
+}
+fn skip(n) { if !E { if n > end - rd { trip("độ dài vượt phần còn lại"); } else { rd += n; } } }
+
+fn leb(most) -> i64 {
+  let v: i64 = 0; let s: i64 = 0; let c = 0;
+  while most {
+    c = byte(); v |= ((c & 127) as i64) << s; s += 7; most -= 1;
+    if c < 128 { return v; }
+  }
+  trip("số LEB128 quá dài"); return 0;
+}
+fn num() -> i32 { let v = leb(5); if v >> 32 != 0 { trip("số quá 32 bit"); return 0; } return v as i32; }
+fn count(cap) -> i32 { let n = num(); if n > cap { trip("khai quá nhiều mục"); return 0; } return n; }
+
+// số có dấu; bản quá dài chỉ báo sau khi đọc tới 10 byte / signed; an overlong form is reported after reading up to 10 bytes
+fn signed(bits) -> i64 {
+  let v: i64 = 0; let s: i64 = 0; let c = 128;
+  while c > 127 && s < 70 { c = byte(); if s < 64 { v |= ((c & 127) as i64) << s; } s += 7; }
+  if c > 127 || s > ((bits + 6) as i64) { trip("số LEB128 quá dài"); return 0; }
+  if c & 64 && s < 64 { v |= ((0 - 1) as i64) << s; }
+  return v;
+}
+
+fn type() -> i32 { let t = byte(); if t - 0x63 < 2 { let v = signed(33); } return t; }   // có thể là tham chiếu sau 2.0 / maybe a post-2.0 reference
+fn limits() {
+  let f = byte(); let most = 5;
+  if f > 7 { trip("cờ giới hạn lạ"); }
+  if f & 4 { most = 10; }
+  bound(most); if f & 1 { bound(most); }
+}
+fn bound(most) { if most == 5 { let n = num(); } else { let v = leb(10); } }
+
+var np, nl;                                                      // tên vừa đọc / the name just read
+fn name() { nl = num(); np = rd; skip(nl); }
+
+// ================ một lệnh / one instruction ================
+var arg: i64, off: i64, eff;                                     // toán hạng, độ lệch, chữ thứ hai trong OPS / operand, offset, second character in OPS
+// trả mã lệnh, tiền tố ở 16 bit trên / returns the opcode, prefix in the upper 16 bits
+fn instr() -> i32 {
+  let at = rd; let op = byte(); let q = OPS + 2 * op; let k = 0; let n = 0;
+  arg = 0; off = 0;
+  if op - 0xFC < 3 {
+    n = num(); q = 0; k = '-'; eff = 'X';
+    if op == 0xFE { if n > 0x4E { k = '.'; } else if n == 3 { k = 'u'; } else { k = 'm'; } }
+    else if op == 0xFC { if n < 18 { q = OPS + 1024 + 2 * n; } else { k = '.'; } }
+    else if n < 256 { q = OPS + 512 + 2 * n; }
+    else if n > 511 { k = '.'; }
+    op = op << 16 | n;
+  }
+  if q { k = u8[q]; eff = u8[q + 1]; }
+  if E { return 0; }
+  if k == '.' { rd = at; trip("lệnh không có trong bảng mã"); return 0; }
+  if k == '-' { return op; }
+  if k == 'u' { arg = num() as i64; }
+  else if k == 'm' || k == 'l' { n = num(); if n & 64 { n = num(); } off = leb(10); if k == 'l' { n = byte(); } }
+  else if k == 'i' { arg = signed(32); }
+  else if k == 'I' { arg = signed(64); }
+  else if k == 'b' { if u8[rd] - 0x63 < 2 { n = type(); } else { arg = signed(33); } }
+  else if k == '2' { n = num(); n = num(); }
+  else if k == 'r' {
+    n = num(); if n > end - rd { trip("bảng nhảy dài hơn thân hàm"); }
+    while !E && n + 1 { let x = num(); n -= 1; }
+  }
+  else if k == 't' { n = num(); while !E && n { let x = type(); n -= 1; } }
+  else if k == '3' { arg = signed(33); }
+  else if k == 'y' {
+    arg = signed(33); n = num();
+    while !E && n { let x = byte(); if x > 3 { trip("try_table lạ"); } if x < 2 { x = num(); } x = num(); n -= 1; }
+  }
+  else if k == '4' { skip(4); }
+  else if k == '8' { skip(8); }
+  else if k == 'w' { skip(16); }
+  else { n = byte(); }
+  if E { return 0; }
+  return op;
+}
+fn expression() { while !E { if instr() == 11 { break; } } }
+
+// ================ dấu hiệu tìm được / findings ================
+const RUN_JS = 0; const MIX = 1; const MASK = 2; const XOR = 3; const MINING = 4; const WEB = 5; const OPAQUE = 6; const ODD = 7; const KINDS = 8;
+const F_SIZE = 32;                                               // chỗ, hàm hay đoạn (ANY: không có), a, b, c, tên hàm, độ dài / offset, function or segment, a, b, c, function name, length
+const ANY = 0xFFFFFFFF;
+var FOUND, N_FOUND;
+
+fn entry(k, i) -> i32 { return FOUND + (k * KEEP + i) * F_SIZE; }
+fn total(k) -> i32 { return u32[N_FOUND + 4 * k]; }
+fn found(k, at, f, a, b, c) {
+  let n = total(k);
+  if n < KEEP { let q = entry(k, n); u32[q] = at - file; u32[q + 4] = f; u32[q + 8] = a; u32[q + 12] = b; u32[q + 16] = c; }
+  u32[N_FOUND + 4 * k] = n + 1;
+}
+
+// ================ "ghi lại đúng chỗ vừa nạp" / "stores back where it loaded" ================
+// Ngăn xếp ký hiệu nhỏ: mỗi ô 128 byte, độ dài rồi chữ, như (L0+C4), [L0@0], ^[L0@0]; độ dài 0 là không rõ. Gặp gì không rõ thì xóa trắng.
+// A tiny symbolic stack: 128-byte slots, a length then text; length 0 is unknown. Anything unclear clears it.
+const SLOT = 128;
+var STK, sn, last_xor;
+fn pull() -> i32 { if sn { sn -= 1; return STK + SLOT * sn; } return STK + SLOT * 66; }   // ô 66 luôn trống / slot 66 is always empty
+fn unknown() { u8[STK + SLOT * sn] = 0; sn += 1; }
+// đẩy chữ trong W / push the text in W
+fn push() {
+  let n = size(W); if n >= SLOT { unknown(); return; }
+  let q = STK + SLOT * sn; u8[q] = n; memory.copy(q + 1, u32[W + 4], n); sn += 1;
+}
+fn text(q) { puts(W, q + 1, u8[q]); }
+fn dec(b, x: i64) { if x >= 10 { dec(b, x / 10); } put(b, '0' + (x % 10) as i32); }
+fn sdec(b, x: i64) { if x <s 0 { put(b, '-'); x = 0 - x; } dec(b, x); }
+
+// biểu thức ở q có dùng biến cục bộ đang ghi trong W không / does the expression at q use the local written in W
+fn uses(q) -> i32 {
+  let p = u32[W + 4]; let n = size(W); let i = 1;
+  while i + n <= u8[q] + 1 { if same(q + i, n, p, n) && (i + n > u8[q] || u8[q + i + n] - '0' >= 10) { return 1; } i += 1; }
+  return 0;
+}
+
+// trả chỗ của phép xor khi gặp mẫu, 0 nếu không / the xor's offset when the pattern completes, else 0
+fn step(op, at) -> i32 {
+  let a = 0; let b = 0; let i = 0;
+  if op == 32 { reset(W); put(W, 'L'); dec(W, arg); push(); }
+  else if op == 65 { reset(W); put(W, 'C'); sdec(W, arg); push(); }
+  else if op == 33 || op == 34 {
+    a = pull(); reset(W); put(W, 'L'); dec(W, arg);
+    while i < sn { b = STK + SLOT * i; if uses(b) { u8[b] = 0; } i += 1; }
+    if op == 34 { if u8[a] >= 40 || uses(a) { u8[a] = 0; } sn += 1; }                  // giá trị còn nằm nguyên trong ô / the value is still in its slot
+  }
+  else if op == 106 {
+    b = pull(); a = pull();
+    if !u8[a] || !u8[b] || u8[a] + u8[b] > 30 { unknown(); }
+    else { reset(W); put(W, '('); text(a); put(W, '+'); text(b); put(W, ')'); push(); }
+  }
+  else if op == 44 || op == 45 { a = pull(); if u8[a] { load(a); push(); } else { unknown(); } }
+  else if op == 115 {
+    b = pull(); a = pull(); if u8[a + 1] != '[' || !u8[a] { a = b; }
+    last_xor = at;
+    if u8[a] && u8[a + 1] == '[' { reset(W); put(W, '^'); text(a); push(); } else { unknown(); }
+  }
+  else if op == 58 {
+    b = pull(); a = pull();
+    if u8[a] && u8[b] { load(a); if u8[b + 1] == '^' && same(b + 2, u8[b] - 1, u32[W + 4], size(W)) { return last_xor; } }
+  }
+  else if eff - '0' < 8 { i = eff - '0'; while i > 1 { a = pull(); i -= 2; } if i { unknown(); } }
+  else { sn = 0; }
+  if sn > 64 { memory.copy(STK, STK + SLOT * (sn - 32), 32 * SLOT); sn = 32; }
+  return 0;
+}
+fn load(a) { reset(W); put(W, '['); text(a); put(W, '@'); dec(W, off); put(W, ']'); }
+
+// ================ thuật toán quen, nhận qua hằng số trong chuẩn công bố / known algorithms, by constants from their standards ================
+// 48 byte: bốn hằng 64 bit, các hằng đã thấy, chỗ thấy đầu, đã nhận ra, chỗ báo / four constants, seen mask, first place, recognised, reported place
+const ALGOS = 7; const KECCAK = 4; const A_SIZE = 48;
+var ALG;
+fn algo(i, a: i64, b: i64, c: i64, d: i64) {
+  let q = ALG + A_SIZE * i;
+  if i != KECCAK { a = i64.extend32_s(a); b = i64.extend32_s(b); c = i64.extend32_s(c); d = i64.extend32_s(d); }
+  u64[q] = a; u64[q + 8] = b; u64[q + 16] = c; u64[q + 24] = d;
+}
+fn algorithms() {
+  ALG = arena(ALGOS * A_SIZE);
+  algo(0, 0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5);
+  algo(1, 0x5a827999, 0x6ed9eba1, 0x8f1bbcdc, 0xca62c1d6);
+  algo(2, 0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee);
+  algo(3, 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a);
+  algo(KECCAK, 0x8000000080008081, 0x8000000000008009, 0x800000000000808b, 0x8000000000008089);
+  algo(5, 0x7b777c63, 0xc56f6bf2, 0x2b670130, 0x76abd7fe);
+  algo(6, 0xc66363a5, 0xf87c7c84, 0xee777799, 0xf67b7b8d);
+}
+fn recognised(q, at) { if !u32[q + 40] { u32[q + 40] = 1; u32[q + 44] = at - file; } }
+fn constant(at) {
+  let i = 0; let q = ALG; let v = arg;
+  if v + 65536 < 131072 { return; }                              // hằng nào trong bảng cũng lớn / every constant in the table is large
+  while i < ALGOS {
+    let k = 0; let m = 0;
+    while k < 32 {
+      if u64[q + k] == v { m |= 1 << k / 8; }
+      // trình dịch hay gộp hai hằng 32 bit vào một i64 / compilers merge two 32-bit constants into one i64
+      if i != KECCAK && !(k & 8) { if (u64[q + k + 8] << 32 | u64[q + k] & 0xFFFFFFFF) == v { m |= 3 << k / 8; } }
+      k += 8;
+    }
+    if m { if !u32[q + 32] { u32[q + 36] = at; } u32[q + 32] = u32[q + 32] | m; if u32[q + 32] == 15 { recognised(q, u32[q + 36]); } }
+    i += 1; q += A_SIZE;
+  }
+}
+
+// ================ mã / code ================
+var IMP, n_imp, n_fun, n_body, n_whole;                          // hàm nhập, 12 byte: chỗ khai, số lần gọi, lần gọi đầu / imported functions: offset, call count, first call
+var instrs: i64, later: i64;                                     // số lệnh; số lệnh sau bản 2.0 / instructions; post-2.0 ones
+var LOOPS;                                                       // 16 byte: độ sâu, lệnh thứ mấy, chỗ xor, chỗ ghi lại / depth, instruction number, xor, store
+
+// xor, dịch, xoay, cả bản SIMD / xor, shift, rotate, SIMD forms included
+fn mixes(op) -> i32 {
+  if op < 256 { return op - 115 < 6 && op != 117 || op - 133 < 6 && op != 135; }
+  return op == 0xFD0051 || op == 0xFD00AB || op == 0xFD00AD || op == 0xFD00CB || op == 0xFD00CD || op == 0xFD000D;
+}
+
+fn body(f, n) {
+  let s = rd; let depth = 1; let g = 0; let loops = 0;
+  let all = 0; let real = 0; let mix = 0; let mix_at = 0; let mix_op = 0; let mask = 0; let mask_at = 0; let told = 0; let after_mask = 0;
+  if n > 7654321 { trip("thân hàm quá trần 7654321 byte của máy chạy"); }
+  g = count(50000); while !E && g { let x = num(); x = type(); g -= 1; }
+  sn = 0;
+  while depth {
+    let at = rd; let op = instr();
+    if E { return; }
+    instrs += 1; if eff == 'X' { later += 1; }
+    if op - 2 < 3 || op == 6 || op == 0x1F { depth += 1; if depth > 100000 { trip("lồng quá 100000 tầng"); return; } }
+    else if op == 11 || op == 0x18 { depth -= 1; }
+    all += 1; if op - 32 >= 3 { real += 1; }
+    if mixes(op) { if !mix { mix_at = at; mix_op = op; } mix += 1; }
+    let v = LOOPS + 16 * loops - 16;                             // vòng lặp trong cùng / the innermost loop
+    let inside = loops;
+    if op == 3 { v += 16; u32[v] = depth; u32[v + 4] = all; u32[v + 8] = 0; loops += 1; }
+    else if op == 11 && inside && u32[v] > depth {
+      loops -= 1;
+      if u32[v + 8] && !told && all - u32[v + 4] <= 40 { told = 1; found(XOR, u32[v + 8], f, all - u32[v + 4], u32[v + 12] - file, 0); }
+    }
+    else if op == 16 { let c = arg as i32; if c < n_imp { c = IMP + 12 * c; if !u32[c + 4] { u32[c + 8] = at; } u32[c + 4] = u32[c + 4] + 1; } }
+    else if op == 65 || op == 66 { constant(at); }
+    else if op == 113 && after_mask { if !mask { mask_at = at; } mask += 1; }
+    after_mask = op == 65 && arg == 0x1FFFF0;
+    let x = step(op, at);
+    if x && inside { u32[v + 8] = x; u32[v + 12] = at; }
+  }
+  if rd != end { trip("còn byte thừa sau lệnh kết của hàm"); return; }
+  if mix >= 100 && 10 * mix >= 3 * real { found(MIX, mix_at, f, mix, real, mix_op); }
+  if mask >= 2 { found(MASK, mask_at, f, mask, 0, 0); }
+}
+
+// ================ dữ liệu / data ================
+const WORDS = 15; const PATTERNS = 29;                           // 8 chữ đào tiền, 7 mẩu web, 7 thuật toán x 2 chiều byte / mining words, web snippets, algorithms in both byte orders
+var PAT, HOT, LOG, HIST, n_seg, web, whole;                      // PAT 8 byte: chỗ, độ dài; HOT: hai byte đầu; LOG: ln n; web: mẩu đã thấy / pattern, length; first two bytes; snippets seen
+
+fn pattern(i, p, n) { u32[PAT + 8 * i] = p; u32[PAT + 8 * i + 4] = n; u8[HOT + (u8[p] | u8[p + 1] << 8)] = 1; }
+fn patterns(p, n) {
+  let i = 0; let e = p + n;
+  while p < e { let q = p; while u8[q] != '|' { q += 1; } pattern(i, p, q - p); p = q + 1; i += 1; }
+  i = 0;
+  while i < ALGOS {
+    let q = ALG + A_SIZE * i; let w = 4; if i == KECCAK { w = 8; }
+    p = arena(4 * w); let k = 0;
+    while k < w {
+      u8[p + k] = u8[q + k]; u8[p + w + k] = u8[q + 8 + k];
+      u8[p + 3 * w - 1 - k] = u8[q + k]; u8[p + 4 * w - 1 - k] = u8[q + 8 + k];
+      k += 1;
+    }
+    pattern(WORDS + 2 * i, p, 2 * w); pattern(WORDS + 2 * i + 1, p + 2 * w, 2 * w);
+    i += 1;
+  }
+}
+
+// LOG[n] = ln n, 44 bit lẻ: ln n - ln(n-1) = 2(1/d + 1/3d^3 + ...), d = 2n-1 / ln n with 44 fraction bits
+fn logarithms() {
+  let n: i64 = 2; let l: i64 = 0;
+  while n <= 4096 {
+    let d = 2 * n - 1; let t = 0x200000000000000 / d; let k: i64 = 1;
+    while t != 0 { l += t / k; t = t / (d * d); k += 2; }
+    u64[LOG + 8 * n as i32] = l >> 12; n += 1;
+  }
+}
+// 4096 byte ở p có trên 7,8 bit mỗi byte không: tổng c ln c < 4,2 x 4096 x ln 2 / is the entropy of 4096 bytes above 7.8 bits
+fn random(p) -> i32 {
+  let e = p + 4096; let s: i64 = 0; let i = 0;
+  memory.fill(HIST, 0, 1024);
+  while p < e { let q = HIST + 4 * u8[p]; u32[q] = u32[q] + 1; p += 1; }
+  while i < 256 { let c = u32[HIST + 4 * i]; s += c as i64 * u64[LOG + 8 * c]; i += 1; }
+  return 5 * s < 86016 * u64[LOG + 16];
+}
+
+fn segment(p, n) {
+  let q = p; let e = p + n; let seen = 0; let i = 0; let run = 0;
+  while q < e {
+    if u8[HOT + (u8[q] | u8[q + 1] << 8)] {
+      i = 0;
+      while i < PATTERNS {
+        let l = u32[PAT + 8 * i + 4];
+        if !(seen >> i & 1) && l <= e - q && same(q, l, u32[PAT + 8 * i], l) {
+          seen |= 1 << i;
+          if i < 8 { found(MINING, q, n_seg, i, 0, 0); }
+          else if i < WORDS {
+            if !(web >> i & 1) { web |= 1 << i; found(WEB, q, n_seg, i, 0, 0); }
+            if n > len / 2 { whole = 1; }                        // hơn nửa tệp là đoạn này / this segment is over half the file
+          }
+          else { recognised(ALG + (i - WORDS) / 2 * A_SIZE, q); }
+        }
+        i += 1;
+      }
+    }
+    q += 1;
+  }
+  while e - p >= 4096 {
+    run = (run + 4096) * random(p); p += 4096;
+    if run == 65536 { found(OPAQUE, p - 65536, n_seg, n, 0, 0); }
+  }
+  n_seg += 1;
+}
+
+// ================ tên / names ================
+fn lower(c) -> i32 { if c - 'A' < 26 { return c + 32; } return c; }
+// chữ p có chứa một trong các mẩu viết thường, cách nhau bằng dấu | không; $ là cuối chữ; fold: không phân biệt hoa thường
+// does the text contain one of the |-separated pieces; $ is the end of the text; fold: ignore case
+fn has(p, n, w, wn, fold) -> i32 {
+  let i = 0;
+  while i <= n {
+    let q = w;
+    while q < w + wn {
+      let j = i; let ok = 1;
+      while q < w + wn && u8[q] != '|' {
+        let c = 0; if j < n { c = u8[p + j]; if fold { c = lower(c); } }
+        if u8[q] == '$' { ok = ok && j == n; } else { ok = ok && j < n && c == u8[q]; j += 1; }
+        q += 1;
+      }
+      if ok { return 1; }
+      q += 1;
+    }
+    i += 1;
+  }
+  return 0;
+}
+fn starts(p, n, w, wn) -> i32 { return n >= wn && same(p, wn, w, wn); }
+
+const GROUPS = 16;                                               // 0..7 WASI, đúng theo đặc tả; còn lại chỉ đoán / WASI by the specification; the rest are guesses
+const G_JS = 8; const G_NET = 9; const G_FILE = 10; const G_PAGE = 11; const G_RANDOM = 12; const G_ENV = 13; const G_SHORT = 14; const G_OTHER = 15;
+fn group(m, ml, p, n) -> i32 {
+  if same(m, ml, "wasi_snapshot_preview1") || same(m, ml, "wasi_unstable") {
+    reset(W); put(W, '|'); if n < 64 { puts(W, p, n); } put(W, '|');
+    if listed() {
+      if starts(p, n, "path_") { return 0; } if starts(p, n, "sock_") { return 1; } if starts(p, n, "environ_") { return 2; } if starts(p, n, "args_") { return 3; }
+      if starts(p, n, "random_") { return 4; } if starts(p, n, "proc_") { return 6; } if starts(p, n, "fd_") { return 7; }
+      return 5;
+    }
+  }
+  let i = 0; let c = 0;
+  while i < n { c += u8[p + i] >> 6 != 2; i += 1; }
+  if c <= 2 { return G_SHORT; }
+  if has(p, n, "run_script|asm_const|eval|newnoargs|new_noargs|newno_args|new_no_args", 1) { return G_JS; }
+  if has(p, n, "sock|connect|accept4|_bind$|listen|sendto|recvfrom|getaddrinfo|fetch|xmlhttp|xhr", 1) { return G_NET; }
+  i = 0;
+  while i + 10 <= n {
+    if same(p + i, 10, "__syscall_") && has(p + i + 10, n - i - 10, "open|stat|unlink|mkdir|rmdir|rename|getdents|truncate|chmod|chown|link", 0) { return G_FILE; }
+    i += 1;
+  }
+  if has(p, n, "document|window_|createelement|innerhtml|cookie|localstorage", 1) { return G_PAGE; }
+  if has(p, n, "random|getentropy", 1) { return G_RANDOM; }
+  if has(p, n, "environ", 0) { return G_ENV; }
+  return G_OTHER;
+}
+// chữ trong W, kể cả hai dấu |, có trong danh sách WASI không / is the text in W, bars included, in the WASI list
+fn listed() -> i32 {
+  let i = 0; let n = size(W);
+  while i + n <= N_WASI { if same(WASI + i, n, u32[W + 4], n) { return 1; } i += 1; }
+  return 0;
+}
+
+// phần tùy biến của công cụ quen / custom sections written by known tools
+fn familiar(p, n) -> i32 {
+  if same(p, n, "name") || same(p, n, "producers") || same(p, n, "target_features") || same(p, n, "dylink") || same(p, n, "dylink.0") || same(p, n, "sourceMappingURL")
+    || same(p, n, "external_debug_info") || same(p, n, "build_id") || same(p, n, "linking") || same(p, n, "__wasm_bindgen_unstable") { return 1; }
+  if !starts(p, n, "reloc.") && !starts(p, n, ".debug_") && !starts(p, n, "metadata.code.") && !starts(p, n, "component-type") { return 0; }
+  while n { n -= 1; if u8[p + n] == '\n' || u8[p + n] == '\r' { return 0; } }
+  return 1;
+}
+
+// ================ các phần / sections ================
+var start, start_at, has_code;
+
+fn within(n) -> i32 { let old = end; end = rd + n; return old; }
+
+// phần name: chỉ lấy tên những hàm sẽ in ra; hỏng ở đây không làm hỏng gì khác / the name section: only names that will be printed
+fn function_names() {
+  while !E && rd < end {
+    let id = byte(); let n = num(); let s = rd;
+    skip(n);
+    if E || id != 1 { continue; }
+    rd = s; let old = within(n);
+    n = count(1000000);
+    while !E && n {
+      let f = num(); name(); n -= 1; let k = MIX;
+      if E { break; }
+      while k <= XOR { let i = 0; while i < 5 && i < total(k) { let q = entry(k, i); if u32[q + 4] == f { u32[q + 20] = np - file; u32[q + 24] = nl; } i += 1; } k += 1; }
+    }
+    if !E { rd = end; end = old; }
+  }
+}
+fn read_types(n) {
+  while !E && n {
+    if byte() != 0x60 && !E { rd -= 1; trip("kiểu không phải hàm (sau 2.0)"); }
+    let k = 0;
+    while k < 2 { let m = count(1000); while !E && m { let t = type(); m -= 1; } k += 1; }
+    n -= 1;
+  }
+}
+fn read_imports(n) {
+  while !E && n {
+    let at = rd; name(); name(); let k = byte();
+    if E { return; }
+    if k == 0 { k = num(); if !E { let q = arena(12); u32[q] = at; n_imp += 1; } }
+    else if k == 1 { k = type(); limits(); }
+    else if k == 2 { limits(); }
+    else if k == 3 { k = type(); k = byte(); }
+    else if k == 4 { k = byte(); k = num(); }
+    else { trip("loại nhập lạ"); }
+    n -= 1;
+  }
+}
+fn read_elements(n) {
+  while !E && n {
+    let f = num(); let k = 0;
+    if f > 7 { trip("đoạn phần tử lạ"); }
+    if !(f & 1) { if f & 2 { k = num(); } expression(); }
+    if f & 3 { if f & 4 { k = type(); } else { k = byte(); } }
+    k = count(end - rd);
+    while !E && k { if f & 4 { expression(); } else { let x = num(); } k -= 1; }
+    n -= 1;
+  }
+}
+fn read_code() {
+  let n = count(1000000); let i = 0;
+  if E { return; }
+  n_body = n; has_code = 1;
+  if n != n_fun { note(rd, "số thân hàm khác số hàm đã khai"); }
+  while i < n {
+    let c = num(); let s = rd; skip(c); if E { return; }
+    rd = s; let old = within(c);
+    body(n_imp + i, c); if !E { n_whole += 1; }
+    E = 0; rd = end; end = old; i += 1;
+  }
+}
+fn read_data(n) {
+  while !E && n {
+    let f = num();
+    if f > 2 { trip("đoạn dữ liệu lạ"); }
+    if f == 2 { f = num(); f = 2; }
+    if f != 1 { expression(); }
+    f = num(); let s = rd; skip(f); if !E { segment(s, f); }
+    n -= 1;
+  }
+}
+fn read_section(id, size, at) {
+  let n = 0;
+  if id == 0 {
+    name(); if E { return; }
+    if !familiar(np, nl) { found(ODD, at, ANY, size, np - file, nl); }
+    if same(np, nl, "name") { function_names(); }
+    return;
+  }
+  if id == 1 { read_types(count(1000000)); }
+  else if id == 2 { read_imports(count(1000000)); }
+  else if id == 3 { n = count(1000000); let k = n; while !E && k { let t = num(); k -= 1; } if !E { n_fun = n; } }
+  else if id == 5 { n = count(100); while !E && n { limits(); n -= 1; } }
+  else if id == 6 { n = count(1000000); while !E && n { let t = type(); t = byte(); expression(); n -= 1; } }
+  else if id == 7 { n = count(1000000); while !E && n { name(); let k = byte(); k = num(); n -= 1; } }
+  else if id == 8 { let s = rd; n = num(); if !E { start = n; start_at = s - file; } }
+  else if id == 9 { read_elements(count(1000000)); }
+  else if id == 10 { read_code(); }
+  else if id == 11 { read_data(count(100000)); }
+  else { return; }
+  if !E && rd != end { note(rd, "phần còn thừa byte"); }
+}
+
+fn inspect() {
+  let last = file + len; let n = 0;
+  end = last; rd = file; start = ANY; IMP = top;
+  if len < 8 || u32[file] != 0x6D736100 { note(rd, "không phải tệp WebAssembly"); return; }
+  if u32[file + 4] != 1 { note(rd + 4, "không phải mô-đun phiên bản 1 (có thể là component)"); return; }
+  rd += 8;
+  while rd < last {
+    let at = rd; end = last; E = 0;
+    let id = byte(); let size = num();
+    if E { break; }
+    n += 1; if n > 100000 { note(at, "quá 100000 phần"); break; }
+    if id > 13 { note(at, "số phần không có trong đặc tả"); }
+    if size > last - rd { note(at, "phần khai dài hơn tệp"); end = last; } else { end = rd + size; }
+    let e = end; if id == 10 { has_code = 1; }
+    read_section(id, size, at);
+    rd = e;
+  }
+  if !has_code && n_fun { note(last, "khai hàm nhưng không có phần mã"); }
+  if !whole && total(WEB) < 2 { u32[N_FOUND + 4 * WEB] = 0; }
+  n = 0;
+  while n < n_imp {
+    let q = IMP + 12 * n; import_name(q);
+    if group(module, module_len, np, nl) == G_JS { let at = u32[q]; if u32[q + 4] { at = u32[q + 8]; } found(RUN_JS, at, ANY, u32[q + 4], u32[q] - file, 0); }
+    n += 1;
+  }
+}
+// tên của hàm nhập, tối đa 1000 byte mỗi tên / the names of an import, at most 1000 bytes each
+var module, module_len;
+fn import_name(q) {
+  E = 0; end = file + len; rd = u32[q]; name(); module = np; module_len = nl; name();
+  if nl > 1000 { nl = 1000; }
+}
+
+// ================ báo cáo / the report ================
+fn say(p, n) { if u32[OUT + 8] - u32[OUT] < n + 32 { flush(); } puts(OUT, p, n); }
+fn flush() { write_all(1, u32[OUT + 4], size(OUT)); reset(OUT); }
+fn number(x) { say(""); dec(OUT, x as i64); }
+// phần thứ k, cách nhau bằng dấu | / the k-th |-separated piece
+fn pick(p, n, k) {
+  while k { while u8[p] != '|' { p += 1; } p += 1; k -= 1; }
+  let q = p; while u8[q] != '|' { q += 1; }
+  say(p, q - p);
+}
+// chữ lấy từ tệp lạ: chỉ in ASCII thường, còn lại thành \xHH để không điều khiển được màn hình / text from the file: printable ASCII only
+fn clean(p, n, most) {
+  let i = 0;
+  while i < n && i < most {
+    let c = u8[p + i]; say("");
+    if c - 32 < 95 && c != '\\' { put(OUT, c); } else { put(OUT, '\\'); put(OUT, 'x'); put(OUT, at("0123456789abcdef", c >> 4)); put(OUT, at("0123456789abcdef", c & 15)); }
+    i += 1;
+  }
+  if n > most { say("..."); }
+}
+fn at(p, n, i) -> i32 { return u8[p + i]; }
+
+fn code(k) { pick("chay-js|tron-bit|mat-na-2mb|xor-tai-cho|chuoi-dao|web-giau|khoi-mo|phan-la|", k); }
+fn algo_name(i) { pick("SHA-256|SHA-1|MD5|BLAKE/SHA-2 (trạng thái đầu)|Keccak/SHA-3|AES (bảng S)|AES (bảng T)|", i); }
+fn word(i) { let q = PAT + 8 * i; say(u32[q], u32[q + 4]); }
+
+// -m: mỗi dòng một điều, để máy so / one fact per line, for machines
+fn machine() {
+  let k = 0; let i = 0;
+  say("ham "); number(n_whole); say(" "); number(n_body); say("\nlenh "); dec(OUT, instrs); say(" "); dec(OUT, later);
+  say("\nhong "); number(n_hong); say("\n");
+  while i < n_hong && i < KEEP { say("cho-hong "); number(u32[HONG + 12 * i]); say("\n"); i += 1; }
+  if start != ANY { say("khoi-dong "); number(start); say(" "); number(start_at); say("\n"); }
+  i = 0; while i < ALGOS { let q = ALG + A_SIZE * i; if u32[q + 40] { say("quen "); number(i); say(" "); number(u32[q + 44]); say("\n"); } i += 1; }
+  i = 0; while i < n_imp { let q = IMP + 12 * i; import_name(q); say("nhap "); number(group(module, module_len, np, nl)); say(" "); number(u32[q + 4]); say("\n"); i += 1; }
+  while k < KINDS {
+    if total(k) { code(k); say(" "); number(total(k)); say("\n"); }
+    i = 0;
+    while i < total(k) && i < KEEP {
+      let q = entry(k, i); say(" "); number(k); let j = 0;
+      while j < 28 { say(" "); if u32[q + j] == ANY { say("-"); } else { number(u32[q + j]); } j += 4; }
+      say("\n"); i += 1;
+    }
+    k += 1;
+  }
+}
+
+fn detail(k, q) {
+  let a = u32[q + 8]; let b = u32[q + 12]; let c = u32[q + 16];
+  if k == RUN_JS {
+    E = 0; end = file + len; rd = file + b; name(); say(", nhập "); clean(np, nl, 40); say("."); name(); clean(np, nl, 40);
+    if a { say(", gọi thẳng "); number(a); say(" chỗ"); } else { say(", không chỗ nào gọi thẳng"); }
+  }
+  else if k == MIX { say(", "); number(a); say("/"); number(b); say(" lệnh"); }
+  else if k == MASK { say(", "); number(a); say(" lần"); }
+  else if k == XOR { say(", vòng "); number(a); say(" lệnh, ghi lại ở byte "); number(b); }
+  else if k == MINING || k == WEB { say(", \""); word(a); say("\""); }
+  else if k == OPAQUE { say(", "); number(a); say(" byte cả đoạn"); }
+  else { say(", phần tùy biến \""); clean(file + b, c, 60); say("\", "); number(a); say(" byte"); }
+}
+fn report() {
+  let i = 0; let k = 0; let n = 0;
+  number(len); say(" byte. Đọc được "); number(n_whole); say("/"); number(n_body); say(" hàm, "); dec(OUT, instrs); say(" lệnh");
+  if later != 0 { say(", trong đó "); dec(OUT, later); say(" lệnh sau WebAssembly 2.0 (chỉ bước qua)"); }
+  say(".\n");
+  if n_hong { say("\nHỎNG HOẶC KHÔNG ĐỌC ĐƯỢC ("); number(n_hong); say(" chỗ), phần này chưa được soi:\n"); }
+  while i < n_hong && i < 5 { let q = HONG + 12 * i; say("  byte "); number(u32[q]); say(": "); say(u32[q + 4], u32[q + 8]); say("\n"); i += 1; }
+  say("\nQuyền nó đòi (hàm nhập). WASI đúng theo đặc tả; tên khác chỉ đoán, vì tên do tệp tự ghi:\n");
+  if !n_imp { say("  không nhập hàm nào: tự nó không đụng được gì ngoài bộ nhớ của nó\n"); }
+  while k < GROUPS {
+    i = 0; n = 0;
+    while i < n_imp {
+      import_name(IMP + 12 * i); i += 1;
+      if group(module, module_len, np, nl) != k { continue; }
+      if !n {
+        say("  "); pick("mở, sửa, xóa tệp trong thư mục được cấp|mạng|đọc biến môi trường|đọc tham số dòng lệnh|số ngẫu nhiên|xem giờ, chờ|thoát|đọc ghi luồng đã mở (tệp, màn hình)|chạy JavaScript (đoán)|mạng (đoán)|tệp (đoán)|trang web (đoán)|số ngẫu nhiên (đoán)|đọc biến môi trường (đoán)|không đoán được, tên đã rút gọn|khác|", k); say(": ");
+      }
+      if n < 6 { if n { say(", "); } clean(np, nl, 40); }
+      n += 1;
+    }
+    if n > 6 { say(" và "); number(n - 6); say(" hàm nữa"); }
+    if n { say("\n"); }
+    k += 1;
+  }
+  if start != ANY { say("Tự chạy hàm "); number(start); say(" ngay khi nạp (byte "); number(start_at); say(").\n"); }
+  i = 0; while i < ALGOS { let q = ALG + A_SIZE * i; if u32[q + 40] { say("Nhận ra qua hằng số: "); algo_name(i); say(" (byte "); number(u32[q + 44]); say(").\n"); } i += 1; }
+  say("\nDấu hiệu (lý do để xem, không phải kết luận):");
+  k = 0; n = 0;
+  while k < KINDS {
+    if total(k) {
+      n += 1; say("\n\n["); code(k); say("] ");
+      pick("nhập hàm mà theo tên là để chạy chuỗi JavaScript|hàm dày đặc xor, dịch, xoay bit, kiểu hàm băm hay mã hóa|hàm cắt địa chỉ bằng mặt nạ 0x1FFFF0 nhiều lần, như vùng nháp 2 MB của CryptoNight|vòng lặp ngắn nạp một byte, xor, ghi lại đúng chỗ đó: kiểu tự giải mã dữ liệu|dữ liệu có chữ của giao thức hay phần mềm đào tiền ảo|dữ liệu có hai mẩu HTML/JavaScript kiểu chèn trang, hoặc một mẩu mà hơn nửa tệp là nó|dữ liệu có khối từ 64 KiB trở lên gần như ngẫu nhiên: đã nén hoặc mã hóa|phần tùy biến có tên không thuộc công cụ nào mình biết|", k);
+      i = 0;
+      while i < 5 && i < total(k) {
+        let q = entry(k, i); say("\n  byte "); number(u32[q]);
+        if k - MIX < 3 { say(", hàm "); number(u32[q + 4]); if u32[q + 24] { say(" ("); clean(file + u32[q + 20], u32[q + 24], 60); say(")"); } }
+        if k - MINING < 3 { say(", đoạn dữ liệu "); number(u32[q + 4]); }
+        detail(k, q); i += 1;
+      }
+      if total(k) > 5 { say("\n  và "); number(total(k) - 5); say(" chỗ nữa (-m để xem hết)"); }
+      say("\n  Chưa chứng minh gì: ");
+      pick("tên nhập do tệp tự ghi; Rust và Emscripten hay sinh sẵn hàm này dù không dùng tới.|đào tiền ảo có dạng này, nhưng SHA, AES, mạng TLS, nén tệp cũng vậy.|bộ đệm 2 MB nào căn 16 byte cũng có thể dùng mặt nạ này.|mã hóa, HMAC, xử lý ảnh cũng làm vậy.|ví tiền, trang tin, bộ chặn đào cũng chứa chữ này.|từ điển nén Brotli, trình dịch và trình soạn web chứa sẵn các mẩu này.|phông chữ, ảnh, bảng số tính sẵn cũng gần ngẫu nhiên.|máy chạy bỏ qua phần này; công cụ mới cũng tự đặt tên mới.|", k);
+    }
+    k += 1;
+  }
+  if !n { say(" không thấy. Không thấy không có nghĩa là an toàn."); }
+  say("\n");
+}
+
+export fn _start() {
+  top = HEAP;
+  if args_sizes_get(32, 36) { err("không đọc được đối số / cannot read the arguments"); }
+  let n = u32[32]; let p = arena(4 * n + 8); let s = arena(u32[36] + 8);
+  if args_get(p, s) { err("không đọc được đối số / cannot read the arguments"); }
+  if n > 2 || n == 2 && (u8[u32[p + 4]] != '-' || u8[u32[p + 4] + 1] != 'm' || u8[u32[p + 4] + 2]) { err("dùng: soi [-m] < tep.wasm / usage: soi [-m] < file.wasm"); }
+  buffer(W, 256); buffer(OUT, 65536);
+  HONG = arena(12 * KEEP); FOUND = arena(KINDS * KEEP * F_SIZE); N_FOUND = arena(4 * KINDS);
+  STK = arena(SLOT * 67); LOOPS = arena(16 * 100001); PAT = arena(8 * PATTERNS); HOT = arena(65536); HIST = arena(1024); LOG = arena(8 * 4097);
+  algorithms(); logarithms();
+  patterns("stratum+tcp|stratum+ssl|mining.subscribe|mining.authorize|cryptonight|coinhive|xmrig|minexmr|<script|<iframe|document.write|window.open|eval(|atob(|fromCharCode|");
+  file = read_all(); len = top - file;
+  inspect();
+  if n == 2 { machine(); } else { report(); }
+  flush();
+  if n_hong { proc_exit(1); }
+}
