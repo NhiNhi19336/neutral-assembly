@@ -1,0 +1,74 @@
+// ================ tách một dòng gõ vào / split one typed line ================
+// ls -l | sort > "a b.txt"   ->   chay 'ls' '-l' | chay 'sort' > 'a b.txt'
+// Chữ nào ra cũng nằm trong nháy đơn, nên sh không hiểu nó thành lệnh khác; chỉ * và ? ngoài nháy được để trần cho sh tìm tệp.
+// Every word comes out single-quoted, so sh cannot read it as anything else; only unquoted * and ? are left bare.
+var p, e, dich_den;                                              // con trỏ, hết dòng, từ đang đọc là tệp của > < / reading a > < target
+
+fn ngung(c) -> i32 { return c == ' ' || c == 9 || c == '|' || c == '<' || c == '>' || c == ';' || c == '&'; }
+fn chu(c) {                                                      // một byte trong nháy đơn / one byte inside single quotes
+  if c < 32 && c != 9 { err("dòng có kí tự lạ / unexpected control character"); }
+  if c == 39 { puts(RA, "'\\''"); } else { put(RA, c); }
+  put(CHU, c);
+}
+fn trong_nhay(k) {
+  p += 1;
+  while 1 {
+    if p >= e { err("thiếu dấu nháy đóng / missing closing quote"); }
+    let c = u8[p];
+    if c == k { p += 1; return; }
+    if c == '\\' && k == '"' { if u8[p + 1] == '"' || u8[p + 1] == '\\' { p += 1; c = u8[p]; } }
+    chu(c); p += 1;
+  }
+}
+fn tu() {
+  put(RA, 39); reset(CHU);
+  while p < e {
+    let c = u8[p];
+    if ngung(c) { break; }
+    if c == 39 || c == '"' { trong_nhay(c); continue; }
+    if (c == '*' || c == '?') && !dich_den { put(RA, 39); put(RA, c); put(RA, 39); p += 1; continue; }
+    if c == '\\' { p += 1; if p >= e { err("dấu \\ ở cuối dòng / a trailing \\"); } c = u8[p]; }
+    chu(c); p += 1;
+  }
+  puts(RA, "' ");
+}
+// tệp của > < phải nằm trong thư mục đang đứng / a > < target must stay in the current folder
+fn kiem_dich() {
+  let a = u32[CHU + 4]; let z = u32[CHU]; let i = a;
+  if a == z || u8[a] == '/' { err("tệp sau > < phải nằm trong thư mục này / the file after > < must be in this folder"); }
+  while i < z {
+    if u8[i] == '.' && u8[i + 1] == '.' && (i == a || u8[i - 1] == '/') && (i + 2 == z || u8[i + 2] == '/') {
+      err("tệp sau > < không được đi ra ngoài bằng .. / no .. after > <");
+    }
+    i += 1;
+  }
+}
+
+export fn _start() {
+  let n = 0;                                                     // số từ của lệnh đang đọc / words in this command
+  top = HEAP;
+  p = read_all(); e = top;
+  if e > p { if u8[e - 1] == '\n' { e -= 1; } }
+  if e - p > 100000 { err("dòng quá dài / the line is too long"); }
+  buffer(CHU, e - p + 8); buffer(RA, 8 * (e - p) + 64);
+  while 1 {
+    while p < e && (u8[p] == ' ' || u8[p] == 9) { p += 1; }
+    if p >= e { break; }
+    let c = u8[p];
+    if c == ';' || c == '&' { err("chưa có ; và &, gõ từng dòng / no ; or &, one line at a time"); }
+    if ngung(c) {
+      if !n { err("thiếu tên lệnh / missing command name"); }
+      p += 1; put(RA, c);
+      if c == '|' { if u8[p] == '|' { err("chưa có || / no || here"); } put(RA, ' '); n = 0; continue; }
+      if c == '>' && u8[p] == '>' { p += 1; put(RA, '>'); }
+      put(RA, ' ');
+      while p < e && (u8[p] == ' ' || u8[p] == 9) { p += 1; }
+      dich_den = 1; tu(); dich_den = 0; kiem_dich();
+      continue;
+    }
+    if !n { puts(RA, "chay "); }
+    tu(); n += 1;
+  }
+  if size(RA) && !n { err("thiếu lệnh sau | / missing command after |"); }
+  put(RA, '\n'); write_all(1, u32[RA + 4], size(RA));
+}

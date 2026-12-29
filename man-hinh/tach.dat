@@ -1,0 +1,9 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Bộ tách dòng lệnh của màn hình, viết bằng @_x. / The command line splitter of the screen, written in @_x.
+
+const RA = 64;
+const CHU = 80;
+const STRINGS = 256;
+const HEAP = 4096;

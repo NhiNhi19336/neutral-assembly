@@ -1,0 +1,30 @@
+// ================ chương trình chính, bản có thư mục / the main program, with a folder ================
+// Thay tu-dich/chinh.mam. Khác bản gốc hai chỗ: chương trình sinh ra thấy được thư mục đang đứng (tên "."), và tệp .wasm
+// không ghi trần bộ nhớ thì được tới 256 MiB thay vì 16.
+// Replaces tu-dich/chinh.mam: the program produced can see the current folder (as "."), and a module without a memory limit
+// may grow to 256 MiB instead of 16.
+fn dich() {
+  let from = 0;
+  if has_mem && mem_max == ANY { mem_max = 4096; if mem_min > 4096 { mem_max = mem_min; } }
+  open_text(); mo_dau();
+  if n_imp { mo_thu_muc(); }
+  functions();
+  from = u32[TXT];
+  runtime();
+  if n_imp {                                                     // khởi động gọi __wthum thay cho __winit / start-up calls __wthum instead
+    while u64[from] != 0x0A74696E69775F5F { from += 1; }         // "__winit\n"
+    u64[from] = 0x0A6D756874775F5F;                              // "__wthum\n"
+  }
+  data_part();
+  if n_imp { room(1024); puts(TXT, "__wten:\n    .byte 46, 0\n"); }
+  bss_part();
+}
+
+export fn _start() {
+  top = HEAP;
+  read_module(read_all());
+  dich();
+  assemble(u32[TXT + 4], u32[TXT]);
+  relax();
+  program();
+}

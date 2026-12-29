@@ -1,0 +1,29 @@
+// ================ ARM64: mở thư mục đang đứng thành fd 3 / open the current folder as fd 3 ================
+// Cùng các lệnh mà src/arm64-wasi.js sinh cho --dir / the same instructions src/arm64-wasi.js emits for --dir.
+fn mo_dau() { set(7, cap as i64); t(T_DAU); }
+fn mo_thu_muc() {
+  room(4096);
+  puts(TXT, "__wthum:\n    stp x29, x30, [sp, #-16]!\n    bl __winit\n");
+  load(0, 0 - 100 as i64, 64);
+  puts(TXT, "    adrp x1, __wten\n    add x1, x1, :lo12:__wten\n"); load(2, 540672, 64);
+  puts(TXT, "    mov x3, #0\n    mov x8, #56\n    svc #0\n    cmn x0, #4095\n    b.hs .Lkhong_mo\n    adrp x9, __fdt\n    add x9, x9, :lo12:__fdt\n    add x9, x9, #96\n");
+  puts(TXT, "    str w0, [x9]\n    mov w10, #1\n    strb w10, [x9, #4]\n    strb w10, [x9, #6]\n    mov w10, #3\n    strb w10, [x9, #5]\n");
+  load(10, 264240792, 64); load(11, 268435455, 64);
+  puts(TXT, "    stp x10, x11, [x9, #8]\n    adrp x10, __wten\n    add x10, x10, :lo12:__wten\n    adrp x11, __wpren\n    add x11, x11, :lo12:__wpren\n");
+  puts(TXT, "    sub x10, x10, x11\n    str w10, [x9, #24]\n    mov w10, #1\n    str w10, [x9, #28]\n.Lkhong_mo:\n    ldp x29, x30, [sp], #16\n    ret\n");
+}
+
+// Chương trình lớn hơn 1 MB: lệnh nhảy có điều kiện chỉ tới được 1 MB, mà nhãn báo lỗi __trap… nằm cuối mã. Nên đổi
+// "b.lo __trap" thành "b.hs qua; b __trap". dung.sh nối hai hàm này vào tu-dich/arm64.mam lúc dựng.
+// Programs over 1 MB: a conditional branch reaches 1 MB but the __trap labels sit at the end, so "b.lo __trap" becomes
+// "b.hs over; b __trap". dung.sh hooks these two into tu-dich/arm64.mam at build time.
+const F_XA = 100;
+fn dat_nhan(kind, x) {
+  let ten = u32[target];
+  if kind == F_B19 && u32[ten] == 0x72745F5F && u8[ten + 4] == 'a' {
+    if x >> 24 == 0x54 { x = x ^ 1; } else { x = x ^ 0x01000000; }
+    put32(CODE, x | 64); kind = F_XA;
+  }
+  fix(kind, size(CODE), target, 0);
+}
+fn nhay_xa(p, d) { u32[p] = 0x14000000 | distance(d, 28); }

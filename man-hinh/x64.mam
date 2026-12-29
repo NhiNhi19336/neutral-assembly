@@ -1,0 +1,10 @@
+// ================ x86-64: mở thư mục đang đứng thành fd 3 / open the current folder as fd 3 ================
+// Cùng các lệnh mà src/x64-wasi-linux.js sinh cho --dir / the same instructions src/x64-wasi-linux.js emits for --dir.
+fn mo_dau() { t(T_DAU); }
+fn mo_thu_muc() {
+  room(4096);
+  puts(TXT, "__wthum:\n    call __winit\n    mov rdi, -100\n    lea rsi, [rip + __wten]\n    mov edx, 589824\n    xor r10d, r10d\n    mov eax, 257\n    syscall\n");
+  puts(TXT, "    cmp rax, -4095\n    jae .Lkhong_mo\n    lea rcx, [rip + __fdt + 96]\n    mov dword ptr [rcx], eax\n    mov byte ptr [rcx + 4], 1\n");
+  puts(TXT, "    mov byte ptr [rcx + 6], 1\n    mov byte ptr [rcx + 5], 3\n    mov qword ptr [rcx + 8], 264240792\n    mov qword ptr [rcx + 16], 268435455\n");
+  puts(TXT, "    lea rax, [rip + __wten]\n    lea rdx, [rip + __wpren]\n    sub rax, rdx\n    mov dword ptr [rcx + 24], eax\n    mov dword ptr [rcx + 28], 1\n.Lkhong_mo:\n    ret\n");
+}
