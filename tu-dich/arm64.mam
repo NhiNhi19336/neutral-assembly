@@ -25,7 +25,7 @@ fn load_imm(r, v: i64) { load(r, v, 64); }
 fn add_offset() {                                                // độ lệch của lệnh bộ nhớ / the memory offset
   let v = u64[PR];
   if v == 0 { return; }
-  if v < 4096 { w("    add x10, x10, #$0\n"); } else { load(11, v, 64); puts(TXT, "    add x10, x10, x11\n"); }
+  if v < 4096 { w("    add x10, x10, #$0\n"); } else { load(12, v, 64); puts(TXT, "    add x10, x10, x12\n"); }
 }
 
 // ---- lệnh có số riêng / opcodes with operands of their own ----
