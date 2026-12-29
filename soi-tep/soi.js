@@ -27,7 +27,7 @@ const DAU = {
   "mat-na-2mb": { thay: "hàm cắt địa chỉ bằng mặt nạ 0x1FFFF0 nhiều lần, như vùng nháp 2 MB của CryptoNight", chua: "Bộ đệm 2 MB nào căn 16 byte cũng có thể dùng mặt nạ này.", nguon: 4 },
   "xor-tai-cho": { thay: "vòng lặp ngắn nạp một byte, xor, ghi lại đúng chỗ đó: kiểu tự giải mã dữ liệu", chua: "Mã hóa, HMAC, xử lý ảnh cũng làm vậy. Không biết dữ liệu ra là gì nếu không chạy.", nguon: 2 },
   "chuoi-dao": { thay: "dữ liệu có chữ của giao thức hay phần mềm đào tiền ảo", chua: "Ví tiền, trang tin, bộ chặn đào cũng chứa chữ này.", nguon: 1 },
-  "web-giau": { thay: "dữ liệu có ít nhất hai mẩu HTML/JavaScript kiểu chèn trang", chua: "Từ điển nén Brotli, trình dịch và trình soạn web chứa sẵn các mẩu này.", nguon: 2 },
+  "web-giau": { thay: "dữ liệu có hai mẩu HTML/JavaScript kiểu chèn trang, hoặc một mẩu mà hơn nửa tệp là nó", chua: "Từ điển nén Brotli, trình dịch và trình soạn web chứa sẵn các mẩu này.", nguon: 2 },
   "khoi-mo": { thay: "dữ liệu có khối từ 64 KiB trở lên gần như ngẫu nhiên: đã nén hoặc mã hóa", chua: "Phông chữ, ảnh, bảng số tính sẵn cũng gần ngẫu nhiên.", nguon: 5 },
   "phan-la": { thay: "phần tùy biến có tên không thuộc công cụ nào mình biết", chua: "Máy chạy bỏ qua phần này. Công cụ mới cũng tự đặt tên mới.", nguon: 6 },
 };
@@ -127,7 +127,7 @@ function soi(b) {
   r.duLieu.forEach((d, k) => {
     const v = b.subarray(d.tu, d.den), cho = { lenh: "@0:11", ref: `đoạn dữ liệu ${k}` };
     for (const t of DAO) { const i = v.indexOf(t); if (i >= 0) them("chuoi-dao", { ...cho, at: d.tu + i, them: `"${t}"` }); }
-    for (const t of WEB) { const i = v.indexOf(t); if (i >= 0 && !web.some(w => w.t === t)) web.push({ ...cho, t, at: d.tu + i }); }
+    for (const t of WEB) { const i = v.indexOf(t); if (i >= 0 && !web.some(w => w.t === t)) web.push({ ...cho, t, at: d.tu + i, tron: v.length * 2 > b.length }); }
     for (const [ten, mau] of DAU_HANG) if (!quen.has(ten)) { const i = v.indexOf(mau); if (i >= 0) quen.set(ten, { at: d.tu + i, ham: null }); }
     let chuoi = 0;
     for (let i = 0; i + NGUONG.khoi <= v.length; i += NGUONG.khoi) {
@@ -135,7 +135,8 @@ function soi(b) {
       if (chuoi === NGUONG.khoiMo) them("khoi-mo", { ...cho, at: d.tu + i + NGUONG.khoi - NGUONG.khoiMo, them: `${v.length} byte cả đoạn` });
     }
   });
-  if (web.length >= 2) for (const { t, ...w } of web) them("web-giau", { ...w, them: `"${t}"` });
+  // Một mẩu cũng đủ khi hơn nửa tệp là đoạn chứa nó: tệp chỉ để chở trang. / One snippet is enough when that segment is over half the file.
+  if (web.length >= 2 || web.some(w => w.tron)) for (const { t, tron, ...w } of web) them("web-giau", { ...w, them: `"${t}"` });
   for (const p of r.phan) if (p.id === 0 && p.ten !== undefined && !PHAN_QUEN.test(p.ten)) them("phan-la", { at: p.at, lenh: null, ref: `phần tùy biến "${p.ten}"`, them: `${p.co} byte` });
 
   const thuTu = Object.keys(DAU);

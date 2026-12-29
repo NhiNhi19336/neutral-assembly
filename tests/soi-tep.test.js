@@ -49,6 +49,9 @@ function kiem({ doc, soi, sach, xem }) {
   const khoi = n => tep(phan(5, [1, 0, 2]), phan(11, [1, 0, 0x41, 0, 0x0B, ...u(n), ...nhieu(n)]));
   assert.deepEqual([61440, 65536].map(n => co(soi(khoi(n))).join()), ["", "khoi-mo"]);
   assert.deepEqual(co(soi(tep(phan(0, [2, 0x71, 0x71, 1]), phan(0, [4, ...Buffer.from("name")])))).concat(soi(tep(phan(0, [4, ...Buffer.from("name")]))).dau.length), ["phan-la", 0]);
+  // Tệp chỉ để chở một đoạn trang thì một mẩu là đủ; mẩu lẻ trong tệp lớn thì không. / A file that only carries a page needs one snippet.
+  const trang = (dem) => tep(phan(5, [1, 0, 1]), phan(11, [2, 0, 0x41, 0, 0x0B, ...u(60), ...Buffer.from("<script>var a = 1;</script>".padEnd(60)), 0, 0x41, 0, 0x0B, ...u(dem), ...Array(dem).fill(65)]));
+  assert.deepEqual([10, 200].map(n => co(soi(trang(n))).join()), ["web-giau", ""]);
   assert.ok(soi(motHam([0x0B, 0x01])).soHong);
   // SHA-256 qua hằng số, cả khi trình dịch gộp hai hằng vào một i64. / SHA-256 by constants, merged into i64 or not.
   assert.deepEqual(soi(ghep(`@0:1 f\n@65 1116352408 @26 @65 1899447441 @26 @66 ${BigInt.asIntN(64, 0xe9b5dba5b5c0fbcfn)} @26\n@11`)).quen.map(x => x.ten), ["SHA-256"]);
@@ -74,7 +77,7 @@ test("bản cố ý sai đều bị bắt / planted faults are all caught", () =
     ["doc.js", "if (n > m.het - m.p) hong", "if (false) hong"], ["doc.js", "m.p = e; m.het = h; } },\n    11", "m.het = h; } },\n    11"], ["doc.js", "k === 3 ? \"z\" : \"mem\"", "\"z\""],
     ["doc.js", "0x19: null", "0x19: \"lbl\""], ["doc.js", "if (m.p !== m.het) m.hong", "if (false) m.hong"], ["doc.js", "x.i = r.soNhapHam++", "x.i = r.soNhapHam"],
     ["soi.js", 'concat("v128.xor"', 'map(x => x + "?").concat("v128.xor"'], ["soi.js", "F.tron / F.that >=", "0 <="], ["soi.js", "tiLeTron: 0.3", "tiLeTron: 0.9"],
-    ["soi.js", "`^[${a}@${m.a2}]`", "v.replace(/@.*/, \"@\" + (m.a2 - 1) + \"]\")"], ["soi.js", "F.n - v.tu <= NGUONG.vongXor", "true"], ["soi.js", "web.length >= 2", "web.length >= 3"],
+    ["soi.js", "`^[${a}@${m.a2}]`", "v.replace(/@.*/, \"@\" + (m.a2 - 1) + \"]\")"], ["soi.js", "F.n - v.tu <= NGUONG.vongXor", "true"], ["soi.js", "web.length >= 2", "web.length >= 3"], ["soi.js", "v.length * 2 > b.length", "true"], ["soi.js", "|| web.some(w => w.tron)", ""],
     ["soi.js", "at: d.tu + i, them", "at: i, them"], ["soi.js", "khoiMo: 65536", "khoiMo: 61440"], ["soi.js", "!PHAN_QUEN.test", "PHAN_QUEN.test"], ["soi.js", "<< 32n | ", "<< 31n | "],
     ["soi.js", "Object.hasOwn(WASI.FUNCS, x.ten)", "false"], ["soi.js", "[^\\p{L}\\p{N}\\p{P}\\p{S} ]", "[\\x00]"], ["soi.js", "mat >= NGUONG.matNa", "mat > NGUONG.matNa"],
   ];

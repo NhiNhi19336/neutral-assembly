@@ -52,7 +52,7 @@ Published npm packages with at least one file that fires. Thresholds were picked
 | `mat-na-2mb` | 3/78 | 1/55 | mặt nạ địa chỉ `0x1FFFF0` từ 2 lần trong một hàm / the CryptoNight scratchpad mask | [4] |
 | `xor-tai-cho` | 17/78 | 7/55 | vòng lặp tới 40 lệnh nạp một byte, xor, ghi lại đúng chỗ / short in-place xor loop | [2] |
 | `chuoi-dao` | 0/78 | 0/55 | chữ của giao thức stratum hay phần mềm đào / mining protocol or software names | [1] |
-| `web-giau` | 9/78 | 3/55 | từ hai mẩu HTML/JavaScript kiểu chèn trang trong dữ liệu / two or more page-injection snippets | [2] |
+| `web-giau` | 9/78 | 3/55 | từ hai mẩu HTML/JavaScript kiểu chèn trang trong dữ liệu, hoặc một mẩu mà hơn nửa tệp là nó / two or more page-injection snippets, or one that fills over half the file | [2] |
 | `khoi-mo` | 7/78 | 3/55 | khối từ 64 KiB, mỗi 4 KiB trên 7,8 bit/byte / near-random data block | [5] |
 | `phan-la` | 1/78 | 0/55 | phần tùy biến mang tên lạ / unknown custom section | [6] |
 
@@ -60,6 +60,24 @@ Báo cáo còn ghi hai điều không tính là dấu hiệu: hàm tự chạy k
 Two plain facts are also printed: a start function, and known algorithms recognised by their standard constants.
 
 "Tệp lành" ở đây là gói phổ biến trên npm, chưa ai chứng minh từng tệp sạch. / "Harmless" means popular npm packages; nobody proved each file clean.
+
+## Trên mã độc thật / On real malware
+
+Đo 29/12/2026 trên bộ WasmMal-15K [7]: 7 512 tệp xấu, 7 512 tệp lành, nhãn do tác giả bộ mẫu gắn. Chỉ đọc byte, không chạy, xong thì xóa; không mẫu nào nằm trong repo này. Lần đo đầu dùng ngưỡng đã chốt từ trước khi thấy mẫu.
+Measured on WasmMal-15K [7]: 7,512 malicious and 7,512 benign files, labelled by its authors. Bytes only, never run, deleted afterwards; no sample is in this repo. The first run used thresholds fixed before seeing any sample.
+
+| Dấu hiệu / finding | tệp xấu / malicious | tệp lành / benign |
+|---|---|---|
+| ít nhất một / any | 7 452 (99,2%) | 547 (7,3%) |
+| `tron-bit` | 7 301 (97,2%) | 208 (2,8%) |
+| `mat-na-2mb` | 6 910 (92,0%) | 6 (0,1%) |
+| `chuoi-dao` | 1 547 (20,6%) | 2 (0,03%) |
+
+- **Đừng đọc 99,2% là "bắt được mọi mã độc".** Bộ này gần như toàn máy đào CryptoNight, và 7 512 tệp xấu chỉ có 144 hàm lớn nhất khác nhau; 10 nhóm đầu chiếm 6 256 tệp. Loại mã độc khác thì chưa biết. / Do not read 99.2% as "catches all malware": the set is nearly all CryptoNight miners, with only 144 distinct largest functions. Other kinds are unknown.
+- 60 tệp sót đều là một kiểu: tệp nhỏ chỉ chở một đoạn trang quảng cáo. Đã thêm điều kiện "hơn nửa tệp là nó" cho `web-giau`; đo lại bắt đủ 7 512, tệp lành vẫn 547. Con số sau này không còn là đo mù. / All 60 misses carry the same ad popup; a rule was added, and the re-run finds all 7,512 with benign unchanged. That second number is no longer blind.
+- Theo dấu dữ liệu không giúp gì ở đây: máy đào không lấy cắp dữ liệu, và trong 144 tệp thử (mỗi nhóm một tệp) không tệp nào có cả nơi lấy vào lẫn nơi gửi ra. / Data flow does not help with miners.
+- Đọc ngược 144 tệp, mỗi nhóm một tệp: đủ 5 568 hàm, không ném lỗi, lâu nhất 0,4 giây một tệp. / The decompiler read all 5,568 functions of 144 samples, one per group.
+- Ít nhất ba tệp bị gắn nhãn lành lại xuất hàm mang tên `cryptonight_hash`, nên nhãn của bộ mẫu không đúng tuyệt đối. / At least three files labelled benign export functions named `cryptonight_hash`.
 
 ## Dòng dữ liệu / Data flow (`theo.js`)
 
@@ -107,7 +125,7 @@ Gộp biểu thức, dựng lại `if`, `else`, `while`, `do`, `switch`, ghi ch�
 
 ## Bỏ sót gì / What it misses
 
-- **Chưa thử trên mã độc thật** (cố ý không tải), nên không biết bắt được bao nhiêu phần trăm mã độc. / Never tested on real malware, on purpose, so the detection rate is unknown.
+- **Mới thử trên một bộ mã độc, gần như toàn máy đào CryptoNight** (mục trên). Mã độc kiểu khác thì chưa biết bắt được bao nhiêu. / Tested on one malware set, nearly all CryptoNight miners; other kinds are unknown.
 - `tron-bit` yếu với mã băm viết gọn trong vòng lặp. Trong gói mật mã: 7/8 gói hiệu chỉnh bị báo, nhưng 0/4 gói giữ riêng (as-sha256, as-chacha20poly1305, secp256k1-wasm, bcrypt); 2 trong 4 gói đó vẫn được nhận ra SHA-256 qua hằng số. / Weak on compact hash loops: 7/8 crypto packages on the tuning set, 0/4 on the held-out set.
 - Người cố ý giấu thì giấu được: đổi lệnh tương đương, chẻ hàm, mã hóa chuỗi, đổi tên hàm nhập. [6] đã né được VirusTotal với 30/33 mẫu. / Anyone who tries to hide can: [6] fully evaded VirusTotal on 30 of 33 samples.
 - Tên hàm nhập bị rút gọn thì không đoán được quyền: quá nửa tên trong tệp ở 51/133 gói. Mã độc cũng có thể nằm ở phần JavaScript đi kèm, thứ này không đọc. / Minified import names hide permissions, and the JavaScript next to the module is not read.
@@ -127,7 +145,7 @@ Gộp biểu thức, dựng lại `if`, `else`, `while`, `do`, `switch`, ghi ch�
 - Dãy lệnh khớp `src/tach.js`, vị trí byte khớp `wasm-objdump` của WABT; chạy tay thêm trên 76 tệp npm: 6 527 759 lệnh, không lệch chỗ nào. / Same instructions as `src/tach.js`, same offsets as WABT, also on 76 npm files by hand.
 - Mẫu tự viết cho cả 8 dấu hiệu, kèm bản gần giống mà không được báo. / Hand-written samples for all 8, with near misses.
 - 5 700 tệp hỏng: cắt ở mọi byte, đổi byte, rác, số đếm 4 tỉ, lồng 1 triệu khối, mã điều khiển màn hình trong tên. Không ném lỗi, không treo. Tệp phá 250 MB viết tay: lâu nhất 11 giây, 1,1 GB bộ nhớ. / Broken and hostile files: no throw, no hang.
-- 22 lỗi cố ý trong mã đều bị bắt; lần đầu lọt 5, đã thêm ca (một lỗi thay bằng lỗi khác vì không đổi kết quả). / 22 planted faults caught; 5 slipped through at first.
+- 24 lỗi cố ý trong mã đều bị bắt; lần đầu lọt 5, đã thêm ca (một lỗi thay bằng lỗi khác vì không đổi kết quả). / 24 planted faults caught; 5 slipped through at first.
 - Ba công cụ mới: 31 lỗi cố ý đều bị bắt, 1 200 tệp hỏng mỗi lần chạy, hơn 20 000 tệp hỏng chạy tay. Lần đầu tệp hỏng làm ném lỗi ở 3 chỗ, đã vá. / The new tools: 31 planted faults caught, 1,200 broken files per run, over 20,000 by hand.
 - Độ lệch địa chỉ từ 64 tới 127 (và các số có cùng dạng) từng bị `--xem` in sai; đã sửa và có bài thử. / Address offsets such as 87 used to print wrong in `--xem`; fixed and tested.
 - Bài thử chặn: không gọi `WebAssembly`, không mạng, không chạy chương trình khác, chỉ nhận tệp thường tới 256 MiB. / The test forbids running, network and subprocesses.
@@ -144,3 +162,4 @@ Gộp biểu thức, dựng lại `if`, `else`, `while`, `do`, `switch`, ghi ch�
 4. Mã nguồn Monero, `src/crypto/slow-hash.c`: `MEMORY (1 << 21)`, `MASK (((MEMORY / AES_BLOCK_SIZE) - 1) << 4)` = 0x1FFFF0. Monero bỏ CryptoNight từ 11/2019. / Monero left CryptoNight in Nov 2019.
 5. Lyda, Hamrock, "Using Entropy Analysis to Find Encrypted and Packed Malware", IEEE Security & Privacy 2007: mới đối chiếu tên bài, chưa đọc. / Title checked only, not read.
 6. Cabrera-Arteaga et al., "WebAssembly Diversification for Malware Evasion", arXiv:2212.08427: sửa phần tùy biến là một trong các cách biến đổi để né dò.
+7. Sun et al., "WasmGuard: Enhancing Web Security through Robust Raw-Binary Detection of WebAssembly Malware", WWW 2025; bộ mẫu `Yuxia-Sun/WasmMal` trên GitHub. Mới đọc phần giới thiệu của bộ mẫu, chưa đọc cả bài. / Only the dataset's introduction was read.
