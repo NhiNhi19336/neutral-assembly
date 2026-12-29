@@ -1,0 +1,5 @@
+<!-- Bật hàm WebAssembly, tính năng còn thử nghiệm của ClickHouse / turn on ClickHouse's experimental WebAssembly functions -->
+<clickhouse>
+  <allow_experimental_webassembly_udf>true</allow_experimental_webassembly_udf>
+  <webassembly_udf_engine>wasmtime</webassembly_udf_engine>
+</clickhouse>

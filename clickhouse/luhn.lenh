@@ -1,0 +1,47 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Phép kiểm Luhn (ISO/IEC 7812-1), dùng cho số thẻ, IMEI: từ phải sang, cứ cách một chữ số thì nhân đôi, tổng chia hết cho 10 là đúng.
+# Luhn check (ISO/IEC 7812-1), used for card numbers and IMEI: from the right, double every second digit; valid if the sum divides by 10.
+@0:1 luhn 126 : 127                  # (n không dấu / unsigned) -> 1 đúng / valid, 0 sai / invalid
+@0:2 127 127 127                     # 1 = tổng / sum, 2 = có nhân đôi không / doubling?, 3 = chữ số / digit
+@3 64
+  @32 0 @66 10 @130 @167 @33 3       # chữ số = n % 10 / digit = n % 10
+  @32 2 @4 64
+    @32 3 @65 1 @116 @34 3           # nhân đôi / double it
+    @65 9 @75 @4 64 @32 3 @65 9 @107 @33 3 @11   # quá 9 thì trừ 9 / subtract 9 if above 9
+  @11
+  @32 1 @32 3 @106 @33 1
+  @32 2 @69 @33 2
+  @32 0 @66 10 @128 @34 0            # n = n / 10
+  @80 @69 @13 0                      # còn chữ số thì lặp / loop while digits remain
+@11
+@32 1 @65 10 @112 @69
+@11
+
+# Cách gọi cả khối (BUFFERED_V1, RowBinary): một lần gọi cho nhiều dòng, đỡ phí gọi từng dòng.
+# Block calls (BUFFERED_V1, RowBinary): one call for many rows, saving the per-row call cost.
+# Bộ nhớ / memory: 8 = {địa chỉ, cỡ} của đầu vào / input {address, size}; 16 = của kết quả / of the result; 64.. = dữ liệu / data
+# (ClickHouse coi địa chỉ 0 là xin hỏng / ClickHouse takes address 0 as a failed allocation)
+@0:5 17
+@0:7 2 0 memory
+@0:1 clickhouse_create_buffer 127 : 127      # (cỡ / size) -> 8; thiếu chỗ thì xin thêm trang / grows memory when needed
+@0:2 127                                     # số trang thiếu / missing pages
+@32 0 @65 65599 @106 @65 16 @118 @63 @107 @34 1 @65 0 @74 @4 64
+  @32 1 @64 @65 -1 @70 @4 64 @0 @11
+@11
+@65 8 @65 64 @54 2 0 @65 8 @32 0 @54 2 4
+@65 8
+@11
+@0:1 clickhouse_destroy_buffer 127           # vùng nhớ dùng lại, không cần trả / the area is reused, nothing to free
+@11
+@0:1 luhn_khoi 127 127 : 127                 # (đầu vào / input, số dòng / rows) -> 16; kết quả 1 byte ghi đè tại chỗ / 1-byte results, in place
+@0:2 127
+@2 64 @3 64
+  @32 2 @32 1 @79 @13 1
+  @32 2 @65 64 @106 @32 2 @65 3 @116 @41 3 64 @16 luhn @58 0 0
+  @32 2 @65 1 @106 @33 2 @12 0
+@11 @11
+@65 16 @65 64 @54 2 0 @65 16 @32 1 @54 2 4
+@65 16
+@11
