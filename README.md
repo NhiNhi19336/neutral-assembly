@@ -19,6 +19,8 @@
 [![WebGPU trên GPU giả lập SwiftShader](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/gpu-gia-lap.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/gpu-gia-lap.yml)
 [![Verilog, mô phỏng](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/verilog.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/verilog.yml)
 [![Mạch riêng, mô phỏng](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/mach-rieng.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/mach-rieng.yml)
+[![Bản vẽ vi mạch 130 nm, chưa đúc](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/vi-mach.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/vi-mach.yml)
+[![Tệp nạp FPGA và SystemVerilog, chưa nạp bo](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/mach-bo.yml/badge.svg)](https://github.com/NhiNhi19336/neutral-assembly/actions/workflows/mach-bo.yml)
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25633229.svg)](https://doi.org/10.5281/zenodo.25633229)
 
