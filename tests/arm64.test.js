@@ -340,10 +340,10 @@ const CTRL = `
 const LD = { 40: [127, 4], 41: [126, 8], 44: [127, 1], 45: [127, 1], 46: [127, 2], 47: [127, 2], 48: [126, 1], 49: [126, 1], 50: [126, 2], 51: [126, 2], 52: [126, 4], 53: [126, 4] };
 const ST = { 54: [127, 4], 55: [126, 8], 58: [127, 1], 59: [127, 2], 60: [126, 1], 61: [126, 2], 62: [126, 4] };
 const ALIGN = { 1: 0, 2: 1, 4: 2, 8: 3 };
-function memAll() {
+function memAll(off = 0) {
   const L = ["@0:5 1 1"];
-  for (const [op, [t, n]] of Object.entries(LD)) L.push(`@0:1 n${op} 127 : ${t}`, `@32 0 @${op} ${ALIGN[n]} 0`, "@11");
-  for (const [op, [t, n]] of Object.entries(ST)) L.push(`@0:1 g${op} 127 ${t}`, `@32 0 @32 1 @${op} ${ALIGN[n]} 0`, "@11");
+  for (const [op, [t, n]] of Object.entries(LD)) L.push(`@0:1 n${op} 127 : ${t}`, `@32 0 @${op} ${ALIGN[n]} ${off}`, "@11");
+  for (const [op, [t, n]] of Object.entries(ST)) L.push(`@0:1 g${op} 127 ${t}`, `@32 0 @32 1 @${op} ${ALIGN[n]} ${off}`, "@11");
   // drop, local.tee, select có kiểu
   L.push("@0:1 tee 127 : 127", "@0:2 127", "@32 0 @34 1 @26 @32 1 @65 1 @106 @11");
   L.push("@0:1 chon64 126 126 127 : 126", "@32 0 @32 1 @32 2 @28 126 @11");
@@ -363,6 +363,17 @@ test("mọi lệnh nạp/ghi (19 mã) ở giữa, sát mép và lệch 1 byte; d
   assert.deepEqual(r.bad.slice(0, 10), []);
   assert.ok(r.arm.filter(x => x.trap === "oob").length > 20);
   assert.ok(r.arm.filter(x => !x.trap).length > 100);
+});
+
+// Độ lệch từ 4096 trở lên không vừa lệnh add nên phải nạp qua một thanh ghi, thanh ghi đó không được đè số sắp ghi.
+test("mọi lệnh ghi với độ lệch 4095, 4096, 5000, 60000 giữ đúng số cần ghi", { skip: skipLLVM, timeout: 120000 }, () => {
+  for (const off of [4095, 4096, 5000, 60000]) {
+    const calls = [];
+    for (const [op, [t, n]] of Object.entries(ST)) for (const a of [0, 65536 - off - n, 65536 - off - n + 1]) {
+      calls.push([`g${op}`, [a, t === 127 ? 0x8384f5f6 : 0x8182838485868788n]], [`n${n === 8 ? 41 : n === 4 ? 40 : n === 2 ? 47 : 45}`, [a]]);
+    }
+    assert.deepEqual(compare(build(memAll(off)), calls).bad.slice(0, 5), [], `độ lệch ${off}`);
+  }
 });
 
 test("rẽ nhánh, br_table, if/else, vòng lặp, đệ quy, nhiều kết quả, biến toàn cục, unreachable, tràn ngăn xếp", { skip: skipLLVM, timeout: 120000 }, () => {

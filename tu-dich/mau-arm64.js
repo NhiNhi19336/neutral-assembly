@@ -6,7 +6,7 @@
 const path = require("path"), { REPO, wasm, esc, cat, thay, hamNhap } = require("./mau.js"), A = require(path.join(REPO, "src/arm64.js"));
 const nap = (r, v) => { let o = "", s = 0; for (; v || !o; v = Math.floor(v / 65536), s += 16) if (v % 65536 || !v) o += `    mov${o ? "k" : "z"} x${r}, #${v % 65536}, lsl #${v ? s : 48}\n`; return o; };
 const KHUON = {
-  dich: A.compile, so: [[700, 40], [900, 61]], o: /(?<=\[sp, #)\d+/g, nap, lech: n => nap(11, n) + "    add x10, x10, x11\n",
+  dich: A.compile, so: [[700, 40], [900, 61]], o: /(?<=\[sp, #)\d+/g, nap, lech: n => nap(12, n) + "    add x10, x10, x12\n",
   cap: t => t.replace(nap(14, 4324), esc(5, 1, 14)), tru: t => t.replace(nap(12, 7), esc(5, 7, 12)),
   lan: (t, [l]) => t.replace(new RegExp(`(?<=v0\\.[bhsd]\\[)${l}\\]`, "g"), esc(4, 2) + "]"),
 };

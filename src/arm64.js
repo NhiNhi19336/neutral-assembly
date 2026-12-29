@@ -382,7 +382,7 @@ function compileFunc(m, fi, code, L, out, newLabel) {
     const memarg = () => { u(); const off = u(); return off; };
     const ea = (k, off) => {                                      // địa chỉ ở ô k (i32, đã nới không dấu) + độ lệch -> x10
       ld(10, k);
-      if (off) { if (off < 4096) E(`add x10, x10, #${off}`); else { movImm(11, off, 64).forEach(E); E(`add x10, x10, x11`); } }
+      if (off) { if (off < 4096) E(`add x10, x10, #${off}`); else { movImm(12, off, 64).forEach(E); E(`add x10, x10, x12`); } }
     };
     // ---- SIMD (@253:k) sang NEON: v0, v1, v2 nhận toán hạng từ ô, kết quả từ v0 (hay v2) ghi lại ô; v3 làm nháp ----
     const vld = (r, k) => ld(r, k, "q"), vst = (r, k) => st(r, k, "q");
