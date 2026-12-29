@@ -12,7 +12,10 @@
   "web-cau": {"hieuChinh":[4,44],"giuRieng":[2,11]},
   "ssl-bo": {"hieuChinh":[7,44],"giuRieng":[5,11]},
   "gui-sms": {"hieuChinh":[1,44],"giuRieng":[0,11]},
-  "dieu-khien": {"hieuChinh":[5,44],"giuRieng":[3,11]}
+  "dieu-khien": {"hieuChinh":[5,44],"giuRieng":[3,11]},
+  "quay-man": {"hieuChinh":[2,44],"giuRieng":[2,11]},
+  "the-nfc": {"hieuChinh":[1,44],"giuRieng":[0,11]},
+  "chiem-may": {"hieuChinh":[2,44],"giuRieng":[2,11]}
  },
  "windows": {
   "chu-ky-hong": {"hieuChinh":[1,141],"giuRieng":[0,78]},

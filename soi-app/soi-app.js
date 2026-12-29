@@ -39,6 +39,10 @@ const DAU = {
   "ssl-bo": ["bỏ qua kiểm tra chứng chỉ HTTPS", "Thấy hàm rỗng, chưa chắc nó được dùng tới."],
   "gui-sms": ["có mã gửi tin nhắn SMS", "App nhắn tin cần."],
   "dieu-khien": ["có mã bấm, vuốt thay người dùng qua dịch vụ trợ năng", "Công cụ tự động và trợ năng thật cũng dùng."],
+  "quay-man": ["có mã quay màn hình", "Họp trực tuyến, điều khiển từ xa cần."],
+  "the-nfc": ["đóng giả thẻ thanh toán, hoặc nói chuyện thẳng với thẻ chip, qua NFC", "Ví điện tử, app đọc căn cước gắn chip cũng dùng. Đừng áp thẻ hay gõ PIN vào app cài từ đường dẫn người lạ gửi."],
+  "ten-bank": ["có sẵn mã gói của từ ba app ngân hàng, ví trở lên", "Cổng thanh toán, app quét QR cần danh sách này để mở đúng app ngân hàng."],
+  "chiem-may": ["đủ bộ để chiếm máy: dịch vụ trợ năng cộng ít nhất hai thứ trong vẽ đè, đọc OTP, cài app, quay màn hình", "App điều khiển từ xa, trợ năng thật cũng đủ bộ. App xưng là ngân hàng hay cơ quan nhà nước mà đòi trợ năng thì đừng bật."],
   // Windows
   "nen-goi": ["phần mã gần như ngẫu nhiên, hoặc trống trên đĩa mà chỉ có khi chạy", "Tệp được nén cho nhỏ cũng vậy. Mã thật thì chưa soi được."],
   "ghi-chay": ["có vùng vừa ghi vừa chạy được", "Trình nén, vài trình dịch cũ cũng tạo ra."],
@@ -71,8 +75,14 @@ const MANH = /^(READ_SMS|RECEIVE_SMS|SEND_SMS|READ_CALL_LOG|MANAGE_EXTERNAL_STOR
 const ngan = s => String(s).replace(/^android\.permission\./, "");
 
 // Tên hàm đủ lạ thì không cần xét lớp, vì lớp con ghi tên của nó. / Rare names match on any class, since subclasses use their own.
-const GOI = { exec: ["chay-lenh", "Ljava/lang/Runtime;"], start: ["chay-lenh", "Ljava/lang/ProcessBuilder;"], addJavascriptInterface: ["web-cau"], sendTextMessage: ["gui-sms", "Landroid/telephony/SmsManager;"], sendMultipartTextMessage: ["gui-sms", "Landroid/telephony/SmsManager;"], performGlobalAction: ["dieu-khien"], dispatchGesture: ["dieu-khien"] };
+const GOI = { exec: ["chay-lenh", "Ljava/lang/Runtime;"], start: ["chay-lenh", "Ljava/lang/ProcessBuilder;"], addJavascriptInterface: ["web-cau"], sendTextMessage: ["gui-sms", "Landroid/telephony/SmsManager;"], sendMultipartTextMessage: ["gui-sms", "Landroid/telephony/SmsManager;"], performGlobalAction: ["dieu-khien"], dispatchGesture: ["dieu-khien"], createScreenCaptureIntent: ["quay-man"], transceive: ["the-nfc", "Landroid/nfc/tech/IsoDep;"] };
 const xetGoi = (lop, ten) => ten === "<init>" ? (/^Ldalvik\/system\/(Dex|InMemoryDex|BaseDex|DelegateLast|Path)ClassLoader;$/.test(lop) ? "nap-ma" : null) : Object.hasOwn(GOI, ten) && (!GOI[ten][1] || GOI[ten][1] === lop) ? GOI[ten][0] : null;
+
+// Mã gói app ngân hàng, ví: danh sách mục tiêu Cyble công bố trong bài về Remo. / Bank and wallet packages, from the target list in Cyble's Remo report.
+const BANK = new RegExp("(?<![A-Za-z0-9_.])(?:" + `com.VCB com.vnpay.bidv com.vietinbank.ipay com.vnpay.Agribank3g vn.com.techcombank.bb.app mobile.acb.com.vn com.vnpay.vpbankonline com.tpb.mb.gprsandroid src.com.sacombank com.mbmobile com.vnpay.hdbank
+  vn.com.msb.smartBanking com.ocb.omniextra vn.shb.mbanking com.mservice.momotransfer com.bplus.vtpay vn.com.vng.zalopay com.bca com.bca.mybca.omni.android id.bmri.livin src.com.bni com.jago.digitalBanking com.bsm.activity2 com.ocbcnisp.onemobileapp
+  com.dbs.id.pt.digitalbank com.bbl.mobilebanking com.kasikorn.retail.mbanking.wap com.scb.phone com.krungsri.kma com.TMBTOUCH.PRODUCTION com.uob.mighty.app com.ktb.customer.qr im.token.app com.bitpie io.metamask com.binance.dev pro.huobi
+  com.bybit.app com.okinc.okex.gp vip.mytokenpocket`.split(/\s+/).map(x => x.replace(/\./g, "\\.")).join("|") + ")(?![A-Za-z0-9_.])", "g");
 
 function entropy(b) { const c = new Uint32Array(256); for (let i = 0; i < b.length; i++) c[b[i]]++; let e = 0; for (const n of c) if (n) e -= n / b.length * Math.log2(n / b.length); return e; }
 const DAU_TEP = [["dex", "6465780a30"], ["elf", "7f454c46"], ["zip", "504b0304"], ["wasm", "0061736d01000000"], ["png", "89504e47"], ["jpg", "ffd8ff"], ["gif", "47494638"], ["riff", "52494646"], ["ogg", "4f676753"], ["mp3", "494433"], ["mp3", "fffb"], ["mp3", "fff3"], ["gz", "1f8b"], ["7z", "377abcaf"], ["xz", "fd377a585a"], ["zstd", "28b52ffd"], ["bz2", "425a68"],
@@ -87,6 +97,7 @@ function hopDau() {
 // Khóa, tên máy chủ, đường dẫn máy dựng, trong một khối chữ. / Secrets, hosts and build paths in a block of text.
 function soiChu(s, cho, r, thay) {
   for (const [ten, re] of KHOA) for (const m of s.matchAll(re)) if (thay.size < 500 && !thay.has(m[0])) { thay.add(m[0]); r.them("bi-mat", cho, `${ten}: ${ten.startsWith("khóa") ? "(không in)" : che(m[0])}`); }
+  if (r.bank) for (const m of s.matchAll(BANK)) r.bank.add(m[0]);
   for (const m of s.matchAll(GOOGLE)) if (thay.size < 500 && !thay.has(m[0])) { thay.add(m[0]); r.khoaGoogle.push(`${che(m[0])} ở ${cho}`); }
   for (const m of s.matchAll(JWT)) if (thay.size < 500 && !thay.has(m[0])) { thay.add(m[0]); let v = ""; try { v = JSON.parse(Buffer.from(m[1], "base64url").toString("utf8")).role; } catch { } if (v === "service_role") r.them("bi-mat", cho, `Supabase service_role: ${che(m[0])}`); }
   for (const m of s.matchAll(/(?:https?|wss?):\/\/([A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,6})/g)) if (r.mayChu.size < 5000) r.mayChu.add(m[1].toLowerCase());
@@ -107,7 +118,7 @@ function timWasm(b, cho, r) {
   }
 }
 
-function moi(loai, b) { return { loai, co: b.length, sha256: bam("sha256", b).toString("hex"), thongTin: [], nhom: {}, hong: [], ky: [], wasm: [], khoaGoogle: [], mayChu: new Set(), duongDan: new Set(), ...hopDau() }; }
+function moi(loai, b) { return { loai, co: b.length, sha256: bam("sha256", b).toString("hex"), thongTin: [], nhom: {}, hong: [], ky: [], wasm: [], khoaGoogle: [], mayChu: new Set(), bank: new Set(), duongDan: new Set(), ...hopDau() }; }
 const chuoiGon = v => [...new Set(v)].sort();
 
 function soiAndroid(b) {
@@ -171,7 +182,10 @@ function soiAndroid(b) {
       if ((loai === "elf" && !l) || (loai === "pe" && docDuocPe(d)) || (loai === "zip" && d.indexOf("classes.dex") >= 0)) r.them("tep-an", m.ten, { elf: "mã máy (ELF)", pe: "chương trình Windows", zip: "gói có mã Android bên trong" }[loai]);
       if (!loai && d.length >= NGUONG.khoiMo && !/^META-INF\//.test(m.ten)) { const e = entropy(d); if (e > NGUONG.entropyTep) r.them("khoi-mo", m.ten, `${so(d.length)} byte, ${e.toFixed(2)} bit/byte`); }
       if (!/^(png|jpg|gif|riff|ogg|mp3|mp4|woff|mkv|flac)$/.test(loai)) { soiChu(d.toString("latin1"), m.ten, r, thayKhoa); thu(m.ten, () => timWasm(d, m.ten, r)); }
-      if (/\.xml$/.test(m.ten) && d.length < 1e6 && !mf.includes(m.ten) && (d.indexOf("network-security-config") >= 0 || d.indexOf(Buffer.from("network-security-config", "utf16le")) >= 0)) thu(m.ten, () => { const g = docXml(d); if (g.ten === "network-security-config") net.push([m.ten, g]); });
+      if (/\.xml$/.test(m.ten) && d.length < 1e6 && !mf.includes(m.ten) && ["network-security-config", "host-apdu-service"].some(t => d.indexOf(t) >= 0 || d.indexOf(Buffer.from(t, "utf16le")) >= 0)) thu(m.ten, () => {
+        const g = docXml(d); if (g.ten === "network-security-config") net.push([m.ten, g]);
+        if (g.ten === "host-apdu-service" && tim(g, "aid-group").some(x => x.tt.category === "payment")) r.them("the-nfc", m.ten, "khai là thẻ thanh toán");
+      });
     }
   }
   const nen = !net.length || app.networkSecurityConfig === undefined;
@@ -195,7 +209,11 @@ function soiAndroid(b) {
   if (app.allowBackup !== false && dich < 31) r.thongTin.push(["Sao lưu", "allowBackup không tắt: dữ liệu app lấy ra được qua sao lưu"]);
   if (lib.size) r.thongTin.push(["Mã máy cho", [...lib].join(", ")]);
   if (r.soHam) r.thongTin.push(["Đã đọc", `${so(r.soHam)} hàm, ${so(r.soLenh)} lệnh DEX, ${so(tep.size)} tệp`]);
-  r.nhom = { "quyền": chuoiGon(quyen.map(ngan)), "thành phần mở ra ngoài": chuoiGon(mo), "chứng chỉ ký": chuoiGon(cc.map(c => c.vanTay)), "lời gọi đáng xem": chuoiGon(dexGoi), "máy chủ có tên trong tệp": chuoiGon(r.mayChu), "khóa": r.dau.filter(x => x.ma === "bi-mat").map(x => x.them) };
+  r.bank.delete(gocMf.package); if (r.bank.size >= 3) r.them("ten-bank", `${r.bank.size} app`, chuoiGon(r.bank).slice(0, 8).join(", "));
+  const co = {}; for (const [k, ...v] of [["vẽ đè lên app khác", "SYSTEM_ALERT_WINDOW"], ["đọc OTP", "READ_SMS", "RECEIVE_SMS", "BIND_NOTIFICATION_LISTENER_SERVICE"], ["cài app khác", "REQUEST_INSTALL_PACKAGES"], ["quay màn hình", "FOREGROUND_SERVICE_MEDIA_PROJECTION"]]) if (v.some(coQ)) co[k] = 1;
+  if (r.soDau["quay-man"]) co["quay màn hình"] = 1;
+  if (coQ("BIND_ACCESSIBILITY_SERVICE") && Object.keys(co).length >= 2) r.them("chiem-may", mf[0], `trợ năng, ${Object.keys(co).join(", ")}`);
+  r.nhom = { "quyền": chuoiGon(quyen.map(ngan)), "thành phần mở ra ngoài": chuoiGon(mo), "chứng chỉ ký": chuoiGon(cc.map(c => c.vanTay)), "lời gọi đáng xem": chuoiGon(dexGoi), "app ngân hàng có tên trong tệp": chuoiGon(r.bank), "máy chủ có tên trong tệp": chuoiGon(r.mayChu), "khóa": r.dau.filter(x => x.ma === "bi-mat").map(x => x.them) };
   r.tep = tep; return r;
 }
 const docDuocPe = b => { try { docPe(b); return true; } catch { return false; } };

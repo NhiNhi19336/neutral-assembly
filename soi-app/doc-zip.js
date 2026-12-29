@@ -24,17 +24,18 @@ function docZip(b) {
   let p = cd;
   for (let k = 0; k < n; k++) {
     if (p + 46 > e || b.readUInt32LE(p) !== 0x02014b50) { ghi("mục lục đứt giữa chừng", `mục ${k}/${n}`); break; }
-    const dai = b.readUInt16LE(p + 28), ten = b.toString("utf8", p + 46, Math.min(p + 46 + dai, e)), co = { ten, co: b.readUInt32LE(p + 24), nen: b.readUInt32LE(p + 20), kieu: b.readUInt16LE(p + 10), tu: -1 };
+    const dai = b.readUInt16LE(p + 28), ten = b.toString("utf8", p + 46, Math.min(p + 46 + dai, e)), co = { ten, co: b.readUInt32LE(p + 24), nen: b.readUInt32LE(p + 20), kieu: b.readUInt16LE(p + 10), tu: -1, co_: b.readUInt16LE(p + 8) };
     quy.dung(dai);
     const lh = b.readUInt32LE(p + 42);
     p += 46 + dai + b.readUInt16LE(p + 30) + b.readUInt16LE(p + 32);
     if (thay.has(ten)) ghi("hai mục trùng tên", ten); thay.add(ten);
     if (/(^|[/\\])\.\.([/\\]|$)|^[/\\]|^[A-Za-z]:|\0/.test(ten)) ghi("tên muốn thoát ra ngoài thư mục", ten);
+    if (dai > 255) ghi("tên dài hơn 255 byte, quá mức Android", `${ten.slice(0, 40)}…`);
     muc.push(co);
     if (lh + 30 > b.length || b.readUInt32LE(lh) !== 0x04034b50) { ghi("mục không có phần đầu", ten); continue; }
     const d2 = b.readUInt16LE(lh + 26); co.tu = lh + 30 + d2 + b.readUInt16LE(lh + 28);
     if (b.toString("utf8", lh + 30, lh + 30 + d2) !== ten) ghi("tên ở phần đầu khác tên trong mục lục", ten);
-    if (b.readUInt16LE(lh + 6) & 1) ghi("mục đánh dấu là mã hóa", ten);
+    if ((b.readUInt16LE(lh + 6) | co.co_) & 1) ghi("mục đánh dấu là mã hóa", ten);
     if (co.kieu !== 0 && co.kieu !== 8) ghi("kiểu nén lạ", ten);
     else if (b.readUInt16LE(lh + 8) !== co.kieu) ghi("kiểu nén ghi hai nơi khác nhau", ten);
   }
@@ -46,7 +47,9 @@ function docZip(b) {
 
 function giai(b, z, m) {
   if (m.tu < 0) throw new Error("không có phần đầu");
-  if (m.kieu !== 0 && m.kieu !== 8) throw new Error(`kiểu nén ${m.kieu} chưa đọc được`);
+  // Kiểu nén bịa là mẹo làm công cụ soi bỏ cuộc, trong khi Android vẫn cài: thử giải nén, không được thì coi như chưa nén.
+  // A made-up method stops inspection tools while Android still installs the app: try inflate, else read as stored.
+  if (m.kieu !== 0 && m.kieu !== 8) { try { return giai(b, z, { ...m, kieu: 8 }); } catch (e) { if (/quá trần/.test(e.message)) throw e; return giai(b, z, { ...m, kieu: 0 }); } }
   const nen = m.kieu === 0 ? m.co : m.nen;
   if (m.tu + nen > b.length) throw new Error("dữ liệu bị cắt");
   if (m.co > TRAN.muc) throw new Error("mục quá lớn");
