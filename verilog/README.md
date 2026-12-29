@@ -21,6 +21,8 @@ tệp .lenh ──(src/ghep.js)──> .wasm ──(verilog/nap.js)──> ROM +
 | `ca-dac-ta.json`, `tao-ca-dac-ta.js` | 374 ca lấy từ `i32.wast` của bộ thử chính thức WebAssembly (commit ghim) / cases from the official testsuite |
 | `ca-wast.json`, `tao-ca-wast.js` | Ca từ `br_table.wast`, `call_indirect.wast`, `i64.wast` (cùng commit), dựng bằng `wast2json` của WABT 1.0.34 / cases from three more testsuite files, built with WABT's `wast2json` |
 | `hinh-thuc/chia.v` | Chứng nhân, chia, dư, `clz`, `ctz` 64 bit theo quy nạp ngay trên module lõi dùng, kiểm chéo ở W nhỏ / 64-bit inductive proof on the core's own module |
+| `hinh-thuc/dung-lenh.sv`, `dung-lenh.js` | Đặc tả WebAssembly từng lệnh bằng SystemVerilog, chứng lõi làm đúng / instruction-level WebAssembly semantics, the core proven against it |
+| `hinh-thuc/tu-kiem.sv`, `tu-kiem.js` | Luật an toàn của lõi: không tràn, không ra ngoài bộ nhớ / safety rules of the core |
 | `hinh-thuc/tinh-chat64.v` | Tính chất bộ tính i64 / i64 unit properties |
 | `hinh-thuc/tinh-chat.v`, `mach.js` | Kiểm hình thức và tổng hợp thử bằng Yosys / formal check and test synthesis with Yosys |
 
@@ -44,6 +46,7 @@ npm run verilog-hinh-thuc                # Yosys sat, bộ tính i32
 node verilog/mach.js hinh-thuc64         # Yosys sat, bộ tính i64
 npm run verilog-tong-hop                 # Yosys synth
 node verilog/mach.js chia                # chứng bộ nhân, chia, đếm bit / prove the multi-cycle unit
+node verilog/hinh-thuc/dung-lenh.js chung   # chứng cả lõi theo từng lệnh, khoảng nửa giờ / prove the whole core per instruction, about half an hour
 node verilog/chay.js --nhip              # số nhịp vài chương trình / clock counts of a few programs
 ```
 
@@ -58,6 +61,8 @@ node verilog/chay.js --nhip              # số nhịp vài chương trình / cl
   The units (all a, b): the listed properties hold, and the 64-bit and 32-bit units agree on every i32 opcode. When the two old units were merged, `sat` also showed once that the new unit equals the old ones for every opcode and all a, b.
 - Nhân, chia, dư, `clz`, `ctz` (`hinh-thuc/chia.v`): quy nạp một bước (`sat -tempinduct`) ngay trên module của lõi, 64 bit, cả phép i32 lẫn i64, mọi a, b, bắt đầu lúc nào cũng được. Chia: mỗi nhịp `A = P + R`, `R < |b|`; khi xong `A = |a|`, `a = ±P + r` với `P = Σ q_k·|b|·2^k` (định nghĩa `q·b` theo các bit của `q`), số dư cùng dấu số bị chia; bẫy chia 0 và `MIN/-1` đúng khi và chỉ khi đặc tả đòi. Nhân: `kq = Σ a_k·b·2^k`. Kiểm chéo với phép `*` của Yosys và định nghĩa `clz`, `ctz`, `popcnt` ở 8 bit (BMC). Lỗi cài `LOI_CAI_CHIA_BUOC`, `LOI_CAI_CHIA_DAU`, `LOI_CAI_NHAN` làm phép chứng hỏng và lệch Node.
   Multiply, divide, remainder, `clz`, `ctz`: one-step machine induction on the core's own module at 64 bits, i32 and i64 ops, all a, b, including the exact trap conditions; cross-checked at 8 bits against Yosys's `*`.
+- Cả lõi, từng lệnh (`hinh-thuc/dung-lenh.sv`, `node verilog/hinh-thuc/dung-lenh.js chung`): đặc tả WebAssembly viết lại độc lập thành từng bước, so với lõi sau mỗi bước ở `pc`, ba ngăn xếp, bộ nhớ, mã bẫy. Chứng từ mọi trạng thái thỏa bất biến nên đúng với mọi độ dài, ở cỡ nhỏ: ROM 32 byte, bộ nhớ 16 byte, 8 ô giá trị, 4 khối, 4 lời gọi, 2 hàm, cả bản i64 lẫn bản chỉ i32. Cỡ đầy đủ thì so ở từng lệnh khi chạy bài thử (`chay`, Verilator). 26 lỗi cài đều bị bắt (`cai`). Giả thiết: mã đã qua bước kiểm hợp lệ của WebAssembly; nhân, chia, đếm bit dựa vào phép chứng ở trên.
+  The whole core, per instruction: the WebAssembly semantics written independently as steps and compared with the core after each one. Proven from every state that meets the invariants, so for any length, at a small size (32-byte ROM, 16-byte memory, 8 value slots, 4 blocks, 4 calls, 2 functions), for both the i64 and the i32-only builds; at full size it is checked while the tests run. It assumes validated code and relies on the multi-cycle proof above.
 - Lỗi thật đã sửa 26/12/2026: nhánh không chạy (`if` sai, hay phần sau `br`) có từ 512 khối lồng nhau thì bản trước đếm độ sâu quay vòng và trả sai kết quả mà không báo. Nay đếm đủ rộng cho cả ROM; bài thử quét qua 5 000 khối.
   A real bug fixed on 26 Dec 2026: with 512 or more nested blocks in a skipped branch the previous core's depth counter wrapped and it silently returned a wrong result. The counter now covers the whole ROM; a test scans over 5,000 blocks.
 - Ngăn xếp khối và lời gọi đầy đúng 256 ô vẫn khớp Node; ô thứ 257 thì bẫy 5, không sai lặng lẽ.
@@ -127,7 +132,7 @@ Limits: 32-bit arguments; programs with a memory need `MEM_AW = 16` (too big for
   No real FPGA: no bitstream, never run on a board; frequencies are nextpnr estimates.
 - Phần làm bằng tay, không do máy: luật dấu `(-x)·y = -(x·y)` để từ `±(|q|·|b|)` ra `q·b`. `popcnt` 64 bit chỉ kiểm bằng mô phỏng, chứng ở 8 bit.
   Done by hand: the sign rule of multiplication. 64-bit `popcnt` is checked by simulation, proven only at 8 bits.
-- Chưa kiểm hình thức lõi (chỉ bộ tính). Không có SymbiYosys trong gói Ubuntu 24.04 nên chưa dùng.
+- Phép chứng từng lệnh mới làm ở cỡ nhỏ; cỡ đầy đủ chỉ kiểm bằng mô phỏng. / The per-instruction proof covers a small size only; full size is checked by simulation.
 - Ngoài tập: f32, f64, SIMD, WASI và hàm nhập, hơn một bảng, lệnh bảng (`table.get/set/grow`, `0xFC`), biến toàn cục, `memory.size/grow`, khối nhận hay trả nhiều giá trị, nhiều kết quả, hơn 1 trang bộ nhớ, hàm khởi động.
 - Ca thử của bộ thử chính thức mới lấy `i32.wast`, `br_table.wast`, `call_indirect.wast`, `i64.wast`; `block.wast`, `br.wast`, `loop.wast`, `if.wast`, `call.wast` chưa lấy.
 - Giới hạn ngăn xếp của lõi (4 096 giá trị, 256 khối đang mở, 256 lời gọi, 65 535 biến cục bộ mỗi hàm) khác Node, nên đệ quy rất sâu bẫy ở chỗ khác Node; bài thử không chạm giới hạn này.
