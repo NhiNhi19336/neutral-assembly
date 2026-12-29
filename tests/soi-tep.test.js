@@ -45,6 +45,10 @@ function kiem({ doc, soi, sach, xem }) {
   assert.equal(GIA_VO.toString("latin1", g.dau.find(x => x.ma === "chuoi-dao").at).startsWith("stratum+tcp"), true);
   assert.deepEqual(g.nhap.map(x => [x.nhom, x.chac]), [["chạy JavaScript", false], ["mở, sửa, xóa tệp trong thư mục được cấp", true]]);
   assert.equal(g.khoiDong.i, 2);
+  // Biến 1 không phải biến 12; mẩu web chép thêm vào đoạn nhỏ phía trước không che được đoạn lớn. / Local 1 is not local 12; a small decoy segment hides nothing.
+  assert.deepEqual(co(soi(ghep(`@0:5 1\n@0:1 f\n@0:2 ${Array(13).fill(127).join(" ")}\n@3 64\n@32 12 @32 1 @65 1 @106 @33 1 @32 12 @45 0 0 @65 5 @115 @58 0 0\n@11\n@11`))), ["xor-tai-cho"]);
+  const moi = "<script>", che = tep(phan(5, [1, 0, 1]), phan(11, [2, 0, 0x41, 0, 0x0B, 8, ...Buffer.from(moi), 0, 0x41, 0, 0x0B, ...u(90), ...Buffer.from((moi + "var a = 1;</script>").padEnd(90))])), wg = soi(che).dau;
+  assert.deepEqual(wg.map(x => [x.ma, che.toString("latin1", x.at, x.at + 8), x.ref]), [["web-giau", moi, "đoạn dữ liệu 1"]]);
   // Sáu cách giấu của máy đào giả đều phải ra; việc trông hao hao thì không. / All six hidden pretend miners fire; look-alikes do not.
   const md = soi(DAO_GIA); assert.deepEqual(co(md), ["vong-nhay"]); assert.deepEqual(md.dau.map(x => [x.ham, x.them.split(",")[0]]), [[0, "vùng khoảng 1 024 KiB"], [1, "vùng khoảng 2 048 KiB"], [2, "vùng khoảng 977 KiB"], [3, "không rõ cỡ vùng"], [5, "vùng khoảng 1 024 KiB"], [6, "vùng khoảng 1 024 KiB"]]);
   for (const [ten, b] of Object.entries(HAO_HAO)) assert.deepEqual(co(soi(b)), [], ten);
@@ -93,7 +97,7 @@ test("bản cố ý sai đều bị bắt / planted faults are all caught", () =
     ["soi.js", "at: d.tu + i, them", "at: i, them"], ["soi.js", "khoiMo: 65536", "khoiMo: 61440"], ["soi.js", "!PHAN_QUEN.test", "PHAN_QUEN.test"], ["soi.js", "<< 32n | ", "<< 31n | "],
     ["soi.js", "Object.hasOwn(WASI.FUNCS, x.ten)", "false"], ["soi.js", "[^\\p{L}\\p{N}\\p{P}\\p{S} ]", "[\\x00]"], ["soi.js", "mat >= NGUONG.matNa", "mat > NGUONG.matNa"],
     ["vong-nhay.js", "r >= TRAN.nho", "r >= 1000"], ["vong-nhay.js", "oDeu(v.co)", "true"], ["vong-nhay.js", "|| oDeu(v.co)", ""], ["vong-nhay.js", "v.size >= 2", "v.size >= 3"], ["vong-nhay.js", "?? 0) >= 2", "?? 0) >= 0"], ["vong-nhay.js", "a.d > 0 && a.x && rong", "a.d > 0 && rong"], ["vong-nhay.js", "LUOT = 4", "LUOT = 1"],
-    ["vong-nhay.js", "(h ? h.c >= 0 ? v.max : giu : -1)", "(h ? v.max : 0)"], ["vong-nhay.js", 'phep === "rem_u" ? Math.min(c.max, b.c - 1)', "false ? 0"], ["vong-nhay.js", "nho.get(`${p.s}+${a2}`) ||", ""], ["vong-nhay.js", "tron += t; dai += d;", "dai += d;"], ["vong-nhay.js", "g = V(g.d, true)", "g = V(0, true)"],
+    ["vong-nhay.js", "(h ? h.c >= 0 ? v.max : giu : -1)", "(h ? v.max : 0)"], ["vong-nhay.js", 'phep === "rem_u" ? Math.min(c.max, b.c - 1)', "false ? 0"], ["vong-nhay.js", "nho.get(`${p.s}+${a2}`) ||", ""], ["vong-nhay.js", "F.c.tron += d.tron;", ""], ["soi.js", "if (!(c >= 48 && c <= 57)) return true", "return true"], ["soi.js", "|| tron && !cu.tron", ""], ["vong-nhay.js", "g = V(g.d, true)", "g = V(0, true)"],
   ];
   const nap = (ten, ma) => { const m = new Module(path.join(SOI, ten)); m.filename = path.join(SOI, ten); m.paths = []; m._compile(ma, m.filename); return m.exports; };
   const goc = Object.fromEntries(["doc.js", "vong-nhay.js", "soi.js"].map(f => [f, fs.readFileSync(path.join(SOI, f), "utf8")])), khoa = require.resolve("../soi-tep/doc.js"), cu = require.cache[khoa], khoaV = require.resolve("../soi-tep/vong-nhay.js"), cuV = require.cache[khoaV];
@@ -113,6 +117,7 @@ test("tệp hỏng, tệp phá: không ném lỗi, không treo / broken and host
   for (let k = 0; k < 3000; k++) { const b = Buffer.from(MAU[nn(MAU.length)][1]); for (let j = 1 + nn(8); j--;) b[8 + nn(b.length - 8)] = nn(256); soi(b, "đổi ngẫu nhiên"); n++; }
   for (let k = 0; k < 500; k++) { soi(Buffer.from([...DAU_TEP, ...Array.from({ length: nn(200) }, () => nn(256))]), "rác"); n++; }
   const to = [0xFF, 0xFF, 0xFF, 0xFF, 0x0F], M = 1 << 20;
+  const VIEC = [0x20, 0, 0x28, 2, 0, 0x41, 7, 0x71, 0x1A, 0x20, 0, 0x41, 1, 0x36, 2, 0], XOR = Array(2000).fill([0x20, 0, 0x41, 1, 0x73, 0x1A]).flat();   // đủ nạp, ghi, cắt để vòng được xét / enough for a loop to be examined
   const PHA = {
     "tệp rỗng": Buffer.alloc(0), "không phải wasm": Buffer.from("MZ khong phai wasm"), "component": Buffer.from([0, 0x61, 0x73, 0x6D, 0x0D, 0, 1, 0]),
     "LEB không dứt": Buffer.concat([tep(), Buffer.alloc(M, 0x80)]), "phần khai 4 GiB": tep([10, ...to]),
@@ -121,9 +126,13 @@ test("tệp hỏng, tệp phá: không ném lỗi, không treo / broken and host
     "lồng 1 triệu khối": motHam(Buffer.concat([Buffer.alloc(2 * M).fill(Buffer.from([2, 0x40])), Buffer.alloc(M, 0x0B)]).toJSON().data),
     "1 triệu phần rỗng": Buffer.concat([tep(), Buffer.alloc(2 * M).fill(Buffer.from([1, 0]))]),
     "tên nhập 1 MB": tep(phan(2, [1, ...u(M), ...Buffer.alloc(M, 0x1B), 0, 0, 0])),
+    "400 000 lệnh nạp nối nhau": motHam([0x20, 0, ...Array(4e5).fill([0x2D, 0, 0]).flat(), 0x1A, 0x0B]),
+    "lồng 99 999 vòng": motHam([...Array(99999).fill([3, 0x40]).flat(), ...VIEC, ...Array(100000).fill(0x0B)]),
+    "gọi hàm 1 000 tham số": tep(phan(1, [2, 0x60, 0, 0, 0x60, ...u(1000), ...Array(1000).fill(0x7F), 0]), phan(3, [2, 0, 1]), phan(10, [2, ...(t => [...u(t.length + 1), 0, ...t])(Array(12).fill([3, 0x40, ...VIEC, ...Array(9000).fill([0x10, 1]).flat(), ...XOR, 0x0B]).flat().concat(0x0B)), 2, 0, 0x0B])),
+    "ghi 9 000 ô rồi gọi 9 000 lần": motHam([3, 0x40, ...VIEC, ...Array.from({ length: 4500 }, (_, i) => [0x20, 0, 0x41, 1, 0x36, 2, ...u(i * 4)]).flat(), ...Array(4500).fill([0x20, 0, 0x10, 0]).flat(), ...XOR, 0x0B, 0x0B]),
     "chuỗi giống nhau dài": tep(phan(11, [1, 1, ...u(M), ...Buffer.alloc(M, 0x65)])),
   };
-  for (const [ten, b] of Object.entries(PHA)) { const r = soi(b, ten); n++; if (!/^(tên nhập|chuỗi)/.test(ten)) assert.ok(r.soHong, `${ten}: phải báo hỏng / must be reported`); }
+  for (const [ten, b] of Object.entries(PHA)) { const r = soi(b, ten); n++; if (!/^(tên nhập|chuỗi|400|lồng 99|gọi|ghi)/.test(ten)) assert.ok(r.soHong, `${ten}: phải báo hỏng / must be reported`); }
   t.diagnostic(`${n} tệp hỏng / broken files`);
 });
 

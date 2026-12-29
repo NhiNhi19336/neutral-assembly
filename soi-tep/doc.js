@@ -16,7 +16,7 @@ const BM = require("../src/bang-ma.js");
 // Caps: ham, muc, doan, bien follow the limits browsers agreed on in the WebAssembly JS API.
 const TRAN = { tep: 256 * 1024 * 1024, ham: 7654321, muc: 1000000, doan: 100000, bien: 50000, long: 100000, hong: 1000 };
 
-class Hong extends Error { constructor(at, msg) { super(msg); this.at = at; } }
+class Hong { constructor(at, message) { this.at = at; this.message = message; } }   // không ghi dấu vết ngăn xếp: tệp phá ném cả triệu lần / no stack trace, a hostile file throws millions
 
 // Lệnh sau bản 2.0 không có mã @. Chỉ ghi cách bước qua toán hạng, để kẻ giấu mã không chặn được bằng một lệnh lạ.
 // Post-2.0 instructions have no @ code. Only their operand shapes, so one new instruction cannot hide a whole function.

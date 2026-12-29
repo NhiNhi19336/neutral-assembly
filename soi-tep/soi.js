@@ -14,7 +14,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const { doc, TRAN } = require("./doc.js"), { theo } = require("./theo.js");
-const { vongNhay } = require("./vong-nhay.js");
+const { vongNhay, loai } = require("./vong-nhay.js");
 const WASI = require("../src/wasi.js");
 
 // Ngưỡng chọn trên kho "hiệu chỉnh", rồi mới đo trên kho giữ riêng (do.js, README).
@@ -70,6 +70,8 @@ for (const [ten, v] of Object.entries(HANG)) {
 // Xor, shift, rotate (what MineSweeper counts), SIMD forms included; SIMD rotates with a shuffle or two shifts.
 const TRON = new Set(["i32", "i64"].flatMap(t => ["xor", "shl", "shr_u", "rotl", "rotr"].map(k => `${t}.${k}`)).concat("v128.xor", "i32x4.shl", "i32x4.shr_u", "i64x2.shl", "i64x2.shr_u", "i8x16.shuffle"));
 
+const chua = (x, t) => { for (let i = x.indexOf(t); i >= 0; i = x.indexOf(t, i + 1)) { const c = x.charCodeAt(i + t.length); if (!(c >= 48 && c <= 57)) return true; } return false; };   // L1 khác L12 / L1 is not L12
+
 // Ngăn xếp ký hiệu nhỏ, đủ để thấy "ghi lại đúng chỗ vừa nạp". Gặp gì không rõ thì xóa trắng, nên chỉ bỏ sót chứ không bịa.
 // A tiny symbolic stack, just enough to see "stores back where it loaded". Anything unclear clears it: it misses, never invents.
 function theoDoi() {
@@ -81,10 +83,10 @@ function theoDoi() {
       const k = o.ref;
       if (o.imm === "bt" || o.imm === "try" || k === "end" || k === "else") { s = []; return null; }
       if (k === "local.get") s.push("L" + m.a);
-      else if (k === "local.tee" || k === "local.set") { const v = lay(), t = "L" + m.a; s = s.map(x => x.includes(t) ? "?" : x); if (k === "local.tee") s.push(v.length < 40 && !v.includes(t) ? v : "?"); }
+      else if (k === "local.tee" || k === "local.set") { const v = lay(), t = "L" + m.a; s = s.map(x => chua(x, t) ? "?" : x); if (k === "local.tee") s.push(v.length < 40 && !chua(v, t) ? v : "?"); }
       else if (k === "i32.const") s.push("C" + m.a);
       else if (k === "i32.add") { const b = lay(), a = lay(); s.push(a.includes("?") || b.includes("?") || a.length + b.length > 30 ? "?" : `(${a}+${b})`); }
-      else if (k === "i32.load8_u" || k === "i32.load8_s") { const a = lay(); s.push(a.includes("?") ? "?" : `[${a}@${m.a2}]`); }
+      else if (k === "i32.load8_u" || k === "i32.load8_s") { const a = lay(); s.push(a.includes("?") || a.length > 200 ? "?" : `[${a}@${m.a2}]`); }
       else if (k === "i32.xor") { const b = lay(), a = lay(), n = [a, b].find(x => x[0] === "["); s.push(n ? "^" + n : "?"); xor = at; }
       else if (k === "i32.store8") { const v = lay(), a = lay(); if (v === `^[${a}@${m.a2}]` && !a.includes("?")) return xor; }
       else if (o.pop) { for (let i = 0; i < o.pop.length; i++) lay(); for (let i = 0; i < o.push.length; i++) s.push("?"); }
@@ -99,12 +101,13 @@ function entropy(b) { const c = new Uint32Array(256); for (const x of b) c[x]++;
 
 function soi(b) {
   const dau = [], soDau = {}, them = (ma, x) => { soDau[ma] = (soDau[ma] || 0) + 1; if (soDau[ma] <= 1000) dau.push({ ma, ...x }); };
-  const goi = new Map(), quen = new Map(), thay = new Map(), sx = theoDoi();
+  const goi = new Map(), quen = new Map(), thay = new Map(), dem = new Map(), sx = theoDoi();
   let F, vong;
   const r = doc(b, {
-    ham(i, at) { F = { i, at, n: 0, that: 0, tron: 0, dauTron: 0, mat: 0, dauMat: 0, xor: false, so: null }; vong = []; sx.moi(); },
+    ham(i, at) { F = { i, at, n: 0, that: 0, tron: 0, dauTron: 0, mat: 0, dauMat: 0, xor: false, so: null }; vong = []; sx.moi(); dem.set(i, F.dem = { tron: 0, n: 0, vong: false }); },
     lenh(o, at, m, sau) {
-      F.n++; if (!o.ref.startsWith("local.")) F.that++;                  // dời biến cục bộ không phải việc thật, số này tùy trình dịch
+      F.n++; F.dem.n++; if (loai(o) === 8) F.dem.tron++; else if (o.ref === "loop") F.dem.vong = true;
+      if (!o.ref.startsWith("local.")) F.that++;                  // dời biến cục bộ không phải việc thật, số này tùy trình dịch
       if (TRON.has(o.ref)) { if (!F.tron++) F.dauTron = { at, o }; }
       const v = vong[vong.length - 1];
       if (o.ref === "loop") vong.push({ sau, tu: F.n, xor: null });
@@ -122,7 +125,7 @@ function soi(b) {
     },
   });
 
-  const vn = vongNhay(b, r); r.vongHet = vn.het;
+  const vn = vongNhay(b, r, dem); r.vongHet = vn.het;
   for (const x of vn.vong) them("vong-nhay", { ham: x.ham, at: x.at, lenh: `@${b[x.at]}`, ref: "đọc", them: `${x.co < 0 ? "không rõ cỡ vùng" : `vùng khoảng ${so(Math.round((x.co + 1) / 1024))} KiB`}, đọc ${x.doc} chỗ, ghi ${x.ghi} chỗ` });
 
   const nhap = r.nhap.filter(x => x.loai === 0).map(x => ({ ...x, ...quyen(x), goi: goi.get(x.i) || null }));
@@ -132,7 +135,7 @@ function soi(b) {
   r.duLieu.forEach((d, k) => {
     const v = b.subarray(d.tu, d.den), cho = { lenh: "@0:11", ref: `đoạn dữ liệu ${k}` };
     for (const t of DAO) { const i = v.indexOf(t); if (i >= 0) them("chuoi-dao", { ...cho, at: d.tu + i, them: `"${t}"` }); }
-    for (const t of WEB) { const i = v.indexOf(t); if (i >= 0 && !web.some(w => w.t === t)) web.push({ ...cho, t, at: d.tu + i, tron: v.length * 2 > b.length }); }
+    for (const t of WEB) { const i = v.indexOf(t), tron = v.length * 2 > b.length, cu = web.find(w => w.t === t); if (i >= 0 && (!cu || tron && !cu.tron)) Object.assign(cu || web[web.push({}) - 1], { ...cho, t, at: d.tu + i, tron }); }
     for (const [ten, mau] of DAU_HANG) if (!quen.has(ten)) { const i = v.indexOf(mau); if (i >= 0) quen.set(ten, { at: d.tu + i, ham: null }); }
     let chuoi = 0;
     for (let i = 0; i + NGUONG.khoi <= v.length; i += NGUONG.khoi) {
