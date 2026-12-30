@@ -255,9 +255,11 @@ Not GitHub runners, so no badge. Full table, raw files and mismatches: [`docs/ma
 
 - **CPU x64, Windows:** laptop Intel Core i5 và Core i7, mỗi máy 342 223 lệnh gọi khớp Node v26.15.1. / Two Intel laptops, 342,223 calls each, matching Node.
 - **GPU Nvidia RTX 3050 Laptop:** cộng mảng i32 và f32 khớp CPU từng bit ở 1 048 576 và 8 388 608 ô. Tính cả chép thì GPU chậm hơn CPU; không tính chép, ở 8 388 608 ô GPU nhanh từ 1,0 tới 2,5 lần tùy lần chạy. / Bit-exact against the CPU. Slower than the CPU once copying is counted; without copying, 1.0 to 2.5 times faster at 8,388,608 elements, varying by run.
+
 Một chuyện khác khi chưa ngủ ...
 Mọi người ạ, lúc có thời gian mình đã cho @_x đi thử nghiệm về soi mã vài nơi, mình mạnh dạn hơn và trong số đó tôi đã không thể tin, tất nhiên tôi ko hy vọng nó tìm ra bug thật, nhưng ít nhất nó đang có ích, hãy nhìn này: https://gcc.gnu.org/bugzilla/show_bug.cgi?id=130102
 Mình bắt đầu cảm nhận @_x cũng có thể đi soi mã ở khoản này, thêm một công cụ tự soi cả chính nó khi kết hợp ngôn ngữ khác, cũng không chắc trong tương lai nó có ích gì cho mọi người hay không. Quá trình kiểm thử và chạy differential fuzzing `@_x` đối chiếu với các trình biên dịch mã máy, runtime và công cụ tổng hợp phần cứng rất có ý nghĩa với mình.
+
 ### Lõi Verilog / FPGA (Đang thử nghiệm)
 
 > Dự án đang trong giai đoạn **thử nghiệm (R&D / học tập)**, phần mạch riêng và lõi Verilog mới dừng ở mức mô phỏng / ước lượng (`nextpnr`), **chưa nạp chạy trên bo mạch thật**.
