@@ -155,7 +155,7 @@ function compile(bytes, opts = {}) {
     out = []; m.vk = new Map();                         // m.vk: hằng 16 byte mà mã SIMD dùng
     let labelN = 0;
     const newLabel = () => `.L${labelN++}`;
-    try { m.codes.forEach((code, ci) => compileFunc(m, ci, code, out, newLabel)); break; }
+    try { m.codes.forEach((code, ci) => (opts.dichHam || compileFunc)(m, ci, code, out, newLabel)); break; }
     catch (e) { if (e !== NEED_WIDE || m.wide) throw e; m.wide = true; }
   }
   out.unshift(`// Sinh bởi src/x64.js từ một mô-đun @_x. Đích: x86-64 ${os === "linux" ? "Linux, ELF tĩnh, gọi thẳng nhân" : "Windows, PE, chỉ gọi kernel32.dll"}; lệnh tới mức Ivy Bridge.`,
