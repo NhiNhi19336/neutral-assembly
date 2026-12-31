@@ -1,0 +1,12 @@
+# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
+# SPDX-License-Identifier: Apache-2.0
+#
+# Bộ sinh tu-ghep/atx.dat viết bằng @_x: đọc atx.nguon rồi hai tệp Unicode ở đầu vào chuẩn, ghi atx.dat ra đầu ra chuẩn.
+# The tu-ghep/atx.dat generator written in @_x: atx.nguon then two Unicode files on standard input, atx.dat on standard output.
+
+const OUT = 64;
+const SIG = 80;
+const DAUB = 96;
+const CAPB = 112;
+const STRINGS = 256;
+const HEAP = 8192;

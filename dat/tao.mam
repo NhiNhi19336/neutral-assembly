@@ -1,0 +1,289 @@
+// ================ sinh tu-ghep/atx.dat bằng @_x / generating tu-ghep/atx.dat in @_x ================
+// Làm đúng việc tao.js của main làm cho atx.dat, không cần JavaScript: bảng mã, chữ ký WASI, hai bảng NFC, địa chỉ, HEAP.
+// Does what tao.js on main does for atx.dat, without JavaScript: opcodes, WASI signatures, the two NFC tables, addresses, HEAP.
+// NFC lấy từ UnicodeData.txt và CompositionExclusions.txt chính thức, theo UAX #15 / NFC comes from the official files, per UAX #15.
+const MAX = 0x30000;                                             // tao.js xét kí tự dưới U+30000 / tao.js looks below U+30000
+var p, e, ls, le, q, fs, fe, dq, kp, kn, vp, vn;                 // đọc, dòng, trường, chữ số, tên loại, bản Unicode / reader, line, field, digits, kind names, version
+var OPT, CCC, NX, DN, D0, D1, HANG, POOL, pn, CC, CG, CS, CL, nc, nsig, TP;
+
+fn bad() { err("dòng sai / malformed line"); }
+fn blank(c) -> i32 { return c == ' ' || c == 9; }
+fn next_line() -> i32 {
+  if p >= e { return 0; }
+  ls = p; line += 1;
+  while p < e && u8[p] != '\n' { p += 1; }
+  le = p;
+  if p < e { p += 1; }
+  if le > ls && u8[le - 1] == 13 { le -= 1; }
+  return 1;
+}
+// trường tiếp theo của dòng, cách bằng sep; sep = ' ' thì dừng cả ở tab / next field split by sep; ' ' also stops at a tab
+fn more() -> i32 { while q < le && blank(u8[q]) { q += 1; } return q < le; }
+fn field(sep) {
+  fs = q;
+  while q < le && u8[q] != sep && !(sep == ' ' && blank(u8[q])) { q += 1; }
+  fe = q;
+  if q < le { q += 1; }
+}
+fn word() { if !more() { bad(); } field(' '); }
+fn hexn(a, z) -> i32 {
+  let v = 0;
+  if a == z || z - a > 6 { bad(); }
+  while a < z {
+    let c = u8[a] | 32; let d = c - '0';
+    if d >= 10 { d = c - 'a' + 10; if c - 'a' >= 6 { bad(); } }
+    v = v * 16 + d; a += 1;
+  }
+  return v;
+}
+fn digits(a, z) -> i32 {                                         // số thập phân ở a, dq = chỗ dừng / decimal at a, dq = where it stops
+  let v = 0;
+  while a < z && u8[a] - '0' < 10 { v = v * 10 + u8[a] - '0'; a += 1; if v > 100000000 { bad(); } }
+  dq = a; return v;
+}
+fn starts(a, z, s, n) -> i32 { return z - a >= n && same(a, n, s, n); }
+fn find(a, z, s, n) -> i32 { while z - a >= n { if same(a, n, s, n) { return a; } a += 1; } return 0; }
+
+// ---------------- loại toán hạng: thứ tự là số K_ của atx.mam / operand kinds, in K_ order ----------------
+fn kinds(a, n) { kp = a; kn = n; }
+fn kind(a, n) -> i32 {                                           // số thứ tự của chữ a..a+n, 0 nếu không có / index of a word, 0 if absent
+  let i = 1; let s = kp; let z = kp + kn;
+  while s < z {
+    let t = s; while t < z && u8[t] != ' ' { t += 1; }
+    if same(s, t - s, a, n) { return i; }
+    i += 1; s = t + 1;
+  }
+  return 0;
+}
+fn lg8(b) -> i32 {                                               // 8 16 32 64 128 -> 0 1 2 3 4
+  let x = 0;
+  while 8 << x < b && x < 5 { x += 1; }
+  if 8 << x != b { bad(); }
+  return x;
+}
+
+// "40 i32.load mem", "253:21 i8x16.extract_lane_s ln": một byte = loại + 32 × (căn lề, hay log2 cỡ làn) / kind + 32 × (alignment or log2 lane size)
+fn opcode() {
+  q = ls; word();
+  let i = digits(fs, fe);
+  if dq < fe {
+    if u8[dq] != ':' || i < 251 { bad(); }
+    i = (i - 251) * 256 + digits(dq + 1, fe);
+  }
+  if dq != fe || i >= 768 { bad(); }
+  word(); let nm = fs; let ne = fe;
+  word();
+  let k = kind(fs, fe - fs);
+  if fe - fs == 1 && u8[fs] == '-' { k = kind("none"); }
+  if same(fs, fe - fs, "lbl") || same(fs, fe - fs, "loc") || same(fs, fe - fs, "tbl") { k = kind("u"); }
+  if !k || more() { err("loại toán hạng lạ / unknown operand kind"); }
+  let x = 0; let b = 0;
+  if k == kind("mem") || k == kind("ml") {                       // cỡ ô nhớ suy từ tên / access size from the name
+    let w = find(nm, ne, "load"); let wl = 4;
+    if !w { w = find(nm, ne, "store"); wl = 5; }
+    if w { b = digits(w + wl, ne); if b && dq < ne && u8[dq] == 'x' { b = 64; } }
+    if !b { b = 32; if starts(nm, ne, "i64") || starts(nm, ne, "f64") { b = 64; } if starts(nm, ne, "v128") { b = 128; } }
+    x = lg8(b);
+  }
+  if k == kind("ln") { b = digits(nm + 1, ne); if u8[dq] != 'x' { bad(); } x = lg8(b); }
+  if u8[OPT + i] { err("trùng mã lệnh / duplicate opcode"); }
+  u8[OPT + i] = k + 32 * x;
+}
+
+fn type_code(a, z) -> i32 {
+  if same(a, z - a, "i32") { return 127; }
+  if same(a, z - a, "i64") { return 126; }
+  if same(a, z - a, "f32") { return 125; }
+  if same(a, z - a, "f64") { return 124; }
+  err("kiểu lạ / unknown type"); return 0;
+}
+// "fd_write i32 i32 i32 i32 : i32" -> độ dài tên, độ dài chữ ký, tên, 96, tham số, kết quả / name length, signature length, name, signature
+fn signature() {
+  q = ls; word();
+  let nm = fs; let nn = fe - fs; let np = 0; let nr = 0; let r = 0;
+  while more() {
+    field(' ');
+    if fe - fs == 1 && u8[fs] == ':' { if r { bad(); } r = 1; continue; }
+    if r { u8[TP + 32 + nr] = type_code(fs, fe); nr += 1; } else { u8[TP + np] = type_code(fs, fe); np += 1; }
+    if np > 31 || nr > 31 { bad(); }
+  }
+  if !r { bad(); }
+  put(SIG, nn); put(SIG, 3 + np + nr); puts(SIG, nm, nn);
+  put(SIG, 96); put(SIG, np); puts(SIG, TP, np); put(SIG, nr); puts(SIG, TP + 32, nr);
+  nsig += 1;
+}
+
+// "0958    # ..." trong CompositionExclusions.txt / an excluded code point
+fn exclusion() { q = ls; word(); let c = hexn(fs, fe); if c < MAX { u8[NX + c] = 1; } }
+
+// UnicodeData.txt: trường 0 mã, 3 hạng kết hợp, 5 phân tách (không có <thẻ> là phân tách chuẩn) / code, combining class, canonical decomposition
+fn unicode() {
+  q = ls; field(';');
+  let c = hexn(fs, fe);
+  field(';'); field(';'); field(';');
+  let k = digits(fs, fe); if dq != fe || fe == fs || k > 254 { bad(); }
+  field(';'); field(';');
+  if c >= MAX { return; }
+  u8[CCC + c] = k;
+  if fe > fs && u8[fs] != '<' {
+    let z = le; le = fe; q = fs; let n = 0;
+    while more() {
+      field(' '); let d = hexn(fs, fe);
+      if n == 0 { u32[D0 + 4 * c] = d; } else { u32[D1 + 4 * c] = d; }
+      n += 1; if n > 2 { bad(); }
+    }
+    le = z; u8[DN + c] = n;
+  }
+}
+
+// ---------------- NFC ----------------
+fn cc(c) -> i32 { if c < MAX { return u8[CCC + c]; } return 0; }
+fn expand(c) {                                                   // phân tách trọn, ghi vào POOL / full decomposition into POOL
+  if c < MAX && u8[DN + c] {
+    expand(u32[D0 + 4 * c]);
+    if u8[DN + c] == 2 { expand(u32[D1 + 4 * c]); }
+    return;
+  }
+  if pn >= 65536 { err("POOL đầy / POOL is full"); }
+  u32[POOL + 4 * pn] = c; pn += 1;
+}
+fn reorder(s) {                                                  // xếp lại dấu theo hạng, giữ thứ tự khi bằng / canonical ordering, stable
+  let i = s;
+  while i < pn {
+    let j = pn - 1;
+    while j > i {
+      let a = u32[POOL + 4 * j - 4]; let b = u32[POOL + 4 * j];
+      if cc(b) && cc(a) > cc(b) { u32[POOL + 4 * j - 4] = b; u32[POOL + 4 * j] = a; }
+      j -= 1;
+    }
+    i += 1;
+  }
+}
+fn excluded(c) -> i32 {                                          // Full_Composition_Exclusion theo UAX #15
+  return u8[NX + c] || u8[DN + c] == 1 || cc(c) || cc(u32[D0 + 4 * c]);
+}
+fn same_cp(a, b, n) -> i32 { while n { n -= 1; if u32[a + 4 * n] != u32[b + 4 * n] { return 0; } } return 1; }
+// kí tự có phân tách trọn bằng POOL[s..s+m), ưu tiên kí tự ghép lại được sau cùng, không có thì kí tự đầu tiên
+// the char whose full decomposition is POOL[s..s+m): the last composable one, else the first one
+fn owner(s, m) -> i32 {
+  let j = 0; let r = 0; let got = 0;
+  while j < nc {
+    if u32[CL + 4 * j] == m && same_cp(POOL + 4 * u32[CS + 4 * j], POOL + 4 * s, m) {
+      if u8[CG + j] { r = u32[CC + 4 * j]; got = 2; } else { if !got { r = u32[CC + 4 * j]; got = 1; } }
+    }
+    j += 1;
+  }
+  return r;
+}
+fn mark(c) { if !u8[HANG + c] { u8[HANG + c] = 255; } }
+
+fn nfc() {
+  let c = 0;
+  while c < MAX {
+    if u8[DN + c] {
+      if nc >= 8192 { err("quá nhiều phân tách / too many decompositions"); }
+      let s = pn; expand(c); reorder(s);
+      u32[CC + 4 * nc] = c; u8[CG + nc] = !excluded(c); u32[CS + 4 * nc] = s; u32[CL + 4 * nc] = pn - s; nc += 1;
+    }
+    c += 1;
+  }
+  // DAU: hạng 1.. theo thứ tự các hạng kết hợp có mặt; 255 = không phải dấu nhưng có thể ghép / ranks 1.. in class order; 255 = composable non-mark
+  let seen = arena(256); let r = 0;
+  c = 0;
+  while c < MAX { if u8[CCC + c] && !u8[DN + c] { u8[seen + u8[CCC + c]] = 1; } c += 1; }
+  c = 1;
+  while c < 256 { if u8[seen + c] { r += 1; u8[seen + c] = r; } c += 1; }
+  if r > 254 { err("quá nhiều hạng / too many classes"); }
+  c = 0;
+  while c < MAX { if u8[CCC + c] && !u8[DN + c] { u8[HANG + c] = u8[seen + u8[CCC + c]]; } c += 1; }
+  c = 0x1161; while c <= 0x1175 { mark(c); c += 1; }
+  c = 0x11A8; while c <= 0x11C2 { mark(c); c += 1; }
+  // CAP: (khoảng cách × 2 + ghép lại được, a, b) nghĩa là kí tự = a + b / (gap × 2 + composable, a, b): char = a + b
+  let i = 0; let t = 0;
+  while i < nc {
+    let s = u32[CS + 4 * i]; let m = u32[CL + 4 * i]; let b = 0; let a = 0;
+    c = u32[CC + 4 * i];
+    if m > 1 { m -= 1; b = u32[POOL + 4 * (s + m)]; }
+    if m > 1 { a = owner(s, m); } else { a = u32[POOL + 4 * s]; }
+    if !a { err("không tách được / cannot split"); }
+    uleb(CAPB, (c - t) * 2 + u8[CG + i]); uleb(CAPB, a); uleb(CAPB, b); t = c;
+    if u8[CG + i] { mark(b); } else { mark(c); }
+    i += 1;
+  }
+  put(CAPB, 0);
+  // DAU: (khoảng cách, số kí tự liền nhau cùng hạng, hạng) / (gap, run length, rank)
+  c = 0; t = 0;
+  while c < MAX {
+    if !u8[HANG + c] { c += 1; continue; }
+    let j = c + 1; r = u8[HANG + c];
+    while j < MAX && u8[HANG + j] == r { j += 1; }
+    uleb(DAUB, c - t); uleb(DAUB, j - c); put(DAUB, r);
+    t = j - 1; c = j;
+  }
+  put(DAUB, 0); put(DAUB, 0);
+}
+
+// ---------------- ghi tệp / writing the file ----------------
+fn dec(b, x) { if x >= 10 { dec(b, x / 10); } put(b, '0' + x % 10); }
+fn constant(a, n, v) { puts(OUT, "const "); puts(OUT, a, n); puts(OUT, " = "); dec(OUT, v); puts(OUT, ";\n"); }
+fn table(a, n, d) {                                              // 32 số mỗi dòng / 32 numbers per line
+  let i = 0;
+  while i < n {
+    if i % 32 == 0 { if i { put(OUT, '\n'); } puts(OUT, "@0:11 "); dec(OUT, d + i); }
+    put(OUT, ' '); dec(OUT, u8[a + i]); i += 1;
+  }
+  put(OUT, '\n');
+}
+fn version() { puts(OUT, vp, vn); }
+
+export fn _start() {
+  top = HEAP;
+  p = read_all(); e = top;
+  kinds("none bt u brt fn glb ci mem ml ln v16 shf z zz rt vt tt dat dz elm et i32 i64 f32 f64");
+  OPT = arena(768); TP = arena(64); CCC = arena(MAX); NX = arena(MAX); DN = arena(MAX); HANG = arena(MAX);
+  D0 = arena(4 * MAX); D1 = arena(4 * MAX); POOL = arena(4 * 65536);
+  CC = arena(4 * 8192); CG = arena(8192); CS = arena(4 * 8192); CL = arena(4 * 8192);
+  buffer(SIG, 4096); buffer(DAUB, 65536); buffer(CAPB, 65536); buffer(OUT, 1 << 20);
+  let mode = 0;                                                  // 0 atx.nguon, 1 CompositionExclusions.txt, 2 UnicodeData.txt
+  while next_line() {
+    if le == ls { continue; }
+    if mode == 0 {
+      if u8[ls] == '#' {
+        if starts(ls, le, "# CompositionExclusions-") {      // "…-17.0.0.txt" -> "17.0"
+          vp = ls + 24; vn = digits(vp, le); if u8[dq] != '.' { bad(); } vn = digits(dq + 1, le); vn = dq - vp; mode = 1;
+        }
+        continue;
+      }
+      if u8[ls] - '0' < 10 { opcode(); } else { signature(); }
+      continue;
+    }
+    if mode == 1 {
+      if u8[ls] == '#' { continue; }
+      q = ls; while q < le && u8[q] != ';' { q += 1; }
+      if q == le { exclusion(); continue; }
+      mode = 2;
+    }
+    unicode();
+  }
+  line = 0;
+  if mode != 2 { err("cần atx.nguon, CompositionExclusions.txt, UnicodeData.txt / need atx.nguon, CompositionExclusions.txt, UnicodeData.txt"); }
+  put(SIG, 0); nfc();
+  let ops = 1024; let sigs = ops + 768; let dau = sigs + size(SIG); let cap = dau + size(DAUB); let end = cap + size(CAPB);
+  puts(OUT, "# @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi\n# SPDX-License-Identifier: Apache-2.0\n#\n");
+  puts(OUT, "# Trình ghép @_x viết bằng @_x: đọc .lenh ở đầu vào chuẩn, ghi .wasm ra đầu ra chuẩn. Tệp này sinh bởi tao.js từ chung.mam và atx.mam, đừng sửa tay.\n");
+  puts(OUT, "# The @_x assembler written in @_x: .lenh on standard input, .wasm on standard output. Generated by tao.js from chung.mam and atx.mam; do not edit.\n");
+  puts(OUT, "# Bảng NFC theo Unicode "); version(); puts(OUT, " / NFC tables from Unicode "); version(); puts(OUT, "\n\n");
+  constant("OPS", ops); constant("SIGS", sigs); constant("DAU", dau); constant("CAP", cap);
+  let s = kp; let z = kp + kn; let i = 1;
+  while s < z {
+    let t = s; while t < z && u8[t] != ' ' { t += 1; }
+    puts(OUT, "const K_"); puts(OUT, s, t - s); puts(OUT, " = "); dec(OUT, i); puts(OUT, ";\n");
+    i += 1; s = t + 1;
+  }
+  constant("HEAP", (end + 4096 + 1023) / 1024 * 1024); constant("STRINGS", end);
+  puts(OUT, "\n# OPS: bảng mã / opcode table\n"); table(OPT, 768, ops);
+  puts(OUT, "# SIGS: "); dec(OUT, nsig); puts(OUT, " chữ ký WASI / WASI signatures\n"); table(u32[SIG + 4], size(SIG), sigs);
+  puts(OUT, "# DAU: NFC: hạng dấu / mark order\n"); table(u32[DAUB + 4], size(DAUB), dau);
+  puts(OUT, "# CAP: NFC: cặp tách ghép / decomposition pairs\n"); table(u32[CAPB + 4], size(CAPB), cap);
+  write_all(1, u32[OUT + 4], size(OUT));
+}
