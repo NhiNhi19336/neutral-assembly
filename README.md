@@ -30,7 +30,7 @@
 
 Một thử nghiệm nhỏ: viết lệnh bằng số, gắn tên bằng tiếng nào cũng được, ghép ra `.wasm`. Bản dịch xuống chip ARM64 đã chạy trên giả lập và trên một loại chip ARM thật (máy chủ của GitHub).
 
-Hy vọng sau này nó có thể giúp người học hiểu máy chạy thế nào bằng tiếng mẹ đẻ, làm tầng đáy cho những ngôn ngữ khác, và cho model AI viết code mà máy kiểm được.@_x (at-x): WebAssembly without names. Every opcode is a number, so no language owns the syntax. Assembler, ARM64/x86-64 compilers and a Verilog core, cross-checked against real hardware with Z3 proofs and mutation testing.
+Hy vọng sau này nó có thể giúp người học hiểu máy chạy thế nào bằng tiếng mẹ đẻ, làm tầng đáy cho những ngôn ngữ khác, và cho model AI viết code mà máy kiểm được. @_x (at-x): WebAssembly without names. Every opcode is a number, so no language owns the syntax. Assembler, ARM64/x86-64 compilers and a Verilog core, cross-checked against real hardware with Z3 proofs and mutation testing.
 
 > **Trạng thái: đang phát triển, chưa xong.** Đây là dự án thử nghiệm, vẫn đang được làm tiếp và chưa được kiểm đủ. Không nên coi là đúng tuyệt đối hay dùng cho việc quan trọng.
 >
