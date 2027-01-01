@@ -1,4 +1,4 @@
-# @_x · neutral-assembly
+# ![@_x](https://img.shields.io/badge/@__x-4B3B5A?style=flat-square) · neutral-assembly
 
 **Chạy trên máy thật / real machines**
 
