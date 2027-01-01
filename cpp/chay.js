@@ -1,10 +1,10 @@
 // @_x · Copyright 2026 Lê Nguyễn Tuệ Nhi
 // SPDX-License-Identifier: Apache-2.0
 //
-// C++ -> .wasm -> mã @ -> .wasm. Bản ghép lại phải cùng từng lệnh với bản gốc (WABT đọc, không phải @_x tự khen) và chạy ra
-// y như chương trình C++ biên dịch thẳng cho máy này, trên Node và trên wazero.
-// C++ -> .wasm -> @ codes -> .wasm. The rebuilt file must hold the same instructions as the original (as read by WABT, not
-// by @_x itself) and behave exactly like the same C++ compiled natively, on Node and on wazero.
+// C, C++ -> .wasm -> mã @ -> .wasm. Bản ghép lại phải cùng từng lệnh với bản gốc (WABT đọc, không phải @_x tự khen) và chạy ra
+// y như chính chương trình đó biên dịch thẳng cho máy này, trên Node và trên wazero.
+// C, C++ -> .wasm -> @ codes -> .wasm. The rebuilt file must hold the same instructions as the original (as read by WABT, not
+// by @_x itself) and behave exactly like the same program compiled natively, on Node and on wazero.
 //   node cpp/chay.js [clang++-20]     cần clang, lld, wabt, wasi-libc, libc++ cho wasm32, Go / needs these installed
 "use strict";
 const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process"), { promisify } = require("util");
@@ -18,9 +18,11 @@ process.on("exit", () => fs.rmSync(TMP, { recursive: true, force: true }));
 const src = f => path.join(__dirname, f), tmp = f => path.join(TMP, f);
 
 const ARGS = ["một", "hai ba", "-4"], STDIN = "Xin chào @_x\nxin chào  Việt Nam ✓ @_x\n\n" + "0123456789 ".repeat(50) + "\nkhông xuống dòng cuối";
-const BASE = ["-std=c++20", "-Wall", "-Wextra", "-Werror", "-ffp-contract=off"];
+const BASE = ["-Wall", "-Wextra", "-Werror", "-ffp-contract=off"];
+const isC = p => p.endsWith(".c");
+const tool = p => isC(p) ? [CXX.replace("clang++", "clang"), "-std=c17", ...BASE] : [CXX, "-std=c++20", ...BASE];
 const LEVELS = [["-O0"], ["-Os"], ["-O2"], ["-O3", "-msimd128"]];
-const PROGS = fs.readdirSync(__dirname).filter(f => f.endsWith(".cpp") && f !== "khong-ngoai-le.cpp");
+const PROGS = fs.readdirSync(__dirname).filter(f => /\.(c|cpp)$/.test(f) && f !== "khong-ngoai-le.cpp");
 
 // Văn bản WAT của WABT, thay chỉ số kiểu bằng chính chữ ký (hai bên đánh số kiểu khác thứ tự).
 // WABT's text with type indices replaced by the signatures themselves (the two files number their types differently).
@@ -51,13 +53,14 @@ const BEYOND = [
 
 (async () => {
   const native = Object.fromEntries(await pool(PROGS, async p => {
-    const exe = tmp(p + ".exe"); await exec(CXX, [...BASE, "-O2", src(p), "-o", exe]);
+    const exe = tmp(p + ".exe"); const [cc, ...std] = tool(p); await exec(cc, [...std, "-O2", src(p), "-o", exe]);
     const r = cp.spawnSync(exe, ARGS, { input: STDIN });
     return [p, { calls: [], globals: {}, memory: "", host: [], exit: r.status, stdout: r.stdout.toString("base64"), stderr: r.stderr.toString("base64") }];
   }));
   const jobs = await pool(PROGS.flatMap(p => LEVELS.map(l => [p, l])), async ([p, l]) => {
     const out = tmp(p + l.join("") + ".wasm");
-    await exec(CXX, ["--target=wasm32-wasi", ...BASE, "-fno-exceptions", ...l, src(p), src("khong-ngoai-le.cpp"), "-o", out]);
+    const [cc, ...std] = tool(p);
+    await exec(cc, ["--target=wasm32-wasi", ...std, ...l, src(p), ...(isC(p) ? [] : ["-fno-exceptions", src("khong-ngoai-le.cpp")]), "-o", out]);
     const orig = fs.readFileSync(out), text = disassemble(orig, { comments: false });
     return { Name: `${p} ${l.join(" ")}`, orig, text, Start: true, Args: [tmp(p + ".exe"), ...ARGS], Stdin: Buffer.from(STDIN).toString("base64"), Calls: [], Globals: [], native: native[p] };
   });
@@ -81,7 +84,7 @@ const BEYOND = [
   const caught = jobs.filter(j => { const t = j.text.replace(/@106(?![\d:])/, "@107"); return t !== j.text && sameOps(j.orig, assemble(t).bytes) < 0; }).length;
   if (caught !== jobs.length) fail("lỗi cài / planted faults", `${caught}/${jobs.length}`);
   // Đổi nghĩa phép tính: bài so kết quả phải thấy. / Change what the arithmetic means: the output check must see it.
-  for (const [p, from, to] of [["sha256.cpp", "@119", "@120"], ["so-thuc.cpp", "@160", "@161"], ["da-hinh.cpp", "@126", "@124"]]) {
+  for (const [p, from, to] of [["sha256.cpp", "@119", "@120"], ["so-thuc.cpp", "@160", "@161"], ["da-hinh.cpp", "@126", "@124"], ["ham-con-tro.c", "@117", "@118"]]) {
     const j = jobs.find(x => x.Name === p + " -O2"), t = j.text.replace(new RegExp(from + "(?![\\d:])", "g"), to);
     if (t === j.text || !diff(j, j.native, runNode(withWasm(j, assemble(t).bytes)))) fail(p, `đổi ${from} thành ${to} mà không bị bắt / not caught`);
   }
@@ -91,6 +94,6 @@ const BEYOND = [
     let why = null; try { disassemble(fs.readFileSync(o)); } catch (e) { why = e.message; }
     if (why) console.log(`  từ chối / refused: ${name}: ${why}`); else fail(name, "không bị từ chối / was not refused");
   }
-  console.log(`${PROGS.length} chương trình C++ x ${LEVELS.length} mức tối ưu = ${jobs.length} bản; ${bad} chỗ hỏng; lỗi cài bị bắt ${caught}/${jobs.length} / C++ programs x optimisation levels, failures, planted faults caught`);
+  console.log(`${PROGS.filter(isC).length} chương trình C, ${PROGS.filter(p => !isC(p)).length} C++ x ${LEVELS.length} mức tối ưu = ${jobs.length} bản; ${bad} chỗ hỏng; lỗi cài bị bắt ${caught}/${jobs.length} / C and C++ programs x optimisation levels, failures, planted faults caught`);
   process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e.stderr || e); process.exit(1); });
