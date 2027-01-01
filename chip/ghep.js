@@ -18,7 +18,10 @@ function doc(tok, loai, chip, nhan) {
   const so = s => { if (!/^-?\d+$/.test(s)) throw new Error(`"${s}" không phải số thập phân`); return BigInt(s); };
   const tg = s => { const v = Number(so(s)); if (v < 0 || v >= chip.so_thanh_ghi) throw new Error(`thanh ghi ${s} ngoài 0..${chip.so_thanh_ghi - 1}`); return { r: v }; };
   // Ô nhớ: [r], [r+d], [r-d]; chip có chỉ số (x86-64) nhận thêm [r+i*s], [r+i*s+d], [r+i*s-d] với s = 1, 2, 4, 8.
-  const nho = s => { const m = /^\[(\d+)(?:\+(\d+)\*(\d+))?(?:([+-])(\d+))?\]$/.exec(s);
+  // [nhãn], [nhãn+d], [nhãn-d] (x86-64): ô nhớ tại nhãn, mã hóa theo khoảng cách từ cuối lệnh. / Label-relative (RIP) operand.
+  const nho = s => { const n = chip.chi_so && /^\[([^\d\-@\[\]#+][^\[\]]*?)(?:([+-]\d+))?\]$/.exec(s);
+    if (n) { const d = Number(n[2] || 0); if (Math.abs(d) >= 2 ** 31) throw new Error("độ dời quá 32 bit"); return { nhan: n[1], d }; }
+    const m = /^\[(\d+)(?:\+(\d+)\*(\d+))?(?:([+-])(\d+))?\]$/.exec(s);
     if (!m) throw new Error(`ô nhớ phải viết [r], [r+d], [r-d]${chip.chi_so ? " hay [r+i*s+d]" : ""}: "${s}"`);
     const d = m[5] ? Number(m[5]) * (m[4] === "-" ? -1 : 1) : 0; if (d < -(2 ** 31) || d >= 2 ** 31) throw new Error("độ dời quá 32 bit");
     if (m[2] === undefined) return { m: tg(m[1]).r, d };
@@ -94,9 +97,12 @@ function ghep(chipTen, src, goc = GOC) {
       const pc = out.length;
       const tim = t => { if (!nhan.has(t)) { if (luot2) throw new Error(`dòng ${m.dong}: không có nhãn "${t}"`); return 0; } return nhan.get(t); };
       const cuoi = (n, t) => tim(t) - (pc + n);
-      const ops = m.ops.map(o => o && o.nhan ? BigInt(goc + tim(o.nhan)) : o);
+      let ops = m.ops.map(o => o && o.nhan && o.d === undefined ? BigInt(goc + tim(o.nhan)) : o);
       dong.push([pc, m.dong]);
-      try { out.push(...chip.ma(m.e, ops, cuoi)); } catch (err) { if (luot2) throw new Error(`dòng ${m.dong}: ${err.message}`); out.push(0, 0, 0, 0); }
+      try {
+        if (ops.some(o => o && o.nhan)) { const n = chip.ma(m.e, ops, cuoi).length; ops = ops.map(o => o && o.nhan ? { ...o, d: cuoi(n, o.nhan) + o.d } : o); }
+        out.push(...chip.ma(m.e, ops, cuoi));
+      } catch (err) { if (luot2) throw new Error(`dòng ${m.dong}: ${err.message}`); out.push(0, 0, 0, 0); }
     }
     return { ma: Uint8Array.from(out), dong };
   };

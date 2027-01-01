@@ -97,11 +97,29 @@ const DAY = [
 ];
 B.push(...DAY.map(([pre, b, ten, kieu = "x_xm"]) => ({ so: "@" + [...pre, 15, b].join(":"), ten, kieu, pre, op: [0x0f, b], day: true })));
 
+// Đợt 5 (31/12/2026): các dạng còn thiếu để viết chương trình thật mà không phải ghép vòng. Mọi số là byte máy, chỉ thêm vào cuối.
+// x_xm_i8: như x_xm, thêm imm8 (cách làm tròn). / Fifth batch: real machine bytes only, appended.
+B.push(...[
+  ["@8", "or", "rm8_r8", [0x08]], ["@32", "and", "rm8_r8", [0x20]], ["@246:0", "test", "rm8_i8", [0xf6], 0],
+  ["@135", "xchg", "rm_r", [0x87]], ["@256:135", "xchg", "rm_r", [0x87], undefined, { w32: true }],
+  ...[[188, "bsf"], [189, "bsr"]].flatMap(([b, t]) => [["", {}], ["256:", { w32: true }]].map(([d, x]) => [`@${d}15:${b}`, t, "r_rm", [15, b], undefined, x])),
+  ["@243:15:184", "popcnt", "r_rm", [15, 184], undefined, { pre: [0xf3] }], ["@256:243:15:184", "popcnt", "r_rm", [15, 184], undefined, { pre: [0xf3], w32: true }],
+  ["@15:186:7", "btc", "rm_sh", [15, 186], 7],
+  ["@15:40", "movaps", "x_xm", [15, 40]], ["@15:84", "andps", "x_xm", [15, 84]], ["@15:86", "orps", "x_xm", [15, 86]], ["@102:15:86", "orpd", "x_xm", [15, 86], undefined, { pre: [0x66] }],
+  ["@102:15:58:10", "roundss", "x_xm_i8", [15, 58, 10], undefined, { pre: [0x66] }], ["@102:15:58:11", "roundsd", "x_xm_i8", [15, 58, 11], undefined, { pre: [0x66] }],
+  ["@256:242:15:42", "cvtsi2sdl", "x_rm", [15, 42], undefined, { pre: [0xf2], w32: true }], ["@256:243:15:42", "cvtsi2ssl", "x_rm", [15, 42], undefined, { pre: [0xf3], w32: true }],
+  ["@256:242:15:44", "cvttsd2si", "r_xm", [15, 44], undefined, { pre: [0xf2], w32: true }], ["@256:243:15:44", "cvttss2si", "r_xm", [15, 44], undefined, { pre: [0xf3], w32: true }],
+  ["@256:102:15:110", "movd", "x_r", [15, 110], undefined, { pre: [0x66], w32: true }], ["@256:102:15:126", "movd", "r_x", [15, 126], undefined, { pre: [0x66], w32: true }],
+  ["@243:164", "rep movsb", "khong", [0xf3, 0xa4]], ["@243:165", "rep movsq", "khong", [0xf3, 0x48, 0xa5]],
+  ["@243:170", "rep stosb", "khong", [0xf3, 0xaa]], ["@243:171", "rep stosq", "khong", [0xf3, 0x48, 0xab]],
+  ["@252", "cld", "khong", [0xfc]], ["@253", "std", "khong", [0xfd]], ["@15:11", "ud2", "khong", [15, 11]],
+].map(([so, ten, kieu, op, k, x]) => ({ so, ten, kieu, op, k, ...x })));
+
 const TOAN_HANG = { rm_r: ["rm", "r"], r_rm: ["r", "rm"], r_m: ["r", "m"], rm_i32: ["rm", "i32"], rm_i8: ["rm", "i8"], rm_sh: ["rm", "i6"],
   rm: ["rm"], r_i64: ["r", "i64"], r_cong: ["r"], rel32: ["nhan"], khong: [],
   rm8_r8: ["rm", "r"], m_i8: ["m", "i8"], rm8_i8: ["rm", "i8"], rm8: ["rm"], r_rmx: ["r", "rm"], rm_cl: ["rm"], rm_n: ["rm"],
   r_rm_i32: ["r", "rm", "i32"], r_rm_i8: ["r", "rm", "i8"], p_i32: ["i32"], p_i8: ["i8"], r_i32: ["r", "i32u"],
-  x_xm: ["x", "xm"], xm_x: ["xm", "x"], x_rm: ["x", "rm"], r_xm: ["r", "xm"], x_r: ["x", "r"], r_x: ["r", "x"] };
+  x_xm: ["x", "xm"], xm_x: ["xm", "x"], x_rm: ["x", "rm"], r_xm: ["r", "xm"], x_r: ["x", "r"], r_x: ["r", "x"], x_xm_i8: ["x", "xm", "i8"] };
 const TEN_THANH_GHI = ["rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"];
 const TEN_8 = ["al", "cl", "dl", "bl", "spl", "bpl", "sil", "dil", ...Array.from({ length: 8 }, (_, i) => `r${i + 8}b`)];
 const TEN_16 = ["ax", "cx", "dx", "bx", "sp", "bp", "si", "di", ...Array.from({ length: 8 }, (_, i) => `r${i + 8}w`)];
@@ -111,9 +129,10 @@ const byteCanRex = t => t.r !== undefined && t.r >= 4 && t.r <= 7;   // spl, bpl
 const le = (v, n) => { const o = []; let x = BigInt.asUintN(8 * n, BigInt(v)); for (let i = 0; i < n; i++) { o.push(Number(x & 0xffn)); x >>= 8n; } return o; };
 
 // ModRM (+SIB, +disp32) cho ô reg = g và toán hạng r/m = t ({r}, {m, d} hay {m, i, s, d}). Trả [bit X|B của REX, các byte].
-// Ô nhớ luôn mod=10 (disp32). Có chỉ số thì luôn có SIB: scale, chỉ số, gốc. Chỉ số không được là rsp (4).
+// Ô nhớ luôn mod=10 (disp32), trừ [nhãn+d] là mod=00, r/m=101. Có chỉ số thì luôn có SIB: scale, chỉ số, gốc. Chỉ số không được là rsp (4).
 function modrm(g, t) {
   if (t.r !== undefined) return [t.r >> 3, [0xc0 | (g & 7) << 3 | (t.r & 7)]];
+  if (t.nhan !== undefined) return [0, [(g & 7) << 3 | 5, ...le(t.d, 4)]];      // [nhãn+d]: tính từ cuối lệnh (RIP), độ lệch do ghep.js điền
   if (t.i !== undefined) {
     if (t.i === 4) throw new Error("chỉ số không được là rsp (4)");
     const sc = { 1: 0, 2: 1, 4: 2, 8: 3 }[t.s];
@@ -124,7 +143,7 @@ function modrm(g, t) {
   return [t.m >> 3, o.concat(le(t.d, 4))];
 }
 // Ô nhớ theo cú pháp AT&T: d(%gốc) hoặc d(%gốc,%chỉ số,scale).
-const memAtt = x => x.i !== undefined ? `${x.d}(%${TEN_THANH_GHI[x.m]},%${TEN_THANH_GHI[x.i]},${x.s})` : `${x.d}(%${TEN_THANH_GHI[x.m]})`;
+const memAtt = x => x.nhan !== undefined ? `${x.nhan}${x.d < 0 ? "" : "+"}${x.d}(%rip)` : x.i !== undefined ? `${x.d}(%${TEN_THANH_GHI[x.m]},%${TEN_THANH_GHI[x.i]},${x.s})` : `${x.d}(%${TEN_THANH_GHI[x.m]})`;
 
 // Mã hóa một lệnh. ops: toán hạng đã đọc (theo TOAN_HANG), pc: địa chỉ ngay sau lệnh chưa biết nên truyền hàm.
 function ma(e, ops, cuoi) {
@@ -139,7 +158,7 @@ function ma64(e, ops, cuoi) {
     case "rm_r": case "r_rm": case "r_m": {
       const [rm, r] = e.kieu === "rm_r" ? ops : [ops[1], ops[0]];
       const [b, m] = modrm(r.r, rm);
-      return [...rex(r.r >> 3, b), ...e.op, ...m];
+      return [...(e.pre || []), ...rex(r.r >> 3, b), ...e.op, ...m];
     }
     case "r_rmx": {                                             // nguồn byte spl/bpl/sil/dil cần REX dù là dạng 32 bit
       const [b, m] = modrm(ops[0].r, ops[1]), x = rex(ops[0].r >> 3, b);
@@ -150,10 +169,11 @@ function ma64(e, ops, cuoi) {
       return [...rex(ops[0].r >> 3, b), ...e.op, ...m, ...le(ops[2], e.kieu === "r_rm_i32" ? n32 : 1)];
     }
     case "r_i32": return [...rex(0, ops[0].r >> 3), e.op[0] + (ops[0].r & 7), ...le(ops[1], n32)];
+    case "x_xm_i8": return [...ma64({ ...e, kieu: "x_xm" }, ops), ...le(ops[2], 1)];
     case "x_xm": case "xm_x": case "x_rm": case "r_xm": case "x_r": case "r_x": {   // tiền tố, REX, 0F op, ModRM
       const [g, t] = ["xm_x", "r_x"].includes(e.kieu) ? [ops[1], ops[0]] : [ops[0], ops[1]];
       const [b, m] = modrm(g.r, t), v = (e.wq ? 0x48 : 0x40) | (g.r >> 3) << 2 | b;
-      return [...e.pre, ...(v === 0x40 ? [] : [v]), ...e.op, ...m];
+      return [...(e.pre || []), ...(v === 0x40 ? [] : [v]), ...e.op, ...m];
     }
     case "rm8_r8": {                                            // REX chỉ khi cần: r8..r15, hoặc spl/bpl/sil/dil
       const [rm, r] = ops, [b, m] = modrm(r.r, rm), rex = 0x40 | (r.r >> 3) << 2 | b;
@@ -184,12 +204,12 @@ function ma64(e, ops, cuoi) {
 function att(e, ops) {
   const r = x => "%" + (e.w32 ? TEN_32 : e.w16 ? TEN_16 : TEN_THANH_GHI)[x.r];
   const xr = x => "%xmm" + x.r, xm = x => x.r !== undefined ? xr(x) : memAtt(x);
-  const rq = x => x.r !== undefined ? "%" + TEN_THANH_GHI[x.r] : memAtt(x);
+  const rq = x => x.r !== undefined ? "%" + (e.w32 ? TEN_32 : TEN_THANH_GHI)[x.r] : memAtt(x);
   const rm = x => x.r !== undefined ? r(x) : memAtt(x);
   const r8 = x => "%" + TEN_8[x.r], rm8 = x => x.r !== undefined ? r8(x) : memAtt(x);
   const rmw = (x, w) => x.r !== undefined ? "%" + { 8: TEN_8, 16: TEN_16, 32: TEN_32 }[w][x.r] : memAtt(x);
   const q = e.a || e.ten + (["push", "pop", "call", "jmp", "ret", "syscall", "nop", "cqo", "movabs", "leave"].includes(e.ten) || e.kieu === "rel32" ? "" : e.w32 ? "l" : e.w16 ? "w" : "q");
-  const p = e.kieu === "rel32" || (ops.some(x => x && x.m !== undefined)) ? "{disp32} " : "";
+  const p = e.kieu === "rel32" || ops.some(x => x && (x.m !== undefined || x.nhan !== undefined)) ? "{disp32} " : "";
   switch (e.kieu) {
     case "rm_r": return `${p}${q} ${r(ops[1])}, ${rm(ops[0])}`;
     case "r_rm": case "r_m": return `${p}${(e.ten === "mov" || e.ld) && ops[1].r !== undefined ? "{load} " : ""}${q} ${rm(ops[1])}, ${r(ops[0])}`;
@@ -203,11 +223,12 @@ function att(e, ops) {
     case "p_i32": case "p_i8": return `pushq $${ops[0]}`;
     case "r_i32": return `${q} $${ops[1]}, ${r(ops[0])}`;
     case "x_xm": return `${p}${[0x10, 0x6f].includes(e.op[1]) && ops[1].r !== undefined ? "{load} " : ""}${e.ten} ${xm(ops[1])}, ${xr(ops[0])}`;
+    case "x_xm_i8": return `${p}${e.ten} $${ops[2] & 255}, ${xm(ops[1])}, ${xr(ops[0])}`;
     case "xm_x": return `${p}${ops[0].r !== undefined ? "{store} " : ""}${e.ten} ${xr(ops[1])}, ${xm(ops[0])}`;
     case "x_rm": return `${p}${e.ten} ${rq(ops[1])}, ${xr(ops[0])}`;
     case "r_xm": return `${p}${e.ten} ${xm(ops[1])}, ${rq(ops[0])}`;
-    case "x_r": return `movq ${rq(ops[1])}, ${xr(ops[0])}`;
-    case "r_x": return `movq ${xr(ops[1])}, ${rq(ops[0])}`;
+    case "x_r": return `${e.ten} ${rq(ops[1])}, ${xr(ops[0])}`;
+    case "r_x": return `${e.ten} ${xr(ops[1])}, ${rq(ops[0])}`;
     case "rm_i32": case "rm_i8": case "rm_sh": return `${p}${q} $${ops[1]}, ${rm(ops[0])}`;
     case "rm": return `${p}${q} ${rm(ops[0])}`;
     case "r_i64": return `movabsq $${ops[1]}, ${r(ops[0])}`;

@@ -5,13 +5,14 @@ Tệp này sinh bằng `node chip/tools/tao-bang.js`, đừng sửa tay. / Gener
 Mỗi chip một bảng riêng. Chương trình viết bằng bảng x86-64 không chạy trên ARM64 và ngược lại.
 Each chip has its own table. A program written with one table does not run on the other chip.
 
-## x86-64 (360 dạng / forms)
+## x86-64 (391 dạng / forms)
 
 `r/m` là thanh ghi (0..15) hoặc ô nhớ `[r+d]`, mã hóa luôn bằng disp32. `W` = tiền tố REX.W (0x48, cộng bit R/B khi dùng r8..r15).
 `r/m` is a register (0..15) or memory `[r+d]`, always encoded with disp32. `W` = REX.W prefix.
 Ô nhớ còn viết được `[r+i*s+d]` (s = 1, 2, 4, 8; i khác 4), mã hóa bằng SIB + disp32, ở mọi dạng có ô nhớ. / Memory may also be `[r+i*s+d]` (SIB + disp32).
 Dạng 32 bit có số `@256:…`: mã máy như dạng 64 bit nhưng không có REX.W. Số thực: số gồm cả tiền tố (F2, F3, 66), REX nằm giữa tiền tố và 0F.
 Dạng 16 bit có số `@102:…`: thêm tiền tố 66 (102), 48 bit cao của thanh ghi đích giữ nguyên. Dạng SSE2 128 bit cũng mang đúng byte tiền tố. / 16-bit forms add the 66 prefix and keep the upper 48 bits.
+Ô nhớ tại nhãn: `[nhãn]`, `[nhãn+d]`, mã hóa theo khoảng cách từ cuối lệnh (RIP). / Memory may also be `[label+d]` (RIP-relative).
 32-bit forms are numbered `@256:…`. Scalar float forms include their prefix byte in the number.
 `R` = tiền tố REX chỉ khi cần (r8..r15, hoặc thanh ghi byte 4..7 = spl, bpl, sil, dil). Thanh ghi byte: 0 al, 1 cl, 2 dl, 3 bl, 4 spl, 5 bpl, 6 sil, 7 dil, 8..15 r8b..r15b.
 `R` = REX prefix only when needed. Byte registers never mean ah/ch/dh/bh.
@@ -378,6 +379,37 @@ Dạng 16 bit có số `@102:…`: thêm tiền tố 66 (102), 48 bit cao của 
 | `@15:92` | subps (128 bit) | xmm, xmm \| [r±d] | `R 0F 5C /r` |
 | `@15:94` | divps (128 bit) | xmm, xmm \| [r±d] | `R 0F 5E /r` |
 | `@15:81` | sqrtps (128 bit) | xmm, xmm \| [r±d] | `R 0F 51 /r` |
+| `@8` | or | r/m8, r8 | `R 08 /r` |
+| `@32` | and | r/m8, r8 | `R 20 /r` |
+| `@246:0` | test | r/m8, imm8 | `R F6 /0 ib` |
+| `@135` | xchg | r/m, r | `W 87 /r` |
+| `@256:135` | xchg (32 bit) | r/m, r | `R 87 /r` |
+| `@15:188` | bsf | r, r/m | `W 0F BC /r` |
+| `@256:15:188` | bsf (32 bit) | r, r/m | `R 0F BC /r` |
+| `@15:189` | bsr | r, r/m | `W 0F BD /r` |
+| `@256:15:189` | bsr (32 bit) | r, r/m | `R 0F BD /r` |
+| `@243:15:184` | popcnt | r, r/m | `F3 W 0F B8 /r` |
+| `@256:243:15:184` | popcnt (32 bit) | r, r/m | `F3 R 0F B8 /r` |
+| `@15:186:7` | btc | r/m, 0..63 | `W 0F BA /7 ib` |
+| `@15:40` | movaps | xmm, xmm \| [r±d] | `R 0F 28 /r` |
+| `@15:84` | andps | xmm, xmm \| [r±d] | `R 0F 54 /r` |
+| `@15:86` | orps | xmm, xmm \| [r±d] | `R 0F 56 /r` |
+| `@102:15:86` | orpd | xmm, xmm \| [r±d] | `66 R 0F 56 /r` |
+| `@102:15:58:10` | roundss | xmm, xmm \| [r±d], imm8 | `66 R 0F 3A 0A /r ib` |
+| `@102:15:58:11` | roundsd | xmm, xmm \| [r±d], imm8 | `66 R 0F 3A 0B /r ib` |
+| `@256:242:15:42` | cvtsi2sdl (32 bit) | xmm, r/m | `F2 R 0F 2A /r` |
+| `@256:243:15:42` | cvtsi2ssl (32 bit) | xmm, r/m | `F3 R 0F 2A /r` |
+| `@256:242:15:44` | cvttsd2si (32 bit) | r, xmm \| [r±d] | `F2 R 0F 2C /r` |
+| `@256:243:15:44` | cvttss2si (32 bit) | r, xmm \| [r±d] | `F3 R 0F 2C /r` |
+| `@256:102:15:110` | movd (32 bit) | xmm, r | `66 R 0F 6E /r` |
+| `@256:102:15:126` | movd (32 bit) | r, xmm | `66 R 0F 7E /r` |
+| `@243:164` | rep movsb | - | `F3 A4` |
+| `@243:165` | rep movsq | - | `F3 48 A5` |
+| `@243:170` | rep stosb | - | `F3 AA` |
+| `@243:171` | rep stosq | - | `F3 48 AB` |
+| `@252` | cld | - | `FC` |
+| `@253` | std | - | `FD` |
+| `@15:11` | ud2 | - | `0F 0B` |
 
 ## ARM64 (146 dạng / forms)
 

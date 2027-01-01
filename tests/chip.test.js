@@ -38,6 +38,9 @@ const CAI = {
     ["@136", c => lech(c, "@136")], ["@211:4", c => hong(c, "@211:4", e => (e.k = 5, e))],
     ["@256:1", c => hong(c, "@256:1", e => (e.op = [0x03], e))], ["@242:15:88", c => hong(c, "@242:15:88", e => (e.op = [0x0f, 0x59], e))],
     ["@102:129:5", c => lech(c, "@102:129:5")], ["@102:1", c => hong(c, "@102:1", e => (e.op = [0x03], e))], ["@102:15:254", c => hong(c, "@102:15:254", e => (e.op = [0x0f, 0xfd], e))],
+    ["@243:15:184", c => hong(c, "@243:15:184", e => (e.pre = [0xf2], e))], ["@102:15:58:11", c => hong(c, "@102:15:58:11", e => (e.op = [15, 58, 9], e))],
+    ["@256:242:15:44", c => hong(c, "@256:242:15:44", e => (e.wq = true, e))], ["@32", c => hong(c, "@32", e => (e.op = [0x22], e))],
+    ["@141", c => ({ ...c, ma: (e, o, k) => c.ma(e, e.so === "@141" ? o.map(x => x && x.nhan ? { ...x, d: x.d + 1 } : x) : o, k) })],
     ["@139", c => ({ ...c, ma: (e, o, k) => c.ma(e, e.so === "@139" ? o.map(x => x && x.i !== undefined ? { ...x, s: x.s === 8 ? 4 : x.s * 2 } : x) : o, k) })]],
   arm64: [["@1", c => hong(c, "@1", e => (e.goc ^= 1 << 21, e))], ["@28", c => hong(c, "@28", e => (e.goc ^= 1 << 23, e))], ["@32", c => lech(c, "@32")], ["@42", c => lech(c, "@42")],
     ["@50", c => hong(c, "@50", e => (e.goc ^= 1 << 30, e))], ["@55", c => lech(c, "@55")], ["@65", c => hong(c, "@65", e => (e.goc ^= 1 << 12, e))], ["@70", c => lech(c, "@70")],
@@ -104,9 +107,10 @@ const soCua = (ten, t) => CHIP[ten].bang.find(e => e.ten === t && !e.w32).so;
 const xongNghia = (t, r, it) => { t.diagnostic(`${r.so_dang - r.khong_chay.length} dạng, ${r.so_ca} ca`); assert.deepStrictEqual(r.loi, []); assert.ok(r.so_dang - r.khong_chay.length >= it); };
 test("chạy nghĩa x86-64: chạy thẳng, so cách tính riêng", t => {
   if (!linux || os.arch() !== "x64") return t.skip("máy không phải Linux x86-64");
-  xongNghia(t, kiemNghia("x86-64", chayElf()), 357);
+  xongNghia(t, kiemNghia("x86-64", chayElf()), 387);
   for (const [X, Y] of [["@242:15:93", "@242:15:95"], ["@15:76", "@15:79"], ["@256:1", "@1"], ["@15:142", "@15:143"],
-    ["@102:1", "@1"], ["@102:193:4", "@256:193:4"], ["@102:15:254", "@102:15:253"], ["@102:15:109", "@102:15:108"], ["@102:15:89", "@15:89"]])
+    ["@102:1", "@1"], ["@102:193:4", "@256:193:4"], ["@102:15:254", "@102:15:253"], ["@102:15:109", "@102:15:108"], ["@102:15:89", "@15:89"],
+    ["@15:188", "@15:189"], ["@256:243:15:184", "@15:175"], ["@102:15:58:10", "@102:15:58:11"], ["@8", "@32"], ["@252", "@253"], ["@243:164", "@243:170"]])
     assert.ok(kiemNghia("x86-64", chayElf(), {}, hongDang("x86-64", X, Y)).so_loi > 0, `cài lỗi ${X} → ${Y} không bị bắt`);
 });
 test("chạy nghĩa ARM64: bộ giả lập, qemu, chip thật", t => {
@@ -118,6 +122,46 @@ test("chạy nghĩa ARM64: bộ giả lập, qemu, chip thật", t => {
   const q = ["qemu-aarch64-static", "qemu-aarch64"].find(co);
   if (q && !(linux && os.arch() === "arm64")) { xongNghia(t, kiemNghia("arm64", chayElf(q)), 143); t.diagnostic("qemu: qua"); }
   if (linux && os.arch() === "arm64") { xongNghia(t, kiemNghia("arm64", chayElf()), 143); t.diagnostic("chip thật: qua"); }
+});
+
+// Số đã phát hành là số khóa: thứ tự và mã máy của 360 số x86-64, 146 số ARM64 đầu không được đổi. Chỉ nối thêm phía sau.
+test("số cũ ghép ra y như trước", () => {
+  const KHOA = { "x86-64": [360, "e118aa7f4e64d3b505adb0284cc85758db3ae0a8f95304266afc25c775b55290"], arm64: [146, "e42202faa766e3b460ff6bd231ba5d8347d338f9f0d24203bfa3f44e301d4a4c"] };
+  for (const [c, [n, bam]] of Object.entries(KHOA)) {
+    const h = require("crypto").createHash("sha256"), mau = { r: 9, x: 9, m: "[7+16]", rm: "[7+16]", xm: "[7+16]", nhan: "dau", dk: 3, dich: 16 };
+    for (const e of CHIP[c].bang.slice(0, n)) {
+      const ops = CHIP[c].toanHang(e).map((t, i) => t === "r" ? 9 + i : mau[t] || 8);
+      h.update(`${e.so} ${Buffer.from(ghep(CHIP[c], `@0:1 dau\n${e.so} ${ops.join(" ")}`).ma).toString("hex")}\n`);
+    }
+    assert.strictEqual(h.digest("hex"), bam, c);
+  }
+});
+
+const LINUX = { skip: !linux || os.arch() !== "x64" ? "máy không phải Linux x86-64" : false };
+test("ô nhớ tại nhãn [nhãn+d]: đọc, ghi, cả khi sau độ dời còn số viết liền", LINUX, () => {
+  const src = `@199:0 [o+8] 1000\n@131:0 [o+8] 7\n@129:0 [o+8] 70000\n@128:7 [chu+1] 98\n@15:133 sai\n@139 0 [o+8]\n@107 1 [o] 3\n@1 0 1\n@141 2 [het-8]\n@59 0 [2]
+    @15:133 sai\n@256:184 7 42\n@233 ra\n@0:1 sai\n@256:184 7 1\n@0:1 ra\n@256:184 0 60\n@15:5\n@0:1 chu\n@0:2 97 98\n@0:1 o\n@0:2 5 ${"0 ".repeat(15)}\n@0:2 ${[...Buffer.from(new BigInt64Array([71022n]).buffer)].join(" ")}\n@0:1 het`;
+  const f = path.join(os.tmpdir(), `atx-rip-${process.pid}`);
+  try { fs.writeFileSync(f, elf("x86-64", ghep("x86-64", src).ma), { mode: 0o755 }); assert.strictEqual(cp.spawnSync(f).status, 42);
+    fs.writeFileSync(f, elf("x86-64", ghep("x86-64", "@15:11").ma)); assert.strictEqual(cp.spawnSync(f).signal, "SIGILL"); }
+  finally { fs.rmSync(f, { force: true }); }
+});
+
+test("từ @_x ra tệp toàn số: trình ghép tu-ghep/ dịch qua chip/ ghép bài y như Node", LINUX, () => {
+  const { doi } = require("../chip/tu-x64.js"), { assemble } = require("../src/ghep.js"), N = require("../src/x64-nhanh.js");
+  const doc = f => fs.readFileSync(path.join(__dirname, "..", f)), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "atx-noi-")), f = path.join(tmp, "a");
+  const dung = nguon => { const s = doi(N.compile(assemble(nguon).bytes).asm); fs.writeFileSync(f, elf("x86-64", ghep("x86-64", s).ma), { mode: 0o755 }); return s; };
+  try {
+    const s = dung(doc("tu-ghep/atx.lenh").toString());
+    assert.ok(s.split("\n").every(l => !l || /^(# .*|(@\d+(:\d+)*( |$)([^@\s]+( |$))*)+)$/.test(l)), "có dòng không phải số @ và toán hạng");
+    for (const b of ["tu-ghep/atx.lenh", "vi-du/xin-chao-wasi.lenh"]) {
+      const r = cp.spawnSync(f, [], { input: doc(b), maxBuffer: 1 << 26 });
+      assert.strictEqual(r.status, 0); assert.ok(r.stdout.equals(Buffer.from(assemble(doc(b).toString()).bytes)), b);
+    }
+    dung(doc("vi-du/xin-chao-wasi.lenh").toString());
+    assert.strictEqual(cp.spawnSync(f).stdout.toString(), "Xin chào, @_x!\n");
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  assert.throws(() => doi("    .text\n_start:\n    vaddps ymm0, ymm1, ymm2\n"), /dòng 3/);      // lệnh lạ thì báo, không đoán
 });
 
 test("bộ ghép từ chối mã sai, báo đúng dòng", () => {
@@ -133,7 +177,7 @@ test("bộ ghép từ chối mã sai, báo đúng dòng", () => {
     ["arm64", "@55 0 64 a\n@0:1 a", /ngoài 0..63/],
     ["x86-64", "@139 0 [1+4*8]", /không được là rsp/], ["x86-64", "@139 0 [1+2*3]", /1, 2, 4 hay 8/], ["arm64", "@22 0 [1+2*8]", /không có ô nhớ/],
     ["x86-64", "@256:184 0 4294967296", /ngoài/], ["x86-64", "@102:184 0 65536", /ngoài/], ["arm64", "@104 0 1 32", /0 tới 31/], ["arm64", "@85 0 1 32", /0 hay 16/],
-    ["arm64", "@143 0 [1+4]", /chia hết 8/],
+    ["arm64", "@143 0 [1+4]", /chia hết 8/], ["x86-64", "@139 0 [khong+8]", /không có nhãn "khong"/], ["arm64", "@22 0 [a]\n@0:1 a", /ô nhớ/],
   ];
   for (const [c, src, re] of sai) assert.throws(() => ghep(c, src), re, `${c}: ${src}`);
 });

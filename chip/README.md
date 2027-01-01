@@ -75,8 +75,7 @@ node chip/ghep.js arm64 vào.lenh ra.bin --tho                                  
 - ARM64 (tổng 146 dạng, `@74`..`@146`): 38 dạng 32 bit (thanh ghi W) cho các phép số nguyên, cbz/cbnz, csel…, clz/rbit/rev;
   35 dạng số thực: fmov, fadd/fsub/fmul/fdiv/fsqrt/fabs/fneg/fmin/fmax/fcmp (D, phần lớn cả S), scvtf/ucvtf/fcvtzs/fcvtzu,
   fcvt D↔S, fcsel, ldr/str D và S.
-- Chưa có: vector 256 và 512 bit (AVX), vector ARM64 (NEON), lệnh hệ thống, địa chỉ theo RIP, nhảy ngắn rel8, x87, số thực 32 bit đổi với
-  thanh ghi 32 bit ở x86-64. Thêm thì thêm dạng mới vào cuối bảng.
+- Chưa có: vector 256 và 512 bit (AVX), vector ARM64 (NEON), lệnh hệ thống, nhảy ngắn rel8, x87. Thêm thì thêm dạng mới vào cuối bảng.
 
 ## Đợt 4 (26/12/2026) / Fourth batch
 
@@ -87,17 +86,32 @@ node chip/ghep.js arm64 vào.lenh ra.bin --tho                                  
     ghép nửa thấp, nửa cao; addpd/ps, subpd/ps, mulpd/ps, divpd/ps, sqrtpd/ps. Ô nhớ phải căn 16 byte, trừ movdqu.
   115 new x86-64 forms, all real machine bytes: 16-bit integer forms and packed SSE2.
 
+## Đợt 5 (31/12/2026) / Fifth batch
+
+- x86-64 thêm 31 dạng (tổng 391), chỉ nối vào cuối, 360 số cũ ghép ra y như trước:
+  - số nguyên: and/or/test từng byte, xchg, bsf, bsr, popcnt, btc; chép và lấp cả vùng nhớ (`rep movsb/movsq/stosb/stosq`), cld, std, ud2;
+  - số thực: movaps, andps, orps, orpd, làm tròn roundss/roundsd (imm8: 8 gần nhất, 9 xuống, 10 lên, 11 cắt),
+    đổi giữa số thực và thanh ghi 32 bit, movd.
+- Ô nhớ tại nhãn `[nhãn]`, `[nhãn+d]` ở mọi dạng x86-64 có ô nhớ (địa chỉ theo RIP), không thêm số mới.
+- `tu-x64.js`: chương trình @_x viết một lần, dịch nhanh ra tệp toàn số của `chip/`, rồi `chip/ghep.js` ghép thành ELF chạy thẳng,
+  không cần clang hay ld. Chưa có vector (v128).
+  31 new x86-64 forms, label-relative memory, and a bridge from @_x programs to all-numbers chip/ files.
+
+```
+node chip/tu-x64.js vi-du/xin-chao-wasi.lenh chao.chip.lenh chao.elf && ./chao.elf    # Xin chào, @_x!
+```
+
 ## Kiểm / Checks
 
 `npm run chip-kiem` (và `tests/chip.test.js` trong `npm test`):
 
 1. **So từng byte:** mọi dạng, với thanh ghi và số biên, ghép bằng `chip/ghep.js` và bằng trình hợp ngữ chuẩn rồi so.
-   26/12/2026: x86-64 52 664 lệnh, 360/360 dạng khớp GNU as 2.42 (dạng có ô nhớ đều so cả ô nhớ có chỉ số);
+   31/12/2026: x86-64 60 462 lệnh, 391/391 dạng khớp GNU as 2.42 (dạng có ô nhớ đều so cả ô nhớ có chỉ số);
    ARM64 4 185 lệnh, 146/146 dạng khớp GNU as 2.42 (aarch64). Bài thử báo hỏng nếu có dạng nào không vào được bài so.
-2. **So chéo với trình hợp ngữ thứ hai:** cùng bài, ghép bằng llvm-mc (LLVM 18.1.3): x86-64 51 719 lệnh, 360/360 dạng khớp
-   (bỏ các dòng `{load}`/`{store}` thanh ghi với thanh ghi vì LLVM không có tiền tố này; mỗi dạng đó vẫn so qua dòng có ô nhớ);
+2. **So chéo với trình hợp ngữ thứ hai:** cùng bài, ghép bằng llvm-mc (LLVM 18.1.3): x86-64 59 469 lệnh, 391/391 dạng khớp
+   (bỏ các dòng `{load}`/`{store}` và xchg thanh ghi với thanh ghi: LLVM không có tiền tố này và đổi chỗ hai ô của xchg; mỗi dạng đó vẫn so qua dòng có ô nhớ);
    ARM64 4 185 lệnh khớp.
-3. **Cài lỗi cố ý:** đổi một bit trong bảng, làm hỏng byte cuối của một dạng, hoặc đổi hệ số chỉ số trong SIB (22 ca); bài so phải báo đúng dạng đó.
+3. **Cài lỗi cố ý:** đổi một bit trong bảng, làm hỏng byte cuối của một dạng, hoặc đổi hệ số chỉ số trong SIB (27 ca); bài so phải báo đúng dạng đó.
 4. **Chạy thật:** 9 ví dụ chạy thẳng trên Linux x86-64; bản ARM64 chạy trong `tools/gia-lap-arm64.js` và qemu-aarch64 8.2.2.
    Workflow ARM64 của repo chạy chúng thẳng trên chip ARM64 thật. Kết quả mong đợi tính độc lập (fib(20) = 6765, mảng đã xếp,
    chuỗi chữ hoa, FNV-1a tính bằng BigInt trong bài thử).
@@ -111,8 +125,8 @@ node chip/ghep.js arm64 vào.lenh ra.bin --tho                                  
      (`3140638056 3140638113`, tính lại bằng JavaScript trong bài thử); có lưu và nạp số thực qua bộ nhớ.
 5. **Chạy nghĩa** (`node chip/nghia.js x86-64`, `node chip/nghia.js arm64 [qemu]`): mỗi dạng chạy thật với nhiều bộ số
    (số biên, số dấu, ±0, vô cực, NaN), ghi thanh ghi, cờ và thanh ghi số thực ra, so với cách tính riêng viết bằng JavaScript.
-   26/12/2026: x86-64 357/360 dạng, 26 270 ca, chạy thẳng trên Linux x86-64; ARM64 143/146 dạng, 7 900 ca, khớp trên qemu-aarch64;
-   bộ giả lập khớp 142 dạng, chưa chạy được fcsel. pop/ret/syscall và svc/adr/ldr nhãn không có ca riêng nhưng chương trình nào
+   31/12/2026: x86-64 387/391 dạng, 27 874 ca, chạy thẳng trên Linux x86-64; ARM64 143/146 dạng, 7 900 ca, khớp trên qemu-aarch64;
+   bộ giả lập khớp 142 dạng, chưa chạy được fcsel. pop/ret/syscall, ud2 và svc/adr/ldr nhãn không có ca riêng nhưng chương trình nào
    cũng dùng. Cờ không so ở dạng dịch bit (x86-64); mul/imul chỉ so CF, OF; chia chỉ dùng số không gây bẫy. Cài lỗi cố ý
    (ghép một dạng thành mã dạng khác cùng kiểu, vd minsd thành maxsd, csinv thành csneg, add 32 bit thành 64 bit) phải bị bắt.
    Run-time semantic check: every form runs on real hardware/qemu and is compared with an independent JavaScript model.
@@ -121,7 +135,7 @@ node chip/ghep.js arm64 vào.lenh ra.bin --tho                                  
    chỉ số là rsp, hệ số chỉ số khác 1/2/4/8, ô nhớ có chỉ số ở ARM64, dịch 32 bit quá 31, movz W dịch 32.
 
 Ngoài bài so: trình hợp ngữ chuẩn tự chọn dạng ngắn hơn ở vài chỗ (cùng nghĩa, khác byte), nên bài so bỏ đúng các ca đó:
-`@129:k` và test `@247:0` với thanh ghi rax (dạng tích lũy 05/0D/…/A9), cmp `@128:7` với al (3C), dịch đúng 1 bit (D1).
+`@129:k` và test `@247:0` với thanh ghi rax (dạng tích lũy 05/0D/…/A9), cmp `@128:7` với al (3C), test `@246:0` với al (A8), xchg với rax (90+r), dịch đúng 1 bit (D1).
 Bộ ghép của ta vẫn ghép đúng dạng bạn viết. Trong bài so, push imm32 chỉ dùng số ngoài -128..127 và imul ba toán hạng imm32 cũng vậy,
 vì trình hợp ngữ chuẩn tự chọn dạng imm8 (6A, 6B) cho số nhỏ. `@256:199:0` (`mov r/m32, imm32`) chỉ so với ô nhớ vì với thanh ghi
 trình hợp ngữ chuẩn chọn `B8+r` (có sẵn là `@256:184`). Dạng dịch 32 bit nhận số 0..63 như bản 64 bit; CPU chỉ lấy 5 bit thấp.

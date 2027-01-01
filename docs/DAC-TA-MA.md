@@ -29,13 +29,13 @@ Where the `@` numbers come from and how new ones are added. The code lists are i
 |---|---|---|---|
 | Lõi, lệnh | 437: 183 `@N`, 18 `@252:k`, 236 `@253:k` | Tất cả, đúng byte của WebAssembly 2.0 | Không |
 | Lõi, khai báo `@0:k` | 20 dạng | k = 4 tới 9, 11, 12 trùng số phần trong tệp `.wasm` | Cách viết `@0:`, và k = 1, 2, 3 |
-| x86-64 | 360 | 279 lấy thẳng từ byte máy, gồm 79 mã 16 bit `@102:` và 36 mã SSE2 128 bit | Dấu `@256:` của 81 mã 32 bit |
+| x86-64 | 391 | 300 lấy thẳng từ byte máy, gồm 79 mã 16 bit `@102:` và 36 mã SSE2 128 bit | Dấu `@256:` của 91 mã 32 bit |
 | ARM64 | 146 | Từ máy ghi ở cột "Từ gốc" | Cả 146 số |
 | Nhãn, dữ liệu của `chip/` | `@0:1`, `@0:2` | Không | Cả hai |
 
 ## Cùng cách viết, khác nghĩa / Same spelling, different meaning
 
-129 số ARM64 và 30 số x86-64 viết giống số của lõi, 27 số có ở cả ba bảng. Vì vậy có luật 2.
+129 số ARM64 và 34 số x86-64 viết giống số của lõi, 29 số có ở cả ba bảng. Vì vậy có luật 2.
 
 | Viết | Lõi | x86-64 | ARM64 |
 |---|---|---|---|

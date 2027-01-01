@@ -71,6 +71,12 @@ function x86Ref(e, s, imm) {
   }
   if (e.ten === "mov" && (e.kieu === "rm_r" || e.kieu === "r_rm")) { put(B); return { s: o, fm: 0n }; }
   if (e.ten === "mov" && e.kieu === "rm_i32") { put(sx(u64(imm), 32)); return { s: o, fm: 0n }; }
+  if (e.ten === "xchg") { o.rcx = gop(s.rcx, A); put(B); return { s: o, fm: 0n }; }
+  if (e.ten === "popcnt") { put(BigInt(B.toString(2).replace(/0/g, "").length)); o.f = B ? 0n : XF.ZF; return { s: o, fm: XMASK }; }
+  if (e.ten === "bsf" || e.ten === "bsr") {                               // nguồn 0: chỉ ZF có nghĩa, ca thử đặt lại đích sau lệnh
+    const b = B.toString(2); put(B ? BigInt(e.ten === "bsr" ? b.length - 1 : b.length - 1 - b.lastIndexOf("1")) : 7n); o.f = B ? 0n : XF.ZF; return { s: o, fm: XF.ZF };
+  }
+  if (e.ten === "btc") { const k = 1n << (BigInt(imm) & 63n); put(A ^ k); o.f = A & k ? XF.CF : 0n; return { s: o, fm: XF.CF }; }
   if (e.kieu === "r_i32" || e.kieu === "r_i64") { put(u64(imm)); return { s: o, fm: 0n }; }
   if (e.ten === "lea") { put((s.rcx + s.rdx * 4n + 8n) & M64); return { s: o, fm: 0n }; }
   if (e.ten === "imul" && (e.kieu === "r_rm" || e.kieu === "r_rm_i32" || e.kieu === "r_rm_i8")) {
@@ -128,11 +134,17 @@ function x86Ref(e, s, imm) {
     const a = s.rax & 0xffn, b = e.kieu === "rm8_r8" ? s.rcx & 0xffn : u64(imm) & 0xffn, r = (a - b) & 0xffn;
     o.f = xFlags(8, a, b, r, true, a < b); return { s: o, fm: XMASK };
   }
-  return x86Sse(e, s, o);
+  if (["and", "or", "test"].includes(e.ten)) {                            // byte
+    const a = s.rax & 0xffn, b = e.kieu === "rm8_r8" ? s.rcx & 0xffn : u64(imm) & 0xffn, r = e.ten === "or" ? a | b : a & b;
+    if (e.ten !== "test") o.rax = (s.rax & ~0xffn) | r;
+    o.f = xLogic(8, r); return { s: o, fm: XMASK };
+  }
+  return x86Sse(e, s, o, imm);
 }
+const tron = (x, k) => { const r = [rne, Math.floor, Math.ceil, Math.trunc][k & 3](x); return r === 0 && (x < 0 || Object.is(x, -0)) ? -0 : r; };   // 0 gần nhất, 1 xuống, 2 lên, 3 cắt
 const x86CC = c => CHIP["x86-64"].CC.indexOf(c);
 
-function x86Sse(e, s, o) {
+function x86Sse(e, s, o, imm) {
   const d0 = bf64(s.x0), d1 = bf64(s.x1), f0 = bf32(s.x0), f1 = bf32(s.x1), hi0 = s.x0 & 0xffffffff00000000n;
   const setD = x => { o.x0 = f64b(x); }, setF = x => { o.x0 = hi0 | f32b(x); };
   const cmpFlags = (a, b) => (Number.isNaN(a) || Number.isNaN(b)) ? XF.ZF | XF.PF | XF.CF : a < b ? XF.CF : a === b ? XF.ZF : 0n;
@@ -154,13 +166,20 @@ function x86Sse(e, s, o) {
     case "cvtss2sd": setD(f1); break;
     case "cvtsi2sdq": setD(Number(s64(s.rcx))); break;
     case "cvtsi2ssq": setF(Math.fround(Number(s64(s.rcx)))); break;
-    case "cvttsd2si": o.rax = u64(cvtt(d1, 64)); break;
+    case "cvtsi2sdl": setD(Number(BigInt.asIntN(32, s.rcx))); break;
+    case "cvtsi2ssl": setF(Math.fround(Number(BigInt.asIntN(32, s.rcx)))); break;
+    case "roundsd": setD(tron(d1, imm)); break;
+    case "roundss": setF(tron(f1, imm)); break;
+    case "cvttsd2si": o.rax = BigInt.asUintN(e.w32 ? 32 : 64, cvtt(d1, e.w32 ? 32 : 64)); break;
     case "cvtsd2si": o.rax = u64(cvtt(rne(d1), 64)); break;
-    case "cvttss2si": o.rax = u64(cvtt(f1, 64)); break;
+    case "cvttss2si": o.rax = BigInt.asUintN(e.w32 ? 32 : 64, cvtt(f1, e.w32 ? 32 : 64)); break;
     case "ucomisd": case "comisd": o.f = cmpFlags(d0, d1); return { s: o, fm: XMASK };
     case "ucomiss": case "comiss": o.f = cmpFlags(f0, f1); return { s: o, fm: XMASK };
     case "xorpd": case "xorps": o.x0 = s.x0 ^ s.x1; break;
-    case "andpd": o.x0 = s.x0 & s.x1; break;
+    case "andpd": case "andps": o.x0 = s.x0 & s.x1; break;
+    case "orpd": case "orps": o.x0 = s.x0 | s.x1; break;
+    case "movaps": o.x0 = s.x1; break;
+    case "movd": if (e.kieu === "x_r") o.x0 = s.rcx & 0xffffffffn; else o.rax = s.x1 & 0xffffffffn; break;
     case "movq": if (e.kieu === "x_r") o.x0 = s.rcx; else o.rax = s.x1; break;
     default: return null;
   }
@@ -181,7 +200,7 @@ function x86Ca(e) {
   switch (e.kieu) {
     case "rm_r": case "r_rm": if (e.ten === "lea") return null;
       if (e.ten.startsWith("cmov")) { for (const [A, B] of intPairs()) ca.push({ line: op("0 1"), A, B, C: 0n, cf: 0, cmp: true }); break; }
-      for (const [A, B] of intPairs()) for (const x of fl(A, B)) ca.push({ line: op("0 1"), ...x }); break;
+      for (const [A, B] of intPairs()) for (const x of fl(A, B)) ca.push({ line: op("0 1") + (/^bs/.test(e.ten) && !(B & mk(e.w32 ? 32 : 64)) ? "\n@184 0 7" : ""), ...x }); break;
     case "rm_i32": case "rm_i8": { const ims = e.kieu === "rm_i8" ? [0, 1, -1, 127, -128] : e.w16 ? [0, 1, -1, 32767, -32768, 0x1234] : [0, 1, -1, 2147483647, -2147483648, 0x12345678];
       for (const A of NX) for (const im of ims) for (const x of fl(A, 0x77n)) ca.push({ line: op(`0 ${im}`), ...x, imm: im }); break; }
     case "r_i32": case "r_i64": for (const im of e.w16 ? [0, 1, -1, 32767, 65535] : e.kieu === "r_i32" ? [0, 1, -1, 2147483647, 4294967295] : ["0", "18446744073709551615", "1311768467463790320"])
@@ -210,6 +229,7 @@ function x86Ca(e) {
     case "rm8_i8": for (const A of NX) for (const im of [0, 1, -1, 127, -128]) ca.push({ line: op(`0 ${im}`), A, B: 0n, C: 0n, cf: 0, imm: im }); break;
     case "x_xm": case "xm_x": { const P = /ss$|ps$/.test(e.ten) || e.ten === "cvtss2sd" ? FS : FD;
       for (let i = 0; i < P.length; i++) for (const j of [i, (i + 1) % P.length, (i + 5) % P.length, (i + 11) % P.length]) ca.push({ line: op("0 1"), A: P[i], B: P[j], C: 0n, cf: 0 }); break; }
+    case "x_xm_i8": for (const B of e.ten === "roundss" ? FS : FD) for (const im of [0, 1, 2, 3, 8, 9, 10, 11]) ca.push({ line: op(`0 1 ${im}`), A: FD[4], B, C: 0n, cf: 0, imm: im }); break;
     case "x_rm": for (const B of [0n, 1n, M64, 0x7fffffffn, 1n << 52n, (1n << 53n) - 1n, u64(-123456789n), 1n << 62n]) ca.push({ line: op("0 1"), A: FD[3], B, C: 0n, cf: 0 }); break;
     case "r_xm": for (const B of e.ten === "cvttss2si" ? FS : FD) ca.push({ line: op("0 1"), A: 0x5an, B, C: 0n, cf: 0 }); break;
     case "x_r": case "r_x": for (const B of NX) ca.push({ line: op("0 1"), A: FD[4], B, C: 0n, cf: 0 }); break;
@@ -275,6 +295,13 @@ function x86CaKhac(e, op, intPairs) {
         ref: s => ({ ...s, rax: u64(im) & 0xffn, rdx: (M64 & ~0xffn) | (u64(im) & 0xffn) }) }); } break;
     case "khong": if (e.ten === "nop") ca.push({ line: e.so, A: 1n, B: 2n, C: 3n, cf: 1, fm: XF.CF, ref: s => ({ ...s }) });          // chỉ CF được đặt trước (stc), cờ khác còn từ ca trước
       if (e.ten === "leave") for (const B of NX.slice(0, 4)) ca.push({ line: "@80 1\n@137 5 4\n@201\n@137 0 5", A: 0x5an, B, C: 0n, cf: 0, ref: s => ({ ...s, rax: s.rcx }) });
+      if (/^rep/.test(e.ten)) {                                                              // rcx phần tử, từ ô nháp [15-16] sang [15-8] (std thì lùi)
+        const q = e.ten.endsWith("q"), dat = "@80 7\n@137 [15-16] 1\n@137 [15-8] 2\n@141 6 [15-16]\n@141 7 [15-8]", lay = "@139 0 [15-8]\n@88 7";
+        for (const B of NX) for (const n of q ? [0, 1] : [0, 3, 8]) ca.push({ line: [dat, `@184 1 ${n}`, "@184 0 90", e.so, lay].join("\n"), A: 0n, B, C: 0x1122334455667788n, cf: 0,
+          ref: s => { const k = mk(q ? 64 * n : 8 * n), v = e.ten.includes("movs") ? s.rcx : q ? 90n : 0x5a5a5a5a5a5a5a5an; return { ...s, rcx: 0n, rax: (v & k) | (s.rdx & ~k & M64) }; } });
+      }
+      if (e.ten === "cld" || e.ten === "std") for (const B of NX.slice(0, 4))                // hướng đi thấy qua rdi sau rep stosb 3 byte
+        ca.push({ line: `@80 7\n@${e.ten === "cld" ? 253 : 252}\n${e.so}\n@141 7 [15-8]\n@184 1 3\n@243:170\n@252\n@141 0 [15-8]\n@256:41 7 0\n@99 0 7\n@88 7`, A: 0n, B, C: 0n, cf: 0, ref: s => ({ ...s, rcx: 0n, rax: e.ten === "cld" ? 3n : M64 - 2n }) });
       return ca.length ? ca : null;
     default: return null;
   }

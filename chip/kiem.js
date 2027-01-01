@@ -31,7 +31,7 @@ function mau(chipTen) {
   const x86 = chipTen === "x86-64";
   const reg = x86 ? [0, 1, 4, 5, 7, 8, 12, 13, 15] : [0, 1, 15, 29, 30, 31];
   const nho = x86 ? [...reg.flatMap(r => [0, 8, -8, 0x12345, -2147483648].map(d => `[${r}${d < 0 ? d : "+" + d}]`)),
-      "[0+1*1]", "[4+5*8+8]", "[13+12*2-8]", "[12+13*4+74565]", "[5+15*8-2147483648]", "[15+8*1+2147483647]", "[7+0*2]"]
+      "[0+1*1]", "[4+5*8+8]", "[13+12*2-8]", "[12+13*4+74565]", "[5+15*8-2147483648]", "[15+8*1+2147483647]", "[7+0*2]", "[dau]", "[dau-129]", "[cuoi+8]", "[cuoi-2]"]
     : [0, 1, 15, 30, 31].flatMap(r => [`[${r}]`, `[${r}+8]`, `[${r}+504]`, `[${r}-512]`, `[${r}+4088]`, `[${r}+32760]`,
       `[${r}+1]`, `[${r}+2]`, `[${r}+4]`, `[${r}+255]`, `[${r}-256]`, `[${r}+8190]`, `[${r}+16380]`]);
   return {
@@ -54,6 +54,7 @@ function sinhBai(chipTen, chip = CHIP[chipTen]) {
     if (e.kieu === "rm_sh") loai = [loai[0], loai[1].filter(t => t !== "1")];                     // dịch 1 có dạng D1
     if (e.kieu === "rm_i32" && e.op[0] === 0xc7) loai = [loai[0], [...loai[1], "0", "-1"]];
     if (e.kieu === "rm_i32" && e.op[0] === 0xc7 && (e.w32 || e.w16)) loai = [loai[0].filter(t => t.startsWith("[")), loai[1]];   // movl $i, %r32 có dạng B8+r
+    if (e.ten === "xchg") loai = loai.map(l => l.filter(t => t !== "0"));                        // xchg với rax có dạng 90+r
     const n = Math.max(...loai.map(l => l.length), 1);
     for (let i = 0; i < n; i++) for (let j = 0; j < (loai.length > 1 ? 3 : 1); j++) {
       const ops = loai.map((l, k) => l[(i + j * (k + 1) * 3) % l.length]);
@@ -64,7 +65,7 @@ function sinhBai(chipTen, chip = CHIP[chipTen]) {
 }
 
 // Ghép cả bài bằng hai cách và so. Trả { cong_cu, so_lenh, loi: [mô tả], bo: số lệnh bị bộ ghép từ chối (ràng buộc của chip) }.
-// tuy.cc: trình hợp ngữ khác (dùng cho so chéo); tuy.boLoad: bỏ dòng có {load} (LLVM không có tiền tố này).
+// tuy.cc: trình hợp ngữ khác (dùng cho so chéo); tuy.boLoad: bỏ dòng có {load} (LLVM không có tiền tố này) và xchg hai thanh ghi (LLVM đổi chỗ hai ô).
 function soKhop(chipTen, chip = CHIP[chipTen], tuy = {}) {
   const cc = tuy.cc !== undefined ? tuy.cc : congCu(chipTen), oc = objcopy();
   if (!cc || !oc) return { bo_qua: `thiếu trình hợp ngữ hoặc objcopy cho ${chipTen}` };
@@ -79,6 +80,7 @@ function soKhop(chipTen, chip = CHIP[chipTen], tuy = {}) {
       const t = d.ops[k];
       if (l === "r" || l === "x" || ((l === "rm" || l === "xm") && !t.startsWith("["))) return { r: Number(t) };
       if (l === "m" || l === "rm" || l === "xm") {
+        const n = /^\[([a-z]+)([+-]\d+)?\]$/.exec(t); if (n) return { nhan: n[1], d: Number(n[2] || 0) };
         const m = /^\[(\d+)(?:\+(\d+)\*(\d+))?(?:([+-])(\d+))?\]$/.exec(t);
         const o = { m: Number(m[1]), d: m[5] ? Number(m[5]) * (m[4] === "-" ? -1 : 1) : 0 };
         if (m[2] !== undefined) { o.i = Number(m[2]); o.s = Number(m[3]); }
@@ -87,7 +89,7 @@ function soKhop(chipTen, chip = CHIP[chipTen], tuy = {}) {
       return l === "nhan" ? t : l === "i64" ? t : Number(t);
     });
     const viet = d => chipTen === "x86-64" ? chip.att(d.e, opsChuan(d)) : chip.asm(d.e, opsChuan(d));
-    if (tuy.boLoad) for (let i = bai.length - 1; i >= 0; i--) if (/\{load\}|\{store\}/.test(viet(bai[i]))) bai.splice(i, 1);
+    if (tuy.boLoad) for (let i = bai.length - 1; i >= 0; i--) if (/\{load\}|\{store\}|^xchg\w %\w+, %/.test(viet(bai[i]))) bai.splice(i, 1);
     const s = ["dau:", ...bai.map(viet), "cuoi:", ""].join("\n");
     fs.writeFileSync(path.join(tmp, "a.s"), (chipTen === "x86-64" ? "\t.text\n" : "\t.text\n") + s);
     try { cc.dich(path.join(tmp, "a.s"), path.join(tmp, "a.o")); }
@@ -100,7 +102,7 @@ function soKhop(chipTen, chip = CHIP[chipTen], tuy = {}) {
     ta.dong.forEach(([pc], i) => {
       const het = i + 1 < ta.dong.length ? ta.dong[i + 1][0] : ta.ma.length;
       const a = Buffer.from(ta.ma.subarray(pc, het)), b = chuan.subarray(pc, het);
-      if (!a.equals(b)) hong.push({ nhan: chip.toanHang(bai[i].e).includes("nhan"), s: `${bai[i].src}  (${viet(bai[i])}): ta ${a.toString("hex")} / chuẩn ${b.toString("hex")}` });
+      if (!a.equals(b)) hong.push({ nhan: chip.toanHang(bai[i].e).includes("nhan") || / \[[a-z]/.test(bai[i].src), s: `${bai[i].src}  (${viet(bai[i])}): ta ${a.toString("hex")} / chuẩn ${b.toString("hex")}` });
     });
     // Lệnh nhảy tới nhãn lệch theo khi một lệnh khác dài ngắn sai: báo lệnh không có nhãn trước cho thấy chỗ gốc.
     const loi = [...hong.filter(h => !h.nhan), ...hong.filter(h => h.nhan)].slice(0, 10).map(h => h.s);
