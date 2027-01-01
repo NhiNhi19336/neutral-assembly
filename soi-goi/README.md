@@ -11,6 +11,7 @@ A side project like `soi-tep/` and `soi-app/`. Give it the old and new version o
 ```
 node soi-goi/soi-goi.js cu.tgz moi.tgz                  # báo cáo / report
 node soi-goi/soi-goi.js cu.vsix moi.vsix --json
+node soi-goi/soi-goi.js cu.tgz moi.tgz --kem goi-phu  # soi luôn gói phụ thuộc mới / follow new dependencies
 node soi-goi/soi-goi.js nguon.tar phat-hanh.tgz --nguon # gói phát hành có gì mà mã nguồn không có / release against source
 
 node soi-goi/mau.js .                                   # dựng một cặp gói giả vờ, vô hại, để tập / a harmless pair to practise on
@@ -69,14 +70,33 @@ Counts are updates that fired: tuning (1201), held out (1137), extensions (130, 
 |---|---|
 | 10 kiểu theo báo cáo công khai: lệnh lúc cài, sai trợ lý AI lục khóa, làm rối và chặn đường gửi, lấy cookie, chữ tàng hình, `binding.gyp` ngầm, mã đẩy khuất màn hình, phụ thuộc từ git riêng, địa chỉ trong base64, gửi hết biến môi trường | 89/89 mỗi kiểu / each |
 | 4 kiểu né nghĩ ra trước khi chốt: xé chữ, XOR, gửi về trang quen, mã trong tệp ảnh | 89/89 mỗi kiểu / each |
-| Chỉ thêm một gói phụ thuộc, mã độc nằm ở gói đó / payload in a new dependency | 0/89, chỉ báo nhẹ / weak only |
+| Chỉ thêm một gói phụ thuộc, mã độc nằm ở gói đó / payload in a new dependency | 0/89, chỉ báo nhẹ; phải dùng `--kem` / weak only, use `--kem` |
 | 3 kiểu né nghĩ ra **sau khi chốt**: viết ngược chữ, gọi qua Reflect với tên giấu trong số, thêm điều kiện cửa sau / evasions written after freezing | **0/89 mỗi kiểu / each** |
+
+## Gói phụ thuộc mới: `--kem` / New dependencies
+
+Bản mới có thể sạch mà gói nó kéo theo thì không. `--kem <thư mục>` soi từng gói phụ thuộc mới, rồi tới gói mà chúng kéo theo. Thư mục đó chứa các tệp `.tgz` tải bằng `npm pack`, hoặc là một `node_modules` có sẵn. Công cụ không tự tải: thiếu gói nào thì nó in ra lệnh `npm pack` cho gói đó, và mã thoát là 1.
+A clean update can pull in a bad package. `--kem <folder>` inspects each new dependency and whatever it pulls in, from `npm pack` files or an existing `node_modules`. Nothing is downloaded for you: missing packages are named with the command to fetch them, and the exit code is 1.
+
+Gói chưa từng dùng thì cái gì cũng mới, nên chỉ mười dấu hiệu được tính; ra mạng, chạy lệnh, dựng mã từ chữ chỉ được kể ra. `do-khoa` chỉ tính khi cùng tệp đó có mã gửi ra ngoài.
+In a package never used before everything is new, so only ten findings count; network, commands and code from text are merely listed.
+
+| Đo 1/1/2027 / measured | Có dấu hiệu / flagged |
+|---|---|
+| Gói npm lành soi trọn như gói mới, hiệu chỉnh / whole harmless packages, tuning | 31/403 |
+| Như trên, giữ riêng / held out | 31/388 |
+| Lần cập nhật thật có thêm gói phụ thuộc, soi đủ cây, 679 gói / real updates with their full dependency tree | 3/55 |
+| 12 kiểu mẫu tự viết, chen vào 92 gói / 12 kinds of self-written samples | 90 tới 92/92 mỗi kiểu |
+| 5 kiểu né: xé chữ, XOR, viết ngược, Reflect, thêm điều kiện / 5 evasions | **0/92 mỗi kiểu / each** |
+
+Ba lần cập nhật khác không dựng được cây trên Linux nên không đo. / Three more updates could not be resolved on Linux.
 
 ## Bỏ sót gì / What it misses
 
 - **Chưa thử trên gói độc thật.** / Never tested on real malicious packages.
 - Ai đọc mã này rồi cố tình né thì né được, như ba kiểu cuối bảng trên. Cửa sau viết bằng mã bình thường (đổi một điều kiện) không có gì lạ để thấy. / Anyone who reads this code can evade it; a logic backdoor looks like normal code.
-- Gói phụ thuộc mới chỉ được nêu tên, không được soi theo. Bản mới của gói phụ thuộc cũ thì không báo. / Dependencies are named, not followed.
+- Không có `--kem` thì gói phụ thuộc mới chỉ được nêu tên. Bản mới của gói phụ thuộc cũ thì không báo, kể cả với `--kem`: so riêng hai bản của nó. / Without `--kem` dependencies are only named; new versions of old ones are never followed.
+- `--kem` soi mọi bản có trong thư mục và in số bản, không tự kiểm bản đó có đúng khoảng được xin không. / It prints the version it found but does not check it against the requested range.
 - Nếu bản cũ đã bị chen thì so ra không thấy gì. / A compromised old version hides everything.
 - Chỉ JavaScript được đọc theo cú pháp. Python, shell, HTML chỉ dò chữ, kể cả trong chú thích. TypeScript và JSX đọc gần đúng. / Only JavaScript is parsed; the rest is a text search.
 - Tệp `.json`, `.md`, `.map`, `.css`, `.svg` không bị dò mã, nên mã giấu trong đó chỉ lộ nếu đoạn nạp nó lộ. / Data files are not searched for code.
@@ -86,8 +106,8 @@ Counts are updates that fired: tuning (1201), held out (1137), extensions (130, 
 ## Đã kiểm / Checks (`tests/soi-goi.test.js`)
 
 - Phần tách chú thích, chuỗi, biểu thức chính quy so với bộ đọc JavaScript acorn có sẵn trong Node, trên 9 901 tệp (136 MB): 3 tệp lệch, đều do `if (x) /re/` hay `for (…) /re/` không có ngoặc nhọn. / The splitter agrees with Node's bundled acorn on all but 3 of 9,901 files.
-- 52 lỗi cố ý trong mã đều bị bắt; 3 000 gói hỏng chỉ báo lỗi thường; 14 kiểu mã cố ý phá và một bom gzip không làm treo. / 52 planted faults caught, 3,000 broken packages, 14 hostile inputs.
+- 69 lỗi cố ý trong mã đều bị bắt; 3 000 gói hỏng chỉ báo lỗi thường; 14 kiểu mã cố ý phá và một bom gzip không làm treo. / 69 planted faults caught, 3,000 broken packages, 14 hostile inputs.
 
-Đo lại / measure again: tải đúng các bản trong `kho-lanh.tsv`, xếp như đầu tệp `do.js` ghi, rồi `node soi-goi/do.js <kho>`.
+Đo lại / measure again: tải đúng các bản trong `kho-lanh.tsv`, xếp như đầu tệp `do.js` ghi, rồi `node soi-goi/do.js <kho>`, thêm `--moi` cho bảng `--kem`.
 
 </div>

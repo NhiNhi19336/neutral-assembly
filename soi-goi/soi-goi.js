@@ -8,6 +8,7 @@
 //   node soi-goi/soi-goi.js cu.tgz moi.tgz              báo cáo / report
 //   node soi-goi/soi-goi.js cu.vsix moi.vsix --json     cho máy đọc / machine-readable
 //   node soi-goi/soi-goi.js nguon.tar phat-hanh.tgz --nguon   gói phát hành có gì mà mã nguồn không có / release against its source
+//   node soi-goi/soi-goi.js cu.tgz moi.tgz --kem goi-phu    soi luôn gói phụ thuộc mới, lấy trong thư mục goi-phu / follow new dependencies
 //
 // Nhận .tgz, .tar, .zip, .vsix, .xpi, .crx, hoặc thư mục đã cài. Mỗi dấu hiệu là một lý do để xem, không phải kết luận.
 // Mã thoát: 0 đọc trọn, 1 hỏng hoặc có chỗ không đọc được. / Exit code: 0 fully read, 1 broken or partly unread.
@@ -37,7 +38,7 @@ const DAU = {
   "zip-la": ["cấu trúc gói bất thường, bản cũ không có", "Công cụ đóng gói viết ẩu cũng sinh ra."],
   "tep-la": ["có tệp mã mới ở thư mục trước đây không chứa mã", "Đổi cách đóng gói là ra ngay."],
   "may-chu-la": ["mã mới có tên máy chủ chưa từng thấy ở bản cũ", "Có thể chỉ là đường dẫn tài liệu trong thông báo lỗi."],
-  "phu-thuoc": ["có thêm gói phụ thuộc", "Gói mới đó chưa được soi. Soi riêng nó."],
+  "phu-thuoc": ["có thêm gói phụ thuộc", "Mã của gói đó không nằm trong gói này, phải soi bằng --kem."],
   "chay-lenh": ["mã mới chạy lệnh hệ thống nhiều hơn", "Công cụ dòng lệnh nào cũng chạy."],
   "ma-dong": ["mã mới dựng mã từ chữ rồi chạy (eval, new Function)", "Thư viện dựng mẫu trang, kiểm dữ liệu cũng dùng."],
   "goi-an": ["mã mới gọi hàm hệ thống qua tên ghép lúc chạy", "Thư viện chạy trên nhiều môi trường cũng tra tên kiểu này."],
@@ -55,6 +56,8 @@ const LUAT = {
   "ma-dong": /(?<![\w$.])eval\(|\(0,\s*eval\)|\bnew Function\(|(?<![\w$.])Function\("|\brunIn(?:This|New)?Context\(|\b_compile\b/g,
   "goi-an": /\b(?:globalThis|global|window|self|process|module|require)\[(?!["\d])/g,
 };
+// Địa chỉ riêng: không lấy từ kho chung. / Not from the public registry.
+const rieng = v => /^(?:git|https?|github:|gitlab:|bitbucket:|file:)|^[\w.-]+\/[\w.-]+(?:#|$)/.test(String(v || ""));
 const MANG = /"(?:node:)?(?:https?|net|dns|dgram|tls|http2|undici|axios|node-fetch|got|ws)"|(?<![\w$])fetch\(|\bXMLHttpRequest\b|\bnew WebSocket\(|\bsendBeacon\b/;
 const DIA_CHI = /(?:https?|wss?):\/\/([A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,6})|\bhost(?:name)?["']?\s*[:=]\s*["']([A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){0,5}\.[A-Za-z]{2,24})["']/g;
 const BO_QUA = /^(?:www\.)?w3\.org$|^(?:json-)?schema\.org$|(?:^|\.)example\.(?:com|org|net)$|^127\.|^0\.0\.0\.0$|\.(?:js|json|ts|md|html)$/;
@@ -127,7 +130,7 @@ function soSanh(cu, moi) {
     if (typeof m === "string" && m && m !== c) bao("chay-cai", `package.json, ${k}`, `${m}${c ? ` (trước: ${c})` : ""}`);
     else if (typeof m === "string") for (const t of r.doi.concat(r.them)) if (m.split(/[\s"'=;&|]+/).some(x => x.replace(/^\.\//, "") === t || x.replace(/^\.\//, "") + ".js" === t || x.replace(/^\.\//, "").replace(/\/$/, "") + "/index.js" === t)) bao("cai-doi", t, k);
   }
-  for (const k of ["dependencies", "optionalDependencies"]) for (const [t, v] of Object.entries(O(q[k]))) { const c = O(p.dependencies)[t] ?? O(p.optionalDependencies)[t], rieng = v => /^(?:git|https?|github:|gitlab:|bitbucket:|file:)|^[\w.-]+\/[\w.-]+(?:#|$)/.test(String(v || "")); if (rieng(v) && !rieng(c)) bao("phu-thuoc-la", t, v); else if (c === undefined) bao("phu-thuoc", t, v); }
+  for (const k of ["dependencies", "optionalDependencies"]) for (const [t, v] of Object.entries(O(q[k]))) { const c = O(p.dependencies)[t] ?? O(p.optionalDependencies)[t]; if (rieng(v) && !rieng(c)) bao("phu-thuoc-la", t, v); else if (c === undefined) bao("phu-thuoc", t, v); }
   const v1 = M(p.activationEvents), v2 = M(q.activationEvents); for (const x of v2) if (/^\*$|^onStartupFinished$/.test(x) && !v1.includes(x) && !v1.includes("*")) bao("quyen-them", "package.json", `tự chạy khi mở VS Code (${x})`);
   for (const t of B.keys()) if (/(^|\/)manifest\.json$/.test(t)) {
     const m = O(json(B, t)), c = O(json(A, t)); if (!m || !m.manifest_version || !A.has(t)) continue;
@@ -135,6 +138,57 @@ function soSanh(cu, moi) {
     for (const x of quyen(m)) if (!Q.has(x)) bao("quyen-them", t, x);
   }
   return r;
+}
+
+// Gói chưa từng dùng thì cái gì cũng mới, nên chỉ giữ dấu hiệu mà cả gói lành cũng ít khi có; ra mạng, chạy lệnh, dựng mã chỉ kể ra.
+// In a package never used before everything is new: keep only findings that are rare in whole harmless packages, list the rest as abilities.
+const MOI_NANG = ["chay-cai", "do-khoa", "do-phien", "goi-ai", "giau-chu", "lam-roi", "tep-gia", "phu-thuoc-la", "wasm-moi", "zip-la"], KHA_NANG = { "ra-mang": "ra mạng", "chay-lenh": "chạy lệnh hệ thống", "ma-dong": "dựng mã từ chữ" };
+const GUI = new RegExp(MANG.source + "|\\b(?:curl|wget|Invoke-WebRequest)\\b");
+function soiMoi(g) {
+  const r = soSanh({ tep: new Map(), la: [], hong: [] }, g), dau = r.dau.filter(x => x.ma !== "do-khoa" && MOI_NANG.includes(x.ma));
+  // Đụng chỗ cất khóa là chuyện thường; đáng đọc khi chính tệp đó cũng gửi được ra ngoài. / Credentials matter when the same file can also send.
+  if (r.soDau["do-khoa"]) for (const [t, d] of g.tep) { const k = loai(t, d); if (!/^(js|lenh|chu)$/.test(k) || d.length > TRAN_CHU) continue; let m = d.toString("utf8"); if (k === "js") try { m = tachJs(m).ma; } catch { } const x = new RegExp(KHOA.source).exec(m); if (x && GUI.test(m)) dau.push({ ma: "do-khoa", cho: t, them: x[0].trim() + ", cùng tệp với mã gửi ra ngoài" }); }
+  return { dau, khaNang: Object.keys(KHA_NANG).filter(k => r.soDau[k]), hong: r.hong };
+}
+
+// Tên và khoảng bản mà một gói xin, gồm cả gói npm tự cài kèm (peer); "npm:khac@1" là xin gói "khac". / What a package pulls in.
+function xin(p) {
+  const ra = new Map(), tuy = O(p.peerDependenciesMeta);
+  for (const k of ["peerDependencies", "optionalDependencies", "dependencies"]) for (const [t, v] of Object.entries(O(p[k]))) { if (k === "peerDependencies" && O(tuy[t]).optional === true) continue; const m = /^npm:(@?[^@]+)(?:@(.*))?$/.exec(String(v)); ra.set(m ? m[1] : t, m ? m[2] || "*" : String(v)); }
+  return ra;
+}
+// Thư mục chứa gói tải bằng "npm pack", hoặc một node_modules. Chỉ nhớ gói nào ở đâu, tới lượt mới đọc. / Packed files or a node_modules tree.
+function docKem(goc) {
+  const kho = new Map(), hong = [], ghi = (ten, mo) => (kho.get(ten) || kho.set(ten, []).get(ten)).push(mo), co = (...x) => fs.existsSync(path.join(...x));
+  const di = (d, pham) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const f = path.join(d, e.name);
+    if (e.isFile() && /\.(?:tgz|tar\.gz|tar)$/.test(e.name)) { try { ghi(String(O(json(docGoi(f).tep, "package.json")).name), () => docGoi(f)); } catch (x) { hong.push(`${e.name}: ${x.message}`); } }
+    else if (e.isDirectory()) { if (e.name[0] === "@" && !pham) di(f, e.name + "/"); else if (co(f, "package.json")) ghi((pham || "") + e.name, () => ({ ...docGoi(f), la: [] })); if (e.name === "node_modules" || e.name === ".pnpm") di(f); else if (co(f, "node_modules")) di(path.join(f, "node_modules")); }
+  } };
+  di(goc); return { kho, hong };
+}
+// Đi từ các gói phụ thuộc mới, theo tiếp gói mà chúng kéo vào. Không có trong thư mục thì nói thẳng là chưa soi. / Breadth first; missing ones are named.
+function soKem(cu, moi, { kho, hong }) {
+  const khai = g => O(json(g.tep, "package.json")), truoc = xin(khai(cu)), r = { goi: [], thieu: [], hong: [...hong] }, hang = [], gap = new Set([String(khai(moi).name)]);
+  const xep = (m, cha) => { for (const [t, v] of m) if (!gap.has(t) && (cha || !truoc.has(t) || rieng(v) && !rieng(truoc.get(t))) && !(cha && truoc.has(t))) { gap.add(t); hang.push({ ten: t, xin: v, cha }); } };
+  xep(xin(khai(moi)), "");
+  for (const x of hang) {
+    if (!kho.has(x.ten)) { r.thieu.push(x); continue; }
+    for (const mo of kho.get(x.ten)) { let g; try { g = mo(); } catch (e) { r.hong.push(`${x.ten}: ${e.message}`); continue; } const k = soiMoi(g), p = khai(g); r.goi.push({ ...x, ban: String(p.version), dau: k.dau, khaNang: k.khaNang }); r.hong.push(...k.hong.map(h => `${x.ten}, ${h}`)); xep(xin(p), x.ten); }
+  }
+  return r;
+}
+function baoKem(r) {
+  const o = [`\nGÓI PHỤ THUỘC MỚI, kể cả gói chúng kéo theo: đã soi ${r.goi.length}, ${r.goi.filter(x => x.dau.length).length} gói nên đọc, chưa soi ${r.thieu.length}.`], ten = x => sach(`${x.ten}@${x.ban}`, 120), lam = x => x.khaNang.length ? ` (${x.khaNang.map(k => KHA_NANG[k]).join(", ")})` : "";
+  const nang = r.goi.filter(x => x.dau.length), yen = r.goi.filter(x => !x.dau.length);
+  for (const x of nang) { o.push(`\n${ten(x)}${lam(x)}, ${x.cha ? "do " + sach(x.cha, 120) + " kéo vào" : "xin thẳng"}: nên đọc`); for (const d of x.dau.slice(0, 6)) o.push(`  [${d.ma}] ${sach(d.cho, 120)}: ${sach(d.them, 160)}`); if (x.dau.length > 6) o.push(`  và ${x.dau.length - 6} chỗ nữa (--json để xem thêm)`); }
+  if (yen.length) { o.push("\nKhông thấy gì lạ, không có nghĩa là an toàn:"); for (const x of yen.slice(0, 40)) o.push("  " + ten(x) + lam(x)); if (yen.length > 40) o.push(`  và ${yen.length - 40} gói nữa`); }
+  // Tên và khoảng bản do người lạ viết: chỉ chép vào dòng lệnh khi toàn chữ vô hại. / Only plainly safe names reach the suggested command.
+  const sachSe = r.thieu.filter(x => /^(?:@[a-z0-9~][\w.~-]*\/)?[a-z0-9~][\w.~-]*$/i.test(x.ten) && /^[\w.^~*+-]{1,60}$/.test(x.xin)), la = r.thieu.filter(x => !sachSe.includes(x));
+  if (sachSe.length) o.push("\nChưa soi. Vào thư mục --kem, tải về mà không cài rồi chạy lại:", "  npm pack " + sachSe.slice(0, 40).map(x => `"${x.ten}@${x.xin}"`).join(" ") + (sachSe.length > 40 ? `\n  và ${sachSe.length - 40} gói nữa` : ""));
+  if (la.length) { o.push("\nChưa soi, khoảng bản hoặc địa chỉ không thường, tự xem trước khi tải:"); for (const x of la.slice(0, 20)) o.push(`  ${sach(x.ten, 120)}: ${sach(x.xin, 160)}`); if (la.length > 20) o.push(`  và ${la.length - 20} gói nữa`); }
+  if (r.hong.length) { o.push(`\nKhông đọc được (${r.hong.length}):`); for (const h of r.hong.slice(0, 5)) o.push("  " + sach(h, 200)); }
+  return o.join("\n");
 }
 
 // Gói phát hành có tệp mã nào không nằm trong mã nguồn, hoặc khác mã nguồn (kiểu vụ xz). Gói có bước đóng gói thì tệp dựng ra luôn hiện ở đây.
@@ -166,12 +220,12 @@ function baoCao(r, cu, moi, tiLe) {
   }
   return o.join("\n");
 }
-module.exports = { soSanh, soNguon, baoCao, baoNguon, docGoi, DAU, NANG, NGUONG, loai };
+module.exports = { soSanh, soNguon, baoCao, baoNguon, docGoi, soiMoi, docKem, soKem, baoKem, MOI_NANG, DAU, NANG, NGUONG, loai };
 
 if (require.main === module) {
-  const co = process.argv.slice(2).filter(x => x.startsWith("--")), f = process.argv.slice(2).filter(x => !x.startsWith("--"));
-  if (f.length !== 2) { console.error("Dùng: node soi-goi/soi-goi.js <bản cũ> <bản mới> [--json]\n      node soi-goi/soi-goi.js <mã nguồn> <gói phát hành> --nguon"); process.exit(1); }
+  const v = process.argv.slice(2), ik = v.indexOf("--kem"), kem = ik < 0 ? null : v.splice(ik, 2)[1], co = v.filter(x => x.startsWith("--")), f = v.filter(x => !x.startsWith("--"));
+  if (f.length !== 2 || ik >= 0 && (!kem || !fs.existsSync(kem) || !fs.statSync(kem).isDirectory())) { console.error("Dùng: node soi-goi/soi-goi.js <bản cũ> <bản mới> [--kem <thư mục gói phụ thuộc>] [--json]\n      node soi-goi/soi-goi.js <mã nguồn> <gói phát hành> --nguon"); process.exit(1); }
   const mo = x => { try { return docGoi(x); } catch (e) { console.error(`${x}: không đọc được: ${sach(e.message, 200)}`); process.exit(1); } }, [a, b] = f.map(mo);
   if (co.includes("--nguon")) { const r = soNguon(a, b); console.log(co.includes("--json") ? JSON.stringify(r, null, 1) : baoNguon(r)); process.exitCode = a.hong.length + b.hong.length ? 1 : 0; }
-  else { let tiLe = null; try { tiLe = JSON.parse(fs.readFileSync(path.join(__dirname, "ti-le.json"), "utf8")); } catch { } const r = soSanh(a, b); console.log(co.includes("--json") ? JSON.stringify(r, null, 1) : baoCao(r, a, b, tiLe)); process.exitCode = r.hong.length ? 1 : 0; }
+  else { let tiLe = null; try { tiLe = JSON.parse(fs.readFileSync(path.join(__dirname, "ti-le.json"), "utf8")); } catch { } const r = soSanh(a, b); if (kem) r.kem = soKem(a, b, docKem(kem)); console.log(co.includes("--json") ? JSON.stringify(r, null, 1) : baoCao(r, a, b, tiLe) + (kem ? "\n" + baoKem(r.kem) : "")); process.exitCode = r.hong.length || r.kem && (r.kem.hong.length || r.kem.thieu.length) ? 1 : 0; }
 }
