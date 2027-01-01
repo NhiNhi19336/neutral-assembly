@@ -60,8 +60,8 @@ fn a_call_indirect(i, j, k) {
   load(15, n_fun as i64, 64);
   puts(TXT, "    cmp x12, x15\n    b.hs __trap_sig\n    adrp x13, __fsig\n    add x13, x13, :lo12:__fsig\n    ldr w14, [x13, x12, lsl #2]\n");
   load(15, canon(i) as i64, 32);
-  puts(TXT, "    cmp w14, w15\n    b.ne __trap_sig\n    adrp x13, __ftab\n    add x13, x13, :lo12:__ftab\n    lsl x12, x12, #4\n    ldr x16, [x13, x12]\n");
-  arguments(k - u32[TYP + 16 * i]); puts(TXT, "    blr x16\n");
+  puts(TXT, "    cmp w14, w15\n    b.ne __trap_sig\n    adrp x13, __ftab\n    add x13, x13, :lo12:__ftab\n    lsl x12, x12, #4\n    ldr x17, [x13, x12]\n");
+  arguments(k - u32[TYP + 16 * i]); puts(TXT, "    blr x17\n");
 }
 fn a_select(k) {
   if S == 8 {

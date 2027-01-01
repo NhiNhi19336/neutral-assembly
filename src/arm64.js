@@ -564,9 +564,9 @@ function compileFunc(m, fi, code, L, out, newLabel) {
           movImm(15, m.funcTypes.length, 64).forEach(E); E("cmp x12, x15"); E(`b.hs ${trap("sig")}`);
           adr(13, "__fsig"); E("ldr w14, [x13, x12, lsl #2]");
           movImm(15, m.canon[ti], 32).forEach(E); E("cmp w14, w15"); E(`b.ne ${trap("sig")}`);
-          adr(13, "__ftab"); E("lsl x12, x12, #4"); E("ldr x16, [x13, x12]");
+          adr(13, "__ftab"); E("lsl x12, x12, #4"); E("ldr x17, [x13, x12]");                       // x17, vì addSp dùng x16 khi khung lớn / addSp clobbers x16 in large frames
           const base = h - ty.params.length;
-          addSp(0, slot(base)); E("blr x16");
+          addSp(0, slot(base)); E("blr x17");
           h = base; push(ty.results.length);
           if (base + ty.params.length > maxH) maxH = base + ty.params.length;
           break;

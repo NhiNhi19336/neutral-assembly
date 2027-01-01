@@ -546,6 +546,13 @@ test("bảng hàm: hai kiểu cùng chữ ký nhưng khác số kiểu vẫn g�
   assert.equal(r.arm[2].trap, "table");
 });
 
+test("bảng hàm: gọi gián tiếp trong hàm có khung trên 4095 byte (512 biến) vẫn tới đúng hàm", { skip: skipLLVM }, () => {
+  for (const n of [511, 512, 2000]) {                          // 511: độ lệch cuối cùng còn vừa một lệnh add
+    const b = build(`@0:4 1\n@0:1 -hai 127 : 127\n@32 0 @65 2 @108\n@11\n@0:9 0 hai\n@0:1 goi 127 : 127\n@0:2 ${"126 ".repeat(n)}\n@32 0 @65 0 @17 127 : 127\n@11`);
+    assert.deepEqual(compare(b, [["goi", [21]]]).bad, [], `${n} biến`);
+  }
+});
+
 test("bảng hàm: nới tới đúng trần 65536 ô rồi thêm 1 thì -1; cần sẵn quá 65536 ô thì từ chối khi dịch", { skip: skipLLVM }, () => {
   const b = build("@0:4 0 65536\n@0:1 noi 127 : 127\n@208 112 @32 0 @252:15 0\n@11\n@0:1 co : 127\n@252:16 0\n@11\n@0:1 lay 127 : 127\n@32 0 @37 0 @209\n@11");
   const r = compare(b, [["noi", [65535]], ["noi", [2]], ["noi", [1]], ["co", []], ["noi", [1]], ["noi", [0]], ["lay", [65535]], ["lay", [65536]]]);

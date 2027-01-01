@@ -2176,9 +2176,9 @@
   @65 15 @35 n_fun @173 @65 64 @16 load         # load(15, n_fun as i64, 64);
   @65 128 @65 156556 @65 121 @16 puts           # puts(TXT, " cmp x12, x15\n b.hs __trap_sig\n adrp x13, __fsig\n add x13, x13, :lo12:__fsig\n ldr w14, [x13, x12, lsl #2]\n");
   @65 15 @32 0 @16 canon @173 @65 32 @16 load   # load(15, canon(i) as i64, 32);
-  @65 128 @65 156677 @65 134 @16 puts           # puts(TXT, " cmp w14, w15\n b.ne __trap_sig\n adrp x13, __ftab\n add x13, x13, :lo12:__ftab\n lsl x12, x12, #4\n ldr x16, [x13, x12]\n");
+  @65 128 @65 156677 @65 134 @16 puts           # puts(TXT, " cmp w14, w15\n b.ne __trap_sig\n adrp x13, __ftab\n add x13, x13, :lo12:__ftab\n lsl x12, x12, #4\n ldr x17, [x13, x12]\n");
   @32 2 @35 TYP @65 16 @32 0 @108 @106 @40 @107 @16 arguments  # arguments(k - u32[TYP + 16 * i]);
-  @65 128 @65 156811 @65 12 @16 puts            # puts(TXT, " blr x16\n");
+  @65 128 @65 156811 @65 12 @16 puts            # puts(TXT, " blr x17\n");
 @11
 
 @0:1 -a_select 127 :   # k
@@ -3444,8 +3444,8 @@
 @0:11 156292 "    ldr w9, [sp, #$0]\n    adrp x10, __tsz$1\n    add x10, x10, :lo12:__tsz$1\n    ldr x11, [x10]\n    cmp x9, x11\n    b.hs __trap_table\n    adrp x10, __tab$1\n    add x10, x10, :lo12:__tab$1\n"
 @0:11 156479 "    ldr x12, [x10, x9, lsl #3]\n    cbz x12, __trap_null\n    sub x12, x12, #1\n"
 @0:11 156556 "    cmp x12, x15\n    b.hs __trap_sig\n    adrp x13, __fsig\n    add x13, x13, :lo12:__fsig\n    ldr w14, [x13, x12, lsl #2]\n"
-@0:11 156677 "    cmp w14, w15\n    b.ne __trap_sig\n    adrp x13, __ftab\n    add x13, x13, :lo12:__ftab\n    lsl x12, x12, #4\n    ldr x16, [x13, x12]\n"
-@0:11 156811 "    blr x16\n"
+@0:11 156677 "    cmp w14, w15\n    b.ne __trap_sig\n    adrp x13, __ftab\n    add x13, x13, :lo12:__ftab\n    lsl x12, x12, #4\n    ldr x17, [x13, x12]\n"
+@0:11 156811 "    blr x17\n"
 @0:11 156823 "    ldr x9, [sp, #$0]\n    ldr x10, [sp, #$1]\n    ldr w11, [sp, #$2]\n    cmp w11, #0\n    csel x9, x9, x10, ne\n    str x9, [sp, #$0]\n"
 @0:11 156954 "    ldr w11, [sp, #$0]\n    cbnz w11, .L$1\n"
 @0:11 156996 "    str x9, [sp, #$0]\n"
